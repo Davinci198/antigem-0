@@ -1,14 +1,17 @@
 {
-  "version_code": 125,
-  "version_name": "1.2.1",
+  "version_code": 126,
+  "version_name": "1.2.2",
   "min_supported_version_code": 1,
   "changelog": [
-    "DeepSeek Harness works again after clearing the app's data: opening the harness, or sending a message to it, starts the missing install instead of asking you to find a button that does not exist",
-    "The harness chat now declares the provider you picked in the app. After a reset the profile it boots was left empty, so every message died with 'no adapter registered for provider nvidia'",
-    "Adding a provider in the app is picked up on the next message, without restarting anything",
-    "The patch that declares the provider survives the next start instead of being wiped by it",
-    "A provider route with a very large context window (minimax through NVIDIA) no longer reserves the whole window for the completion and refuses to compact the conversation",
-    "A missing provider key now says to add one in Settings, with the harness's own message kept underneath"
+    "DeepSeek Harness has a plugin of its own, dsh-antigem: the app's seven tools reach the session as mcp__* servers, and the plugin installs itself with the app instead of waiting to be copied by hand",
+    "The conversation is shared again: write in the chat, continue in the harness page, come back, and the same conversation answers on both sides. A session the page still holds is taken back instead of reported as broken",
+    "A harness killed mid-answer left its session locked, and that conversation answered 'already exists' for ever. It is unlocked now, so an old chat continues instead of forcing a new one",
+    "A hidden harness page kept the keyboard bound to itself, which left the chat's field accepting nothing but voice notes",
+    "/compact, /permission, /plan and /goal are suggested as you type in a harness chat, instead of being typed from memory",
+    "Settings → Agents → DeepSeek Harness: the model route, proot or bridge, the sandbox switch, the plugin's state, rewriting its rows and clearing empty sessions, all in one screen",
+    "antigem_health, antigem_notify and antigem_open: the plugin can report what the bridge is doing, post a notification when a long job finishes, and bring the app to the front",
+    "The bridge accepts a key minted for each launch beside the stable device id, so a value read out of a log stops working after a restart",
+    "Rows are written only for the servers that are on: Android automation no longer adds a client that fails at every boot until you grant it in Utilities"
   ],
   "is_critical": false
 }
