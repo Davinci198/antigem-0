@@ -10,7 +10,6 @@ import (
 type Config struct {
 	Bind            string
 	Port            string
-	Bind            string
 	HomeDir         string
 	WorkspaceDir    string
 	AppDataDir      string
@@ -76,7 +75,6 @@ func LoadConfig() *Config {
 	return &Config{
 		Bind:            bind,
 		Port:            port,
-		Bind:            bind,
 		HomeDir:         home,
 		WorkspaceDir:    workspace,
 		AppDataDir:      appData,
