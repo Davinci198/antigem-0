@@ -1370,7 +1370,7 @@ class DshChatBackend(
                             DshProtocol.initializeFrame(cwd = workspace, provider = route.provider, model = route.model),
                         )
                         val parser = DshSdkParser(conversation.sessionId)
-                        val answered = withTimeoutOrNull(30_000) {
+                        val answered = withTimeoutOrNull(PREWARM_READY_MS) {
                             session.lines.first { line: String -> parser.parse(line) is DshEvent.Initialized }
                         }
                         if (answered != null) {
@@ -1556,10 +1556,19 @@ class DshChatBackend(
         const val TURN_TIMEOUT_MS = 30 * 60 * 1000L
 
         /**
-         * How long a turn waits for a prewarm that is already booting. The boot itself is ~20-25 s on this phone,
-         * so anything shorter than that would give up right before the process was ready.
+         * How long a prewarm waits for the handshake. Measured on this phone: 18.6 s with the guest to itself, and
+         * over 30 s when the page's own harness is booting next to it — the old 30 s budget expired exactly when the
+         * turn stopped waiting for the prewarm, so the turn opened a third process and the user waited 56 s for an
+         * answer. A budget that is smaller than the real boot is worse than no prewarm at all.
          */
-        const val PREWARM_JOIN_MS = 30_000L
+        const val PREWARM_READY_MS = 60_000L
+
+        /**
+         * How long a turn waits for a prewarm that is already booting. Deliberately longer than [PREWARM_READY_MS]:
+         * the turn has to outlast the prewarm, or it gives up on a boot that was about to succeed and pays for a
+         * second one beside it.
+         */
+        const val PREWARM_JOIN_MS = 65_000L
 
         /** Session ids the user deleted, so the container import stops offering them again. */
         const val FORGOTTEN_FILE = "deleted-sessions.txt"
