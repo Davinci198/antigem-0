@@ -169,6 +169,50 @@ object DshDiskSessions {
           return content.filter(b => b && b.type === 'text').map(b => b.text || '').join('');
         }
 
+        // A user record is what the harness received, not what the person typed: the app's hidden
+        // context block, the harness's system reminders and its own notices are all stored as user
+        // messages. Collapse the block back to its command, the way the chat already does, and drop
+        // the records that leave nothing behind — otherwise a reopened chat fills with plumbing.
+        const EXPANSION = /<antigem-expansion command="([^"]*)">[\s\S]*?<\/antigem-expansion>/g;
+        const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
+        const NOTICE = /^(Time sampled while preparing turn|Browser time zone for this request|Elapsed since the preceding model-visible message|The user changed the approval policy)\b/;
+
+        function unescapeAttr(value) {
+          return value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+        }
+
+        function visibleUserText(text) {
+          const collapsed = text.replace(EXPANSION, (m, command) => unescapeAttr(command)).replace(REMINDER, '');
+          return collapsed.split('\n').filter(line => !NOTICE.test(line.trim())).join('\n').trim();
+        }
+
+        // The harness appends one zstd frame per write, so a session log is a chain of frames.
+        // zstdDecompressSync stops after the first one, which is why a chat that looked empty
+        // still held every message: only the session header frame was ever read. Walk the frame
+        // magic instead and decode each frame in turn.
+        function inflate(buffer) {
+          const starts = [];
+          for (let i = 0; i + 4 <= buffer.length; i++) {
+            if (buffer[i] === 0x28 && buffer[i + 1] === 0xB5 && buffer[i + 2] === 0x2F && buffer[i + 3] === 0xFD) starts.push(i);
+          }
+          const out = [];
+          for (let i = 0; i < starts.length; i++) {
+            let end = i + 1 < starts.length ? starts[i + 1] : buffer.length;
+            let j = i + 1, decoded = null;
+            for (;;) {
+              try { decoded = zlib.zstdDecompressSync(buffer.subarray(starts[i], end)); break; } catch (e) {}
+              if (j >= starts.length) break;
+              end = j + 1 < starts.length ? starts[j + 1] : buffer.length;
+              j++;
+            }
+            if (!decoded) break;
+            out.push(decoded);
+            i = j - 1;
+          }
+          if (out.length) return Buffer.concat(out);
+          try { return zlib.zstdDecompressSync(buffer); } catch (e) { return Buffer.alloc(0); }
+        }
+
         function sessions() {
           const out = [];
           let workspaces = [];
@@ -232,7 +276,7 @@ object DshDiskSessions {
             let buffer;
             try { buffer = fs.readFileSync(found.log); } catch (e) { buffer = Buffer.alloc(0); }
             if (found.log.endsWith('.zstd')) {
-              try { buffer = zlib.zstdDecompressSync(buffer); } catch (e) { buffer = Buffer.alloc(0); }
+              try { buffer = inflate(buffer); } catch (e) { buffer = Buffer.alloc(0); }
             }
             const messages = [];
             for (const line of buffer.toString('utf8').split('\n')) {
@@ -243,8 +287,8 @@ object DshDiskSessions {
               const type = event.type || event.kind;
               const data = event.data || {};
               if (type === 'user/message') {
-                const text = textOf((data.message && data.message.content) || data.content);
-                if (text.trim()) messages.push({ role: 'user', text: text });
+                const text = visibleUserText(textOf((data.message && data.message.content) || data.content));
+                if (text) messages.push({ role: 'user', text: text });
               } else if (type === 'assistant/message') {
                 const text = textOf((data.message && data.message.content) || data.content);
                 if (text.trim()) messages.push({ role: 'assistant', text: text });
