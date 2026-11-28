@@ -169,7 +169,7 @@ class DshChatBackend(
          * answered with "SDK server is not initialized", which is exactly how a process opened in the background and then
          * reused before its handshake made the next turn fail.
          */
-        val ready: Boolean = true,
+        @Volatile var ready: Boolean = true,
     )
 
     private val storage = File(application.filesDir, "dsh-chats")
@@ -706,6 +706,9 @@ class DshChatBackend(
                                 addUsage(assistantId, parser.takeUsage(), turnStartedAt, modelLabel)
                                 when (event) {
                                     DshEvent.Initialized -> {
+                                        // The handshake is what makes this process reusable: without the flag the next
+                                        // turn refused to reuse it and paid the boot again.
+                                        warm?.takeIf { it.session === opened }?.ready = true
                                         // The runtime answers with serverInfo only: it holds no session,
                                         // so a stored session has to be loaded before it can be prompted.
                                         opened.send(
