@@ -103,6 +103,15 @@ class DshChatBackend(
     override val isStreaming: StateFlow<Boolean> = _isStreaming.asStateFlow()
     val isCurrentChatActivelyRunning: StateFlow<Boolean> = _isStreaming.asStateFlow()
 
+    /**
+     * A handover that arrived while a turn was still answering.
+     *
+     * The page asks for the process as soon as it loads or reloads, which can land in the middle of a chat turn. The
+     * close waits for the turn instead of cutting its pipe; this flag is what the turn's `finally` reads to hand the
+     * process over the moment it is done with it.
+     */
+    @Volatile private var handoverPending = false
+
     private val _isLoadingConversation = MutableStateFlow(false)
     override val isLoadingConversation: StateFlow<Boolean> = _isLoadingConversation.asStateFlow()
 
@@ -571,6 +580,16 @@ class DshChatBackend(
             Log.i(TAG, "closeWarmNow: the warm process holds no session claim; keeping it (asked by $reason)")
             return
         }
+        // A turn that is running owns the process: its prompt has already gone out and the answer is streaming back
+        // over the same pipe. Closing here closed that pipe under the turn — the user saw "[DSH] failed: Stream
+        // closed" and the chat stopped answering, which is exactly what a page-side reload used to cause a second
+        // after the prompt. The handover is deferred to the end of the turn instead: the page loses one message, the
+        // chat keeps its answer.
+        if (_isStreaming.value && activeSession === kept.session) {
+            handoverPending = true
+            Log.i(TAG, "closeWarmNow: a turn is using the process; handing it over when the turn ends (asked by $reason)")
+            return
+        }
         Log.i(TAG, "dropWarm: closing the kept session (waiting for it) — asked by $reason")
         warm = null
         loaded.clear()
@@ -805,8 +824,15 @@ class DshChatBackend(
                                             }
                                             Log.i(TAG, "the harness still holds the session: resuming it and asking again")
                                             // A killed harness leaves its lock behind, and a stale lock is what keeps
-                                            // answering "already exists" long after the process is gone.
-                                            if (DshMaintenance.clearStaleSessionLock(
+                                            // answering "already exists" long after the process is gone. A page that is
+                                            // running and in front of the user is not that case: its harness holds the
+                                            // claim legitimately, and deleting the lock from under a live harness is
+                                            // what left the guest answering nothing at all afterwards.
+                                            val pageHoldsItLegitimately =
+                                                DshWebServer.isRunning() && DshSessionOwner.pageVisible
+                                            if (pageHoldsItLegitimately) {
+                                                Log.i(TAG, "the page's harness is alive and holds the claim; not touching its lock")
+                                            } else if (DshMaintenance.clearStaleSessionLock(
                                                     application,
                                                     conversation.sessionId,
                                                 )
@@ -899,6 +925,13 @@ class DshChatBackend(
             // (while the page merely existed) made each message pay the 25-40 s boot again.
             clearInteractiveRequests()
             finishStreaming()
+            // A handover that arrived mid-turn was held back so the answer could finish. Now that the turn is over,
+            // the page gets the process it asked for — a second or two late instead of never.
+            if (handoverPending) {
+                handoverPending = false
+                Log.i(TAG, "turn ended: handing the warm process over to the page")
+                backendScope.launch { runCatching { closeWarmNow("deferred") } }
+            }
         }
     }
 
@@ -944,7 +977,8 @@ class DshChatBackend(
                 "model from the pill above) and send the message again.\n\n$message"
         // One harness client per session: the page is open and has it. Said plainly, because the raw line reads like a
         // crash and the remedy is a tap.
-        message.contains("owned by another", ignoreCase = true) ->
+        message.contains("owned by another", ignoreCase = true) ||
+            message.contains("already exists", ignoreCase = true) ->
             "This conversation is open in the DSH page. Go back to the page's chat list (or tap refresh there) and " +
                 "send again — the harness gives a session to one client at a time.\n\n$message"
         else -> message
