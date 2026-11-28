@@ -35,7 +35,8 @@ func LoadConfig() *Config {
 	}
 
 	// The bridge is a phone-local API: only the antiGem app on this device talks to it (over loopback,
-	// which proot shares), so it listens on loopback by default. 0.0.0.0 would expose it to the LAN.
+	// which proot shares), so it listens on loopback by default. 0.0.0.0 would expose it to the LAN —
+	// and remote mode sets BIND explicitly when the bridge runs on a server instead.
 	bind := os.Getenv("BIND")
 	if bind == "" {
 		bind = "127.0.0.1"

@@ -13,20 +13,44 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-class AntiGemApplication : Application() {
+class AntiGemApplication : Application(), coil.ImageLoaderFactory {
+    /**
+     * Images that live on the bridge (a server's files, attachments) need the security header, which Coil's
+     * default client does not send. Only requests to the bridge address get it.
+     */
+    override fun newImageLoader(): coil.ImageLoader {
+        val client = okhttp3.OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val bridge = com.example.gemini.data.preferences.AuthPreferences.currentBridgeHttpUrl.toHttpUrlOrNull()
+                val sameServer = bridge != null && req.url.host == bridge.host && req.url.port == bridge.port
+                chain.proceed(
+                    if (sameServer) req.newBuilder()
+                        .header(com.example.gemini.data.preferences.AuthPreferences.currentFramedHeader, "true").build()
+                    else req
+                )
+            }
+            .build()
+        return coil.ImageLoader.Builder(this).okHttpClient(client).build()
+    }
+
     override fun onCreate() {
         super.onCreate()
         // a crash opens the crash screen (with the report) instead of the app just vanishing
         com.example.gemini.crash.CrashHandler.install(this)
         // the crash screen's own process needs none of the startup below
         if (com.example.gemini.crash.CrashHandler.isCrashProcess(this)) return
+        // loads the saved server addresses, Remote mode and the SSH key into memory before anything connects
+        com.example.gemini.data.preferences.AuthPreferences(this)
         UpdateCheckWorker.schedule(this)
         PluginUpdateCheckWorker.schedule(this)
         // Google sign-in now belongs to the agy CLI; wipe the token older builds kept here.
         CoroutineScope(Dispatchers.IO).launch { AuthPreferences(this@AntiGemApplication).purgeLegacyOAuthState() }
         // Reconnects adb when Wireless debugging turns back on (it gets a new port every time)
         AdbConnectManager.init(this)
+        com.example.gemini.data.ssh.SshSessionFactory.init(this)
         // The palette the user picked, read by every screen.
         com.example.gemini.theme.ThemePrefs.init(this)
         // Fork builds are signed with a different key, so analytics stays off for them.

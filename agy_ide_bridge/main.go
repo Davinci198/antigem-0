@@ -79,6 +79,16 @@ func (r *statusRecorder) WriteHeader(code int) {
 	}
 }
 
+// Flush lets streaming handlers (git clone progress) push each line to the client right away.
+func (r *statusRecorder) Flush() {
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+// Unwrap exposes the real writer to http.ResponseController.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
 func (r *statusRecorder) Write(b []byte) (int, error) {
 	if !r.wroteHeader {
 		r.WriteHeader(http.StatusOK)
@@ -87,16 +97,6 @@ func (r *statusRecorder) Write(b []byte) (int, error) {
 		r.responseBody.Write(b)
 	}
 	return r.ResponseWriter.Write(b)
-}
-
-// Flush forwards to the wrapped writer. Streaming handlers (the model scan
-// NDJSON stream) type-assert their ResponseWriter to http.Flusher; without
-// this method the logging wrapper hides the underlying Flusher, the assertion
-// panics and every scan batch answers 500.
-func (r *statusRecorder) Flush() {
-	if f, ok := r.ResponseWriter.(http.Flusher); ok {
-		f.Flush()
-	}
 }
 
 // formatHumanCrash converts raw runtime panics and stacks into human-readable diagnostics
@@ -471,6 +471,8 @@ func main() {
 	mux.HandleFunc("/api/shutdown", h.ShutdownHandler)
 	mux.HandleFunc("/api/auth/login-url", h.GetLoginURLHandler)
 	mux.HandleFunc("/api/auth/start-login", h.StartLoginHandler)
+	mux.HandleFunc("/api/auth/forward-callback", h.ForwardLoginCallbackHandler)
+	mux.HandleFunc("/api/server/info", h.ServerInfoHandler)
 	// Multi-account AGY: saved credential snapshots and the swap between them
 	mux.HandleFunc("/api/agy/accounts", h.AgyAccountsHandler)
 	mux.HandleFunc("/api/agy/accounts/save", h.AgyAccountsSaveHandler)
@@ -507,6 +509,7 @@ func main() {
 	// Git Source Control Endpoints
 	mux.HandleFunc("/api/git/status", h.GitStatusHandler)
 	mux.HandleFunc("/api/git/init", h.GitInitHandler)
+	mux.HandleFunc("/api/git/clone", h.GitCloneHandler)
 	mux.HandleFunc("/api/git/config", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			h.GitSetConfigHandler(w, r)
@@ -691,10 +694,13 @@ func main() {
 	// app's scan read timeout and stays above the bridge's own budget; handlers
 	// keep their per-request deadlines.
 	server := &http.Server{
-		Addr:         net.JoinHostPort(cfg.Bind, cfg.Port),
-		Handler:      security.GuardResponse(secToken, recoveryHandler),
-		ReadTimeout:  60 * time.Second,
-		WriteTimeout: 15 * time.Minute,
+		Addr:    net.JoinHostPort(cfg.Bind, cfg.Port),
+		Handler: security.GuardResponse(secToken, recoveryHandler),
+		// No whole-request Read/Write timeouts: over a real network (phone -> VPS) large uploads,
+		// exports and streamed downloads legitimately take longer than a minute.
+		ReadHeaderTimeout: 20 * time.Second,
+		IdleTimeout:       180 * time.Second,
+		WriteTimeout:      15 * time.Minute,
 	}
 
 	stopChan := make(chan os.Signal, 1)
