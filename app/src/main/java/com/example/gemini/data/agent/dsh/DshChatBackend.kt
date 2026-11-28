@@ -1219,7 +1219,8 @@ class DshChatBackend(
         obj?.let { o -> keys.firstNotNullOfOrNull { k -> o[k]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } } }
 
     private fun firstBool(obj: JsonObject?, vararg keys: String): Boolean? =
-        obj?.let { o -> keys.firstNotNullOfOrNull { k -> o[k]?.booleanOrNull } }
+        // `booleanOrNull` hangs off JsonPrimitive, not off the element the index returns.
+        obj?.let { o -> keys.firstNotNullOfOrNull { k -> o[k]?.jsonPrimitive?.booleanOrNull } }
 
     private fun synthesizeQuestionnaire(params: JsonObject?): ChoiceQuestionnaire {
         fun questionsArray(o: JsonObject?): JsonArray? {
