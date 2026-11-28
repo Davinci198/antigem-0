@@ -4,6 +4,9 @@ import android.content.Context
 import android.util.Log
 import android.view.KeyEvent
 import com.example.gemini.data.local.LocalTerminalBridge
+import com.example.gemini.data.security.ExternalLinks
+import com.example.gemini.data.security.LinkDecision
+import com.example.gemini.data.security.LinkOrigin
 import com.example.gemini.ui.browser.BrowserSessionManager
 import kotlinx.coroutines.*
 import org.json.JSONArray
@@ -31,7 +34,11 @@ class AndroidLocalBridgeServer private constructor() {
         GOOGLE_FLOW("google_flow_mcp"),
         EXTENSION_DEVELOPER("custom_plugin_developer_mcp"),
         ANDROID("android_automation_mcp"),
-        NOTES("notes_mcp")
+        NOTES("notes_mcp"),
+        THEME("theme_mcp"),
+
+        /** The plugin's own tools: what the bridge is doing, and how to reach the app without an MCP round trip. */
+        ANTIGEM("antigem_mcp")
     }
 
     companion object {
@@ -40,6 +47,7 @@ class AndroidLocalBridgeServer private constructor() {
         const val LEGACY_DEVELOPER_MCP_NAME = "webview_extension_developer_mcp"
         const val ANDROID_AUTOMATION_MCP_NAME = "android_automation_mcp"
         const val NOTES_MCP_NAME = "notes_mcp"
+        const val THEME_MCP_NAME = "theme_mcp"
         fun isDeveloperMcpName(name: String) = name == DEVELOPER_MCP_NAME || name == LEGACY_DEVELOPER_MCP_NAME
         private const val TAG = "AndroidBridgeServer"
         private const val MAX_HEADER_BYTES = 64 * 1024
@@ -58,6 +66,18 @@ class AndroidLocalBridgeServer private constructor() {
     private var appContext: Context? = null
     @Volatile
     private var cachedDeviceId: String = ""
+
+    /**
+     * Minted on every start, handed only to the sessions this app launches.
+     *
+     * The device id is stable for the life of the install, so once it leaks into a log or a screenshot it keeps
+     * working forever. This one dies with the process; the device id stays accepted so anything already configured
+     * keeps working.
+     */
+    @Volatile
+    private var launchKey: String = ""
+
+    fun sessionKey(): String = launchKey
     var boundPort: Int = DEFAULT_PORT
         private set
 
@@ -67,6 +87,7 @@ class AndroidLocalBridgeServer private constructor() {
         cachedDeviceId = try {
             android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: ""
         } catch (_: Exception) { "" }
+        launchKey = java.util.UUID.randomUUID().toString().replace("-", "")
         BrowserSessionManager.instance.init(context)
         LocalTerminalBridge.instance.init(context)
         com.example.gemini.ui.browser.BrowserExtensionManager.instance.init(context)
@@ -240,7 +261,10 @@ class AndroidLocalBridgeServer private constructor() {
             }
 
             val clientDeviceId = headers["x-device-id"]
-            if (clientDeviceId.isNullOrBlank() || clientDeviceId != cachedDeviceId) {
+            val clientKey = headers["x-bridge-token"]
+            val identified = (!clientDeviceId.isNullOrBlank() && clientDeviceId == cachedDeviceId) ||
+                (!clientKey.isNullOrBlank() && launchKey.isNotEmpty() && clientKey == launchKey)
+            if (!identified) {
                 Log.w(TAG, "Blocked unauthorized request to $path (missing or invalid X-Device-Id header)")
                 sendResponse(out, 401, "application/json", "{\"error\": \"Unauthorized: Invalid or missing X-Device-Id header\"}")
                 return
@@ -255,6 +279,8 @@ class AndroidLocalBridgeServer private constructor() {
                     path == "/google_flow" -> handleMcpHttp(McpEndpoint.GOOGLE_FLOW, method, body, out)
                     path == "/android" -> handleMcpHttp(McpEndpoint.ANDROID, method, body, out)
                     path == "/notes" -> handleMcpHttp(McpEndpoint.NOTES, method, body, out)
+                    path == "/theme" -> handleMcpHttp(McpEndpoint.THEME, method, body, out)
+                    path == "/antigem" -> handleMcpHttp(McpEndpoint.ANTIGEM, method, body, out)
                     path == "/api/health" -> {
                         val res = JSONObject().apply {
                             put("status", "ok")
@@ -283,7 +309,7 @@ class AndroidLocalBridgeServer private constructor() {
             if (out != null && req != null && !out.used) {
                 runCatching {
                     val path = req.rawPath.substringBefore("?")
-                    if (path == "/browser" || path == "/terminal" || path == "/google_flow" || path == "/extension_developer" || path == "/android" || path == "/notes") {
+                    if (path == "/browser" || path == "/terminal" || path == "/google_flow" || path == "/extension_developer" || path == "/android" || path == "/notes" || path == "/theme" || path == "/antigem") {
                         val id = runCatching { JSONObject(req.body).opt("id") }.getOrNull()
                         sendResponse(out, 200, "application/json", jsonRpcError(id, -32603, "Internal error: ${t.message ?: t.javaClass.simpleName}").toString())
                     } else {
@@ -416,6 +442,8 @@ class AndroidLocalBridgeServer private constructor() {
                     put("protocolVersion", "2024-11-05")
                     if (endpoint == McpEndpoint.ANDROID) put("instructions", com.example.gemini.data.automation.AndroidAutomation.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.NOTES) put("instructions", com.example.gemini.data.notes.NotesMcp.INSTRUCTIONS)
+                    if (endpoint == McpEndpoint.THEME) put("instructions", com.example.gemini.theme.ThemeMcp.INSTRUCTIONS)
+                    if (endpoint == McpEndpoint.ANTIGEM) put("instructions", com.example.gemini.data.plugin.AntigemMcp.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.EXTENSION_DEVELOPER) put("instructions", "Start with webview_extension_docs. Read developer-mcp.md and the required API references, create a draft, write files, install or update, discover tools with webview_extension_test, and inspect logs to fix failures. No app source or manual ZIP handling is needed.")
                     put("capabilities", JSONObject().apply {
                         put("tools", JSONObject())
@@ -466,6 +494,8 @@ class AndroidLocalBridgeServer private constructor() {
         if (endpoint == McpEndpoint.EXTENSION_DEVELOPER) return com.example.gemini.ui.browser.WebViewExtensionDeveloper.tools(appContext!!)
         if (endpoint == McpEndpoint.ANDROID) return com.example.gemini.data.automation.AndroidAutomation.tools()
         if (endpoint == McpEndpoint.NOTES) return com.example.gemini.data.notes.NotesMcp.tools()
+        if (endpoint == McpEndpoint.THEME) return com.example.gemini.theme.ThemeMcp.tools()
+        if (endpoint == McpEndpoint.ANTIGEM) return com.example.gemini.data.plugin.AntigemMcp.tools()
         val tools = JSONArray()
         val browserEnabled = endpoint == McpEndpoint.BROWSER
         val terminalEnabled = endpoint == McpEndpoint.TERMINAL
@@ -794,6 +824,8 @@ class AndroidLocalBridgeServer private constructor() {
         if (toolName.startsWith("webview_extension_")) return com.example.gemini.ui.browser.WebViewExtensionDeveloper.call(appContext!!, toolName, args)
         if (toolName.startsWith("android_")) return com.example.gemini.data.automation.AndroidAutomation.call(appContext!!, toolName, args)
         if (toolName.startsWith("notes_")) return com.example.gemini.data.notes.NotesMcp.call(appContext!!, toolName, args)
+        if (toolName.startsWith("theme_")) return com.example.gemini.theme.ThemeMcp.call(appContext!!, toolName, args)
+        if (toolName.startsWith("antigem_")) return com.example.gemini.data.plugin.AntigemMcp.call(appContext!!, toolName, args)
 
         if (toolName.startsWith("flow_")) {
             return com.example.gemini.ui.browser.BrowserExtensionManager.instance.callTool("google-flow", toolName, args)
@@ -816,13 +848,21 @@ class AndroidLocalBridgeServer private constructor() {
                         }
                         else -> null
                     }
-                    val tab = bManager.openUrl(url, newTab = newTab, desktopMode = desktopMode)
-                    bManager.waitForPageLoad(tab.id, 5000)
-                    val modeStr = if (tab.isDesktopMode) "desktop" else "mobile"
-                    content.put(JSONObject().apply {
-                        put("type", "text")
-                        put("text", "Opened $url in tab ${tab.id} ('${tab.title}') [viewMode: $modeStr]")
-                    })
+                    // P4 egress: an agent may only point the browser at http(s); anything else is refused.
+                    if (ExternalLinks.policy.check(url, LinkOrigin.AgentCard) is LinkDecision.Refuse) {
+                        content.put(JSONObject().apply {
+                            put("type", "text")
+                            put("text", "Refused to open non-http(s) URL: $url")
+                        })
+                    } else {
+                        val tab = bManager.openUrl(url, newTab = newTab, desktopMode = desktopMode)
+                        bManager.waitForPageLoad(tab.id, 5000)
+                        val modeStr = if (tab.isDesktopMode) "desktop" else "mobile"
+                        content.put(JSONObject().apply {
+                            put("type", "text")
+                            put("text", "Opened $url in tab ${tab.id} ('${tab.title}') [viewMode: $modeStr]")
+                        })
+                    }
                 }
                 "browser_set_view_mode" -> {
                     val tabId = args.optString("tab_id", "").ifBlank { null }
@@ -1109,6 +1149,11 @@ class AndroidLocalBridgeServer private constructor() {
             "open" -> {
                 val url = bodyJson.optString("url", "")
                 val newTab = bodyJson.optBoolean("new_tab", false)
+                // P4 egress: only http(s) may be opened through the browser API.
+                if (ExternalLinks.policy.check(url, LinkOrigin.AgentCard) is LinkDecision.Refuse) {
+                    sendResponse(out, 400, "application/json", """{"error":"Refused non-http(s) url"}""")
+                    return
+                }
                 val tab = withContext(Dispatchers.Main) {
                     val previous = bManager.getActiveTab()?.id
                     val target = bodyJson.optString("tab_id").ifBlank { null }
@@ -1122,7 +1167,14 @@ class AndroidLocalBridgeServer private constructor() {
             "update" -> {
                 val response = withContext(Dispatchers.Main) {
                     val tab = bManager.tabs.firstOrNull { it.id == bodyJson.optString("tab_id") } ?: throw IllegalArgumentException("Tab not found")
-                    if (bodyJson.has("url")) bManager.openUrl(bodyJson.getString("url"), tabId = tab.id)
+                    if (bodyJson.has("url")) {
+                        val newUrl = bodyJson.getString("url")
+                        // P4 egress: only http(s) may be opened through the browser API.
+                        if (ExternalLinks.policy.check(newUrl, LinkOrigin.AgentCard) is LinkDecision.Refuse) {
+                            throw IllegalArgumentException("Refused non-http(s) url")
+                        }
+                        bManager.openUrl(newUrl, tabId = tab.id)
+                    }
                     if (bodyJson.optBoolean("active")) bManager.switchTab(tab.id)
                     tab.toSummaryJson()
                 }

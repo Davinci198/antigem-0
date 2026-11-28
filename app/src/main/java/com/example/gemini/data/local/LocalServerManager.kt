@@ -45,20 +45,42 @@ object LocalServerManager {
     private var exitObserverJob: Job? = null
     private var activeJob: Job? = null
 
+    /** True while we are taking the bridge down on purpose, so its exit is not treated as a crash. */
+    private var stopRequested = false
+
+    /** Consecutive unrequested exits, reset once the bridge has stayed up for a minute. */
+    private var healAttempts = 0
+    private var healResetJob: Job? = null
+
+    /** The application context of the last start, so an exited bridge can be brought back without a caller. */
+    private var lastContext: Context? = null
+
     // Track whether auto-start has already run during the lifetime of this app process
     private var hasInitialAutoStarted = false
 
     private const val PREFS_NAME = "local_server_prefs"
     private const val KEY_BRIDGE_LAST_UPDATE_TIME = "bridge_last_update_time"
 
+    /** Unrequested exits to heal before giving up, so a broken install cannot loop forever. */
+    private const val MAX_HEAL_ATTEMPTS = 4
+
     fun hasServerScript(context: Context): Boolean {
         val binBridge = File(LocalEnvironmentManager.getBinDir(context), "agy_ide_bridge")
         if (binBridge.exists()) return true
         return try {
-            context.assets.list("bin")?.contains("agy_ide_bridge") == true
+            context.assets.list("bin")?.contains(BRIDGE_ASSET) == true
         } catch (_: Exception) {
             false
         }
+    }
+
+    /** The IDE bridge is shipped xz-compressed (see compressAgyIdeBridge in app/build.gradle.kts). */
+    private const val BRIDGE_ASSET = "agy_ide_bridge.xz"
+
+    /** Opens assets/bin/[assetName], decompressing it on the fly when it is an .xz file. */
+    private fun openBinAsset(context: Context, assetName: String): java.io.InputStream {
+        val raw = context.assets.open("bin/$assetName")
+        return if (assetName.endsWith(".xz")) org.tukaani.xz.XZInputStream(java.io.BufferedInputStream(raw, 64 * 1024)) else raw
     }
 
     private fun extractAssetToBin(
@@ -68,7 +90,7 @@ object LocalServerManager {
         targetFileName: String = assetName
     ) {
         val targetFile = File(binDir, targetFileName)
-        context.assets.open("bin/$assetName").use { input ->
+        openBinAsset(context, assetName).use { input ->
             val tempFile = File(binDir, "$targetFileName.tmp")
             tempFile.outputStream().use { output ->
                 input.copyTo(output)
@@ -120,7 +142,7 @@ object LocalServerManager {
                 if (!binDir.exists()) {
                     binDir.mkdirs()
                 }
-                extractAssetToBin(context, binDir, "agy_ide_bridge")
+                extractAssetToBin(context, binDir, BRIDGE_ASSET, "agy_ide_bridge")
                 try {
                     extractAssetToBin(context, binDir, "backup_bootstrap")
                 } catch (e: Exception) {
@@ -184,7 +206,7 @@ object LocalServerManager {
             if (bridgeFile.exists() && bridgeFile.length() > 0) {
                 bridgeFile.copyTo(destFile, overwrite = true)
             } else {
-                context.assets.open("bin/agy_ide_bridge").use { input ->
+                openBinAsset(context, BRIDGE_ASSET).use { input ->
                     destFile.outputStream().use { output ->
                         input.copyTo(output)
                     }
@@ -230,11 +252,24 @@ object LocalServerManager {
         } else {
             ""
         }
+        val hermesCmd = authPrefs.getHermesBinaryPathSync().trim()
+        val hermesBinParam = if (hermesCmd.isNotBlank() && com.example.gemini.domain.model.AgentKind.HERMES in com.example.gemini.data.agent.AgentPreferences.enabledSync(context)) {
+            " --hermes-bin \"$hermesCmd\""
+        } else {
+            ""
+        }
+
+        val openCodeCmd = authPrefs.getOpenCodeBinaryPathSync().trim()
+        val openCodeBinParam = if (openCodeCmd.isNotBlank() && com.example.gemini.domain.model.AgentKind.OPENCODE in com.example.gemini.data.agent.AgentPreferences.enabledSync(context)) {
+            " --opencode-bin \"$openCodeCmd\""
+        } else {
+            ""
+        }
 
         // agents switched off in the app never run (no AGY hub / no Claude Code endpoints)
         val agentFlags = com.example.gemini.data.agent.AgentPreferences.bridgeFlags(context)
 
-        return "$bridgeCmd -f --token $token -p $bridgePort --hub-port $hubPort --tz-offset $tzOffset$binParam$claudeBinParam$agentFlags"
+        return "$bridgeCmd -f --token $token -p $bridgePort --hub-port $hubPort --tz-offset $tzOffset$binParam$claudeBinParam$openCodeBinParam$hermesBinParam$agentFlags"
     }
 
     /**
@@ -259,6 +294,7 @@ object LocalServerManager {
             com.example.gemini.data.remote.RemoteServerManager.disconnect()
             return
         }
+        stopRequested = true
         exitObserverJob?.cancel()
         exitObserverJob = null
         activeJob?.cancel()
@@ -326,6 +362,8 @@ object LocalServerManager {
         if (hasServerScript(context)) {
             hasInitialAutoStarted = true
         }
+        // A deliberate start ends any hold left by "Stop the container".
+        ContainerHold.release()
         activeJob?.cancel()
         activeJob = managerScope.launch {
             startServerInternal(context, forceRestart)
@@ -334,11 +372,17 @@ object LocalServerManager {
 
     private suspend fun startServerInternal(context: Context, forceRestart: Boolean) {
         val current = _status.value
-        val existingSession = _serverSession.value
+        var existingSession = _serverSession.value
 
         if (!forceRestart && existingSession != null && !existingSession.isExited.value && (current is LocalServerStatus.Running || current is LocalServerStatus.Starting)) {
             Log.d(TAG, "[ServerManager] Server session already running, skipping start")
             return
+        }
+
+        // a restart always starts the bridge in a new session (see retireServerSession)
+        if (forceRestart && existingSession != null) {
+            retireServerSession(existingSession)
+            existingSession = null
         }
 
         if (!LocalEnvironmentManager.isInstalled(context)) {
@@ -347,10 +391,20 @@ object LocalServerManager {
         }
 
         val appContext = context.applicationContext
+        lastContext = appContext
         ensureBridgeBinary(appContext)
         // the bridge starts Claude Code through the app's launcher (--claude-bin)
         LocalEnvironmentManager.ensureGlibcEnvironment(appContext)
         LocalEnvironmentManager.ensureClaudeWrapper(appContext)
+        // a fresh container has no agent CLIs: install whatever is missing without blocking startup
+        AgentProvisioner.provisionInBackground(appContext)
+        // A hermes unit left by a manual `hermes gateway install`/`hermes setup` inside the container
+        // makes the next chat turn fail (the client picks the systemd backend, which has no manager
+        // there). Clear it on every start, even when every agent is already installed.
+        AgentProvisioner.removeContainerGatewayUnits(appContext) { Log.d(TAG, it) }
+        // Self-healing on every start: an existing container gets the process monitor without a
+        // reinstall (SELinux hides /proc/stat from apps, so htop cannot work in there).
+        AgentProvisioner.ensureMtop(appContext) { Log.d(TAG, it) }
 
         val command = resolveServerCommand(appContext)
         if (command == null) {
@@ -389,15 +443,90 @@ object LocalServerManager {
 
         _serverSession.value = session
         _status.value = LocalServerStatus.Running()
+        stopRequested = false
+        // a bridge that stays up for a minute has healed: the next kill counts from zero again
+        healResetJob?.cancel()
+        healResetJob = managerScope.launch {
+            delay(60_000L)
+            healAttempts = 0
+        }
 
         exitObserverJob?.cancel()
         exitObserverJob = managerScope.launch {
             session.isExited.collect { isExited ->
                 if (isExited) {
                     _status.value = LocalServerStatus.Stopped(exitCode = 0)
+                    healIfKilled()
                 }
             }
         }
+    }
+
+    /**
+     * Brings the bridge back when it went away without being asked to.
+     *
+     * The bridge runs in a terminal session owned by this app process, so anything that
+     * ends that session — the OS reclaiming memory, a native crash, the WebView being
+     * killed under it — takes the bridge with it and leaves every chat without a server
+     * until someone taps restart by hand. A few bounded attempts with a growing delay
+     * cover the transient cases; the attempt limit keeps a genuinely broken install from
+     * looping.
+     */
+    private fun healIfKilled() {
+        if (stopRequested) return
+        // "Stop the container" is a decision, not an accident: reviving the bridge one second later made the
+        // button look broken, and it also filled the log with 'bridge exited on its own' on every stop.
+        if (ContainerHold.recentlyStopped()) {
+            Log.i(TAG, "[ServerManager] the container was just stopped on purpose; not restarting the bridge")
+            return
+        }
+        val context = lastContext ?: return
+        if (healAttempts >= MAX_HEAL_ATTEMPTS) {
+            Log.w(TAG, "[ServerManager] bridge exited $healAttempts times on its own; leaving it stopped")
+            return
+        }
+        healAttempts++
+        val attempt = healAttempts
+        managerScope.launch {
+            delay(2_000L * attempt)
+            if (stopRequested) return@launch
+            val session = _serverSession.value
+            if (session != null && !session.isExited.value) return@launch
+            Log.i(TAG, "[ServerManager] bridge exited on its own; restarting (attempt $attempt)")
+            ContainerHold.release()
+            startServerInternal(context, forceRestart = true)
+        }
+    }
+
+    /**
+     * A restart starts the bridge in a new terminal session instead of typing the command into the old one. The old
+     * session can still be running the bridge while it stops (it drops the app's connection first, then stops the
+     * agents and the hub), and the Ctrl+C sent to stop it also ends zsh's `-c` line, so its `exec login` never ran:
+     * the session closed and the typed start command was lost (the server stopped and did not come back).
+     * Waits until the old bridge is gone (its session ended or its port refuses connections, 15 s at most), then
+     * closes that session.
+     */
+    private suspend fun retireServerSession(session: LocalPtySession) {
+        _status.value = LocalServerStatus.Starting
+        stopRequested = true
+        // its exit must not mark the new server stopped
+        exitObserverJob?.cancel()
+        exitObserverJob = null
+        val healthUrl = AuthPreferences.currentBridgeHttpUrl.trimEnd('/') + "/api/health"
+        withTimeoutOrNull(15_000L) {
+            while (!session.isExited.value && bridgeStillUp(healthUrl)) delay(250)
+        }
+        if (!session.isExited.value) session.close()
+    }
+
+    /** False once the bridge's port refuses connections; a slow answer while it stops still counts as up. */
+    private fun bridgeStillUp(healthUrl: String): Boolean = try {
+        AgyBridgeService.instance.fastClient.newCall(Request.Builder().url(healthUrl).get().build()).execute().close()
+        true
+    } catch (_: java.net.ConnectException) {
+        false
+    } catch (_: Exception) {
+        true
     }
 
     fun stopServer() {
@@ -413,6 +542,7 @@ object LocalServerManager {
 
     private suspend fun stopServerInternal() {
         _status.value = LocalServerStatus.Stopping
+        stopRequested = true
 
         val bridgeUrl = AuthPreferences.currentBridgeHttpUrl
         val session = _serverSession.value

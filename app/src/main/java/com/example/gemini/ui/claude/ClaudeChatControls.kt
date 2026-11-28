@@ -9,12 +9,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +43,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,16 +51,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import com.example.gemini.ui.components.ScanFilter
+import com.example.gemini.ui.components.ScanFilterChips
+import com.example.gemini.ui.components.ScanAmber
+import com.example.gemini.ui.components.ScanGreen
+import com.example.gemini.ui.components.ScanKind
+import com.example.gemini.ui.components.ScanRed
+import com.example.gemini.ui.components.ModelSearchField
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gemini.data.agent.claude.ClaudeAccountManager
 import com.example.gemini.data.agent.claude.ClaudeChatBackend
+import com.example.gemini.data.agent.claude.ClaudeProvider
+import com.example.gemini.data.agent.claude.ClaudeProviderTestResult
 import com.example.gemini.data.agent.claude.contextLabel
 import com.example.gemini.data.agent.claude.thinkingLabel
 import com.example.gemini.data.agent.claude.ClaudePreferences
@@ -64,10 +81,12 @@ import com.example.gemini.theme.QuotaGreen
 import com.example.gemini.theme.QuotaRed
 import com.example.gemini.domain.model.AgentKind
 import com.example.gemini.ui.agents.AgentSheetHeader
+import com.example.gemini.ui.agents.CollapsibleSheetSection
 import com.example.gemini.ui.agents.SegmentedSelector
 import com.example.gemini.ui.agents.SheetSectionLabel
 import com.example.gemini.ui.components.ClaudeAccent
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private fun isoUtcSeconds(epochSeconds: Long): String =
     java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
@@ -241,8 +260,12 @@ fun ClaudeControlsStrip(
 fun ClaudeModelSheet(
     backend: ClaudeChatBackend,
     account: ClaudeAccountManager,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    store: ModelScanStore = ModelScanStore.shared(LocalContext.current),
 ) {
+    // The provider whose models are being scanned, if any: the scan sheet is a
+    // second sheet on top of this one, never a replacement for it.
+    var scanProvider by remember { mutableStateOf<ClaudeProvider?>(null) }
     val models by backend.modelInfos.collectAsState()
     val fallback by backend.availableModels.collectAsState()
     val selected by backend.selectedModelId.collectAsState()
@@ -257,20 +280,151 @@ fun ClaudeModelSheet(
     val providers by backend.providers.collectAsState()
     val accountState by account.state.collectAsState()
     val cardColor = claudeCardColor()
+    val scanSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    // Search and working/broken filters belong in the main picker too: the scan
+    // sheet could find a model and the picker could not, so the same box and
+    // the same three verdict filters now live here.
+    var query by remember { mutableStateOf("") }
+    var pickerFilter by remember { mutableStateOf(ScanFilter.ALL) }
+    // Provider sections start open; a tap on the header folds its models away.
+    var collapsedSections by remember { mutableStateOf(setOf<String>()) }
+
+    fun toggleSection(id: String) {
+        collapsedSections = if (id in collapsedSections) collapsedSections - id else collapsedSections + id
+    }
+
+    // Closing a modal sheet means animating it to Hidden and only then telling
+    // the caller. Without this, a drag or a tap on the scrim can leave the chat
+    // behind an invisible-but-modal sheet that swallows every swipe and tap.
+    fun closeSheet() {
+        scope.launch { scanSheetState.hide() }.invokeOnCompletion {
+            if (!scanSheetState.isVisible) onDismiss()
+        }
+    }
 
     LaunchedEffect(Unit) {
         account.refreshUsage(force = false)
         backend.refreshProviders()
     }
 
+    // Declared here rather than inside the sheet body: LazyColumn's item slots
+    // are a LazyListScope, not a composable, so the row composable has to live
+    // in the composable function where it can still capture the sheet state.
+    @Composable
+    fun ModelRow(
+        value: String,
+        name: String,
+        desc: String,
+        warnDesc: Boolean = false,
+        probe: ClaudeProviderTestResult? = null,
+        kind: ScanKind? = null
+    ) {
+        val isSel = value == selected
+        Surface(
+            onClick = {
+                backend.selectModel(value)
+                onDismiss()
+            },
+            shape = RoundedCornerShape(14.dp),
+            color = cardColor,
+            border = BorderStroke(if (isSel) 1.5.dp else 1.dp, if (isSel) ClaudeAccent.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (kind != null) {
+                    Box(
+                        Modifier.padding(end = 9.dp).size(8.dp).clip(CircleShape).background(
+                            when (kind) {
+                                ScanKind.OK -> ScanGreen
+                                ScanKind.THROTTLED, ScanKind.CREDITS, ScanKind.TIMEOUT -> ScanAmber
+                                else -> ScanRed
+                            }
+                        )
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(name, fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold, fontSize = 14.sp)
+                    if (desc.isNotBlank()) {
+                        Text(
+                            desc, fontSize = 12.sp, lineHeight = 16.sp,
+                            color = if (warnDesc) com.example.gemini.theme.QuotaAmber else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                    }
+                }
+                if (isSel) {
+                    Spacer(Modifier.width(8.dp))
+                    Row(
+                        Modifier.clip(RoundedCornerShape(6.dp)).background(ClaudeAccent.copy(alpha = 0.15f)).padding(horizontal = 7.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Check, null, tint = ClaudeAccent, modifier = Modifier.size(12.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text("Active", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = ClaudeAccent)
+                    }
+                }
+                // the scan verdict, so a picked model is not a blind pick
+                probe?.let { r ->
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        when {
+                            r.ok -> "%.1fs".format(r.latency_ms / 1000.0)
+                            r.status > 0 -> "HTTP ${r.status}"
+                            else -> "failed"
+                        },
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = when {
+                            r.ok -> ScanGreen
+                            kind == ScanKind.THROTTLED || kind == ScanKind.CREDITS || kind == ScanKind.TIMEOUT -> ScanAmber
+                            else -> ScanRed
+                        }
+                    )
+                }
+            }
+        }
+    }
+
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { closeSheet() },
+        sheetState = scanSheetState,
         containerColor = MaterialTheme.colorScheme.background,
         tonalElevation = 0.dp,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 22.dp).navigationBarsPadding()
+        // One sheet, two pages. A second ModalBottomSheet on top of this one did
+        // not stack: it took focus, and dismissing it dismissed the picker too,
+        // so "View scan" threw the user back to the chat.
+        val scanningProvider = scanProvider
+        if (scanningProvider != null) {
+            ProviderModelScanPage(
+                provider = scanningProvider,
+                store = store,
+                accentColor = ClaudeAccent,
+                selectedModelId = selected.removePrefix("@${scanningProvider.id}/")
+                    .takeIf { selected.startsWith("@${scanningProvider.id}/") },
+                onScan = { force ->
+                    if (force) store.beginScan(scanningProvider)
+                    backend.scanProviderLatency(
+                        scanningProvider, scanningProvider.models,
+                        onProgress = { model, res -> store.recordProgress(scanningProvider.id, model, res, scanningProvider.base_url) },
+                        onFinished = { _, fastest -> store.finishScan(scanningProvider, fastest?.model) }
+                    )
+                },
+                onPick = { m ->
+                    scanProvider = null
+                    backend.selectModel("@${scanningProvider.id}/${m.id}")
+                    onDismiss()
+                },
+                onBack = { scanProvider = null },
+                onClose = { closeSheet() },
+            )
+        } else {
+        // LazyColumn, not Column(verticalScroll): a 300-model provider list used
+        // to compose every Surface row on every sheet open, which showed as a
+        // visible lag before the picker appeared.
+        LazyColumn(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 22.dp).navigationBarsPadding()
         ) {
             // Claude's own models need the Claude login; the providers' models only their key
             val signedOut = accountState == com.example.gemini.data.agent.claude.ClaudeStatus.SIGNED_OUT
@@ -281,7 +435,38 @@ fun ClaudeModelSheet(
             }
             val customSections = providers.filter { it.models.isNotEmpty() }
             val customCount = customSections.sumOf { it.models.size }
+            val workingProviders = customSections.sumOf { store.workingCount(it) }
+            val brokenProviders = customSections.sumOf { store.brokenCount(it) }
 
+            // Claude's own models have no probe verdict; custom providers do. A
+            // verdict filter therefore narrows the providers, while "All" shows
+            // both — the main picker must list working and broken models, not
+            // only the ones that answered.
+            val matchingModels = rows.filter {
+                query.isBlank() ||
+                    it.first.contains(query, true) ||
+                    it.second.contains(query, true) ||
+                    it.third.contains(query, true)
+            }
+            val filteredRows = if (pickerFilter == ScanFilter.ALL) matchingModels else emptyList()
+            val visibleSections = customSections.mapNotNull { p ->
+                val matching = p.models.filter { m ->
+                    val matchesQuery = query.isBlank() ||
+                        m.id.contains(query, true) ||
+                        (m.name?.contains(query, true) == true) ||
+                        (m.contextLabel(p)?.contains(query, true) == true) ||
+                        (m.thinkingLabel(p)?.contains(query, true) == true)
+                    val matchesFilter = when (pickerFilter) {
+                        ScanFilter.ALL -> true
+                        ScanFilter.WORKING -> store.verdict(p.id, m.id)?.ok == true
+                        ScanFilter.BROKEN -> store.verdict(p.id, m.id)?.ok == false
+                    }
+                    matchesQuery && matchesFilter
+                }
+                if (matching.isEmpty()) null else p to matching
+            }
+
+            item {
             AgentSheetHeader(
                 AgentKind.CLAUDE,
                 "Select model",
@@ -329,105 +514,175 @@ fun ClaudeModelSheet(
                 }
             }
 
-            @Composable
-            fun ModelRow(value: String, name: String, desc: String, warnDesc: Boolean = false) {
-                val isSel = value == selected
-                Surface(
-                    onClick = {
-                        backend.selectModel(value)
-                        onDismiss()
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    color = cardColor,
-                    border = BorderStroke(if (isSel) 1.5.dp else 1.dp, if (isSel) ClaudeAccent.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(name, fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold, fontSize = 14.sp)
-                            if (desc.isNotBlank()) {
-                                Text(
-                                    desc, fontSize = 12.sp, lineHeight = 16.sp,
-                                    color = if (warnDesc) com.example.gemini.theme.QuotaAmber else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            }
-                        }
-                        if (isSel) {
-                            Spacer(Modifier.width(8.dp))
-                            Row(
-                                Modifier.clip(RoundedCornerShape(6.dp)).background(ClaudeAccent.copy(alpha = 0.15f)).padding(horizontal = 7.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Default.Check, null, tint = ClaudeAccent, modifier = Modifier.size(12.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text("Active", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = ClaudeAccent)
-                            }
-                        }
-                    }
-                }
+            Spacer(Modifier.height(10.dp))
+            ModelSearchField(
+                query = query,
+                onQueryChange = { query = it },
+                accent = ClaudeAccent,
+                placeholder = "Search models",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ScanFilterChips(
+                filter = pickerFilter,
+                counts = mapOf(
+                    ScanFilter.ALL to rows.size + customCount,
+                    ScanFilter.WORKING to workingProviders,
+                    ScanFilter.BROKEN to brokenProviders,
+                ),
+                accent = ClaudeAccent,
+                onFilterChange = { pickerFilter = it },
+                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+            )
             }
 
-            SheetSectionLabel(if (customSections.isEmpty()) "Model" else "Claude", trailing = if (customSections.isEmpty()) null else "your Claude plan")
-            if (signedOut) {
-                Text(
-                    "Sign in to Claude Code (Settings → Claude Code → Account) to use Claude's models.",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-            } else if (rows.isEmpty()) {
-                Surface(shape = RoundedCornerShape(14.dp), color = cardColor, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(18.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (refreshing) {
-                            androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = ClaudeAccent)
-                            Spacer(Modifier.height(10.dp))
-                            Text("Loading Claude's models…", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            Text("Claude Code is starting to list them; this can take a moment.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                        } else {
-                            Text("No models loaded", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            Text(
-                                modelsError ?: "Claude Code has not listed its models yet.",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            TextButton(onClick = { backend.refreshInfo(force = true) }) { Text("Try again", color = ClaudeAccent) }
+            // Claude's own rows have no verdicts, so a verdict filter only makes
+            // sense for the custom providers; "All" keeps the Claude plan list.
+            if (pickerFilter == ScanFilter.ALL) {
+                item(key = "claude-section") {
+                    CollapsibleSheetSection(
+                        title = if (customSections.isEmpty()) "Model" else "Claude",
+                        trailing = if (customSections.isEmpty()) null else "your Claude plan",
+                        expanded = "claude" !in collapsedSections,
+                        onToggle = { toggleSection("claude") },
+                    )
+                }
+                if ("claude" !in collapsedSections && signedOut) {
+                    item(key = "claude-signed-out") {
+                        Text(
+                            "Sign in to Claude Code (Settings → Claude Code → Account) to use Claude's models.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
+                }
+                if ("claude" !in collapsedSections && !signedOut && rows.isEmpty()) {
+                    item(key = "claude-empty") {
+                        Surface(shape = RoundedCornerShape(14.dp), color = cardColor, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(18.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (refreshing) {
+                                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = ClaudeAccent)
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Loading Claude's models…", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                    Text("Claude Code is starting to list them; this can take a moment.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                } else {
+                                    Text("No models loaded", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                    Text(
+                                        modelsError ?: "Claude Code has not listed its models yet.",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    TextButton(onClick = { backend.refreshInfo(force = true) }) { Text("Try again", color = ClaudeAccent) }
+                                }
+                            }
                         }
                     }
                 }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                rows.forEach { (value, name, desc) -> ModelRow(value, name, desc) }
+                if ("claude" !in collapsedSections) {
+                    items(filteredRows, key = { "claude/${it.first}" }) { (value, name, desc) ->
+                        ModelRow(value, name, desc)
+                        Spacer(Modifier.height(6.dp))
+                    }
+                }
             }
 
             // one section per custom provider (Settings → Claude Code → Custom providers)
-            customSections.forEach { p ->
-                SheetSectionLabel(p.name, trailing = "custom provider")
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    p.models.forEach { m ->
+            visibleSections.forEach { (p, shownModels) ->
+                val working = store.workingCount(p)
+                val broken = store.brokenCount(p)
+                val scanned = store.scannedCount(p)
+                item(key = "${p.id}-section") {
+                    CollapsibleSheetSection(
+                        title = p.name,
+                        trailing = when {
+                            store.scanning[p.id] == true -> "measuring…"
+                            scanned == 0 -> "custom provider"
+                            else -> "$working working · $broken broken"
+                        },
+                        expanded = p.id !in collapsedSections,
+                        onToggle = { toggleSection(p.id) },
+                    )
+                    if (p.id !in collapsedSections) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (scanned == 0) "${p.models.size} models · not checked yet"
+                                else "$scanned of ${p.models.size} checked",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                enabled = p.models.isNotEmpty(),
+                                onClick = {
+                                    store.setFilter(p, ScanFilter.ALL)
+                                    scanProvider = p
+                                }
+                            ) {
+                                Icon(Icons.Outlined.Speed, null, Modifier.size(15.dp), tint = ClaudeAccent)
+                                Spacer(Modifier.width(5.dp))
+                                Text(if (scanned == 0) "Scan models" else "View scan", color = ClaudeAccent, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+                // Every model of the provider stays listed: the coloured dot and
+                // the latency tell working from broken in the main picker too.
+                // One lazy slot per model, so a 300-model provider composes only
+                // what is on screen.
+                if (p.id !in collapsedSections) {
+                    items(shownModels, key = { "${p.id}/${it.id}" }) { m ->
                         val ctxLabel = m.contextLabel(p)
+                        val probe = store.verdict(p.id, m.id)
                         ModelRow(
                             "@${p.id}/${m.id}",
                             m.name?.takeIf { it.isNotBlank() } ?: m.id,
                             listOfNotNull(m.id.takeIf { !m.name.isNullOrBlank() }, ctxLabel ?: "context unknown", m.thinkingLabel(p)).joinToString(" · "),
-                            warnDesc = ctxLabel == null
+                            warnDesc = ctxLabel == null,
+                            probe = probe,
+                            kind = probe?.let { store.kindOf(p.id, m.id) }
                         )
+                        Spacer(Modifier.height(6.dp))
                     }
+                }
+            }
+
+            val anythingVisible =
+                (pickerFilter == ScanFilter.ALL && filteredRows.isNotEmpty()) || visibleSections.isNotEmpty()
+            if (!anythingVisible && !signedOut && !refreshing && (query.isNotBlank() || pickerFilter != ScanFilter.ALL)) {
+                item(key = "picker-empty") {
+                    Text(
+                        when {
+                            query.isNotBlank() -> "No model matches \"$query\"."
+                            pickerFilter == ScanFilter.BROKEN -> "Nothing is broken. Switch to All to see the working models."
+                            pickerFilter == ScanFilter.WORKING -> "Nothing answered yet. Run a scan first."
+                            else -> "No model matches this filter."
+                        },
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                    )
                 }
             }
 
             val info = models.find { it.value == selected }
             val levels = info?.supportedEffortLevels.orEmpty()
             if (levels.isNotEmpty()) {
-                SheetSectionLabel("Effort", trailing = "how hard Claude works on each reply")
-                SegmentedSelector(
-                    options = (listOf<String?>(null) + levels).map { it to effortLabel(it).replace("Extra high", "X-high") },
-                    selected = effort,
-                    accent = ClaudeAccent,
-                    onSelect = { backend.setEffort(it) }
-                )
+                item(key = "effort") {
+                    SheetSectionLabel("Effort", trailing = "how hard Claude works on each reply")
+                    SegmentedSelector(
+                        options = (listOf<String?>(null) + levels).map { it to effortLabel(it).replace("Extra high", "X-high") },
+                        selected = effort,
+                        accent = ClaudeAccent,
+                        onSelect = { backend.setEffort(it) }
+                    )
+                }
             }
 
+            item(key = "reasoning") {
             SheetSectionLabel("Reasoning")
             Surface(shape = RoundedCornerShape(14.dp), color = cardColor, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
@@ -453,8 +708,11 @@ fun ClaudeModelSheet(
                     }
                 }
             }
+            }
+        }
         }
     }
+
 }
 
 /** Context window usage of the open chat (the `/context` command). */

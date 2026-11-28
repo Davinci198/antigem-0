@@ -4,11 +4,14 @@ import android.app.Application
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.os.Build
-import android.widget.Toast
 import com.example.gemini.data.adb.AdbConnectManager
+import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.data.updater.PluginUpdateCheckWorker
 import com.example.gemini.data.updater.UpdateCheckWorker
 import com.telemetrydeck.sdk.TelemetryDeck
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -35,22 +38,25 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // a crash opens the crash screen (with the report) instead of the app just vanishing
+        com.example.gemini.crash.CrashHandler.install(this)
+        // the crash screen's own process needs none of the startup below
+        if (com.example.gemini.crash.CrashHandler.isCrashProcess(this)) return
         // loads the saved server addresses, Remote mode and the SSH key into memory before anything connects
         com.example.gemini.data.preferences.AuthPreferences(this)
         UpdateCheckWorker.schedule(this)
         PluginUpdateCheckWorker.schedule(this)
+        // Google sign-in now belongs to the agy CLI; wipe the token older builds kept here.
+        CoroutineScope(Dispatchers.IO).launch { AuthPreferences(this@AntiGemApplication).purgeLegacyOAuthState() }
         // Reconnects adb when Wireless debugging turns back on (it gets a new port every time)
         AdbConnectManager.init(this)
         com.example.gemini.data.ssh.SshSessionFactory.init(this)
-        // Forks build with their own key, so only official release APKs report real usage.
-        if (!BuildConfig.DEBUG && !isOfficialRelease()) {
-            Toast.makeText(
-                this,
-                "Unofficial build: analytics disabled. Developer: set your own TelemetryDeck app ID and RELEASE_CERT_SHA256 in AntiGemApplication.kt.",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
+        // The palette the user picked, read by every screen.
+        com.example.gemini.theme.ThemePrefs.init(this)
+        // Fork builds are signed with a different key, so analytics stays off for them.
+        // Return silently: the old toast nagged on every cold start and looked like a
+        // system notification.
+        if (!BuildConfig.DEBUG && !isOfficialRelease()) return
         TelemetryDeck.start(
             this,
             TelemetryDeck.Builder()

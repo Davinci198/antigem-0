@@ -14,12 +14,16 @@ private val Context.dataStore by preferencesDataStore(name = "auth_prefs")
 class AuthPreferences(private val context: Context) {
 
     companion object {
-        val ACCESS_TOKEN = stringPreferencesKey("access_token")
-        val REFRESH_TOKEN = stringPreferencesKey("refresh_token")
-        val EXPIRES_AT = androidx.datastore.preferences.core.longPreferencesKey("expires_at")
-        val PROJECT_ID = stringPreferencesKey("project_id")
-        val SUBSCRIPTION_TIER = stringPreferencesKey("subscription_tier")
-        val USER_EMAIL = stringPreferencesKey("user_email")
+        // Google sign-in belongs to the agy CLI running in the container. The app never
+        // holds a Google token, so these keys exist only to delete what older builds left
+        // behind (see purgeLegacyOAuthState).
+        private val LEGACY_ACCESS_TOKEN = stringPreferencesKey("access_token")
+        private val LEGACY_REFRESH_TOKEN = stringPreferencesKey("refresh_token")
+        private val LEGACY_EXPIRES_AT = androidx.datastore.preferences.core.longPreferencesKey("expires_at")
+        private val LEGACY_PROJECT_ID = stringPreferencesKey("project_id")
+        private val LEGACY_SUBSCRIPTION_TIER = stringPreferencesKey("subscription_tier")
+        private val LEGACY_USER_EMAIL = stringPreferencesKey("user_email")
+        private val LEGACY_OAUTH_PURGED = androidx.datastore.preferences.core.booleanPreferencesKey("legacy_oauth_purged")
         val TERMUX_SSH_HOST = stringPreferencesKey("termux_ssh_host")
         val TERMUX_SSH_PORT = stringPreferencesKey("termux_ssh_port")
         val TERMUX_SSH_USER = stringPreferencesKey("termux_ssh_user")
@@ -75,6 +79,7 @@ class AuthPreferences(private val context: Context) {
         val AGY_BRIDGE_BINARY_PATH = stringPreferencesKey("agy_bridge_binary_path")
         val AGY_BINARY_PATH = stringPreferencesKey("agy_binary_path")
         val CLAUDE_BINARY_PATH = stringPreferencesKey("claude_binary_path")
+        val HERMES_BINARY_PATH = stringPreferencesKey("hermes_binary_path")
         val HAS_SEEN_TERMINAL_LAUNCHER_ONBOARDING = androidx.datastore.preferences.core.booleanPreferencesKey("has_seen_terminal_launcher_onboarding")
         val TERMINAL_LAUNCHER_STYLE = stringPreferencesKey("terminal_launcher_style") // "ANTITERM" or "TERMUX"
         val IS_TERMINAL_LAUNCHER_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_terminal_launcher_enabled")
@@ -86,6 +91,12 @@ class AuthPreferences(private val context: Context) {
         /** The app's Claude Code launcher (glibc loader); Claude's updater never touches it. */
         const val DEFAULT_CLAUDE_BINARY_PATH = "~/../usr/bin/claude"
         const val DEFAULT_UBUNTU_CLAUDE_BINARY_PATH = "/root/.local/bin/claude"
+        /** Where the official OpenCode installer (and the app's own installer) puts it. */
+        const val DEFAULT_OPENCODE_BINARY_PATH = "~/.opencode/bin/opencode"
+        const val DEFAULT_UBUNTU_OPENCODE_BINARY_PATH = "/root/.opencode/bin/opencode"
+        /** Where the Hermes installer puts the CLI in the guest (and in Termux). */
+        const val DEFAULT_HERMES_BINARY_PATH = "~/.local/bin/hermes"
+        const val DEFAULT_UBUNTU_HERMES_BINARY_PATH = "/root/.local/bin/hermes"
 
         const val TOKEN_PREFIX = "x-ag"
         const val TOKEN_SUFFIX = "_9qx"
@@ -264,13 +275,6 @@ class AuthPreferences(private val context: Context) {
         currentHubUrl = url
         url
     }
-
-    val accessToken: Flow<String?> = context.dataStore.data.map { it[ACCESS_TOKEN] }
-    val refreshToken: Flow<String?> = context.dataStore.data.map { it[REFRESH_TOKEN] }
-    val expiresAt: Flow<Long?> = context.dataStore.data.map { it[EXPIRES_AT] }
-    val projectId: Flow<String?> = context.dataStore.data.map { it[PROJECT_ID] ?: "rising-fact-p41fc" }
-    val subscriptionTier: Flow<String?> = context.dataStore.data.map { it[SUBSCRIPTION_TIER] ?: "pro" }
-    val userEmail: Flow<String?> = context.dataStore.data.map { it[USER_EMAIL] }
 
     fun getThemeModeSync(): String {
         val cached = syncPrefs.getString("app_theme_mode", null)
@@ -491,28 +495,6 @@ class AuthPreferences(private val context: Context) {
                 prefs[LOCAL_TOOLS_INSTALL_DATE] = System.currentTimeMillis()
                 prefs[LOCAL_TOOLS_VERSION] = version
             }
-        }
-    }
-
-    suspend fun saveTokens(accessToken: String, refreshToken: String?, email: String? = null, expiresInSeconds: Long? = 3600) {
-        context.dataStore.edit { prefs ->
-            prefs[ACCESS_TOKEN] = accessToken
-            if (refreshToken != null) {
-                prefs[REFRESH_TOKEN] = refreshToken
-            }
-            if (email != null) {
-                prefs[USER_EMAIL] = email
-            }
-            if (expiresInSeconds != null) {
-                prefs[EXPIRES_AT] = System.currentTimeMillis() + (expiresInSeconds * 1000)
-            }
-        }
-    }
-
-    suspend fun saveProjectInfo(projectId: String, tier: String) {
-        context.dataStore.edit { prefs ->
-            prefs[PROJECT_ID] = projectId
-            prefs[SUBSCRIPTION_TIER] = tier
         }
     }
 
@@ -866,6 +848,14 @@ class AuthPreferences(private val context: Context) {
         return token
     }
 
+    /** GitHub OAuth App client id used by the publish-to-GitHub device flow (P9). Empty = not configured. */
+    fun getGithubClientIdSync(): String =
+        syncPrefs.getString("github_client_id", "") ?: ""
+
+    fun setGithubClientId(clientId: String) {
+        syncPrefs.edit().putString("github_client_id", clientId.trim()).apply()
+    }
+
     suspend fun saveSecurityToken(token: String) {
         val clean = token.trim()
         val validToken = if (clean.length == TOKEN_LENGTH) clean else generateRandomToken()
@@ -918,6 +908,28 @@ class AuthPreferences(private val context: Context) {
         context.dataStore.edit { it[CLAUDE_BINARY_PATH] = trimmed }
     }
 
+    fun getDefaultOpenCodeBinaryPath(): String =
+        if (context.packageName == "com.termux") DEFAULT_OPENCODE_BINARY_PATH else DEFAULT_UBUNTU_OPENCODE_BINARY_PATH
+
+    fun getOpenCodeBinaryPathSync(): String =
+        syncPrefs.getString("opencode_binary_path", getDefaultOpenCodeBinaryPath()) ?: getDefaultOpenCodeBinaryPath()
+
+    fun saveOpenCodeBinaryPath(path: String) {
+        syncPrefs.edit().putString("opencode_binary_path", path.trim().ifBlank { getDefaultOpenCodeBinaryPath() }).apply()
+    }
+    fun getDefaultHermesBinaryPath(): String =
+        if (context.packageName == "com.termux") DEFAULT_HERMES_BINARY_PATH else DEFAULT_UBUNTU_HERMES_BINARY_PATH
+    fun getHermesBinaryPathSync(): String =
+        syncPrefs.getString("hermes_binary_path", getDefaultHermesBinaryPath()) ?: getDefaultHermesBinaryPath()
+    val hermesBinaryPath: Flow<String> = context.dataStore.data.map {
+        it[HERMES_BINARY_PATH] ?: getHermesBinaryPathSync()
+    }
+    suspend fun saveHermesBinaryPath(path: String) {
+        val trimmed = path.trim().ifBlank { getDefaultHermesBinaryPath() }
+        syncPrefs.edit().putString("hermes_binary_path", trimmed).apply()
+        context.dataStore.edit { it[HERMES_BINARY_PATH] = trimmed }
+    }
+
     val hasSeenTerminalLauncherOnboarding: Flow<Boolean> = context.dataStore.data.map {
         it[HAS_SEEN_TERMINAL_LAUNCHER_ONBOARDING] ?: false
     }
@@ -942,12 +954,22 @@ class AuthPreferences(private val context: Context) {
         context.dataStore.edit { it[IS_TERMINAL_LAUNCHER_ENABLED] = enabled }
     }
 
-    suspend fun clearAuth() {
+    /**
+     * Older builds ran their own Google OAuth flow and kept the access/refresh token in
+     * this DataStore. Sign-in now belongs to the agy CLI, which owns the credential inside
+     * the container, so the first launch after the update deletes what is left behind —
+     * including the copy Auto Backup may already hold.
+     */
+    suspend fun purgeLegacyOAuthState() {
         context.dataStore.edit { prefs ->
-            prefs.remove(ACCESS_TOKEN)
-            prefs.remove(REFRESH_TOKEN)
-            prefs.remove(EXPIRES_AT)
-            prefs.remove(USER_EMAIL)
+            if (prefs[LEGACY_OAUTH_PURGED] == true) return@edit
+            prefs.remove(LEGACY_ACCESS_TOKEN)
+            prefs.remove(LEGACY_REFRESH_TOKEN)
+            prefs.remove(LEGACY_EXPIRES_AT)
+            prefs.remove(LEGACY_PROJECT_ID)
+            prefs.remove(LEGACY_SUBSCRIPTION_TIER)
+            prefs.remove(LEGACY_USER_EMAIL)
+            prefs[LEGACY_OAUTH_PURGED] = true
         }
     }
 }

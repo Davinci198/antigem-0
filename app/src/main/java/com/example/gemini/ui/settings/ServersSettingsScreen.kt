@@ -175,6 +175,9 @@ internal fun ServersSubScreen(
     var bridgeBinPath by remember { mutableStateOf(authPrefs.getAgyBridgeBinaryPathSync()) }
     var agyBinPath by remember { mutableStateOf(authPrefs.getAgyBinaryPathSync()) }
     var claudeBinPath by remember { mutableStateOf(authPrefs.getClaudeBinaryPathSync()) }
+    // The other two agents take their paths the same way; the screen used to list only the three the bridge launches.
+    var openCodeBinPath by remember { mutableStateOf(authPrefs.getOpenCodeBinaryPathSync()) }
+    var hermesBinPath by remember { mutableStateOf(authPrefs.getHermesBinaryPathSync()) }
 
     // SSH (loaded from the saved settings)
     var sshHost by remember { mutableStateOf("") }
@@ -209,6 +212,7 @@ internal fun ServersSubScreen(
 
     fun snapshot() = listOf(
         remote, hubText.trim(), bridgeText.trim(), bridgeBinPath.trim(), agyBinPath.trim(), claudeBinPath.trim(),
+        openCodeBinPath.trim(), hermesBinPath.trim(),
         securityToken.trim(), sshHost.trim(), sshPort.trim(), sshUser.trim(), sshPass, sshKey.trim(), sshPassphrase,
         remoteBridgeBin.trim(), remoteAgyBin.trim(), remoteClaudeBin.trim(), remoteInstallDir.trim(),
         listenBridge.trim(), listenHub.trim(), listenBind.trim()
@@ -271,6 +275,8 @@ internal fun ServersSubScreen(
                     bridgeBinPath = authPrefs.getAgyBridgeBinaryPathSync()
                     agyBinPath = authPrefs.getAgyBinaryPathSync()
                     claudeBinPath = authPrefs.getClaudeBinaryPathSync()
+                    openCodeBinPath = authPrefs.getOpenCodeBinaryPathSync()
+                    hermesBinPath = authPrefs.getHermesBinaryPathSync()
                     sshKey = AuthPreferences.currentSshPrivateKey
                     sshPassphrase = AuthPreferences.currentSshKeyPassphrase
                     remoteBridgeBin = authPrefs.getRemoteBridgeBinSync()
@@ -646,6 +652,12 @@ internal fun ServersSubScreen(
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(claudeBinPath, { claudeBinPath = it; saveFeedback = null }, label = { Text("Claude Code Binary Path") },
                         placeholder = { Text(authPrefs.getDefaultClaudeBinaryPath()) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(openCodeBinPath, { openCodeBinPath = it; saveFeedback = null }, label = { Text("OpenCode Binary Path") },
+                        placeholder = { Text(authPrefs.getDefaultOpenCodeBinaryPath()) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(hermesBinPath, { hermesBinPath = it; saveFeedback = null }, label = { Text("Hermes Agent Binary Path") },
+                        placeholder = { Text(authPrefs.getDefaultHermesBinaryPath()) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "• Passed to the bridge on launch (--bin for AGY, --claude-bin for Claude Code) so auto-start executes the designated binary directly without interactive prompts.",
@@ -665,6 +677,8 @@ internal fun ServersSubScreen(
                             bridgeBinPath = authPrefs.getDefaultBridgeBinaryPath()
                             agyBinPath = authPrefs.getDefaultAgyBinaryPath()
                             claudeBinPath = authPrefs.getDefaultClaudeBinaryPath()
+                            openCodeBinPath = authPrefs.getDefaultOpenCodeBinaryPath()
+                            hermesBinPath = authPrefs.getDefaultHermesBinaryPath()
                             saveFeedback = "Settings reset to defaults (click Save to apply)."
                             saveIsError = false
                         },
@@ -780,6 +794,8 @@ internal fun ServersSubScreen(
                         authPrefs.saveAgyBridgeBinaryPath(bridgeBinPath.trim().ifBlank { authPrefs.getDefaultBridgeBinaryPath() })
                         authPrefs.saveAgyBinaryPath(agyBinPath.trim().ifBlank { authPrefs.getDefaultAgyBinaryPath() })
                         authPrefs.saveClaudeBinaryPath(claudeBinPath.trim().ifBlank { authPrefs.getDefaultClaudeBinaryPath() })
+                        authPrefs.saveOpenCodeBinaryPath(openCodeBinPath.trim().ifBlank { authPrefs.getDefaultOpenCodeBinaryPath() })
+                        authPrefs.saveHermesBinaryPath(hermesBinPath.trim().ifBlank { authPrefs.getDefaultHermesBinaryPath() })
                     }
                 }
                 savedSnapshot = snapshot()

@@ -10,8 +10,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.data.remote.AgyHubClient
-import com.example.gemini.data.remote.AntigravityApiService
-import com.example.gemini.data.remote.GoogleOAuthManager
 import com.example.gemini.data.remote.StreamEvent
 import com.example.gemini.domain.model.AiModel
 import com.example.gemini.domain.model.ChatMessage
@@ -152,25 +150,9 @@ class AgyChatBackend(
     }
 
     private fun recomputeEnabledModels() {
-        val all = _availableModels.value
-        val enabledSet = _enabledModelIds.value
-        val filtered = if (enabledSet.isNullOrEmpty()) {
-            all
-        } else {
-            all.filter { it.id in enabledSet || it.key in enabledSet }
-        }
-        _enabledModels.value = if (filtered.isNotEmpty()) filtered else all
-
-        // Only switch if user has an explicit filter AND current selection is not in the filtered enabled list
-        val currentSelected = _selectedModelId.value
-        if (!enabledSet.isNullOrEmpty() && currentSelected.isNotBlank()) {
-            val isCurrentEnabled = _enabledModels.value.any { it.id == currentSelected || it.key == currentSelected }
-            if (!isCurrentEnabled) {
-                _enabledModels.value.firstOrNull()?.let {
-                    selectModel(it.id)
-                }
-            }
-        }
+        // Every model the hub offers stays selectable. The per-model on/off list is a leftover
+        // with no UI any more, and a stale stored subset silently hid models from the picker.
+        _enabledModels.value = _availableModels.value
     }
 
     private val _bridgeStatusMessage = MutableStateFlow<String?>(null)
@@ -253,7 +235,10 @@ class AgyChatBackend(
 
     fun checkAgyAuthStatus(userInitiated: Boolean = false) {
         backendScope.launch {
-            agyBridgeService.updateAuthChecking(true)
+            // "Checking sign-in…" only while the sign-in state is unknown (or the user asked). A background re-check of
+            // a confirmed sign-in stays silent: the status only changes if the answer differs (signed out).
+            val alreadySignedIn = _agyAuthInfo.value.isLoggedIn && !_agyAuthInfo.value.isOffline
+            if (userInitiated || !alreadySignedIn) agyBridgeService.updateAuthChecking(true)
             if (!isNetworkConnected()) {
                 android.util.Log.d("ChatViewModel", "Skipping auth status check: device is offline.")
                 _agyAuthInfo.value = _agyAuthInfo.value.copy(
@@ -293,6 +278,7 @@ class AgyChatBackend(
                     _isAuthBusy.value = false
                     _pendingLoginUrl.value = null
                     loginPollJob?.cancel()
+                    maybeSavePendingAccount()
                     if (userInitiated) {
                         _authFeedbackMessage.tryEmit("Signed in as ${info.displayName.ifBlank { info.email }}")
                     }
@@ -360,6 +346,7 @@ class AgyChatBackend(
                             _isAuthBusy.value = false
                             _pendingLoginUrl.value = null
                             _authFeedbackMessage.tryEmit("Signed in successfully!")
+                            maybeSavePendingAccount()
                             refreshQuotas(force = true)
                             break
                         }
@@ -416,6 +403,172 @@ class AgyChatBackend(
             } finally {
                 _isAuthBusy.value = false
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- AGY multi-account
+
+    private val _agyAccounts = MutableStateFlow(com.example.gemini.data.remote.AgyAccountsState())
+    val agyAccounts: StateFlow<com.example.gemini.data.remote.AgyAccountsState> = _agyAccounts.asStateFlow()
+
+    private val _agyAccountsBusy = MutableStateFlow(false)
+    val agyAccountsBusy: StateFlow<Boolean> = _agyAccountsBusy.asStateFlow()
+
+    // Set while an "add account" sign-in is running, so the freshly signed-in account is saved
+    // automatically once the login poll sees it.
+    private var pendingAccountSave = false
+
+    fun refreshAgyAccounts() {
+        backendScope.launch {
+            com.example.gemini.data.remote.AgyAccountStore.list()
+                .onSuccess { _agyAccounts.value = it }
+                .onFailure { android.util.Log.d("ChatViewModel", "AGY account list failed: ${it.message}") }
+        }
+    }
+
+    /** Saves the account AGY is signed into, so it can be switched back to later. */
+    fun saveCurrentAgyAccount(notify: Boolean = true, onDone: ((Boolean) -> Unit)? = null) {
+        backendScope.launch {
+            val info = _agyAuthInfo.value
+            val result = com.example.gemini.data.remote.AgyAccountStore.saveCurrent(
+                label = "",
+                promptCredits = info.availablePromptCredits,
+                flowCredits = info.availableFlowCredits,
+                plan = info.planName.ifBlank { info.userTier }
+            )
+            result.onSuccess {
+                if (notify) _authFeedbackMessage.tryEmit("Account saved: ${it.email}")
+                refreshAgyAccounts()
+            }.onFailure {
+                _authFeedbackMessage.tryEmit("Could not save this account: ${it.message}")
+            }
+            onDone?.invoke(result.isSuccess)
+        }
+    }
+
+    /**
+     * Adds another AGY account: keeps a snapshot of the current one, signs out, and starts the normal
+     * Google sign-in. The account that comes back from the browser is saved automatically.
+     */
+    fun addAgyAccount() {
+        if (_agyAccountsBusy.value) return
+        if (!isNetworkConnected()) {
+            _authFeedbackMessage.tryEmit("Cannot add an account: no internet connection.")
+            return
+        }
+        _agyAccountsBusy.value = true
+        backendScope.launch {
+            val info = _agyAuthInfo.value
+            val saved = com.example.gemini.data.remote.AgyAccountStore.saveCurrent(
+                label = "",
+                promptCredits = info.availablePromptCredits,
+                flowCredits = info.availableFlowCredits,
+                plan = info.planName.ifBlank { info.userTier }
+            )
+            if (saved.isFailure) {
+                _authFeedbackMessage.tryEmit("Could not save the current account: ${saved.exceptionOrNull()?.message}")
+                _agyAccountsBusy.value = false
+                return@launch
+            }
+            refreshAgyAccounts()
+
+            // Only sign out once the current account is safely on disk.
+            runCatching { agyHubClient.authLogout(AuthPreferences.currentHubUrl) }
+            _agyAuthInfo.value = com.example.gemini.data.remote.AgyHubClient.AgyAuthInfo(
+                status = com.example.gemini.data.remote.AgyHubClient.AgyAuthStatus.UNAUTHENTICATED,
+                isLoggedIn = false
+            )
+            agyBridgeService.updateAuthState(isAuth = false, isChecking = false)
+            pendingAccountSave = true
+            _authFeedbackMessage.tryEmit("Current account saved. Sign in with the account you want to add.")
+            _isAuthBusy.value = false
+            loginToAgyHub(force = true)
+            _agyAccountsBusy.value = false
+        }
+    }
+
+    /** Called whenever a sign-in completes, to store the account when "add account" asked for it. */
+    private fun maybeSavePendingAccount() {
+        if (!pendingAccountSave) return
+        pendingAccountSave = false
+        saveCurrentAgyAccount(notify = true)
+    }
+
+    /**
+     * Switches AGY to a saved account. The hub is restarted by the bridge, so the swap is polled until
+     * it finishes. Blocked while a reply or task is running: the restart would cut it off.
+     */
+    fun switchAgyAccount(account: com.example.gemini.data.remote.AgyAccount) {
+        if (_agyAccountsBusy.value) return
+        if (isAnyGenerationOrTaskActive.value) {
+            _authFeedbackMessage.tryEmit("Wait for the current answer to finish before switching accounts.")
+            return
+        }
+        _agyAccountsBusy.value = true
+        backendScope.launch {
+            val info = _agyAuthInfo.value
+            val started = com.example.gemini.data.remote.AgyAccountStore.switchTo(
+                id = account.id,
+                promptCredits = info.availablePromptCredits,
+                flowCredits = info.availableFlowCredits,
+                plan = info.planName.ifBlank { info.userTier }
+            )
+            if (started.isFailure) {
+                _authFeedbackMessage.tryEmit("Cannot switch account: ${started.exceptionOrNull()?.message}")
+                refreshAgyAccounts()
+                _agyAccountsBusy.value = false
+                return@launch
+            }
+
+            _authFeedbackMessage.tryEmit("Switching to ${account.displayName}…")
+            var phase = "switching"
+            var message = ""
+            val startTime = System.currentTimeMillis()
+            while (System.currentTimeMillis() - startTime < 180_000) {
+                delay(1500)
+                val state = com.example.gemini.data.remote.AgyAccountStore.status().getOrNull() ?: continue
+                // status() only reports the swap; merge it so the account list stays on screen.
+                _agyAccounts.value = _agyAccounts.value.copy(
+                    switchPhase = state.switchPhase,
+                    switchMessage = state.switchMessage,
+                    switchTargetId = state.switchTargetId,
+                    switchTargetEmail = state.switchTargetEmail
+                )
+                phase = state.switchPhase
+                message = state.switchMessage
+                if (phase == "ready" || phase == "failed") break
+            }
+
+            if (phase == "ready") {
+                _authFeedbackMessage.tryEmit("Switched to ${account.displayName}.")
+                checkAgyAuthStatus(userInitiated = false)
+                refreshQuotas(force = true)
+            } else if (phase == "failed") {
+                _authFeedbackMessage.tryEmit(message.ifBlank { "Account switch failed; the previous account is still active." })
+            } else {
+                _authFeedbackMessage.tryEmit("Account switch is taking too long. Check Settings once the hub is back.")
+            }
+            refreshAgyAccounts()
+            _agyAccountsBusy.value = false
+        }
+    }
+
+    fun deleteAgyAccount(account: com.example.gemini.data.remote.AgyAccount) {
+        backendScope.launch {
+            com.example.gemini.data.remote.AgyAccountStore.delete(account.id)
+                .onSuccess {
+                    _authFeedbackMessage.tryEmit("Removed ${account.displayName}.")
+                    refreshAgyAccounts()
+                }
+                .onFailure { _authFeedbackMessage.tryEmit("Could not remove the account: ${it.message}") }
+        }
+    }
+
+    fun renameAgyAccount(account: com.example.gemini.data.remote.AgyAccount, label: String) {
+        backendScope.launch {
+            com.example.gemini.data.remote.AgyAccountStore.label(account.id, label)
+                .onSuccess { refreshAgyAccounts() }
+                .onFailure { _authFeedbackMessage.tryEmit("Could not rename the account: ${it.message}") }
         }
     }
 
@@ -553,12 +706,8 @@ class AgyChatBackend(
             if (initial.isNotBlank() && _selectedModelId.value.isBlank()) {
                 _selectedModelId.value = initial
             }
-            // the start-up chat: only when nothing is open yet or it is still an empty Antigravity chat (a Claude
-            // chat opened meanwhile must not be replaced)
-            val cur = _currentConversation.value
-            if (cur == null || (cur.agent == AgentKind.AGY && cur.title == "New Chat" && _messages.value.isEmpty())) {
-                startNewChat()
-            }
+            // No start-up chat: the app opens on the start screen, where the agent is picked
+            // and the first message creates that agent's chat (nothing is created silently).
         }
 
         backendScope.launch {
@@ -1082,10 +1231,21 @@ class AgyChatBackend(
                 if (remaining.isNotEmpty()) {
                     selectConversation(remaining.first().id)
                 } else {
-                    startNewChat()
+                    showEmptyChat()
                 }
             }
         }
+    }
+
+    /**
+     * Leaves no chat open after the last one is deleted: the start screen shows the agent
+     * picker and the first message creates a chat. Deleting a chat never creates another.
+     */
+    private fun showEmptyChat() {
+        detach()
+        _currentConversation.value = null
+        _messages.value = emptyList()
+        _conversationError.value = null
     }
 
     override fun forkConversation(id: String) {

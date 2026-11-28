@@ -34,9 +34,19 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
+    <!--
+        Cleartext stays enabled on purpose. The hub and the bridge are plain HTTP servers on
+        127.0.0.1 by default, and Servers & Connectivity lets the user point them at another
+        host on the LAN (the form builds http://host:port), so blocking cleartext would cut
+        the app off from its own backend. The built-in browser tab also loads plain http
+        sites on request. What protects the local API is the security token, not TLS; see
+        backup_rules.xml for how that token is kept out of backups.
+    -->
     <application
         android:name=".AntiGemApplication"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:largeHeap="true"
         android:hasFragileUserData="true"
         android:manageSpaceActivity="com.example.gemini.ui.settings.ManageSpaceActivity"
@@ -51,6 +61,13 @@
             android:name="com.telemetrydeck.sdk.TelemetryDeckInitProvider"
             android:authorities="${applicationId}.TelemetryDeckInitProvider"
             tools:node="remove" />
+        <!-- Crash screen: its own process, so it has fresh memory (works after an out-of-memory crash too) -->
+        <activity
+            android:name=".crash.CrashActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:taskAffinity="${applicationId}.crash"
+            android:theme="@style/Theme.Gemini" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -308,6 +325,22 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name="com.example.gemini.data.receiver.ApprovalActionReceiver"
+            android:exported="false" />
+
+        <!-- Scheduled prompts (P7): alarm receiver + management activity -->
+        <receiver
+            android:name="com.example.gemini.data.receiver.ScheduleAlarmReceiver"
+            android:exported="false" />
+        <activity
+            android:name="com.example.gemini.ui.settings.SchedulesActivity"
+            android:exported="false"
+            android:label="Scheduled prompts"
+            android:theme="@style/Theme.Gemini" />
+
+        <!-- Home-screen widgets removed (P5 retired per user request). -->
     </application>
 
 </manifest>

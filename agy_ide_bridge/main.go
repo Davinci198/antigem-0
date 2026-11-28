@@ -20,11 +20,17 @@ import (
 
 	// DNS for Android (no /etc/resolv.conf there); a package so `go build main.go` includes it too
 	_ "gemini-server/pkg/androiddns"
+
+	"gemini-server/pkg/agyaccounts"
 	"gemini-server/pkg/claude"
 	"gemini-server/pkg/config"
+	"gemini-server/pkg/dsh"
 	"gemini-server/pkg/handlers"
+	"gemini-server/pkg/hermes"
 	"gemini-server/pkg/hub"
+	"gemini-server/pkg/opencode"
 	"gemini-server/pkg/plugins"
+	"gemini-server/pkg/runlog"
 	"gemini-server/pkg/security"
 	"gemini-server/pkg/ws"
 )
@@ -42,12 +48,17 @@ Flags:
   -t, --token <token>       12-character security token for API & AGY CSRF obfuscation
   -f, --force, --f          Force start AGY Hub automatically without prompting
   -p, --port <port>         Port for the Go IDE Server (default: 1234)
-  --bind <address>          Address the IDE Server listens on (default: 0.0.0.0; use 127.0.0.1 behind nginx/Apache)
+  --bind <address>          Address the IDE Server listens on (default: 127.0.0.1; use 0.0.0.0 only to reach it directly from other machines)
   --hub-port <port>         Port for the AGY Hub RPC server (default: 1235)
   --tz-offset <seconds>     Timezone offset in seconds (e.g. 20700 for UTC+05:45)
   --tz <location>           Timezone location name (e.g. Asia/Kathmandu)
   --no-hub                  Skip launching AGY Hub (run IDE server only)
   --no-claude               Disable Claude Code (no /api/claude endpoints, never runs the claude CLI)
+  --opencode-bin <path>     Custom path to the OpenCode CLI (default: opencode on PATH or ~/.opencode/bin)
+  --no-opencode             Disable OpenCode (no /api/opencode endpoints, never runs the opencode CLI)
+  --hermes-bin <path>       Custom path to the Hermes Agent CLI (default: hermes on PATH)
+  --no-hermes               Disable Hermes Agent (no /api/hermes endpoints, never runs the hermes CLI)
+  --no-dsh                  Disable DeepSeek Harness (no /api/dsh endpoints, never runs the dsh CLI)
   -d, --dir <path>          Custom workspace directory
   -h, --help                Show help documentation`)
 }
@@ -88,6 +99,16 @@ func (r *statusRecorder) Write(b []byte) (int, error) {
 	return r.ResponseWriter.Write(b)
 }
 
+// Flush forwards to the wrapped writer. Streaming handlers (the model scan
+// NDJSON stream) type-assert their ResponseWriter to http.Flusher; without
+// this method the logging wrapper hides the underlying Flusher, the assertion
+// panics and every scan batch answers 500.
+func (r *statusRecorder) Flush() {
+	if f, ok := r.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
 // formatHumanCrash converts raw runtime panics and stacks into human-readable diagnostics
 func formatHumanCrash(p interface{}, rawStack []byte) (reason string, location string) {
 	reason = fmt.Sprintf("%v", p)
@@ -125,11 +146,20 @@ func formatHumanCrash(p interface{}, rawStack []byte) (reason string, location s
 
 func main() {
 	cfg := config.LoadConfig()
+	config.EnsureWorkspaceDirs(cfg.HomeDir)
 
 	var unpatchOnly bool
 	var customAgyBin string
 	var customClaudeBin string
 	var noClaude bool
+	var customOpenCodeBin string
+	var noOpenCode bool
+	var customHermesBin string
+	var noHermes bool
+	// noDsh: the app passes --no-dsh while the agent is turned off. The route
+	// itself is not served yet, so a disabled harness and a build without the
+	// /api/dsh package behave the same: the app falls back to its own host.
+	var noDsh bool
 	var forceStart bool
 	var skipHub bool
 	var cliToken string
@@ -170,6 +200,26 @@ func main() {
 			skipHub = true
 		case arg == "--no-claude":
 			noClaude = true
+		case strings.HasPrefix(arg, "--opencode-bin="):
+			customOpenCodeBin = strings.TrimPrefix(arg, "--opencode-bin=")
+		case arg == "--opencode-bin":
+			if i+1 < len(os.Args) {
+				customOpenCodeBin = os.Args[i+1]
+				i++
+			}
+		case arg == "--no-opencode":
+			noOpenCode = true
+		case strings.HasPrefix(arg, "--hermes-bin="):
+			customHermesBin = strings.TrimPrefix(arg, "--hermes-bin=")
+		case arg == "--hermes-bin":
+			if i+1 < len(os.Args) {
+				customHermesBin = os.Args[i+1]
+				i++
+			}
+		case arg == "--no-hermes":
+			noHermes = true
+		case arg == "--no-dsh":
+			noDsh = true
 		case strings.HasPrefix(arg, "--port="):
 			cfg.Port = strings.TrimPrefix(arg, "--port=")
 		case arg == "-p" || arg == "--port":
@@ -272,6 +322,9 @@ func main() {
 		fmt.Printf(" \033[31m[!] AGY Discovery Warning:\033[0m %v\n", err)
 	}
 
+	// everything printed from here on also goes to ~/logs/agy-ide-bridge_<date>_<time>.log (one file per start)
+	runLogFile := runlog.Start(cfg.HomeDir)
+
 	// Stylized Banner
 	fmt.Println("\033[1;36m============================================================\033[0m")
 	fmt.Println("\033[1;32m  ⚡ antiGem Go IDE Server & AGY Hub Supervisor\033[0m")
@@ -282,9 +335,14 @@ func main() {
 	if resolvedAgyBin != "" {
 		fmt.Printf("  \033[1m• AGY Binary:\033[0m       %s\n", resolvedAgyBin)
 	}
-	fmt.Printf("  \033[1;33m• Security Token:\033[0m   %s\n", secToken)
-	fmt.Printf("  \033[1;36m• Framed Header:\033[0m    %s\n", framedHeader)
+	// The token and the framed header are the API secret (the header name embeds the token and its presence alone
+	// authenticates). The banner is copied into the run log (PR #9), so only masked forms are printed.
+	fmt.Printf("  \033[1;33m• Security Token:\033[0m   %s\n", security.MaskToken(secToken))
+	fmt.Printf("  \033[1;36m• Framed Header:\033[0m    %s\n", security.MaskFramedHeader(framedHeader))
 	fmt.Printf("  \033[1m• Local Time:\033[0m       %s\n", time.Now().Format("2006-01-02 15:04:05 MST"))
+	if runLogFile != nil {
+		fmt.Printf("  \033[1m• Log File:\033[0m         %s\n", runLogFile.Path)
+	}
 	fmt.Println("\033[1;36m============================================================\033[0m")
 
 	var hubMgr *hub.HubManager
@@ -294,6 +352,13 @@ func main() {
 	h.SetHub(wsHub)
 
 	mux := http.NewServeMux()
+
+	// Seed the shared Kilo Free endpoint into the Claude and OpenCode stores
+	// once (marker files make it one-shot). Hermes reads
+	// ~/.claude/agy_providers.json directly for its model picker, so this runs
+	// even when a manager below is flag-gated off.
+	claude.SeedKiloFree(cfg.HomeDir)
+	opencode.SeedKiloFree(cfg.HomeDir)
 
 	// Claude Code CLI sessions (process manager + NDJSON WebSocket relay); off with --no-claude
 	var claudeMgr *claude.Manager
@@ -308,6 +373,105 @@ func main() {
 		mux.Handle("/api/claude/", claudeMgr)
 	}
 
+	// OpenCode: one `opencode serve` for all its chats, relayed under /api/opencode/x/. Off with --no-opencode,
+// which is also what the app passes when the OpenCode agent is turned off in settings, so the CLI is never run.
+	var openCodeMgr *opencode.Manager
+	if noOpenCode {
+		mux.HandleFunc("/api/opencode/", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"success":false,"disabled":true,"error":"OpenCode is turned off in the app"}`))
+		})
+	} else {
+		openCodeMgr = opencode.NewManager(cfg.HomeDir, cfg.WorkspaceDir, customOpenCodeBin)
+		mux.Handle("/api/opencode/", openCodeMgr)
+	}
+
+	// Hermes Agent CLI sessions; off with --no-hermes
+	var hermesMgr *hermes.Manager
+	if noHermes {
+		mux.HandleFunc("/api/hermes/", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"success":false,"disabled":true,"error":"Hermes Agent is turned off in the app"}`))
+		})
+	} else {
+		hermesMgr = hermes.NewManager(cfg.HomeDir, customHermesBin)
+		mux.Handle("/api/hermes/", hermesMgr)
+	}
+
+	// DeepSeek Harness model gateway: DSH always authenticates as a provider
+	// route, and the app already holds the user's credentials — so the app points
+	// a DSH custom route (`api: openai-completions`) at this loopback endpoint,
+	// which applies the real key upstream. A keyless endpoint is therefore just a
+	// provider with no key, and no secret ever enters the container.
+	var dshGateways dsh.Cache
+	defer dshGateways.Close()
+	mux.HandleFunc("/api/dsh/gateway", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if noDsh {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"success":false,"disabled":true,"error":"DeepSeek Harness is turned off in the app"}`))
+			return
+		}
+		id := r.URL.Query().Get("provider")
+		if claudeMgr == nil || id == "" {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"success":false,"error":"provider is required, and Claude Code must be enabled"}`))
+			return
+		}
+		p, ok := claudeMgr.SavedProvider(id)
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"success":false,"error":"no such provider"}`))
+			return
+		}
+		listed := make([]string, 0, len(p.Models))
+		for _, m := range p.Models {
+			if m.ID != "" {
+				listed = append(listed, m.ID)
+			}
+		}
+		models := dsh.ChatModels(listed)
+		gw, err := dshGateways.For(dsh.Config{
+			ID:          p.ID,
+			BaseURL:     p.BaseURL,
+			APIKey:      p.APIKey,
+			AuthMode:    p.AuthMode,
+			Headers:     p.Headers,
+			OpenAIStyle: p.OpenAIStyle,
+			Models:      models,
+		})
+		if err != nil {
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = fmt.Fprintf(w, `{"success":false,"error":%q}`, err.Error())
+			return
+		}
+		answer := map[string]interface{}{
+			"success":  true,
+			"provider": p.ID,
+			"base_url": gw.URL(),
+			"api":      "openai-completions",
+			"models":   models,
+		}
+		if def := dsh.DefaultModel(models); def != "" {
+			answer["model"] = def
+		}
+		_ = json.NewEncoder(w).Encode(answer)
+	})
+
+	// Session host: not served yet, so the app runs the session through its own
+	// in-app PRoot host.
+	mux.HandleFunc("/api/dsh/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		if noDsh {
+			_, _ = w.Write([]byte(`{"success":false,"disabled":true,"error":"DeepSeek Harness is turned off in the app"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"success":false,"unsupported":true,"error":"This bridge build runs DSH sessions in the app, not here"}`))
+	})
+
 	// Custom AntiGem plugins on disk: list, install (ZIP or GitHub repository), update, remove, export
 	mux.Handle("/api/custom-plugins/", plugins.NewManager(cfg.HomeDir))
 
@@ -319,6 +483,13 @@ func main() {
 	mux.HandleFunc("/api/auth/start-login", h.StartLoginHandler)
 	mux.HandleFunc("/api/auth/forward-callback", h.ForwardLoginCallbackHandler)
 	mux.HandleFunc("/api/server/info", h.ServerInfoHandler)
+	// Multi-account AGY: saved credential snapshots and the swap between them
+	mux.HandleFunc("/api/agy/accounts", h.AgyAccountsHandler)
+	mux.HandleFunc("/api/agy/accounts/save", h.AgyAccountsSaveHandler)
+	mux.HandleFunc("/api/agy/accounts/switch", h.AgyAccountsSwitchHandler)
+	mux.HandleFunc("/api/agy/accounts/status", h.AgyAccountsStatusHandler)
+	mux.HandleFunc("/api/agy/accounts/delete", h.AgyAccountsDeleteHandler)
+	mux.HandleFunc("/api/agy/accounts/label", h.AgyAccountsLabelHandler)
 	mux.HandleFunc("/api/models", h.ModelsHandler)
 	mux.HandleFunc("/api/models/refresh", h.ModelsHandler)
 	mux.HandleFunc("/api/quotas", h.QuotasHandler)
@@ -432,7 +603,9 @@ func main() {
 	corsHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, "+framedHeader)
+		// Never echo the framed header here: its name embeds the token, and this response is readable by
+		// any origin (Allow-Origin: *). "*" keeps browser clients working without leaking the secret.
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, *")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusOK)
 			return
@@ -483,7 +656,7 @@ func main() {
 				log.Printf("\033[1;31m═══════════════════════════════════════════════════════════════\033[0m\n")
 				log.Printf("\033[1;31m[API CRASH RECOVERED SAFELY] %s %s\033[0m\n", r.Method, r.URL.Path)
 				if r.URL.RawQuery != "" {
-					log.Printf("  \033[1;33m• Query:\033[0m    %s\n", r.URL.RawQuery)
+					log.Printf("  \033[1;33m• Query:\033[0m    %s\n", security.RedactQuery(r.URL.RawQuery))
 				}
 				if reqPayload != "" {
 					log.Printf("  \033[1;33m• Payload:\033[0m  %s\n", reqPayload)
@@ -510,7 +683,7 @@ func main() {
 		if isErrorResp {
 			log.Printf("\033[1;33m[API ERROR %d] %s %s\033[0m\n", rec.statusCode, r.Method, r.URL.Path)
 			if r.URL.RawQuery != "" {
-				log.Printf("  \033[33m• Query:\033[0m   %s\n", r.URL.RawQuery)
+				log.Printf("  \033[33m• Query:\033[0m   %s\n", security.RedactQuery(r.URL.RawQuery))
 			}
 			if reqPayload != "" {
 				log.Printf("  \033[33m• Payload:\033[0m %s\n", reqPayload)
@@ -525,13 +698,19 @@ func main() {
 		}
 	})
 
+	// WriteTimeout covers the whole response, not each write. A model-scan batch
+	// streams NDJSON for as long as its budget (12 min) and one NVIDIA probe takes
+	// 82-92 s, so 60 s cut long scans off with an empty reply. 15 min matches the
+	// app's scan read timeout and stays above the bridge's own budget; handlers
+	// keep their per-request deadlines.
 	server := &http.Server{
 		Addr:    net.JoinHostPort(cfg.Bind, cfg.Port),
-		Handler: recoveryHandler,
+		Handler: security.GuardResponse(secToken, recoveryHandler),
 		// No whole-request Read/Write timeouts: over a real network (phone -> VPS) large uploads,
 		// exports and streamed downloads legitimately take longer than a minute.
 		ReadHeaderTimeout: 20 * time.Second,
 		IdleTimeout:       180 * time.Second,
+		WriteTimeout:      15 * time.Minute,
 	}
 
 	stopChan := make(chan os.Signal, 1)
@@ -585,6 +764,7 @@ func main() {
 		hubMgr.SetStopped()
 	}
 	h.HubManager = hubMgr
+	h.Accounts = agyaccounts.NewManager(cfg.HomeDir, hubMgr)
 	wsHub.StatusProv = hubMgr
 	wsHub.HubPort = hubPort
 	hubMgr.OnLoginURL = h.HandleLoginURL
@@ -607,9 +787,15 @@ func main() {
 	// 1. Close all active WebSocket client connections immediately
 	wsHub.Close()
 
-	// 2. Stop Claude Code sessions, then the AGY Hub process group and continuous background monitor
+	// 2. Stop Claude Code and Hermes sessions, then the AGY Hub process group and continuous background monitor
 	if claudeMgr != nil {
 		claudeMgr.StopAll()
+	}
+	if openCodeMgr != nil {
+		openCodeMgr.StopAll()
+	}
+	if hermesMgr != nil {
+		hermesMgr.StopAll()
 	}
 	if hubMgr != nil {
 		hubMgr.Stop()
@@ -622,5 +808,6 @@ func main() {
 	_ = server.Close()
 
 	fmt.Println("✅ antiGem Go server stopped.")
+	runLogFile.Close()
 	os.Exit(0)
 }

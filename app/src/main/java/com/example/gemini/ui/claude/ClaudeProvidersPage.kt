@@ -19,15 +19,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
@@ -37,7 +43,9 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.NetworkCheck
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -53,6 +61,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -69,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -91,6 +101,7 @@ import com.example.gemini.data.agent.claude.ClaudeProviderTestResult
 import com.example.gemini.data.agent.claude.contextLabel
 import com.example.gemini.data.agent.claude.limitsOf
 import com.example.gemini.data.agent.claude.thinkingLabel
+import com.example.gemini.data.agent.claude.normaliseBaseUrl
 import com.example.gemini.data.agent.claude.tokenLabel
 import com.example.gemini.theme.QuotaAmber
 import com.example.gemini.theme.QuotaGreen
@@ -98,6 +109,11 @@ import com.example.gemini.theme.QuotaRed
 import com.example.gemini.ui.components.ClaudeAccent
 
 private const val OPENROUTER_BASE_URL = "https://openrouter.ai/api"
+
+/** Model list filters for a provider after a latency scan (Mobile-Harness style). */
+private const val MODEL_FILTER_ALL = "all"
+private const val MODEL_FILTER_WORKING = "working"
+private const val MODEL_FILTER_BROKEN = "broken"
 
 /** A starting point for a popular Anthropic-compatible provider; everything stays editable (and testable) in the editor. */
 private class Preset(val label: String, val note: String, val provider: ClaudeProvider)
@@ -131,6 +147,32 @@ private val PRESETS = listOf(
             models = listOf(ClaudeProviderModel("glm-4.6", "GLM 4.6", context_length = 200_000))
         )
     ),
+    Preset(
+        "Kilo Free", "Kilo's keyless free gateway (x-api-key; any non-empty Bearer is rejected).",
+        ClaudeProvider(
+            name = "Kilo Free", base_url = "https://api.kilo.ai/api/gateway",
+            api_key = "no-key-required", auth_mode = "x-api-key",
+            models_url = "https://api.kilo.ai/api/gateway/v1/models",
+            models = listOf(
+                ClaudeProviderModel("nvidia/nemotron-3.5-lightning:free", "Nemotron 3.5 Lightning (free)", context_length = 1_000_000),
+                ClaudeProviderModel("nvidia/nemotron-3.5-super-vl:free", "Nemotron 3.5 Super VL (free)", context_length = 1_000_000),
+                ClaudeProviderModel("nvidia/nemotron-3-ultra-550b-a55b:free", "Nemotron 3 Ultra (free)", context_length = 1_000_000),
+                ClaudeProviderModel("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "Nemotron 3 Nano Omni (free)", context_length = 256_000),
+                ClaudeProviderModel("kilo-auto/free", "Auto Free", context_length = 256_000),
+                ClaudeProviderModel("baidu/ernie-5.5-flash-preview:free", "ERNIE 5.5 Flash (free)", context_length = 1_024_000),
+                ClaudeProviderModel("inclusionai/ling-3.2-flash:free", "Ling 3.2 Flash (free)", context_length = 1_048_576),
+                ClaudeProviderModel("particle-ai/particle-1:free", "Particle-1 (free)", context_length = 1_048_576),
+                ClaudeProviderModel("dots-studio/dots-3-note-preview:free", "Dots3-Note Preview (free)", context_length = 512_000),
+                ClaudeProviderModel("reflection/beam-free", "Beam 1.0 (Free)", context_length = 1_048_576),
+                ClaudeProviderModel("humansand/ampersand-v0.1", "Ampersand v0.1", context_length = 1_000_000),
+                ClaudeProviderModel("cohere/north-mini-code:free", "North Mini Code (free)", context_length = 256_000),
+                ClaudeProviderModel("liquid/lfm-3-1.7b:free", "LFM3-1.7B (free)", context_length = 262_144),
+                ClaudeProviderModel("stealth/glyph-cluster", "Glyph Cluster", context_length = 256_000),
+                ClaudeProviderModel("openrouter/free", "OpenRouter Free Models Router", context_length = 200_000),
+                ClaudeProviderModel("openrouter/auto", "Auto Router", context_length = 2_000_000)
+            )
+        )
+    ),
     Preset("Custom", "Any endpoint that speaks the Anthropic Messages API.", ClaudeProvider())
 )
 
@@ -154,8 +196,11 @@ fun ProvidersPage(deps: ClaudeSettingsDeps) {
     var restarting by remember { mutableStateOf(false) }
     val testing = remember { mutableStateMapOf<String, Boolean>() }
     val results = remember { mutableStateMapOf<String, ClaudeProviderTestResult>() }
-    LaunchedEffect(Unit) { backend.refreshProviders() }
+    var keyFor by remember { mutableStateOf<ClaudeProvider?>(null) }
+    var quickAdd by remember { mutableStateOf(false) }
+    val store = ModelScanStore.shared(context)
     val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+    LaunchedEffect(Unit) { backend.refreshProviders() }
 
     Text("Other Anthropic-compatible APIs", fontWeight = FontWeight.Bold, fontSize = 14.sp)
     Text(
@@ -191,9 +236,15 @@ fun ProvidersPage(deps: ClaudeSettingsDeps) {
 
     // quick start
     Text("Add a provider", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+    OutlinedButton(onClick = { quickAdd = true }, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Outlined.Add, null, Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Custom endpoint · detect its models")
+    }
+    Text("or start from a known one", fontSize = 11.sp, color = muted)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PRESETS.filter { it.label != "OpenRouter" || providers.none { p -> p.openrouter } }.forEach { preset ->
-            OutlinedButton(onClick = { editing = preset.provider }) { Text(if (preset.label == "Custom") "+ Custom" else "+ ${preset.label}") }
+            OutlinedButton(onClick = { editing = preset.provider }) { Text(if (preset.label == "Custom") "+ Custom (full form)" else "+ ${preset.label}") }
         }
     }
 
@@ -211,14 +262,38 @@ fun ProvidersPage(deps: ClaudeSettingsDeps) {
             p = p,
             testing = testing[p.id] == true,
             result = results[p.id],
+            scanning = store.scanning[p.id] == true,
+            latencyFor = { m -> store.verdict(p.id, m) },
+            fastestModel = store.fastest[p.id],
             onEdit = { editing = p },
             onDelete = { toDelete = p },
+            onAddKey = { keyFor = p },
             onTest = {
                 testing[p.id] = true
                 results.remove(p.id)
                 backend.testProvider(p, p.models.firstOrNull()?.id.orEmpty()) { res ->
                     testing[p.id] = false
                     results[p.id] = res
+                }
+            },
+            onScan = {
+                if (p.models.isEmpty()) {
+                    Toast.makeText(context, "No models yet: open Edit to add model ids or fetch the provider's list.", Toast.LENGTH_LONG).show()
+                } else {
+                    store.beginScan(p)
+                    backend.scanProviderLatency(
+                        p, p.models,
+                        onProgress = { model, res -> store.recordProgress(p.id, model, res, p.base_url) },
+                        onFinished = { answered, fastest ->
+                            store.finishScan(p, fastest?.model)
+                            val msg = if (answered == 0) {
+                                "No model answered (check the API key)"
+                            } else {
+                                "$answered of ${p.models.size} answered" + (fastest?.let { " · fastest ${it.latency_ms} ms" } ?: "")
+                            }
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        }
+                    )
                 }
             }
         )
@@ -234,6 +309,20 @@ fun ProvidersPage(deps: ClaudeSettingsDeps) {
                     // chats already running keep the settings they started with
                     if (saved.id.isNotBlank()) savedProvider = saved
                 }
+            }
+        }
+    }
+
+    keyFor?.let { p -> ProviderKeyDialog(p, backend, onDismiss = { keyFor = null }, onSaved = { savedProvider = it }) }
+
+    if (quickAdd) {
+        QuickAddProviderDialog(backend, onDismiss = { quickAdd = false }) { saved, modelId ->
+            quickAdd = false
+            // a chat that has not started yet can move to the new provider straight away
+            if (backend.messages.value.isEmpty()) {
+                backend.selectModel("@${saved.id}/$modelId")
+            } else {
+                savedProvider = saved
             }
         }
     }
@@ -284,49 +373,148 @@ private fun ProviderCard(
     p: ClaudeProvider,
     testing: Boolean,
     result: ClaudeProviderTestResult?,
+    scanning: Boolean,
+    latencyFor: (String) -> ClaudeProviderTestResult?,
+    fastestModel: String?,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onTest: () -> Unit
+    onAddKey: () -> Unit,
+    onTest: () -> Unit,
+    onScan: () -> Unit
 ) {
     val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-    var expanded by remember(p.id) { mutableStateOf(false) }
+    // Mobile-Harness style: the card collapses, and once a latency check has
+    // results only the functional models are listed by default (chips change that).
+    var collapsed by remember(p.id) { mutableStateOf(false) }
+    val probes = p.models.mapNotNull { m -> latencyFor(m.id)?.let { m.id to it } }.toMap()
+    val workingIds = probes.filterValues { it.ok }.keys
+    val brokenIds = probes.keys - workingIds
+    var filterOverride by remember(p.id) { mutableStateOf<String?>(null) }
+    val filter = filterOverride ?: if (probes.isNotEmpty()) MODEL_FILTER_WORKING else MODEL_FILTER_ALL
+    val visibleModels = when (filter) {
+        MODEL_FILTER_WORKING -> p.models.filter { it.id in workingIds }
+        MODEL_FILTER_BROKEN -> p.models.filter { it.id in brokenIds }
+        else -> p.models
+    }
+    val avgLatencyMs = probes.values.filter { it.ok && it.latency_ms > 0 }.map { it.latency_ms }
+        .takeIf { it.isNotEmpty() }?.average()
+
     ClaudeCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clickable { collapsed = !collapsed }
+        ) {
+            Icon(
+                if (collapsed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                if (collapsed) "Expand" else "Collapse",
+                tint = muted, modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
                 Text(p.name, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
                 Text(p.base_url, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (probes.isNotEmpty()) {
+                    Text(
+                        "${workingIds.size} of ${p.models.size} answered" +
+                            (avgLatencyMs?.let { " · %.1fs avg".format(it / 1000.0) } ?: ""),
+                        fontSize = 10.5.sp, color = muted
+                    )
+                }
             }
             IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "Edit") }
             IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, "Remove", tint = QuotaRed.copy(alpha = 0.8f)) }
         }
+        if (collapsed) return@ClaudeCard
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onAddKey) {
+                Icon(Icons.Outlined.Key, null, Modifier.size(16.dp), tint = ClaudeAccent)
+                Spacer(Modifier.width(6.dp))
+                Text(if (p.api_key_hint == null) "Add key" else "Replace key", color = ClaudeAccent)
+            }
+            if (p.api_key_hint != null) Badge("Key ${p.api_key_hint}")
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            p.api_key_hint?.let { Badge("Key $it") }
             Badge(if (p.auth_mode == "x-api-key") "x-api-key" else "Bearer token")
             Badge(if (p.thinking_budget > 0) "Thinking ${tokenLabel(p.thinking_budget.toLong())}" else "No thinking budget")
             if (p.headers.isNotEmpty()) Badge("${p.headers.size} header${if (p.headers.size == 1) "" else "s"}")
             if (p.extra_env.isNotEmpty()) Badge("${p.extra_env.size} env")
             if (p.timeout_sec > 0) Badge("${p.timeout_sec}s timeout")
             if (p.disable_betas) Badge("no betas")
+            if (p.openai_style) Badge("OpenAI")
         }
         Spacer(Modifier.size(8.dp))
-        Text("Models (${p.models.size})", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+
+        if (probes.isNotEmpty() || scanning) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatCard("Working", workingIds.size.toString(), QuotaGreen, Modifier.weight(1f))
+                StatCard("Broken", brokenIds.size.toString(), QuotaRed, Modifier.weight(1f))
+                StatCard("Avg time", avgLatencyMs?.let { "%.1fs".format(it / 1000.0) } ?: "–", muted, Modifier.weight(1f))
+            }
+            Spacer(Modifier.size(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                mapOf(
+                    MODEL_FILTER_ALL to "All",
+                    MODEL_FILTER_WORKING to "Working",
+                    MODEL_FILTER_BROKEN to "Broken"
+                ).forEach { (key, label) ->
+                    FilterChip(
+                        selected = filter == key,
+                        onClick = { filterOverride = key },
+                        label = { Text(label, fontSize = 11.5.sp) }
+                    )
+                }
+            }
+            Spacer(Modifier.size(6.dp))
+        }
+
+        Text("MODELS · ${visibleModels.size}", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = muted)
         if (p.models.isEmpty()) {
             Text("None yet: open Edit to add model ids or fetch the provider's list.", fontSize = 11.5.sp, color = muted)
+        } else if (visibleModels.isEmpty()) {
+            Text(
+                if (filter == MODEL_FILTER_WORKING) "No model answered the last check. Use the Broken filter or run Check latency again."
+                else "Nothing matches this filter.",
+                fontSize = 11.5.sp, color = muted
+            )
         }
-        (if (expanded) p.models else p.models.take(5)).forEach { m ->
-            Column(Modifier.padding(vertical = 3.dp)) {
-                Text(m.name?.takeIf { it.isNotBlank() } ?: m.id, fontSize = 13.sp)
-                Text(
-                    listOfNotNull(m.id.takeIf { !m.name.isNullOrBlank() }, m.contextLabel(p) ?: "context unknown", m.thinkingLabel(p)).joinToString(" · "),
-                    fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = muted
+        visibleModels.forEach { m ->
+            val probe = latencyFor(m.id)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(vertical = 4.dp)
+            ) {
+                LatencyPill(probe)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(m.name?.takeIf { it.isNotBlank() } ?: m.id, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (m.id == fastestModel && probe?.ok == true) {
+                            Spacer(Modifier.width(6.dp))
+                            Text("fastest", fontSize = 10.sp, color = QuotaGreen)
+                        }
+                    }
+                    Text(
+                        listOfNotNull(m.id.takeIf { !m.name.isNullOrBlank() }, m.contextLabel(p) ?: "context unknown", m.thinkingLabel(p)).joinToString(" · "),
+                        fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box(
+                    Modifier
+                        .padding(start = 8.dp)
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                probe == null -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                                probe.ok -> QuotaGreen
+                                else -> QuotaRed
+                            }
+                        )
                 )
             }
         }
-        if (p.models.size > 5) {
-            TextButton(onClick = { expanded = !expanded }) {
-                Text(if (expanded) "Show fewer" else "Show all ${p.models.size}", color = ClaudeAccent, fontSize = 12.sp)
-            }
-        }
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(enabled = !testing, onClick = onTest) {
                 Icon(Icons.Outlined.NetworkCheck, null, Modifier.size(16.dp), tint = ClaudeAccent)
@@ -334,8 +522,57 @@ private fun ProviderCard(
                 Text("Test connection", color = ClaudeAccent)
             }
             if (testing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = ClaudeAccent)
+            TextButton(enabled = !scanning, onClick = onScan) {
+                Icon(Icons.Outlined.Speed, null, Modifier.size(16.dp), tint = ClaudeAccent)
+                Spacer(Modifier.width(6.dp))
+                Text(if (scanning) "Measuring…" else "Check latency", color = ClaudeAccent)
+            }
+            if (scanning) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = ClaudeAccent)
         }
         result?.let { TestResultView(it) }
+    }
+}
+
+/** One scan-summary figure of a provider card (working / broken / average time). */
+@Composable
+private fun StatCard(label: String, value: String, dot: Color, modifier: Modifier = Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
+                Spacer(Modifier.width(6.dp))
+                Text(label, fontSize = 10.5.sp, color = muted)
+            }
+            Spacer(Modifier.size(4.dp))
+            Text(value, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+    }
+}
+
+/** Answer time of one model from the last latency check: green when it answered, red when it did not. */
+@Composable
+private fun LatencyPill(r: ClaudeProviderTestResult?) {
+    val (color, label) = when {
+        r == null -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f) to "–"
+        r.ok -> QuotaGreen to "%.1fs".format(r.latency_ms / 1000.0)
+        r.status in 400..599 -> QuotaRed to "HTTP ${r.status}"
+        r.error.contains("timeout", ignoreCase = true) -> QuotaAmber to "timeout"
+        else -> QuotaRed to "failed"
+    }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .widthIn(min = 52.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(color.copy(alpha = 0.14f))
+            .padding(horizontal = 7.dp, vertical = 4.dp)
+    ) {
+        Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = color)
     }
 }
 
@@ -420,6 +657,7 @@ private fun ProviderEditor(
     var budgetText by remember { mutableStateOf(if (initial.thinking_budget > 0) initial.thinking_budget.toString() else "16000") }
     var timeoutText by remember { mutableStateOf(if (initial.timeout_sec > 0) initial.timeout_sec.toString() else "") }
     var disableBetas by remember { mutableStateOf(initial.disable_betas) }
+    var openaiStyle by remember { mutableStateOf(initial.openai_style) }
     // blank = the default (3), 0 = never retry, 1..10
     var retriesText by remember { mutableStateOf(if (initial.max_retries > 0) initial.max_retries.toString() else if (initial.max_retries < 0) "0" else "") }
     var defaultCtxText by remember { mutableStateOf(if (initial.default_context > 0) initial.default_context.toString() else "") }
@@ -469,9 +707,10 @@ private fun ProviderEditor(
         val defCtx = parseTokens(defaultCtxText) ?: return null to "The default context window must be a number like 128k"
         val defOut = parseTokens(defaultOutText) ?: return null to "The default max output must be a number like 8k"
         return initial.copy(
-            name = name, base_url = baseUrl, api_key = key.ifBlank { null }, auth_mode = authMode,
+            name = name, base_url = normaliseBaseUrl(baseUrl), api_key = key.ifBlank { null }, auth_mode = authMode,
             models_url = if (openRouter) "" else modelsUrl, small_model = smallModel, models = models,
             headers = h, extra_env = e, timeout_sec = timeout, thinking_budget = budget, disable_betas = disableBetas,
+            openai_style = openaiStyle,
             default_context = defCtx, default_max_output = defOut, models_map = map, max_retries = retries
         ) to null
     }
@@ -566,11 +805,21 @@ private fun ProviderEditor(
                         OutlinedTextField(
                             baseUrl, { baseUrl = it }, label = { Text("Base URL") }, singleLine = true,
                             placeholder = { Text("https://api.example.com/anthropic") }, modifier = Modifier.fillMaxWidth(),
-                            supportingText = { Text("Claude Code calls <base URL>/v1/messages") }
+                            supportingText = {
+                                Text(
+                                    if (openaiStyle) "Claude Code calls the bridge's loopback port; every turn is forwarded to <base URL>/v1/chat/completions"
+                                    else "Claude Code calls <base URL>/v1/messages"
+                                )
+                            }
                         )
                         OutlinedTextField(
                             key, { key = it }, label = { Text("API key") }, singleLine = true,
                             placeholder = { Text(if (isNew) "sk-…" else "unchanged (${initial.api_key_hint ?: "saved"})") },
+                            supportingText = {
+                                if (!isNew && initial.api_key_hint != null && key.isBlank()) {
+                                    Text("A key ending in ${initial.api_key_hint} is already saved. Type here only to replace it.", fontSize = 10.5.sp, color = muted)
+                                }
+                            },
                             visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
                         )
                         Text("How the key is sent", fontSize = 12.sp, color = muted)
@@ -587,6 +836,23 @@ private fun ProviderEditor(
                             else "x-api-key: <key> (ANTHROPIC_API_KEY). Used by providers that copy Anthropic's own scheme.",
                             fontSize = 11.sp, color = muted
                         )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("OpenAI-compatible endpoint", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("For servers that only speak OpenAI's chat/completions (NVIDIA, most local ones): the bridge translates Claude Code's requests on a loopback port, so their models work here too. Turning it on switches the key to a Bearer token.", fontSize = 11.sp, color = muted)
+                            }
+                            Switch(
+                                checked = openaiStyle,
+                                onCheckedChange = {
+                                    openaiStyle = it
+                                    // every OpenAI-only endpoint found in the field (NVIDIA, vLLM,
+                                    // llama.cpp, LM Studio) takes the key as a Bearer token, and an
+                                    // x-api-key left selected turns every turn into a 401.
+                                    if (it) authMode = "bearer"
+                                },
+                                colors = SwitchDefaults.colors(checkedTrackColor = ClaudeAccent)
+                            )
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedButton(enabled = !testing && baseUrl.isNotBlank(), onClick = { runTest(models.firstOrNull()?.id ?: newModel.trim()) }) {
                                 Icon(Icons.Outlined.NetworkCheck, null, Modifier.size(16.dp))
@@ -1180,5 +1446,262 @@ private fun ModelsMappingDialog(
                 TextButton(onClick = onDismiss) { Text("Cancel") }
             }
         }
+    )
+}
+
+/**
+ * Adds or replaces the API key of one provider without opening the whole editor. A blank field keeps the saved key,
+ * so "Cancel" and "Save" never destroy it by accident.
+ */
+@Composable
+private fun ProviderKeyDialog(p: ClaudeProvider, backend: ClaudeChatBackend, onDismiss: () -> Unit, onSaved: (ClaudeProvider) -> Unit) {
+    val context = LocalContext.current
+    var key by remember(p.id) { mutableStateOf("") }
+    var saving by remember(p.id) { mutableStateOf(false) }
+    var error by remember(p.id) { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text(if (p.api_key_hint == null) "Add the API key" else "Replace the API key") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("For ${p.name} (${p.base_url}).", fontSize = 12.sp)
+                if (p.api_key_hint != null) Text("A key ending in ${p.api_key_hint} is saved and will be used until you replace it.", fontSize = 11.5.sp, color = QuotaAmber)
+                OutlinedTextField(
+                    key, { key = it }, label = { Text("API key") }, singleLine = true,
+                    placeholder = { Text("sk-…") }, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation()
+                )
+                Text("The key is sent to the bridge, never to a chat. Providers without a key are allowed (local gateways).", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                error?.let { Text(it, fontSize = 11.5.sp, color = QuotaRed) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !saving && key.isNotBlank(), onClick = {
+                saving = true
+                error = null
+                backend.saveProvider(p.copy(api_key = key.trim())) { err ->
+                    saving = false
+                    if (err == null) {
+                        Toast.makeText(context, "Key saved", Toast.LENGTH_SHORT).show()
+                        onDismiss()
+                        // running chats keep the key they started with
+                        onSaved(p)
+                    } else {
+                        error = err
+                    }
+                }
+            }) { Text(if (saving) "Saving…" else "Save key", color = ClaudeAccent) }
+        },
+        dismissButton = { TextButton(enabled = !saving, onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+// ---------------------------------------------------------------- quick add
+
+/** "api.moonshot.ai" → "moonshot", "localhost:8080" → "localhost": a name the user can keep or change. */
+private fun providerNameOf(url: String): String {
+    val host = url.trim().removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore(':')
+    val cleaned = host.removePrefix("www.").removePrefix("api.").ifBlank { host }
+    return cleaned.substringBefore('.').replaceFirstChar { it.uppercase() }
+}
+
+private fun isLoopbackHost(url: String): Boolean {
+    val host = url.trim().removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore(':')
+    return host == "localhost" || host == "127.0.0.1" || host == "[::1]" || host == "::1" || host.endsWith(".local")
+}
+
+/**
+ * Quick add for a custom endpoint: paste the base URL, detect what the endpoint serves, pick a model, add the key.
+ * It ends in the same saved-provider prompt as the full editor, so the chats already running can move over.
+ */
+@Composable
+private fun QuickAddProviderDialog(backend: ClaudeChatBackend, onDismiss: () -> Unit, onSaved: (ClaudeProvider, String) -> Unit) {
+    val context = LocalContext.current
+    var baseUrl by remember { mutableStateOf("https://") }
+    var key by remember { mutableStateOf("") }
+    var keyVisible by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var nameTouched by remember { mutableStateOf(false) }
+    var authMode by remember { mutableStateOf("bearer") }
+    var detecting by remember { mutableStateOf(false) }
+    var models by remember { mutableStateOf<List<ClaudeProviderModel>>(emptyList()) }
+    var modelsUrl by remember { mutableStateOf<String?>(null) }
+    var picked by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var probing by remember { mutableStateOf(false) }
+    val probes = remember { mutableStateMapOf<String, ClaudeProviderTestResult>() }
+
+    val trimmed = baseUrl.trim()
+    val hasScheme = trimmed.startsWith("http://") || trimmed.startsWith("https://")
+    val badScheme = trimmed.contains("://") && !hasScheme
+    val usableUrl = normaliseBaseUrl(when {
+        trimmed.isBlank() || badScheme -> ""
+        hasScheme -> trimmed
+        else -> "http://$trimmed"
+    })
+    val needsKey = usableUrl.isNotBlank() && !isLoopbackHost(usableUrl)
+    val hostOk = usableUrl.removePrefix("https://").removePrefix("http://").isNotBlank()
+    val canDetect = hostOk && !detecting && (key.isNotBlank() || !needsKey)
+    val preview = if (usableUrl.isBlank()) "" else usableUrl.trimEnd('/') + "/v1/messages"
+
+    fun probe(vararg modelIds: String) {
+        val draft = ClaudeProvider(
+            name = name.ifBlank { providerNameOf(usableUrl) }, base_url = usableUrl,
+            api_key = key.trim(), auth_mode = authMode
+        )
+        probing = true
+        var left = modelIds.size
+        for (id in modelIds) {
+            backend.testProvider(draft, id) { res ->
+                probes[id] = res
+                left--
+                if (left <= 0) probing = false
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!saving && !detecting) onDismiss() },
+        title = { Text("Add a custom provider") },
+        text = {
+            Column(
+                Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Any endpoint that speaks the Anthropic Messages API. Paste its base URL and let the app list its models.",
+                    fontSize = 12.sp
+                )
+                OutlinedTextField(
+                    baseUrl, {
+                        baseUrl = it
+                        error = null
+                        models = emptyList()
+                        modelsUrl = null
+                        picked = ""
+                        probes.clear()
+                        if (!nameTouched) name = providerNameOf(it)
+                    },
+                    label = { Text("Base URL") }, singleLine = true,
+                    placeholder = { Text("https://api.example.com/anthropic") },
+                    isError = badScheme, modifier = Modifier.fillMaxWidth(),
+                    supportingText = {
+                        Text(
+                            when {
+                                badScheme -> "The scheme must be http or https"
+                                trimmed.isNotBlank() && !hasScheme -> "http:// will be added"
+                                preview.isNotBlank() -> "Chats will POST $preview"
+                                else -> "Claude Code calls <base URL>/v1/messages"
+                            },
+                            fontSize = 10.5.sp
+                        )
+                    }
+                )
+                OutlinedTextField(
+                    key, { key = it; error = null }, label = { Text(if (needsKey) "API key" else "API key (not needed here)") },
+                    singleLine = true, placeholder = { Text("sk-…") },
+                    visualTransformation = if (keyVisible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { keyVisible = !keyVisible }) {
+                            Icon(if (keyVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, "Show the key", Modifier.size(18.dp))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    listOf("bearer" to "Bearer", "x-api-key" to "x-api-key").forEach { (mode, label) ->
+                        FilterChip(
+                            selected = authMode == mode, onClick = { authMode = mode; error = null },
+                            label = { Text(label, fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ClaudeAccent.copy(alpha = 0.2f))
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(enabled = canDetect, onClick = {
+                        detecting = true
+                        error = null
+                        models = emptyList()
+                        probes.clear()
+                        backend.detectFormModels(usableUrl, key.trim()) { found, listUrl, err ->
+                            detecting = false
+                            models = found
+                            modelsUrl = listUrl
+                            if (found.isNotEmpty()) {
+                                picked = found.first().id
+                                if (!nameTouched && name.isBlank()) name = providerNameOf(usableUrl)
+                            } else {
+                                error = err ?: "no models found"
+                            }
+                        }
+                    }) {
+                        if (detecting) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = ClaudeAccent)
+                        else Icon(Icons.Outlined.CloudDownload, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (detecting) "Detecting…" else "Detect models")
+                    }
+                    if (models.isNotEmpty()) {
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(enabled = !probing, onClick = { probe(*models.map { it.id }.toTypedArray()) }) {
+                            Icon(Icons.Outlined.Speed, null, Modifier.size(16.dp), tint = ClaudeAccent)
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (probing) "Measuring…" else "Check latency", color = ClaudeAccent)
+                        }
+                    }
+                }
+                error?.let { Text(it, fontSize = 11.5.sp, color = QuotaRed) }
+                if (models.isNotEmpty()) {
+                    Text("Pick the model this provider should default to. Tap one, or check the latency first.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                    models.take(40).forEach { m ->
+                        val probe = probes[m.id]
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { picked = m.id }.padding(vertical = 5.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(m.name?.takeIf { it.isNotBlank() } ?: m.id, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
+                            LatencyPill(probe)
+                            Spacer(Modifier.width(6.dp))
+                            RadioButton(selected = picked == m.id, onClick = { picked = m.id })
+                        }
+                    }
+                    if (models.size > 40) Text("…and ${models.size - 40} more (the full list is kept)", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                }
+                OutlinedTextField(
+                    name, { name = it; nameTouched = true }, label = { Text("Name") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            val canAdd = !saving && !detecting && hostOk && models.isNotEmpty() && picked.isNotBlank() &&
+                (key.isNotBlank() || !needsKey)
+            TextButton(
+                enabled = canAdd,
+                onClick = {
+                    saving = true
+                    error = null
+                    val provider = ClaudeProvider(
+                        name = name.ifBlank { providerNameOf(usableUrl) },
+                        base_url = usableUrl,
+                        api_key = key.trim().ifBlank { null },
+                        models_url = modelsUrl.orEmpty(),
+                        auth_mode = authMode,
+                        // the picked model first, so it is the one the chat's picker offers on top
+                        models = models.sortedBy { if (it.id == picked) 0 else 1 }
+                    )
+                    backend.addProvider(provider) { saved, err ->
+                        saving = false
+                        if (saved != null) {
+                            Toast.makeText(context, "Provider added", Toast.LENGTH_SHORT).show()
+                            onSaved(saved, picked)
+                        } else {
+                            error = err ?: "the provider could not be saved"
+                        }
+                    }
+                }
+            ) { Text(if (saving) "Adding…" else "Add", color = ClaudeAccent, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(enabled = !saving && !detecting, onClick = onDismiss) { Text("Cancel") } }
     )
 }

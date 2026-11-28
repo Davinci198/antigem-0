@@ -18,12 +18,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
@@ -135,6 +140,8 @@ class ClaudeChatBackend(
     val settingsConflicts: StateFlow<List<String>> = _settingsConflicts.asStateFlow()
     private val _providers = MutableStateFlow<List<ClaudeProvider>>(emptyList())
     val providers: StateFlow<List<ClaudeProvider>> = _providers.asStateFlow()
+    /** A running latency scan per provider id; a second tap while it runs is ignored. */
+    private val latencyScans = java.util.concurrent.ConcurrentHashMap<String, Job>()
 
     private val _settingsEndpoint = MutableStateFlow<String?>(null)
     /** settings.json sends every chat to this endpoint (offered for moving into a provider). */
@@ -238,12 +245,19 @@ class ClaudeChatBackend(
 
     override fun startNewChat() {
         val id = UUID.randomUUID().toString()
+        // A chat that is not working inside a project the user opened gets a folder of its own, created before the
+        // first turn, so two chats never write in the same place.
+        val project = defaultWorkspaceUri()
+        val workspaceUri = project.ifBlank {
+            runCatching { com.example.gemini.data.workspace.ChatWorkspace.ensure(application, id) }
+            com.example.gemini.data.workspace.ChatWorkspace.uri(id)
+        }
         val conv = Conversation(
             id = id,
             title = "New Chat",
             modelId = _selectedModelId.value,
             sessionId = id,
-            workspaceUri = defaultWorkspaceUri(),
+            workspaceUri = workspaceUri,
             agent = AgentKind.CLAUDE
         )
         showConversation(conv, loading = false)
@@ -331,7 +345,23 @@ class ClaudeChatBackend(
             if (attachedId == id) detachLocked()
             client.delete(id).onFailure { Log.w(TAG, "delete $id failed: ${it.message}") }
         }
-        if (store.currentConversation.value?.id == id) startNewChat()
+        if (store.currentConversation.value?.id == id) {
+            val next = _conversations.value.firstOrNull()
+            if (next != null) selectConversation(next.id) else showEmptyChat()
+        }
+    }
+
+    /**
+     * Leaves no chat open after the last one is deleted: the start screen shows the agent
+     * picker and the first message creates a chat. Deleting a chat never creates another.
+     */
+    private fun showEmptyChat() {
+        detach()
+        store.currentConversation.value = null
+        _messages.value = emptyList()
+        _conversationError.value = null
+        _cacheInfo.value = null
+        _contextUsage.value = null
     }
 
     /** Copies the chat on the bridge (it is a chat of its own right away) and opens the copy. */
@@ -929,6 +959,17 @@ class ClaudeChatBackend(
         }
     }
 
+    /** Saves a new provider and hands back the stored one (with the id the bridge assigned). */
+    fun addProvider(provider: ClaudeProvider, onDone: (ClaudeProvider?, String?) -> Unit) {
+        backendScope.launch {
+            val res = client.saveProvider(provider)
+            val saved = res.getOrNull()?.takeIf { it.success }?.provider
+            val err = res.exceptionOrNull()?.message ?: res.getOrNull()?.error ?: if (saved == null) "the bridge refused" else null
+            if (err == null) refreshProviders()
+            withContext(Dispatchers.Main) { onDone(saved, err) }
+        }
+    }
+
     fun deleteProvider(id: String) {
         backendScope.launch {
             client.deleteProvider(id).onFailure { _controlMessages.tryEmit("Cannot remove the provider: ${it.message}") }
@@ -977,6 +1018,44 @@ class ClaudeChatBackend(
         }
     }
 
+    /**
+     * Finds the model list of a bare base URL: tries `<origin>/v1/models`, `<base>/models` and `<base>/v1/models`
+     * and stops at the first one that actually lists models. This is what the quick add needs, because there the
+     * user only pasted an endpoint. [onResult] gets the models, the URL that worked, or the last failure.
+     */
+    fun detectFormModels(
+        baseUrl: String,
+        apiKey: String,
+        onResult: (models: List<ClaudeProviderModel>, modelsUrl: String?, error: String?) -> Unit,
+    ) {
+        backendScope.launch {
+            val base = normaliseBaseUrl(baseUrl)
+            if (base.isEmpty()) {
+                onResult(emptyList(), null, "enter the base URL first")
+                return@launch
+            }
+            val origin = runCatching { java.net.URI(base) }.getOrNull()
+                ?.takeIf { !it.authority.isNullOrBlank() }
+                ?.let { "${it.scheme}://${it.authority}" }
+            val candidates = listOfNotNull(origin?.let { "$it/v1/models" }, "$base/models", "$base/v1/models").distinct()
+            var lastError: String? = null
+            for (candidate in candidates) {
+                val draft = ClaudeProvider(base_url = base, api_key = apiKey, models_url = candidate)
+                val response = client.fetchFormModels(draft, false)
+                val outcome = response.getOrNull()
+                if (outcome != null && outcome.success && outcome.models.isNotEmpty()) {
+                    onResult(outcome.models, candidate, null)
+                    return@launch
+                }
+                lastError = response.exceptionOrNull()?.message
+                    ?: outcome?.error
+                    ?: outcome?.raw?.status?.takeIf { it > 0 }?.let { "HTTP $it from $candidate" }
+                    ?: "no models read from $candidate"
+            }
+            onResult(emptyList(), null, lastError ?: "no models found")
+        }
+    }
+
     /** Sends one tiny request to [model] with [provider]'s current form values; [onResult] gets the outcome. */
     fun testProvider(provider: ClaudeProvider, model: String, onResult: (ClaudeProviderTestResult) -> Unit) {
         backendScope.launch {
@@ -985,6 +1064,53 @@ class ClaudeChatBackend(
                 { ClaudeProviderTestResult(error = it.message ?: "the bridge is not reachable") }
             )
             onResult(res)
+        }
+    }
+
+    /**
+     * Measures the answering latency of every model of [provider], a few at a time so a slow gateway is not
+     * hammered. [onProgress] fires once per finished model, [onFinished] with the number that answered and the
+     * fastest answer (null when none did). Only one scan per provider runs at a time.
+     */
+    fun scanProviderLatency(
+        provider: ClaudeProvider,
+        models: List<ClaudeProviderModel>,
+        onProgress: (modelId: String, result: ClaudeProviderTestResult) -> Unit,
+        onFinished: (answered: Int, fastest: ClaudeProviderTestResult?) -> Unit,
+    ) {
+        if (models.isEmpty()) {
+            onFinished(0, null)
+            return
+        }
+        if (latencyScans[provider.id]?.isActive == true) return
+        latencyScans[provider.id] = backendScope.launch {
+            try {
+                val permits = Semaphore(LATENCY_SCAN_CONCURRENCY)
+                val answered = java.util.concurrent.atomic.AtomicInteger(0)
+                val fastest = java.util.concurrent.atomic.AtomicReference<ClaudeProviderTestResult?>(null)
+                coroutineScope {
+                    models.map { model ->
+                        async {
+                            permits.withPermit {
+                                val res = client.testProvider(provider, model.id).fold(
+                                    { it.result ?: ClaudeProviderTestResult(error = it.error ?: "the bridge gave no answer") },
+                                    { ClaudeProviderTestResult(error = it.message ?: "the bridge is not reachable") }
+                                )
+                                if (res.ok) {
+                                    answered.incrementAndGet()
+                                    val current = fastest.get()
+                                    if (current == null || res.latency_ms < current.latency_ms) fastest.set(res)
+                                }
+                                withContext(Dispatchers.Main) { onProgress(model.id, res) }
+                            }
+                        }
+                    }.awaitAll()
+                }
+                withContext(Dispatchers.Main) { onFinished(answered.get(), fastest.get()) }
+            } finally {
+                // even a cancelled scan must free the slot, or a later tap is silently ignored
+                latencyScans.remove(provider.id)
+            }
         }
     }
 
@@ -1534,6 +1660,9 @@ class ClaudeChatBackend(
     companion object {
         private const val TAG = "ClaudeChatBackend"
 
+        /** How many latency probes run at the same time during a provider scan. */
+        private const val LATENCY_SCAN_CONCURRENCY = 3
+
         /** The provider id of a custom model ("@openrouter/x" → "openrouter"), "" for Claude's own models. */
         fun providerOf(modelId: String): String = if (modelId.startsWith("@")) modelId.drop(1).substringBefore('/') else ""
 
@@ -1607,4 +1736,36 @@ fun tokenLabel(n: Long): String = when {
     n >= 1_000_000 -> (n / 1_000_000.0).let { if (it % 1.0 == 0.0) "${it.toLong()}M" else String.format(java.util.Locale.US, "%.1fM", it) }
     n >= 1000 -> "${(n + 500) / 1000}K"
     else -> n.toString()
+}
+
+/**
+ * Removes a trailing API path a user may have pasted from a provider's docs (…/v1, /v1/messages,
+ * /v1/chat/completions, /v1/models), so the "<base>/v1/messages" URL the chat will call stays right.
+ * "https://api.x/v1" and "https://api.x/v1/chat/completions" both become "https://api.x";
+ * "https://api.deepseek.com/anthropic" and "https://openrouter.ai/api" are left alone.
+ */
+fun normaliseBaseUrl(raw: String): String {
+    var s = raw.trim().trimEnd('/')
+    val hostEnd = runCatching {
+        val u = java.net.URI(s)
+        if (u.scheme != null && u.authority != null) u.scheme.length + "://".length + u.authority.length else 0
+    }.getOrDefault(0)
+    val suffixes = listOf(
+        "/v1/chat/completions", "/chat/completions", "/v1/completions", "/completions",
+        "/v1/messages", "/messages", "/v1/models", "/models", "/v1",
+    )
+    while (true) {
+        val before = s
+        s = s.trimEnd('/')
+        for (suf in suffixes) {
+            if (s.endsWith(suf) && s.length > suf.length + 1) {
+                val t = s.removeSuffix(suf).trimEnd('/')
+                if (t.length >= hostEnd) {
+                    s = t
+                    break
+                }
+            }
+        }
+        if (s == before) return s
+    }
 }

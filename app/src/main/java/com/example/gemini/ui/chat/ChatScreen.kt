@@ -69,6 +69,8 @@ import com.example.gemini.domain.model.AiModel
 import com.example.gemini.domain.model.ChatMessage
 import com.example.gemini.domain.model.MessageRole
 import com.example.gemini.domain.model.ToolType
+import com.example.gemini.data.security.ExternalLinks
+import com.example.gemini.data.security.LinkOrigin
 import com.example.gemini.theme.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -131,7 +133,8 @@ fun ChatScreen(
     onMinimizeWindow: () -> Unit = {},
     onNavigateToIde: () -> Unit = {},
     onNavigateToTerminal: () -> Unit = {},
-    onNavigateToBrowser: () -> Unit = {}
+    onNavigateToBrowser: () -> Unit = {},
+    onNavigateToDshWeb: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -156,7 +159,32 @@ fun ChatScreen(
     val conversations by viewModel.conversations.collectAsState()
     val currentConv by viewModel.currentConversation.collectAsState()
     val newChatAgent by viewModel.newChatAgent.collectAsState()
-    val isClaudeChat = currentConv?.agent == com.example.gemini.domain.model.AgentKind.CLAUDE
+    val activeAgent by viewModel.activeAgent.collectAsState()
+    val isClaudeChat = activeAgent == com.example.gemini.domain.model.AgentKind.CLAUDE
+    val isHermesChat = activeAgent == com.example.gemini.domain.model.AgentKind.HERMES
+    val isOpenCodeChat = activeAgent == com.example.gemini.domain.model.AgentKind.OPENCODE
+    val isDshChat = activeAgent == com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS
+    // the Antigravity hub's connection state only speaks for Antigravity chats; each other agent has its own
+    val isAgyChat = activeAgent == com.example.gemini.domain.model.AgentKind.AGY
+    val openCodeBackend = viewModel.openCodeBackend
+    val openCodePending by openCodeBackend.pendingPermissions.collectAsState()
+    val openCodeState by openCodeBackend.state.collectAsState()
+    val openCodeStatus by openCodeBackend.status.collectAsState()
+    val openCodeModelsError by openCodeBackend.modelsError.collectAsState()
+    val openCodeConnected by openCodeBackend.connectedProviders.collectAsState()
+    val openCodeModelCount = openCodeBackend.availableModels.collectAsState().value.size
+    // the OpenCode page Settings opens on: Server & install for an Install button, Providers to sign in / add a key
+    var openCodeSettingsPage by remember { mutableStateOf<com.example.gemini.ui.opencode.OpenCodeSettingsPage?>(null) }
+    LaunchedEffect(Unit) {
+        openCodeBackend.toasts.collect {
+            com.example.gemini.ui.components.AppToastHelper.showToast(it, com.example.gemini.ui.components.ChatToastType.INFO)
+        }
+    }
+    val hermesBackend = viewModel.hermesBackend
+    val hermesModels by hermesBackend.models.collectAsState()
+    val hermesSelectedModelId by hermesBackend.selectedModelId.collectAsState()
+    val hermesSelectedProviderId by hermesBackend.selectedProviderId.collectAsState()
+    val hermesModelsRefreshing by hermesBackend.isRefreshingModels.collectAsState()
     val isFreshNewChat = currentConv == null || currentConv?.title == "New Chat"
     val claudeBackend = viewModel.claudeBackend
     val claudePending by claudeBackend.pendingPermissions.collectAsState()
@@ -181,9 +209,6 @@ fun ChatScreen(
     val enabledModelIds by viewModel.enabledModelIds.collectAsState()
     val isRefreshingModels by viewModel.isRefreshingModels.collectAsState()
     val quotas by viewModel.quotas.collectAsState()
-    val userEmail by viewModel.userEmail.collectAsState()
-    val projectId by viewModel.projectId.collectAsState()
-    val tier by viewModel.tier.collectAsState()
     val summarizingModelName by viewModel.summarizingModelName.collectAsState()
     val pendingQueuedUserMessage by viewModel.pendingQueuedUserMessage.collectAsState()
     val contextWindowLimit by viewModel.contextWindowLimit.collectAsState()
@@ -198,6 +223,11 @@ fun ChatScreen(
     val chatDividersEnabled by viewModel.authPreferences.chatDividersEnabled.collectAsState(initial = true)
     val claudeCompacting by claudeBackend.isCompacting.collectAsState()
     val bridgeStatusMessage by viewModel.bridgeStatusMessage.collectAsState()
+    // keep Hermes' model picker warm for this chat: the fetch is session-scoped
+    // once a bridge session exists, so it also reflects the running model
+    LaunchedEffect(isHermesChat, currentConv?.id) {
+        if (isHermesChat) hermesBackend.refreshModels()
+    }
     val isServerOnline by viewModel.isServerOnline.collectAsState()
     val isReconnecting by viewModel.isReconnecting.collectAsState()
     val isBridgeOnline by viewModel.isBridgeOnline.collectAsState()
@@ -283,6 +313,13 @@ fun ChatScreen(
     var showRawPayloadDialog by remember { mutableStateOf<String?>(null) }
     var showChatTelemetryDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    // an error card's "Reconnect in Settings" (an OpenCode account the provider rejected)
+    LaunchedEffect(Unit) {
+        com.example.gemini.ui.opencode.OpenCodeUiEvents.openProviders.collect {
+            openCodeSettingsPage = com.example.gemini.ui.opencode.OpenCodeSettingsPage.PROVIDERS
+            showSettingsDialog = true
+        }
+    }
     var showAttachmentSelector by remember { mutableStateOf(false) }
     var showProjectPickerDialog by remember { mutableStateOf(false) }
     var showGitCloneDialog by remember { mutableStateOf(false) }
@@ -302,6 +339,21 @@ fun ChatScreen(
     }
 
     val pendingApprovals by viewModel.pendingApprovals.collectAsState()
+
+    SideEffect {
+        com.example.gemini.ui.components.ScreenshotSink.sink = { bytes ->
+            viewModel.addAttachment(
+                com.example.gemini.domain.model.ChatAttachment(
+                    name = "preview-${System.currentTimeMillis()}.png",
+                    path = "preview.png",
+                    isImage = true,
+                    size = bytes.size.toLong(),
+                    mimeType = "image/png",
+                    base64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP),
+                )
+            )
+        }
+    }
 
     var currentToast by remember { mutableStateOf<ChatToast?>(null) }
 
@@ -334,6 +386,8 @@ fun ChatScreen(
 
     val agyAuthInfo by viewModel.agyAuthInfo.collectAsState()
     val isAuthBusy by viewModel.isAuthBusy.collectAsState()
+    val agyAccounts by viewModel.agyAccounts.collectAsState()
+    val agyAccountsBusy by viewModel.agyAccountsBusy.collectAsState()
 
     // Per-agent health for the status dot, accounts, new-chat picker and empty chat (only enabled agents)
     val enabledAgents by viewModel.enabledAgents.collectAsState()
@@ -394,7 +448,28 @@ fun ChatScreen(
             onRetry = recheckClaude
         )
     } else null
-    val agentEntries = listOfNotNull(agyEntry, claudeEntry)
+    val openCodeEntry = if (com.example.gemini.domain.model.AgentKind.OPENCODE in enabledAgents) {
+        com.example.gemini.ui.agents.openCodeStatusEntry(
+            state = openCodeState,
+            status = openCodeStatus,
+            serverRestarting = serverRestarting,
+            // installs right away; Settings → OpenCode shows the progress
+            onSetup = {
+                viewModel.openCodeBackend.startCliJob("install")
+                openCodeSettingsPage = com.example.gemini.ui.opencode.OpenCodeSettingsPage.SERVER
+                showSettingsDialog = true
+            },
+            onRestartServer = restartLocalServer,
+            onRetry = { viewModel.openCodeBackend.retryConnections() }
+        )
+    } else null
+    val hermesEntry = if (com.example.gemini.domain.model.AgentKind.HERMES in enabledAgents) {
+        com.example.gemini.ui.agents.hermesStatusEntry(
+            serverRestarting = serverRestarting,
+            onRestartServer = restartLocalServer
+        )
+    } else null
+    val agentEntries = listOfNotNull(agyEntry, claudeEntry, hermesEntry, openCodeEntry)
 
     // Slash commands Claude's CLI only shows in a terminal: the app opens its own screen instead
     val handleClaudeCommand: (com.example.gemini.data.agent.claude.ClaudeAppCommand) -> Unit = { cmd ->
@@ -466,8 +541,6 @@ fun ChatScreen(
     var pendingMessageAction by remember { mutableStateOf<PendingMessageAction?>(null) }
     val thinkingPref by viewModel.thinkingPreference.collectAsState()
     val terminatedToolDialogState by viewModel.terminatedToolDialog.collectAsState()
-    val isOAuthServerListening by viewModel.isOAuthServerListening.collectAsState()
-    val isOAuthServerLoading by viewModel.isOAuthServerLoading.collectAsState()
     val isConversationsLoading by viewModel.isConversationsLoading.collectAsState()
     val hasReceivedInitialSync by viewModel.hasReceivedInitialSync.collectAsState()
     val isLoadingConversation by viewModel.isLoadingConversation.collectAsState()
@@ -498,7 +571,7 @@ fun ChatScreen(
     val pluginActionErrorMessage by viewModel.pluginActionErrorMessage.collectAsState()
 
     var allSlashCommands by remember { mutableStateOf(com.example.gemini.data.remote.SlashCommandsCache.getCachedSync()) }
-    val effectiveSlashCommands = if (isClaudeChat) claudeSlashCommands else allSlashCommands
+    val effectiveSlashCommands = claudeSlashCommands
 
     LaunchedEffect(agyHubUrl, systemConnectionState) {
         if (systemConnectionState.isHubOnline) {
@@ -758,12 +831,12 @@ fun ChatScreen(
 
     // The Claude Code-style working row: under the reply for as long as the agent works, but not while it waits for
     // the user (an approval or a question)
-    val waitingForUser = (isClaudeChat && claudePending.isNotEmpty()) ||
+    val waitingForUser = (isClaudeChat && claudePending.isNotEmpty()) || (isOpenCodeChat && openCodePending.isNotEmpty()) ||
         lastToolCalls.any { it.status == "PENDING_APPROVAL" || it.status == "AWAITING_CHOICE" }
     val showWorkingRow = workingAnimationEnabled && (isRunningOrStreaming || holdingTail) && !waitingForUser && !footerShown
 
-    val currentModel = if (isClaudeChat) {
-        claudeModelList.find { it.id == selectedModelId } ?: AiModel(
+    val currentModel = when {
+        isClaudeChat -> claudeModelList.find { it.id == selectedModelId } ?: AiModel(
             id = selectedModelId.ifBlank { "default" },
             displayName = when {
                 claudeModelsRefreshing -> "Loading models…"
@@ -772,7 +845,30 @@ fun ChatScreen(
             },
             family = com.example.gemini.domain.model.ModelFamily.CLAUDE
         )
-    } else AiModel.findInList(enabledModels, selectedModelId, preferredModelName)
+        isOpenCodeChat -> enabledModels.find { it.id == selectedModelId } ?: AiModel(
+            id = selectedModelId.ifBlank { "default" },
+            displayName = when {
+                isRefreshingModels -> "Loading models…"
+                openCodeModelsError != null -> "No models"
+                selectedModelId.isNotBlank() -> selectedModelId.substringAfter('/')
+                else -> "Choose model"
+            }
+        )
+        isHermesChat -> {
+            // the pill shows the picked model: a preset id, "@provider/model"
+            // for a custom provider, or what Hermes is actually running
+            val data = hermesModels
+            val label = when {
+                hermesSelectedProviderId.isNotBlank() -> "@${hermesSelectedProviderId}/${hermesSelectedModelId}"
+                hermesSelectedModelId.isNotBlank() -> hermesSelectedModelId
+                data?.currentModel?.isNotBlank() == true -> data.currentModel
+                hermesModelsRefreshing -> "Loading models…"
+                else -> "Choose model"
+            }
+            AiModel(id = hermesSelectedModelId.ifBlank { "hermes-default" }, displayName = label)
+        }
+        else -> AiModel.findInList(availableModels, selectedModelId, preferredModelName)
+    }
     val currentQuota = quotas.find { it.modelId == selectedModelId }
 
     val activeChatProject by TermuxDaemonManager.activeProject.collectAsState()
@@ -854,12 +950,8 @@ fun ChatScreen(
                         }
                     } else {
                         scope.launch {
-                            val content = try {
-                                val f = File(cleanPath)
-                                if (f.exists()) f.readText() else (IdeApiClient.readFile(cleanPath) ?: "")
-                            } catch (e: Exception) {
-                                IdeApiClient.readFile(cleanPath) ?: ""
-                            }
+                            val content = TermuxDaemonManager.readEditorText(File(cleanPath))
+                                ?: (IdeApiClient.readFile(cleanPath) ?: "")
                             val fileName = File(cleanPath).name.ifBlank { "file" }
                             TermuxDaemonManager.openOrSelectTab(cleanPath, fileName, content)
                             onNavigateToIde()
@@ -962,6 +1054,7 @@ fun ChatScreen(
                     viewModel.startNewChat()
                     scope.launch { drawerState.close() }
                 },
+                onRenameConversation = { id, title -> viewModel.renameConversation(id, title) },
                 onDeleteConversation = { id ->
                     ConversationScrollCache.clear(id)
                     conversationBackStack.removeAll { it.equals(id, ignoreCase = true) }
@@ -1003,15 +1096,27 @@ fun ChatScreen(
                         claude = claudeEntry,
                         agyAuth = agyAuthInfo,
                         claudeStatus = claudeStatus,
-                        onClick = { showAccountsDialog = true }
+                        openCode = openCodeEntry,
+                        onClick = {
+                            showAccountsDialog = true
+                            viewModel.refreshAgyAccounts()
+                        }
                     )
                 },
                 claudeActions = remember(viewModel) {
                     com.example.gemini.ui.drawer.ClaudeDrawerActions(
-                        loadMessages = { id -> viewModel.loadClaudeMessages(id) },
+                        loadMessages = { id ->
+                            if (viewModel.openCodeBackend.conversations.value.any { it.id == id }) viewModel.loadOpenCodeMessages(id)
+                            else viewModel.loadClaudeMessages(id)
+                        },
                         rename = { id, title -> viewModel.renameConversation(id, title) },
                         restart = { id, onDone -> viewModel.claudeBackend.restartChat(id, onDone) }
                     )
+                },
+                enabledAgents = enabledAgents,
+                onContinueConversation = { source, target ->
+                    viewModel.continueConversationIn(source, target)
+                    scope.launch { drawerState.close() }
                 }
             )
         }
@@ -1101,14 +1206,7 @@ fun ChatScreen(
                         }
                         Button(
                             onClick = {
-                                try {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
-                                    context.startActivity(intent)
-                                } catch (e: Exception) {
-                                    android.util.Log.e("ChatScreen", "Failed to open browser: ${e.message}")
-                                }
+                                ExternalLinks.open(context, targetUrl, LinkOrigin.ServerContent)
                                 // a remote sign-in stays open for the paste step
                                 if (!remoteSignIn) viewModel.clearPendingLoginUrl()
                             },
@@ -1145,14 +1243,7 @@ fun ChatScreen(
                 confirmButton = {
                     Button(
                         onClick = {
-                            try {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(issue.verificationUrl)).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                context.startActivity(intent)
-                            } catch (e: Exception) {
-                                android.util.Log.e("ChatScreen", "Failed to open browser: ${e.message}")
-                            }
+                            ExternalLinks.open(context, issue.verificationUrl, LinkOrigin.ServerContent)
                             viewModel.clearAgyLoginIssue()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
@@ -1282,7 +1373,8 @@ fun ChatScreen(
                             // upper half Antigravity, lower half Claude Code (one solid dot when they agree)
                             com.example.gemini.ui.agents.AgentStatusIndicator(
                                 entries = agentEntries,
-                                onOpenServerLogs = { showLocalServerOutputDialog = true }
+                                onOpenServerLogs = { showLocalServerOutputDialog = true },
+                                onRestartServer = { com.example.gemini.data.local.LocalServerManager.restartServer(context) }
                             )
                         }
                         IconButton(onClick = onNavigateToBrowser) {
@@ -1291,6 +1383,17 @@ fun ChatScreen(
                                 contentDescription = "Web Browser Preview",
                                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                             )
+                        }
+                        if (isDshChat) {
+                            // The free-pi bar only exists in the harness' own web GUI, so this is
+                            // the one place that opens it.
+                            IconButton(onClick = onNavigateToDshWeb) {
+                                Icon(
+                                    imageVector = Icons.Outlined.SmartToy,
+                                    contentDescription = "DeepSeek Harness Web UI",
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                                )
+                            }
                         }
                         IconButton(onClick = {
                             if (useSshTerminal || AuthPreferences.currentRemoteMode || (isLocalToolsInstalled && isLocalToolsEnabled)) {
@@ -1353,7 +1456,7 @@ fun ChatScreen(
                     val isExistingChat = messages.isEmpty() && isExistingConversation && isLoadingConversation
                     Log.d("CHAT_OPEN_DEBUG", "🖥️ [ChatScreen Render] convId=${currentConv?.id}, title='${currentConv?.title}', isLoading=$isLoadingConversation, isExisting=$isExistingChat, msgCount=${messages.size}, error=$conversationError, isServerStopped=$isServerStopped")
 
-                    if (!isClaudeChat && isServerStopped && messages.isEmpty()) {
+                    if (isAgyChat && isServerStopped && messages.isEmpty()) {
                         BoxWithConstraints(
                             modifier = Modifier.fillMaxSize()
                         ) {
@@ -1379,8 +1482,36 @@ fun ChatScreen(
                                 com.example.gemini.ui.components.ServerStoppedPromptCard()
                             }
                         }
-                    } else if (!isClaudeChat && isServerInitializing && messages.isEmpty()) {
-                        com.example.gemini.ui.components.EngineWarmingUpView()
+                    } else if (isAgyChat && isServerInitializing && messages.isEmpty()) {
+                        if (isFreshNewChat && enabledAgents.size > 1) {
+                            // a new chat keeps its agent picker while Antigravity starts (Claude can be picked and used
+                            // meanwhile); before, the whole view was replaced and the picker vanished until the hub was up
+                            BoxWithConstraints(
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                val minHeight = maxHeight
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .verticalScroll(emptyScrollState)
+                                        .heightIn(min = minHeight)
+                                        .padding(horizontal = 24.dp, vertical = 24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    com.example.gemini.ui.components.AgentPicker(
+                                        selected = currentConv?.agent ?: newChatAgent,
+                                        onSelect = { viewModel.setNewChatAgent(it) },
+                                        modifier = Modifier.padding(bottom = 20.dp),
+                                        agents = enabledAgents,
+                                        statusColors = agentEntries.associate { it.agent to it.color }
+                                    )
+                                    com.example.gemini.ui.components.EngineWarmingUpView()
+                                }
+                            }
+                        } else {
+                            com.example.gemini.ui.components.EngineWarmingUpView()
+                        }
                     } else if (!conversationError.isNullOrBlank() && messages.isEmpty() && (isExistingConversation || currentConv != null)) {
                         Column(
                             modifier = Modifier
@@ -1476,7 +1607,24 @@ fun ChatScreen(
                                         onServerLogs = { showLocalServerOutputDialog = true },
                                         serverStarting = serverRestarting
                                     )
-                                } else when (if (isClaudeChat) null else systemConnectionState.status) {
+                                } else if (isOpenCodeChat && openCodeState != com.example.gemini.data.agent.opencode.OpenCodeState.READY) {
+                                    com.example.gemini.ui.agents.AgentSetupPrompt(
+                                        agent = com.example.gemini.domain.model.AgentKind.OPENCODE,
+                                        title = when (openCodeState) {
+                                            com.example.gemini.data.agent.opencode.OpenCodeState.CHECKING -> "Starting OpenCode…"
+                                            com.example.gemini.data.agent.opencode.OpenCodeState.NOT_INSTALLED -> "OpenCode is not installed"
+                                            else -> "OpenCode is unavailable"
+                                        },
+                                        message = if (openCodeState == com.example.gemini.data.agent.opencode.OpenCodeState.CHECKING)
+                                            "Waiting for the server to come up. This takes a few seconds after the app opens."
+                                        else openCodeEntry?.detail ?: openCodeState.label,
+                                        statusColor = openCodeEntry?.color,
+                                        actionLabel = openCodeEntry?.action?.label,
+                                        onAction = { openCodeEntry?.action?.onClick?.invoke() },
+                                        secondaryLabel = if (openCodeState == com.example.gemini.data.agent.opencode.OpenCodeState.CHECKING) null else "Server logs",
+                                        onSecondary = { showLocalServerOutputDialog = true }
+                                    )
+                                } else when (if (isAgyChat) systemConnectionState.status else null) {
                                     com.example.gemini.data.remote.SystemStatus.CHECKING_AUTH -> {
                                         com.example.gemini.ui.components.NewChatCheckingAuthPromptCard()
                                     }
@@ -1515,9 +1663,14 @@ fun ChatScreen(
                             )
                         }
 
+                        // web views of this chat's blocks stay alive while the chat is open; all destroyed when it is left
+                        val chatWebViewCache = remember(currentConv?.id) { com.example.gemini.ui.components.ChatWebViewCache(context) }
+                        DisposableEffect(chatWebViewCache) { onDispose { chatWebViewCache.close() } }
+
                         CompositionLocalProvider(
                             androidx.compose.ui.platform.LocalDensity provides customDensity,
-                            com.example.gemini.ui.components.LocalQuestionPanelActive provides true
+                            com.example.gemini.ui.components.LocalQuestionPanelActive provides true,
+                            com.example.gemini.ui.components.LocalChatWebViewCache provides chatWebViewCache
                         ) {
                                 LazyColumn(
                                     state = listState,
@@ -1529,6 +1682,7 @@ fun ChatScreen(
                                         key = { it.key },
                                         contentType = { it.contentType }
                                     ) { feedItem ->
+                                        com.example.gemini.ui.components.WithWebViewSlot(feedItem.key) {
                                         when (feedItem) {
                                         is ChatFeedItem.Summary -> {
                                             Box(
@@ -1674,12 +1828,13 @@ fun ChatScreen(
                                             )
                                         }
                                         }
+                                        }
                                     }
 
                                     if (showWorkingRow) {
                                         item(key = "working_spinner", contentType = "working_spinner") {
                                             com.example.gemini.ui.components.AgentWorkingSpinner(
-                                                color = if (isClaudeChat) com.example.gemini.ui.components.ClaudeAccent else com.example.gemini.ui.components.AgyAccent,
+                                                color = if (isClaudeChat) com.example.gemini.ui.components.ClaudeAccent else if (isOpenCodeChat) com.example.gemini.ui.components.OpenCodeAccent else com.example.gemini.ui.components.AgyAccent,
                                                 compacting = isClaudeChat && claudeCompacting,
                                                 // leaves in the frame the reply's footer arrives, which fades in in its place
                                                 modifier = Modifier.animateItem(fadeInSpec = tween(180), placementSpec = null, fadeOutSpec = null)
@@ -1755,7 +1910,9 @@ fun ChatScreen(
                         if (!isSlashActive) emptyList()
                         else if (slashQuery.startsWith("plu:", ignoreCase = true)) com.example.gemini.data.remote.PromptExpansion.pluginSuggestions(slashQuery.substring(4))
                         else {
-                            (com.example.gemini.data.remote.PromptExpansion.baseSlashItems() + effectiveSlashCommands).filter { item ->
+                            (com.example.gemini.data.remote.PromptExpansion.baseSlashItems() +
+                                effectiveSlashCommands +
+                                if (isDshChat) dshSlashItems else emptyList()).filter { item ->
                                 slashQuery.isBlank() ||
                                 item.name.contains(slashQuery, ignoreCase = true) ||
                                 item.command.removePrefix("/").contains(slashQuery, ignoreCase = true) ||
@@ -1931,7 +2088,7 @@ fun ChatScreen(
 
                 // Disconnection / Reconnecting Inline Banner (Compact, non-intrusive with Reconnect action)
                 AnimatedVisibility(
-                    visible = !isClaudeChat && (isServerOnline == false || isReconnecting) && messages.isNotEmpty(),
+                    visible = isAgyChat && (isServerOnline == false || isReconnecting) && messages.isNotEmpty(),
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
@@ -2002,8 +2159,10 @@ fun ChatScreen(
                 }
 
                 // Agent prompts docked above the input (both agents): permission requests, then questions
-                val approvalItems = remember(pendingApprovals, claudePending, isClaudeChat) {
-                    if (isClaudeChat) {
+                val approvalItems = remember(pendingApprovals, claudePending, openCodePending, isClaudeChat, isOpenCodeChat) {
+                    if (isOpenCodeChat) {
+                        com.example.gemini.ui.opencode.openCodeApprovalItems(openCodePending, openCodeBackend)
+                    } else if (isClaudeChat) {
                         com.example.gemini.ui.claude.claudeApprovalItems(claudePending, claudeBackend)
                     } else {
                         com.example.gemini.ui.agents.agyApprovalItems(
@@ -2023,12 +2182,16 @@ fun ChatScreen(
                 ) {
                     com.example.gemini.ui.agents.AgentApprovalPanel(
                         items = approvalItems.ifEmpty { lastApprovalItems[0] },
-                        onAllowAll = if (isClaudeChat) {
+                        onAllowAll = if (isOpenCodeChat) {
+                            { openCodePending.forEach { openCodeBackend.replyPermission(it.id, "once") } }
+                        } else if (isClaudeChat) {
                             { claudePending.filter { it.toolName != "ExitPlanMode" }.forEach { claudeBackend.approveToolAlways(it.toolUseId, -1) } }
                         } else {
                             { viewModel.approveAllPendingTools(pendingApprovals) }
                         },
-                        onDenyAll = if (isClaudeChat) {
+                        onDenyAll = if (isOpenCodeChat) {
+                            { openCodePending.forEach { openCodeBackend.replyPermission(it.id, "reject") } }
+                        } else if (isClaudeChat) {
                             { claudePending.forEach { claudeBackend.rejectToolById(it.toolUseId, null) } }
                         } else {
                             { viewModel.rejectAllPendingTools(pendingApprovals) }
@@ -2036,9 +2199,9 @@ fun ChatScreen(
                     )
                 }
 
-                val pendingQuestion = remember(messages, isClaudeChat) {
+                val pendingQuestion = remember(messages, isClaudeChat, isOpenCodeChat) {
                     com.example.gemini.ui.agents.findPendingQuestion(
-                        if (isClaudeChat) com.example.gemini.domain.model.AgentKind.CLAUDE else com.example.gemini.domain.model.AgentKind.AGY,
+                        if (isOpenCodeChat) com.example.gemini.domain.model.AgentKind.OPENCODE else if (isClaudeChat) com.example.gemini.domain.model.AgentKind.CLAUDE else com.example.gemini.domain.model.AgentKind.AGY,
                         messages
                     )
                 }
@@ -2077,12 +2240,33 @@ fun ChatScreen(
                     }
                     com.example.gemini.ui.claude.ClaudeControlsStrip(claudeBackend, viewModel.claudePrefs)
                 }
+                if (isOpenCodeChat) {
+                    com.example.gemini.ui.opencode.OpenCodeControlsStrip(openCodeBackend)
+                }
 
                 // Chat Input Bar with Bottom Model & Thinking Selector Pills (Claude Android Style)
                 ChatInputBar(
-                    isOnline = if (isClaudeChat) !claudeState.isBlocking else systemConnectionState.canSend,
-                    isAuth = if (isClaudeChat) claudeChatState != com.example.gemini.data.agent.claude.ClaudeStatus.SIGNED_OUT && claudeChatState != com.example.gemini.data.agent.claude.ClaudeStatus.SIGNING_IN else systemConnectionState.isAuth,
-                    offlineMessage = if (isClaudeChat) when (claudeState) {
+                    isOnline = when {
+                        isOpenCodeChat -> !openCodeState.isBlocking
+                        isClaudeChat -> !claudeState.isBlocking
+                        isHermesChat -> systemConnectionState.isBridgeOnline
+                        // The harness runs in the container and reports its own failures (not installed, no provider
+                        // key) in the chat, so there is no hub state to wait for here.
+                        isDshChat -> true
+                        else -> systemConnectionState.canSend
+                    },
+                    isAuth = when {
+                        isOpenCodeChat -> true
+                        isClaudeChat -> claudeChatState != com.example.gemini.data.agent.claude.ClaudeStatus.SIGNED_OUT && claudeChatState != com.example.gemini.data.agent.claude.ClaudeStatus.SIGNING_IN
+                        isHermesChat -> true
+                        isDshChat -> true
+                        else -> systemConnectionState.isAuth
+                    },
+                    offlineMessage = if (isOpenCodeChat) when (openCodeState) {
+                        com.example.gemini.data.agent.opencode.OpenCodeState.NOT_INSTALLED -> "OpenCode is not installed on the server. See Settings → OpenCode."
+                        com.example.gemini.data.agent.opencode.OpenCodeState.DISABLED, com.example.gemini.data.agent.opencode.OpenCodeState.OUTDATED -> "Restart the server to use OpenCode."
+                        else -> "The server is offline. Start it to send messages."
+                    } else if (isClaudeChat) when (claudeState) {
                         com.example.gemini.data.agent.claude.ClaudeStatus.NOT_INSTALLED -> "Claude Code is not installed. Set it up in Settings."
                         com.example.gemini.data.agent.claude.ClaudeStatus.BRIDGE_OUTDATED -> "Restart the local server to use Claude Code."
                         else -> "The local server is offline. Start it to send messages."
@@ -2153,12 +2337,25 @@ fun ChatScreen(
 
     // Model Selector Bottom Sheet (Active Model at Top & Expandable Categories)
     if (isClaudeChat) com.example.gemini.ui.claude.ClaudeProviderSwitchDialog(claudeBackend)
-    if (showModelSelector && isClaudeChat) {
-        com.example.gemini.ui.claude.ClaudeModelSheet(claudeBackend, viewModel.claudeAccount) { showModelSelector = false }
+    if (showModelSelector && isHermesChat) {
+        com.example.gemini.ui.agents.HermesModelSheet(hermesBackend) { showModelSelector = false }
+    } else if (showModelSelector && isClaudeChat) {
+        com.example.gemini.ui.claude.ClaudeModelSheet(
+            backend = claudeBackend,
+            account = viewModel.claudeAccount,
+            onDismiss = { showModelSelector = false }
+        )
+    } else if (showModelSelector && isOpenCodeChat) {
+        com.example.gemini.ui.opencode.OpenCodeModelSheet(
+            openCodeBackend,
+            onOpenSettings = { openCodeSettingsPage = com.example.gemini.ui.opencode.OpenCodeSettingsPage.PROVIDERS; showSettingsDialog = true }
+        ) { showModelSelector = false }
     } else if (showModelSelector) {
         ModelSelectorBottomSheet(
             selectedModelId = selectedModelId,
-            availableModels = enabledModels,
+            // every model the agent offers, not the legacy "enabled" subset: that stored
+            // filter has no UI any more and used to hide models from the picker
+            availableModels = availableModels,
             quotas = quotas,
             quotaSummary = quotaSummary,
             isRefreshing = isRefreshingModels,
@@ -2191,14 +2388,9 @@ fun ChatScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         SettingsDialog(
-            userEmail = userEmail,
-            projectId = projectId,
-            tier = tier,
             availableModels = availableModels,
             enabledModelIds = enabledModelIds,
             quotas = quotas,
-            isServerListening = isOAuthServerListening,
-            isServerLoading = isOAuthServerLoading,
             contextWindowLimit = contextWindowLimit,
             summaryModelId = summaryModelIdPref,
             isDevModeEnabled = isDevModeEnabled,
@@ -2219,20 +2411,6 @@ fun ChatScreen(
             terminalTheme = terminalTheme,
             isLocalToolsEnabled = isLocalToolsEnabled,
             isLocalToolsInstalled = isLocalToolsInstalled,
-            onLoginWithGoogle = {
-                val url = viewModel.getGoogleOAuthUrl()
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                context.startActivity(intent)
-            },
-            onToggleServer = { enable ->
-                viewModel.toggleOAuthServer(enable)
-            },
-            onLogout = {
-                viewModel.logout()
-            },
-            onManualTokenEntered = { token ->
-                viewModel.applyManualInput(token)
-            },
             onToggleModelEnabled = { modelId, isEnabled ->
                 viewModel.setModelEnabled(modelId, isEnabled)
             },
@@ -2339,12 +2517,15 @@ fun ChatScreen(
             onOpenNetworkInspector = { showNetworkInspectorDialog = true },
             claude = claudeSettingsDeps,
             initialClaudePage = claudeSettingsPage,
+            openCode = viewModel.openCodeBackend,
+            initialOpenCodePage = openCodeSettingsPage,
             enabledAgents = enabledAgents,
             isApplyingAgents = isApplyingAgents,
             onApplyAgents = { viewModel.applyAgents(it) },
             onDismiss = {
                 showSettingsDialog = false
                 claudeSettingsPage = null
+                openCodeSettingsPage = null
             }
         )
     }
@@ -2380,6 +2561,26 @@ fun ChatScreen(
                 scope.launch { drawerState.close() }
                 openClaudeSetup()
             },
+            openCode = openCodeEntry,
+            openCodeFacts = listOfNotNull(
+                openCodeStatus?.version?.let { "OpenCode $it" },
+                openCodeConnected.takeIf { it.isNotEmpty() }?.let { if (it.size <= 2) it.joinToString(", ") else "${it.size} providers" },
+                openCodeModelCount.takeIf { it > 0 }?.let { "$it models" }
+            ),
+            onOpenCodeSettings = {
+                scope.launch { drawerState.close() }
+                openCodeSettingsPage = com.example.gemini.ui.opencode.OpenCodeSettingsPage.PROVIDERS
+                showSettingsDialog = true
+            },
+            agyAccounts = agyAccounts,
+            agyAccountsBusy = agyAccountsBusy,
+            agySwitchBlocked = isActivelyRunning,
+            onAgyAddAccount = { viewModel.addAgyAccount() },
+            onAgySwitchAccount = { viewModel.switchAgyAccount(it) },
+            onAgyDeleteAccount = { viewModel.deleteAgyAccount(it) },
+            onAgyRenameAccount = { account, label -> viewModel.renameAgyAccount(account, label) },
+            onAgyRefreshAccounts = { viewModel.refreshAgyAccounts() },
+            onAgySaveCurrentAccount = { viewModel.saveCurrentAgyAccount() },
             onDismiss = { showAccountsDialog = false }
         )
     }
@@ -2722,7 +2923,7 @@ fun ChatScreen(
             onOpenInIde = { path ->
                 activeMarkdownDoc = null
                 scope.launch {
-                    val content = try { File(path).readText() } catch (e: Exception) { docContent }
+                    val content = TermuxDaemonManager.readEditorText(File(path)) ?: docContent
                     TermuxDaemonManager.openOrSelectTab(path, File(path).name, content)
                     onNavigateToIde()
                 }
@@ -2739,7 +2940,7 @@ fun ChatScreen(
             onOpenInIde = { path ->
                 viewModel.dismissIncomingMarkdownPreview()
                 scope.launch {
-                    val content = try { File(path).readText() } catch (e: Exception) { docContent }
+                    val content = TermuxDaemonManager.readEditorText(File(path)) ?: docContent
                     TermuxDaemonManager.openOrSelectTab(path, File(path).name, content)
                     onNavigateToIde()
                 }
@@ -2769,7 +2970,8 @@ fun ChatScreen(
             onOpenInIde = { filePath ->
                 activeFileDetailsPath = null
                 scope.launch {
-                    val content = try { File(filePath).readText() } catch (e: Exception) { IdeApiClient.readFile(filePath) ?: "" }
+                    val content = TermuxDaemonManager.readEditorText(File(filePath))
+                        ?: (IdeApiClient.readFile(filePath) ?: "")
                     TermuxDaemonManager.openOrSelectTab(filePath, File(filePath).name, content)
                     onNavigateToIde()
                 }
@@ -2777,7 +2979,8 @@ fun ChatScreen(
             onOpenMarkdownViewer = { filePath ->
                 activeFileDetailsPath = null
                 scope.launch {
-                    val content = try { File(filePath).readText() } catch (e: Exception) { IdeApiClient.readFile(filePath) ?: "" }
+                    val content = TermuxDaemonManager.readEditorText(File(filePath))
+                        ?: (IdeApiClient.readFile(filePath) ?: "")
                     activeMarkdownDoc = filePath to content
                 }
             }
@@ -3018,6 +3221,39 @@ fun ChatToastBanner(
 
 enum class MessageActionType { EDIT, RETRY }
 data class PendingMessageAction(val type: MessageActionType, val message: ChatMessage)
+
+/**
+ * The commands DeepSeek Harness registers itself. Everything else that starts with `/` reaches it as prose, so the chat
+ * suggests exactly these four instead of the app's own list.
+ */
+private val dshSlashItems = listOf(
+    com.example.gemini.data.remote.SlashCommandItem(
+        name = "compact",
+        command = "/compact",
+        description = "Fold the conversation so far into a summary",
+        type = "command"
+    ),
+    com.example.gemini.data.remote.SlashCommandItem(
+        name = "permission",
+        command = "/permission",
+        description = "Change what this session may do without asking",
+        type = "command",
+        argumentHint = "[mode]"
+    ),
+    com.example.gemini.data.remote.SlashCommandItem(
+        name = "plan",
+        command = "/plan",
+        description = "Work out a plan before touching anything",
+        type = "command"
+    ),
+    com.example.gemini.data.remote.SlashCommandItem(
+        name = "goal",
+        command = "/goal",
+        description = "Say what this session is trying to achieve",
+        type = "command",
+        argumentHint = "[goal]"
+    ),
+)
 
 private fun flattenFileNodes(nodes: List<com.example.gemini.data.daemon.FileNode>): List<com.example.gemini.data.daemon.FileNode> {
     val result = mutableListOf<com.example.gemini.data.daemon.FileNode>()

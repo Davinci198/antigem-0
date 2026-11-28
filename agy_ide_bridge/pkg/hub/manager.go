@@ -167,6 +167,30 @@ func ResolveAgyBinary() string {
 
 // ResolvePatchTarget determines the target binary for CSRF header patching.
 // If the selected binary is < 10 MB (wrapper script), it checks for agy.va39 in the same directory.
+// checkAgyBinary verifies the first bytes are an executable format (ELF, interpreter script or PE).
+// It turns an ENOEXEC that would surface as "exit status 2" plus sh noise into an actionable message.
+func checkAgyBinary(binPath string) error {
+	f, err := os.Open(binPath)
+	if err != nil {
+		return fmt.Errorf("AGY binary is not readable (%s): reinstall it from Settings > Agents", binPath)
+	}
+	defer f.Close()
+	head := make([]byte, 4)
+	if _, err := io.ReadFull(f, head); err != nil {
+		return fmt.Errorf("AGY binary is empty or truncated (%s): reinstall it from Settings > Agents", binPath)
+	}
+	if head[0] == 0x7f && string(head[1:]) == "ELF" {
+		return nil
+	}
+	if head[0] == '#' && head[1] == '!' {
+		return nil // desktop launcher scripts start with an interpreter line
+	}
+	if head[0] == 'M' && head[1] == 'Z' {
+		return nil
+	}
+	return fmt.Errorf("AGY binary (%s) starts with %q, not with an executable header — an auto-update likely interrupted its own install; reinstall it from Settings > Agents", binPath, string(head))
+}
+
 func ResolvePatchTarget(binPath string) string {
 	if binPath == "" {
 		return ""
@@ -243,7 +267,7 @@ func (m *HubManager) FetchCsrfToken() string {
 	defer resp.Body.Close()
 
 	if headerToken := strings.TrimSpace(resp.Header.Get("x-codeium-csrf-token")); headerToken != "" {
-		log.Printf("[FetchCsrfToken] Found token in header: %s", headerToken)
+		log.Printf("[FetchCsrfToken] Found token in header: %s", security.MaskToken(headerToken))
 		return headerToken
 	}
 
@@ -257,7 +281,7 @@ func (m *HubManager) FetchCsrfToken() string {
 	if match := csrfJSONPattern.FindStringSubmatch(bodyStr); len(match) > 1 {
 		token := strings.TrimSpace(match[1])
 		if token != "" {
-			log.Printf("[FetchCsrfToken] Extracted token via JSON pattern: %s", token)
+			log.Printf("[FetchCsrfToken] Extracted token via JSON pattern: %s", security.MaskToken(token))
 			return token
 		}
 	}
@@ -265,7 +289,7 @@ func (m *HubManager) FetchCsrfToken() string {
 	if match := csrfHTMLPattern.FindStringSubmatch(bodyStr); len(match) > 1 {
 		token := strings.TrimSpace(match[1])
 		if token != "" {
-			log.Printf("[FetchCsrfToken] Extracted token via HTML pattern: %s", token)
+			log.Printf("[FetchCsrfToken] Extracted token via HTML pattern: %s", security.MaskToken(token))
 			return token
 		}
 	}
@@ -406,6 +430,14 @@ func (m *HubManager) Start() error {
 		return err
 	}
 
+	// A half-failed AGY auto-update can leave debug text at offset 0 of the binary. execve then answers
+	// ENOEXEC and the sh launcher below parses the ELF bytes as a script ("futexwakeup: not found",
+	// `Syntax error: "(" unexpected`), which the hub used to report as an opaque exit status 2.
+	if err := checkAgyBinary(m.AgyBinPath); err != nil {
+		m.setStatusLocked(HubStatusError, err.Error())
+		return err
+	}
+
 	// In-place patch AGY binary with 20-byte framed security header (Strict Fail-Closed Security)
 	if m.SecurityToken != "" {
 		patchTarget := ResolvePatchTarget(m.AgyBinPath)
@@ -421,7 +453,8 @@ func (m *HubManager) Start() error {
 			m.setStatusLocked(HubStatusError, errMsg)
 			return errors.New(errMsg)
 		}
-		log.Printf("\033[1;32m[Security]\033[0m In-place patched AGY binary (%s) in %v -> Active Header: %s", patchTarget, elapsed, patchedHeader)
+		// masked: this line is copied into the bridge run log, and the header name embeds the token
+		log.Printf("\033[1;32m[Security]\033[0m In-place patched AGY binary (%s) in %v -> Active Header: %s", patchTarget, elapsed, security.MaskFramedHeader(patchedHeader))
 	}
 
 	args := []string{
@@ -650,6 +683,60 @@ func (m *HubManager) Stop() {
 	}
 
 	m.setStatus(HubStatusStopped, "")
+}
+
+// Port reports the hub port the supervisor talks to.
+func (m *HubManager) Port() string {
+	return m.HubPort
+}
+
+// Restart stops the hub, waits for the port to be actually free, and starts a
+// fresh process. AGY reads its credential file once, at startup, and keeps the
+// refreshed token in memory; a plain Stop()+Start() is not enough because Start()
+// probes the port first and would treat the still-closing old process as external,
+// skipping the restart and leaving the old account signed in.
+func (m *HubManager) Restart() error {
+	if m.Disabled {
+		return fmt.Errorf("Antigravity is turned off in the app")
+	}
+
+	m.Stop()
+
+	// Stop() signals the child and waits at most a second; the socket can linger longer.
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		if !m.IsPortActive() {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+
+	if m.IsPortActive() {
+		// The hub was started outside this bridge (isExternal), so Stop() left it alone.
+		_ = exec.Command("pkill", "-9", "-f", "agy --hub").Run()
+		_ = exec.Command("pkill", "-9", "-f", "--hub-port=").Run()
+		for i := 0; i < 40; i++ {
+			if !m.IsPortActive() {
+				break
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+	}
+	if m.IsPortActive() {
+		return fmt.Errorf("the AGY hub on port %s is still running and could not be stopped", m.HubPort)
+	}
+
+	// The monitor goroutine exits when Stop() closes monitorStop; re-arm it for the new process.
+	m.mu.Lock()
+	select {
+	case <-m.monitorStop:
+		m.monitorStop = make(chan struct{})
+	default:
+	}
+	m.mu.Unlock()
+	m.StartContinuousMonitor()
+
+	return m.Start()
 }
 
 func (m *HubManager) handleHubLine(line string) {

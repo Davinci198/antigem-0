@@ -1,6 +1,7 @@
 package com.example.gemini.ui.drawer
 
 import com.example.gemini.ui.components.accent
+import com.example.gemini.ui.components.label
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.animation.AnimatedVisibility
@@ -110,6 +111,15 @@ fun ChatHistoryDrawer(
     /** Antigravity runs: its hub start-up and first sync drive the list's loading states. */
     agyEnabled: Boolean = true,
     claudeActions: ClaudeDrawerActions? = null,
+    /** Renames a chat of any agent that stores its own titles. Null hides the menu item. */
+    onRenameConversation: ((String, String) -> Unit)? = null,
+    /** Agents the user has turned on; "Continue in another agent" offers these, minus the chat's own. */
+    enabledAgents: Set<com.example.gemini.domain.model.AgentKind> = emptySet(),
+    /**
+     * Hands [Conversation] over to another agent: a new chat of that agent is opened and seeded
+     * with the conversation's transcript. Null hides the menu item.
+     */
+    onContinueConversation: ((Conversation, com.example.gemini.domain.model.AgentKind) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -822,16 +832,22 @@ fun ChatHistoryDrawer(
             }
 
             if (hasBothAgents || agentFilter != null) {
+                // the chips do not fit side by side on a phone: scroll them instead of squeezing
+                // the labels (a squeezed "OpenCode" used to wrap onto three lines)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 12.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf<Pair<com.example.gemini.domain.model.AgentKind?, String>>(
                         null to "All",
                         com.example.gemini.domain.model.AgentKind.AGY to "Antigravity",
-                        com.example.gemini.domain.model.AgentKind.CLAUDE to "Claude"
+                        com.example.gemini.domain.model.AgentKind.CLAUDE to "Claude",
+                        com.example.gemini.domain.model.AgentKind.HERMES to "Hermes",
+                        com.example.gemini.domain.model.AgentKind.OPENCODE to "OpenCode",
+                        com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS to "DeepSeek"
                     ).forEach { (agent, label) ->
                         val selected = agentFilter == agent
                         val accent = agent?.accent() ?: ClaudeTerracotta
@@ -840,6 +856,8 @@ fun ChatHistoryDrawer(
                             fontSize = 11.5.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (selected) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (selected) accent.copy(alpha = 0.14f) else Color.Transparent)
@@ -938,7 +956,7 @@ fun ChatHistoryDrawer(
                                     val conv = item.conv
                                     val isSelected = conv.id == currentConversationId
                                     val activeInst = activeInstances.find { it.conversationId == conv.id }
-                                    val isActivelyRunning = conv.isRunning && (systemConnectionState.isHubOnline || conv.agent == com.example.gemini.domain.model.AgentKind.CLAUDE)
+                                    val isActivelyRunning = conv.isRunning && (systemConnectionState.isHubOnline || conv.agent != com.example.gemini.domain.model.AgentKind.AGY)
                                     val isScheduledOrBackground =
                                         systemConnectionState.isHubOnline && !isActivelyRunning && (conv.notFullyIdle || conv.hasActivity || activeInst != null)
 
@@ -972,6 +990,9 @@ fun ChatHistoryDrawer(
                                         onForkConversation = onForkConversation,
                                         onRequestDelete = { conversationToDelete = it },
                                         claudeActions = claudeActions,
+                                        onRenameConversation = onRenameConversation,
+                                        enabledAgents = enabledAgents,
+                                        onContinueConversation = onContinueConversation,
                                         onTerminateInstance = { inst, title ->
                                             instanceToTerminate = inst to title
                                         }
@@ -1047,7 +1068,7 @@ fun ChatHistoryDrawer(
                                         val conv = item.conv
                                         val isSelected = conv.id == currentConversationId
                                         val activeInst = activeInstances.find { it.conversationId == conv.id }
-                                        val isActivelyRunning = conv.isRunning && (systemConnectionState.isHubOnline || conv.agent == com.example.gemini.domain.model.AgentKind.CLAUDE)
+                                        val isActivelyRunning = conv.isRunning && (systemConnectionState.isHubOnline || conv.agent != com.example.gemini.domain.model.AgentKind.AGY)
                                         val isScheduledOrBackground =
                                             systemConnectionState.isHubOnline && !isActivelyRunning && (conv.notFullyIdle || conv.hasActivity || activeInst != null)
 
@@ -1081,6 +1102,9 @@ fun ChatHistoryDrawer(
                                             onForkConversation = onForkConversation,
                                             onRequestDelete = { conversationToDelete = it },
                                             claudeActions = claudeActions,
+                                            onRenameConversation = onRenameConversation,
+                                            enabledAgents = enabledAgents,
+                                            onContinueConversation = onContinueConversation,
                                             onTerminateInstance = { inst, title ->
                                                 instanceToTerminate = inst to title
                                             }
@@ -1423,7 +1447,10 @@ private fun ChatHistoryItemRow(
     onForkConversation: (String) -> Unit,
     onRequestDelete: (Conversation) -> Unit,
     onTerminateInstance: (com.example.gemini.data.remote.AgyActiveInstance, String) -> Unit,
-    claudeActions: ClaudeDrawerActions? = null
+    claudeActions: ClaudeDrawerActions? = null,
+    onRenameConversation: ((String, String) -> Unit)? = null,
+    enabledAgents: Set<com.example.gemini.domain.model.AgentKind> = emptySet(),
+    onContinueConversation: ((Conversation, com.example.gemini.domain.model.AgentKind) -> Unit)? = null
 ) {
     val isSubagent = depth > 0
     val startPadding = if (isSubagent) (12 + (depth * 14)).dp else 0.dp
@@ -1517,6 +1544,12 @@ private fun ChatHistoryItemRow(
             ) {
                 if (conv.agent == com.example.gemini.domain.model.AgentKind.CLAUDE) {
                     com.example.gemini.ui.components.ClaudeBadge(modifier = Modifier.padding(start = 6.dp))
+                } else if (conv.agent == com.example.gemini.domain.model.AgentKind.HERMES) {
+                    com.example.gemini.ui.components.HermesBadge(modifier = Modifier.padding(start = 6.dp))
+                } else if (conv.agent == com.example.gemini.domain.model.AgentKind.OPENCODE) {
+                    com.example.gemini.ui.components.OpenCodeBadge(modifier = Modifier.padding(start = 6.dp))
+                } else if (conv.agent == com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS) {
+                    com.example.gemini.ui.components.DshBadge(modifier = Modifier.padding(start = 6.dp))
                 }
                 if (subagents.isNotEmpty()) {
                     Surface(
@@ -1608,14 +1641,31 @@ private fun ChatHistoryItemRow(
 
         var menuExpanded by remember { mutableStateOf(false) }
         var showRename by remember { mutableStateOf(false) }
+        var showContinueDialog by remember { mutableStateOf(false) }
+        // the other agents a chat can be handed over to
+        val continueTargets = remember(enabledAgents, conv.agent) {
+            enabledAgents.filter { it != conv.agent }
+        }
+        // Claude Code and OpenCode chats are renamed, exported and shared through claudeActions, which routes by agent
         val isClaudeConv = conv.agent == com.example.gemini.domain.model.AgentKind.CLAUDE
+        val isOpenCodeConv = conv.agent == com.example.gemini.domain.model.AgentKind.OPENCODE
+        val isManagedConv = isClaudeConv || isOpenCodeConv
         val clipboardManager = LocalClipboardManager.current
         val context = LocalContext.current
 
         val scope = rememberCoroutineScope()
         val snackbarHostState = com.example.gemini.ui.components.LocalSnackbarHostState.current
 
-        if (showRename && claudeActions != null) {
+        // A chat is renameable when its agent stores titles of its own: the managed agents ask the
+        // bridge, DeepSeek Harness writes its own file. Antigravity's titles belong to the hub.
+        val renameAction: ((String, String) -> Unit)? = when {
+            conv.agent == com.example.gemini.domain.model.AgentKind.CLAUDE ||
+                conv.agent == com.example.gemini.domain.model.AgentKind.OPENCODE ->
+                claudeActions?.rename ?: onRenameConversation
+            conv.agent == com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS -> onRenameConversation
+            else -> null
+        }
+        if (showRename && renameAction != null) {
             var newTitle by remember { mutableStateOf(conv.title) }
             AlertDialog(
                 onDismissRequest = { showRename = false },
@@ -1625,11 +1675,22 @@ private fun ChatHistoryItemRow(
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        claudeActions.rename(conv.id, newTitle)
+                        renameAction.invoke(conv.id, newTitle)
                         showRename = false
                     }, enabled = newTitle.isNotBlank()) { Text("Save") }
                 },
                 dismissButton = { TextButton(onClick = { showRename = false }) { Text("Cancel") } }
+            )
+        }
+
+        if (showContinueDialog) {
+            ContinueInAgentDialog(
+                targets = continueTargets,
+                onPick = { target ->
+                    showContinueDialog = false
+                    onContinueConversation?.invoke(conv, target)
+                },
+                onDismiss = { showContinueDialog = false }
             )
         }
 
@@ -1685,7 +1746,24 @@ private fun ChatHistoryItemRow(
                         onForkConversation(conv.id)
                     }
                 )
-                if (isClaudeConv && claudeActions != null) {
+                if (onContinueConversation != null && continueTargets.isNotEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text("Continue in another agent", fontSize = 13.5.sp) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = null,
+                                tint = GeminiBlue,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            showContinueDialog = true
+                        }
+                    )
+                }
+                if (renameAction != null) {
                     DropdownMenuItem(
                         text = { Text("Rename", fontSize = 13.5.sp) },
                         leadingIcon = {
@@ -1701,6 +1779,8 @@ private fun ChatHistoryItemRow(
                             showRename = true
                         }
                     )
+                }
+                if (isClaudeConv && claudeActions != null) {
                     DropdownMenuItem(
                         text = { Text("Restart chat", fontSize = 13.5.sp) },
                         leadingIcon = {
@@ -1741,7 +1821,7 @@ private fun ChatHistoryItemRow(
                                 context = context,
                                 conversationId = conv.id,
                                 title = conv.title,
-                                activeMessages = if (isClaudeConv) claudeActions?.loadMessages?.invoke(conv.id) else null,
+                                activeMessages = if (isManagedConv) claudeActions?.loadMessages?.invoke(conv.id) else null,
                                 format = ConversationExportHelper.ExportFormat.MARKDOWN,
                                 snackbarHostState = snackbarHostState
                             )
@@ -1766,7 +1846,7 @@ private fun ChatHistoryItemRow(
                                 context = context,
                                 conversationId = conv.id,
                                 title = conv.title,
-                                activeMessages = if (isClaudeConv) claudeActions?.loadMessages?.invoke(conv.id) else null,
+                                activeMessages = if (isManagedConv) claudeActions?.loadMessages?.invoke(conv.id) else null,
                                 format = ConversationExportHelper.ExportFormat.HTML,
                                 snackbarHostState = snackbarHostState
                             )
@@ -1791,7 +1871,7 @@ private fun ChatHistoryItemRow(
                                 context = context,
                                 conversationId = conv.id,
                                 title = conv.title,
-                                activeMessages = if (isClaudeConv) claudeActions?.loadMessages?.invoke(conv.id) else null,
+                                activeMessages = if (isManagedConv) claudeActions?.loadMessages?.invoke(conv.id) else null,
                                 snackbarHostState = snackbarHostState
                             )
                         }
@@ -2288,6 +2368,55 @@ fun SearchChatsDialog(
             }
         }
     }
+}
+
+/** Picks the agent that takes over a chat. The hand-off itself (new chat + transcript) is the caller's job. */
+@Composable
+private fun ContinueInAgentDialog(
+    targets: List<com.example.gemini.domain.model.AgentKind>,
+    onPick: (com.example.gemini.domain.model.AgentKind) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Continue in another agent", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "A new chat opens in the agent you pick, seeded with this conversation's transcript (last 30 messages).",
+                    fontSize = 12.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                targets.forEach { agent ->
+                    val accent = agent.accent()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onPick(agent) }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .background(accent, CircleShape)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = agent.label(),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 /** Claude-specific chat actions for the sidebar (Claude chats are loaded and renamed through the bridge). */

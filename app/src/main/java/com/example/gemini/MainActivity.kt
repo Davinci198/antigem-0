@@ -7,9 +7,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
@@ -17,7 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.example.gemini.theme.GeminiTheme
 import com.example.gemini.ui.chat.ChatScreen
@@ -31,13 +38,18 @@ enum class AppViewMode {
     IDE,
     TERMINAL,
     BROWSER,
-    NOTES
+    NOTES,
+    DSH_WEB
 }
 
 class MainActivity : ComponentActivity() {
 
     companion object {
         private var instanceRef: java.lang.ref.WeakReference<MainActivity>? = null
+
+        /** Process-wide: the all-files dialog is asked once, never again after returning. */
+        @Volatile
+        private var allFilesAccessAsked = false
 
         val currentInstance: MainActivity?
             get() = instanceRef?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
@@ -47,12 +59,45 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * The manifest declares MANAGE_EXTERNAL_STORAGE, but Android 11+ never shows that dialog on its
+     * own: the app has to open the settings screen explicitly. Without it the container cannot read
+     * the shared storage (`/sdcard`) even though the permission is declared.
+     *
+     * Asked once per process: coming back from Settings without granting must not re-open it in a
+     * loop (the user can still grant it later from Settings > Apps > Special access).
+     */
+    private fun maybeRequestAllFilesAccess() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return
+        if (allFilesAccessAsked) return
+        if (com.example.gemini.data.local.LocalEnvironmentManager.isTermuxPackage(this)) return
+        if (android.os.Environment.isExternalStorageManager()) return
+        allFilesAccessAsked = true
+        val appSettings = Intent(
+            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            android.net.Uri.parse("package:$packageName")
+        )
+        val fallback = Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+        try {
+            startActivity(appSettings)
+        } catch (e: Exception) {
+            try {
+                startActivity(fallback)
+            } catch (ignored: Exception) {
+                android.util.Log.w("MainActivity", "All-files access settings unavailable: ${e.message}")
+            }
+        }
+    }
+
     private val chatViewModel: ChatViewModel by lazy { ChatViewModelHolder.get(application) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         instanceRef = java.lang.ref.WeakReference(this)
+        // Settings → Agents → Global context: read the saved entries before the first chat is opened.
+        com.example.gemini.data.context.GlobalContext.init(this)
+        com.example.gemini.data.diagnostics.MainThreadWatchdog.start()
         com.example.gemini.data.remote.inspector.NetworkInspectorManager.isEnabled =
             chatViewModel.authPreferences.getNetworkInspectorEnabledSync()
         com.example.gemini.data.remote.inspector.NetworkInspectorManager.isFloatingBubbleEnabled =
@@ -72,8 +117,13 @@ class MainActivity : ComponentActivity() {
         com.example.gemini.data.local.LocalTerminalBridge.instance.init(this)
         com.example.gemini.data.notes.NotesRepository.init(this)
         com.example.gemini.data.remote.AndroidLocalBridgeServer.instance.start(this)
-        handleOAuthIntent(intent)
         handleIncomingFileIntent(intent)
+        maybeRequestAllFilesAccess()
+        // Automation hook: `adb shell am start -n com.antigem/com.example.gemini.MainActivity
+        // --es cmd "<command>"` runs one command inside the Ubuntu container and appends its output
+        // to files/exec.log, which adb can read without root. Nothing else lets a script look
+        // inside the container.
+        intent.getStringExtra("cmd")?.takeIf { it.isNotBlank() }?.let { runGuestDebugCommand(it) }
 
         setContent {
             val initialThemeMode = remember { chatViewModel.authPreferences.getThemeModeSync() }
@@ -96,6 +146,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var currentViewMode by remember { mutableStateOf(initialViewMode) }
+            // The harness page is hidden, not closed: the chip brings it back as it was.
+            var dshWebMinimized by remember { mutableStateOf(false) }
             var previousViewMode by remember { mutableStateOf(AppViewMode.CHAT) }
 
             LaunchedEffect(requestedMode) {
@@ -288,6 +340,10 @@ class MainActivity : ComponentActivity() {
                                         onNavigateToBrowser = {
                                             previousViewMode = currentViewMode
                                             currentViewMode = AppViewMode.BROWSER
+                                        },
+                                        onNavigateToDshWeb = {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.DSH_WEB
                                         }
                                     )
                                 }
@@ -360,6 +416,67 @@ class MainActivity : ComponentActivity() {
                                                 if (previousViewMode == AppViewMode.BROWSER) AppViewMode.CHAT else previousViewMode
                                         }
                                     )
+                                }
+
+                                // DeepSeek Harness web GUI (free-pi lives there): the guest process
+                                // belongs to this screen and dies with it.
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        // The keyboard is drawn over the page: without this the harness's
+                                        // composer sits underneath it and what is typed cannot be seen.
+                                        // adjustResize alone does nothing while the window is edge-to-edge.
+                                        .imePadding()
+                                        .graphicsLayer {
+                                            val isVisible = currentViewMode == AppViewMode.DSH_WEB
+                                            alpha = if (isVisible) 1f else 0f
+                                            translationX = if (isVisible) 0f else 20000f
+                                        }
+                                ) {
+                                    com.example.gemini.ui.dsh.DshWebScreen(
+                                        isVisible = currentViewMode == AppViewMode.DSH_WEB,
+                                        onClose = {
+                                            dshWebMinimized = false
+                                            currentViewMode =
+                                                if (previousViewMode == AppViewMode.DSH_WEB) AppViewMode.CHAT else previousViewMode
+                                        },
+                                        // Minimize keeps the harness and the page loaded; the chip
+                                        // below returns to exactly this state.
+                                        onMinimize = {
+                                            dshWebMinimized = true
+                                            currentViewMode = AppViewMode.CHAT
+                                        }
+                                    )
+                                }
+
+                                // Return to a minimized harness page without reloading it.
+                                if (dshWebMinimized && currentViewMode != AppViewMode.DSH_WEB) {
+                                    Surface(
+                                        onClick = {
+                                            dshWebMinimized = false
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.DSH_WEB
+                                        },
+                                        shape = MaterialTheme.shapes.large,
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        shadowElevation = 6.dp,
+                                        modifier = Modifier
+                                            // Exactly where he had it the first time: low, over the
+                                            // strip just above the composer.
+                                            .align(Alignment.BottomEnd)
+                                            .padding(end = 16.dp, bottom = 96.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            androidx.compose.material3.Text(
+                                                text = stringResource(R.string.dsh_web_restore),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                            )
+                                        }
+                                    }
                                 }
 
                                 // Persistent Notes Screen (Notes & to-do lists; open note and scroll survive switching away)
@@ -469,16 +586,44 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleOAuthIntent(intent)
+        setIntent(intent)
         handleIncomingFileIntent(intent)
+        routeShadeApproval(intent)
+        routeScheduledPrompt(intent)
+        // The guest hook also works while the app is already running, so a scripted check does not
+        // have to force-stop the app first.
+        intent.getStringExtra("cmd")?.takeIf { it.isNotBlank() }?.let { runGuestDebugCommand(it) }
     }
 
-    private fun handleOAuthIntent(intent: Intent?) {
-        val uri = intent?.data ?: return
-        if (uri.scheme == "http" || uri.scheme == "https" || uri.scheme == "gemini") {
-            val code = uri.getQueryParameter("code")
-            if (code != null) {
-                chatViewModel.handleOAuthCode(code)
+    private fun routeScheduledPrompt(intent: Intent?) {
+        if (intent?.action != com.example.gemini.data.receiver.ScheduleAlarmReceiver.ACTION_RUN_PROMPT) return
+        val text = intent.getStringExtra(com.example.gemini.data.receiver.ScheduleAlarmReceiver.EXTRA_PROMPT_TEXT) ?: return
+        chatViewModel.sendMessage(text)
+    }
+
+    private fun routeShadeApproval(intent: Intent?) {
+        val action = intent?.action ?: return
+        if (action == com.example.gemini.data.notifications.ApprovalNotification.ACTION_ALLOW_ALL ||
+            action == com.example.gemini.data.notifications.ApprovalNotification.ACTION_DENY_ALL
+        ) {
+            chatViewModel.handleShadeApproval(action)
+        }
+    }
+
+    /** Runs one command in the container for the adb hook and appends the output to exec.log. */
+    private fun runGuestDebugCommand(cmd: String) {
+        val log = java.io.File(getExternalFilesDir(null), "exec.log")
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                log.appendText("$ $cmd\n")
+                val result = com.example.gemini.data.local.LocalEnvironmentManager.executeCommand(
+                    command = cmd,
+                    context = this@MainActivity,
+                    timeoutSeconds = 300,
+                )
+                log.appendText(result.output + "\n(exit ${result.exitCode})\n")
+            } catch (e: Exception) {
+                log.appendText("hook failed: ${e.message}\n")
             }
         }
     }

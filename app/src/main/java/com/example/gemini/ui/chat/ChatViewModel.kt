@@ -10,8 +10,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.data.remote.AgyHubClient
-import com.example.gemini.data.remote.AntigravityApiService
-import com.example.gemini.data.remote.GoogleOAuthManager
 import com.example.gemini.data.remote.PromptExpansion
 import com.example.gemini.data.remote.StreamEvent
 import com.example.gemini.domain.model.AgentKind
@@ -21,6 +19,7 @@ import com.example.gemini.domain.model.ChatAttachment
 import com.example.gemini.domain.model.Conversation
 import com.example.gemini.domain.model.MessageRole
 import com.example.gemini.domain.model.ModelQuota
+import com.example.gemini.ui.components.label
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -42,11 +41,21 @@ data class PendingToolApproval(
     val messageId: String
 )
 
+/** "Continue in another agent": how much of the old chat travels in the hand-off prompt. */
+private const val HANDOFF_MAX_MESSAGES = 30
+
+/**
+ * How long the "Applying agents" overlay waits for the bridge restart. A cold start of several agents (proot,
+ * opencode server, Hermes gateway) takes tens of seconds on a phone; past this bound the overlay closes so the
+ * screen can never stay locked on "Restarting…" forever (the server keeps starting in the background).
+ */
+private const val AGENTS_RESTART_TIMEOUT_MS = 90_000L
+private const val HANDOFF_MAX_CHARS = 12_000
+
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     val authPreferences = AuthPreferences(application)
     private val authPrefs get() = authPreferences
-    private val apiService = AntigravityApiService()
     private val store = com.example.gemini.data.agent.ChatSessionStore()
     val agyBackend: com.example.gemini.data.agent.agy.AgyChatBackend = com.example.gemini.data.agent.agy.AgyChatBackend(
         application = application,
@@ -74,12 +83,40 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** Dictation for Claude chats (Claude's speech-to-text through the bridge). */
     val claudeVoice = com.example.gemini.data.agent.claude.ClaudeVoiceTranscriber(claudeClient) { claudePrefs.voiceLanguage.value }
 
-    /** Agent of the conversation on screen; chat actions go to that agent's backend. */
-    val activeAgent: StateFlow<AgentKind> = store.currentConversation
-        .map { it?.agent ?: AgentKind.AGY }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AgentKind.AGY)
+    /** Hermes Agent backend — talks to /api/hermes/ in the bridge. */
+    val hermesBackend = com.example.gemini.data.agent.hermes.HermesChatBackend(
+        application = application,
+        backendScope = viewModelScope,
+        store = store,
+        authPrefs = authPrefs
+    )
+
+    /** OpenCode: one `opencode serve` on the bridge for all its chats (any provider, OpenAI-compatible ones included). */
+    val openCodePrefs = com.example.gemini.data.agent.opencode.OpenCodePreferences(application)
+    val openCodeBackend = com.example.gemini.data.agent.opencode.OpenCodeChatBackend(application, viewModelScope, store, openCodePrefs)
+
+    /**
+     * DeepSeek Harness: one `dsh --profile sdk` session per turn, either in the container
+     * (ProotDshHost) or owned by the bridge (BridgeDshHost) — see [DshHost].
+     */
+    val dshPrefs = com.example.gemini.data.agent.dsh.DshPreferences(application)
+    val dshBackend = com.example.gemini.data.agent.dsh.DshChatBackend(application, viewModelScope, store, dshPrefs)
+
+    /**
+     * Agent of the conversation on screen; chat actions go to that agent's backend.
+     *
+     * With no conversation open it answers the agent picked on the start screen rather than Antigravity: the composer
+     * reads this to decide whether it can send, and it used to look at the hub — so picking DeepSeek on the start
+     * screen left a composer that refused to type until a chat had been created first.
+     */
+    val activeAgent: StateFlow<AgentKind> = combine(store.currentConversation, claudePrefs.newChatAgent) { conv, picked ->
+        conv?.agent ?: picked
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AgentKind.AGY)
 
     private val isClaudeActive get() = store.currentConversation.value?.agent == AgentKind.CLAUDE
+    private val isHermesActive get() = store.currentConversation.value?.agent == AgentKind.HERMES
+    private val isOpenCodeActive get() = store.currentConversation.value?.agent == AgentKind.OPENCODE
+    private val isDshActive get() = store.currentConversation.value?.agent == AgentKind.DEEPSEEK_HARNESS
 
     /** Agent used for new chats, picked on the empty chat screen (remembered). */
     val newChatAgent: StateFlow<AgentKind> = claudePrefs.newChatAgent
@@ -95,16 +132,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val isApplyingAgents: StateFlow<Boolean> = _isApplyingAgents.asStateFlow()
 
     private val isClaudeEnabled get() = AgentKind.CLAUDE in enabledAgents.value
+    private val isOpenCodeEnabled get() = AgentKind.OPENCODE in enabledAgents.value
+    private val isDshEnabled get() = AgentKind.DEEPSEEK_HARNESS in enabledAgents.value
 
     /**
-     * Applies an agent selection: saves it, starts / stops Claude Code in the app, leaves a chat of a disabled
-     * agent, and restarts the bridge when its flags change (a disabled agent never runs there).
+     * Applies an agent selection: saves it, starts / stops Claude Code and OpenCode in the app, leaves a chat of a
+     * disabled agent, and restarts the bridge when its flags change (a disabled agent never runs there).
      */
     fun applyAgents(agents: Set<AgentKind>) {
         if (agents.isEmpty()) return
         val before = enabledAgents.value
         val firstChoice = !hasChosenAgents.value
         agentPrefs.setEnabled(agents)
+        agyBridgeService.setHubExpected(AgentKind.AGY in agents)
         if (newChatAgent.value !in agents) claudePrefs.setNewChatAgent(if (AgentKind.AGY in agents) AgentKind.AGY else agents.first())
         if (AgentKind.CLAUDE in agents) {
             claudeBackend.start()
@@ -112,21 +152,31 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             claudeBackend.stop()
         }
+        if (AgentKind.OPENCODE in agents) openCodeBackend.start() else openCodeBackend.stop()
+        if (AgentKind.DEEPSEEK_HARNESS in agents) dshBackend.start() else dshBackend.stop()
+        // Hermes needs no start/stop — it's always-on (bridge manages the process)
+        if (AgentKind.HERMES in agents) hermesBackend.restoreSessions()
         val cur = store.currentConversation.value
-        if (cur == null || cur.agent !in agents) startNewChat()
+        // A chat of an agent that was just turned off is left, but nothing replaces it: the
+        // start screen picks the agent, and its first message creates the chat.
+        if (cur != null && cur.agent !in agents) showEmptyChat()
         if (firstChoice) {
             // first launch: the server waited for this choice and now starts with it
             com.example.gemini.data.local.LocalServerManager.autoStartOnAppLaunch(getApplication())
         } else if (before != agents) {
-            // stop the server completely, then restart the app: it starts the server again with the new agents
+            // restart the bridge directly with the new agent flags (no full-app restart needed). A cold start of
+            // several agents takes a while on a phone, so the wait is bounded: the overlay must never hang forever.
             viewModelScope.launch {
                 _isApplyingAgents.value = true
-                runCatching { com.example.gemini.data.local.LocalServerManager.stopServerCompletely() }
-                val app = getApplication<Application>()
-                app.packageManager.getLaunchIntentForPackage(app.packageName)?.component?.let { component ->
-                    app.startActivity(android.content.Intent.makeRestartActivityTask(component))
+                runCatching {
+                    val app = getApplication<Application>()
+                    val finished = withTimeoutOrNull(AGENTS_RESTART_TIMEOUT_MS) {
+                        com.example.gemini.data.local.LocalServerManager.restartServerAndWait(app)
+                    } != null
+                    // A timeout can cancel the restart between stopping and starting: make sure it comes up anyway.
+                    if (!finished) com.example.gemini.data.local.LocalServerManager.startServer(app)
                 }
-                Runtime.getRuntime().exit(0)
+                _isApplyingAgents.value = false
             }
         }
     }
@@ -134,9 +184,40 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val noQuotas = MutableStateFlow<List<ModelQuota>>(emptyList())
     private val alwaysFalse = MutableStateFlow(false)
 
-    private fun <T> byAgent(agy: StateFlow<T>, claude: StateFlow<T>): StateFlow<T> =
-        combine(store.currentConversation, agy, claude) { conv, a, c -> if (conv?.agent == AgentKind.CLAUDE) c else a }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, agy.value)
+    /**
+     * The value of the agent that owns the chat on screen. Every agent that has something of its own for a value is
+     * named at the call site; one that has nothing passes the flow another agent already answers with (so a chat of
+     * that agent keeps showing the same thing it showed before, instead of falling back to the empty default).
+     */
+    private fun <T> byAgent(
+        agy: StateFlow<T>,
+        claude: StateFlow<T>,
+        hermes: StateFlow<T>,
+        openCode: StateFlow<T>,
+        dsh: StateFlow<T> = agy
+    ): StateFlow<T> {
+        @Suppress("UNCHECKED_CAST")
+        val flows = listOf<kotlinx.coroutines.flow.Flow<Any?>>(
+            store.currentConversation as kotlinx.coroutines.flow.Flow<Any?>,
+            agy as kotlinx.coroutines.flow.Flow<Any?>,
+            claude as kotlinx.coroutines.flow.Flow<Any?>,
+            hermes as kotlinx.coroutines.flow.Flow<Any?>,
+            openCode as kotlinx.coroutines.flow.Flow<Any?>,
+            dsh as kotlinx.coroutines.flow.Flow<Any?>,
+        )
+        return combine(flows) { values ->
+            val conversation = values[0] as Conversation?
+            val index = when (conversation?.agent) {
+                AgentKind.CLAUDE -> 2
+                AgentKind.HERMES -> 3
+                AgentKind.OPENCODE -> 4
+                AgentKind.DEEPSEEK_HARNESS -> 5
+                else -> 1
+            }
+            @Suppress("UNCHECKED_CAST")
+            values[index] as T
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, agy.value)
+    }
 
     private fun isoUtc(epochSeconds: Long): String =
         java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
@@ -152,11 +233,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         com.example.gemini.ui.components.AppToastHelper.showToast("$action is not available in Claude chats yet", com.example.gemini.ui.components.ChatToastType.INFO)
     }
 
+    private fun openCodeNotSupported(action: String) {
+        com.example.gemini.ui.components.AppToastHelper.showToast("$action is not available in OpenCode chats yet", com.example.gemini.ui.components.ChatToastType.INFO)
+    }
+
     fun setNewChatAgent(agent: AgentKind) {
         claudePrefs.setNewChatAgent(agent)
-        val cur = store.currentConversation.value
-        val isFreshChat = cur == null || (cur.title == "New Chat" && messages.value.isEmpty())
-        if (isFreshChat && cur?.agent != agent) startNewChat()
+        val cur = store.currentConversation.value ?: return
+        // A conversation with nothing in it is the start screen with a chat attached, whatever its title ended up
+        // being; picking another agent there has to switch the chat, not just the default for the next one.
+        if (messages.value.isEmpty() && cur.agent != agent) startNewChat(agent)
     }
 
     // ==================== ANTIGRAVITY (AGY) — delegated to data/agent/agy ====================
@@ -169,12 +255,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val isConversationsLoading = agyBackend.isConversationsLoading
     val artifacts = agyBackend.artifacts
     val pendingApprovals = agyBackend.pendingApprovals
-    val isStreaming = byAgent(agyBackend.isStreaming, claudeBackend.isStreaming)
-    val availableModels = byAgent(agyBackend.availableModels, claudeBackend.availableModels)
+    val isStreaming = byAgent(agyBackend.isStreaming, claudeBackend.isStreaming, hermesBackend.isStreaming, openCodeBackend.isStreaming, dshBackend.isStreaming)
+    val availableModels = byAgent(agyBackend.availableModels, claudeBackend.availableModels, agyBackend.availableModels, openCodeBackend.availableModels, dshBackend.availableModels)
     val enabledModelIds = agyBackend.enabledModelIds
-    val enabledModels = byAgent(agyBackend.enabledModels, claudeBackend.availableModels)
-    val isRefreshingModels = byAgent(agyBackend.isRefreshingModels, claudeBackend.isRefreshingModels)
-    val selectedModelId = byAgent(agyBackend.selectedModelId, claudeBackend.selectedModelId)
+    val enabledModels = byAgent(agyBackend.enabledModels, claudeBackend.availableModels, agyBackend.enabledModels, openCodeBackend.availableModels, dshBackend.availableModels)
+    val isRefreshingModels = byAgent(agyBackend.isRefreshingModels, claudeBackend.isRefreshingModels, agyBackend.isRefreshingModels, openCodeBackend.isRefreshingModels, alwaysFalse)
+    val selectedModelId = byAgent(agyBackend.selectedModelId, claudeBackend.selectedModelId, agyBackend.selectedModelId, openCodeBackend.selectedModelId, dshBackend.selectedModelId)
     val preferredModelName = agyBackend.preferredModelName
     /** Claude's plan windows as the model pill's quota (remaining share of the 5-hour and weekly limits). */
     private val claudeQuotas: StateFlow<List<ModelQuota>> =
@@ -196,9 +282,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val quotas = byAgent(agyBackend.quotas, claudeQuotas)
+    val quotas = byAgent(agyBackend.quotas, claudeQuotas, agyBackend.quotas, noQuotas, noQuotas)
     val quotaSummary = agyBackend.quotaSummary
-    val isLoadingConversation = byAgent(agyBackend.isLoadingConversation, claudeBackend.isLoadingConversation)
+    val isLoadingConversation = byAgent(agyBackend.isLoadingConversation, claudeBackend.isLoadingConversation, hermesBackend.isLoadingConversation, openCodeBackend.isLoadingConversation, dshBackend.isLoadingConversation)
     fun setModelEnabled(modelId: String, isEnabled: Boolean) = agyBackend.setModelEnabled(modelId, isEnabled)
     fun enableAllModels() = agyBackend.enableAllModels()
     val bridgeStatusMessage = agyBackend.bridgeStatusMessage
@@ -218,10 +304,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun checkAgyAuthStatus(userInitiated: Boolean = false) = agyBackend.checkAgyAuthStatus(userInitiated)
     fun loginToAgyHub(force: Boolean = false) = agyBackend.loginToAgyHub(force)
     fun logoutFromAgyHub() = agyBackend.logoutFromAgyHub()
+    val agyAccounts = agyBackend.agyAccounts
+    val agyAccountsBusy = agyBackend.agyAccountsBusy
+    fun refreshAgyAccounts() = agyBackend.refreshAgyAccounts()
+    fun addAgyAccount() = agyBackend.addAgyAccount()
+    fun switchAgyAccount(account: com.example.gemini.data.remote.AgyAccount) = agyBackend.switchAgyAccount(account)
+    fun deleteAgyAccount(account: com.example.gemini.data.remote.AgyAccount) = agyBackend.deleteAgyAccount(account)
+    fun renameAgyAccount(account: com.example.gemini.data.remote.AgyAccount, label: String) = agyBackend.renameAgyAccount(account, label)
+    fun saveCurrentAgyAccount() = agyBackend.saveCurrentAgyAccount()
     val activeInstances = agyBackend.activeInstances
     val isAnyGenerationOrTaskActive = agyBackend.isAnyGenerationOrTaskActive
-    val isCurrentChatActivelyRunning = byAgent(agyBackend.isCurrentChatActivelyRunning, claudeBackend.isCurrentChatActivelyRunning)
-    val isCurrentChatBackgroundActive = byAgent(agyBackend.isCurrentChatBackgroundActive, alwaysFalse)
+    val isCurrentChatActivelyRunning = byAgent(agyBackend.isCurrentChatActivelyRunning, claudeBackend.isCurrentChatActivelyRunning, agyBackend.isCurrentChatActivelyRunning, openCodeBackend.isCurrentChatActivelyRunning, dshBackend.isCurrentChatActivelyRunning)
+    val isCurrentChatBackgroundActive = byAgent(agyBackend.isCurrentChatBackgroundActive, alwaysFalse, alwaysFalse, alwaysFalse, alwaysFalse)
     val connectionState = agyBackend.connectionState
     fun refreshActiveInstances() = agyBackend.refreshActiveInstances()
     fun terminateInstance(conversationId: String) = agyBackend.terminateInstance(conversationId)
@@ -229,6 +323,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun retryConnections() {
         agyBackend.retryConnections()
         if (isClaudeActive) claudeBackend.retryConnections()
+        if (isHermesActive) hermesBackend.retryConnections()
+        if (isOpenCodeEnabled) openCodeBackend.retryConnections()
+        if (isDshEnabled) dshBackend.retryConnections()
     }
     fun onAppForegrounded() {
         agyBackend.onAppForegrounded()
@@ -237,57 +334,247 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             // the CLI may have been installed or signed in from a terminal meanwhile
             if (claudeAccount.state.value != com.example.gemini.data.agent.claude.ClaudeStatus.READY) claudeAccount.refreshStatus()
         }
+        if (AgentKind.HERMES in enabledAgents.value) hermesBackend.onAppForegrounded()
+        if (isOpenCodeEnabled) openCodeBackend.onAppForegrounded()
+        if (isDshEnabled) dshBackend.onAppForegrounded()
     }
     fun onProjectChanged(projectPath: String) = agyBackend.onProjectChanged(projectPath)
     fun onUserStartedTyping() = agyBackend.onUserStartedTyping()
-    fun startNewChat() = startNewChat(
+    fun startNewChat() = startNewChat(defaultNewChatAgent())
+
+    /** The agent a new chat goes to: the one picked on the start screen, or the first enabled one. */
+    private fun defaultNewChatAgent(): AgentKind =
         newChatAgent.value.takeIf { it in enabledAgents.value }
-            ?: if (AgentKind.AGY in enabledAgents.value) AgentKind.AGY else AgentKind.CLAUDE
-    )
+            ?: if (AgentKind.AGY in enabledAgents.value) AgentKind.AGY
+            else if (AgentKind.CLAUDE in enabledAgents.value) AgentKind.CLAUDE
+            else if (AgentKind.HERMES in enabledAgents.value) AgentKind.HERMES
+            else if (AgentKind.OPENCODE in enabledAgents.value) AgentKind.OPENCODE
+            else if (AgentKind.DEEPSEEK_HARNESS in enabledAgents.value) AgentKind.DEEPSEEK_HARNESS
+            else AgentKind.AGY
+
+    /**
+     * Leaves no chat open: the start screen shows the agent picker, and the first message
+     * creates the chat. Used after the last chat is deleted and when the chat on screen
+     * belongs to an agent that was turned off.
+     */
+    private fun showEmptyChat() {
+        agyBackend.detach()
+        claudeBackend.detach()
+        hermesBackend.detach()
+        openCodeBackend.detach()
+        dshBackend.detach()
+        store.currentConversation.value = null
+        store.messages.value = emptyList()
+    }
 
     /** New chat with [agent] (e.g. `/clear` in a Claude chat), without changing the new-chat default. */
     fun startNewChat(agent: AgentKind) {
-        if (agent == AgentKind.CLAUDE) {
-            agyBackend.detach()
-            claudeBackend.startNewChat()
-        } else {
-            claudeBackend.detach()
-            agyBackend.startNewChat()
+        when (agent) {
+            AgentKind.CLAUDE -> {
+                agyBackend.detach()
+                hermesBackend.detach()
+                openCodeBackend.detach()
+                claudeBackend.startNewChat()
+            }
+            AgentKind.HERMES -> {
+                agyBackend.detach()
+                claudeBackend.detach()
+                openCodeBackend.detach()
+                hermesBackend.startNewChat()
+            }
+            AgentKind.OPENCODE -> {
+                agyBackend.detach()
+                claudeBackend.detach()
+                hermesBackend.detach()
+                dshBackend.detach()
+                openCodeBackend.startNewChat()
+            }
+            AgentKind.DEEPSEEK_HARNESS -> {
+                agyBackend.detach()
+                claudeBackend.detach()
+                hermesBackend.detach()
+                openCodeBackend.detach()
+                dshBackend.startNewChat()
+            }
+            else -> {
+                claudeBackend.detach()
+                hermesBackend.detach()
+                openCodeBackend.detach()
+                dshBackend.detach()
+                agyBackend.startNewChat()
+            }
         }
     }
     fun selectConversation(id: String) {
-        if (agentOf(id) == AgentKind.CLAUDE) {
-            agyBackend.detach()
-            claudeBackend.selectConversation(id)
-        } else {
-            claudeBackend.detach()
-            agyBackend.selectConversation(id)
+        when (agentOf(id)) {
+            AgentKind.CLAUDE -> {
+                agyBackend.detach()
+                hermesBackend.detach()
+                openCodeBackend.detach()
+                claudeBackend.selectConversation(id)
+            }
+            AgentKind.HERMES -> {
+                agyBackend.detach()
+                claudeBackend.detach()
+                openCodeBackend.detach()
+                hermesBackend.selectConversation(id)
+            }
+            AgentKind.OPENCODE -> {
+                agyBackend.detach()
+                claudeBackend.detach()
+                hermesBackend.detach()
+                dshBackend.detach()
+                openCodeBackend.selectConversation(id)
+            }
+            AgentKind.DEEPSEEK_HARNESS -> {
+                agyBackend.detach()
+                claudeBackend.detach()
+                hermesBackend.detach()
+                openCodeBackend.detach()
+                dshBackend.selectConversation(id)
+            }
+            else -> {
+                claudeBackend.detach()
+                hermesBackend.detach()
+                openCodeBackend.detach()
+                dshBackend.detach()
+                agyBackend.selectConversation(id)
+            }
         }
     }
     fun startPersistentStream(conversationId: String) = agyBackend.startPersistentStream(conversationId)
-    fun deleteConversation(id: String) = if (agentOf(id) == AgentKind.CLAUDE) claudeBackend.deleteConversation(id) else agyBackend.deleteConversation(id)
+    fun deleteConversation(id: String) = when (agentOf(id)) {
+        AgentKind.CLAUDE -> claudeBackend.deleteConversation(id)
+        AgentKind.HERMES -> hermesBackend.deleteConversation(id)
+        AgentKind.OPENCODE -> openCodeBackend.deleteConversation(id)
+        AgentKind.DEEPSEEK_HARNESS -> dshBackend.deleteConversation(id)
+        else -> agyBackend.deleteConversation(id)
+    }
     fun forkConversation(id: String) {
-        if (agentOf(id) == AgentKind.CLAUDE) {
-            agyBackend.detach()
-            claudeBackend.forkConversation(id)
-        } else {
-            agyBackend.forkConversation(id)
+        when (agentOf(id)) {
+            AgentKind.CLAUDE -> {
+                agyBackend.detach()
+                hermesBackend.detach()
+                openCodeBackend.detach()
+                claudeBackend.forkConversation(id)
+            }
+            AgentKind.HERMES -> {
+                agyBackend.detach()
+                claudeBackend.detach()
+                openCodeBackend.detach()
+                hermesBackend.forkConversation(id)
+            }
+            AgentKind.OPENCODE -> {
+                agyBackend.detach()
+                claudeBackend.detach()
+                hermesBackend.detach()
+                dshBackend.detach()
+                openCodeBackend.forkConversation(id)
+            }
+            AgentKind.DEEPSEEK_HARNESS -> {
+                agyBackend.detach()
+                claudeBackend.detach()
+                hermesBackend.detach()
+                openCodeBackend.detach()
+                dshBackend.forkConversation(id)
+            }
+            else -> {
+                openCodeBackend.detach()
+                dshBackend.detach()
+                agyBackend.forkConversation(id)
+            }
         }
     }
-    fun selectModel(modelId: String) = if (isClaudeActive) claudeBackend.selectModel(modelId) else agyBackend.selectModel(modelId)
+    fun selectModel(modelId: String) = when {
+        isOpenCodeActive -> openCodeBackend.selectModel(modelId)
+        isClaudeActive -> claudeBackend.selectModel(modelId)
+        isDshActive -> dshBackend.selectModel(modelId)
+        else -> agyBackend.selectModel(modelId)
+    }
+    /** Texts typed on the start screen before its chat exists (Hermes opens one in its own coroutine). */
+    private val firstMessages = mutableListOf<String>()
+    private var openingChatForFirstMessage = false
+
     /** `/plu:` plugin skills and custom slash commands are expanded here, for both agents. */
-    fun sendMessage(content: String) = PromptExpansion.expand(content).let { if (isClaudeActive) claudeBackend.sendMessage(it) else agyBackend.sendMessage(it) }
+    fun sendMessage(content: String) {
+        val text = PromptExpansion.expand(content)
+        val conv = store.currentConversation.value
+        if (conv != null) {
+            dispatchMessage(conv.agent, contextFor(conv, text))
+            return
+        }
+        // Nothing is open: the start screen picked an agent, so open its chat and deliver the
+        // message once the backend has it (a chat is never created just for showing the screen).
+        firstMessages += text
+        if (openingChatForFirstMessage) return
+        openingChatForFirstMessage = true
+        val agent = defaultNewChatAgent()
+        viewModelScope.launch {
+            try {
+                startNewChat(agent)
+                val opened = withTimeoutOrNull(5_000) {
+                    store.currentConversation.filterNotNull().first()
+                }
+                val queued = firstMessages.toList()
+                firstMessages.clear()
+                if (opened == null) {
+                    com.example.gemini.ui.components.AppToastHelper.showToast(
+                        "Could not open the new chat. Try again.",
+                        com.example.gemini.ui.components.ChatToastType.ERROR
+                    )
+                    return@launch
+                }
+                queued.forEach { dispatchMessage(opened.agent, contextFor(opened, it)) }
+            } finally {
+                openingChatForFirstMessage = false
+            }
+        }
+    }
+
+    /**
+     * The message with Settings → Agents → Global context hidden in front of it. The first-message part goes
+     * once per chat and again only when it changed, so a long chat does not pay for it on every turn.
+     */
+    private fun contextFor(conversation: Conversation, text: String): String {
+        val earlier = runCatching { store.messages.value.isNotEmpty() }.getOrDefault(false)
+        return runCatching {
+            com.example.gemini.data.context.GlobalContext.wrap(conversation.id, earlier, text).first
+        }.getOrDefault(text)
+    }
+
+    /** Sends [text] to the backend that owns [agent]'s chat. */
+    private fun dispatchMessage(agent: AgentKind, text: String) {
+        when (agent) {
+            AgentKind.HERMES -> hermesBackend.sendMessage(text)
+            AgentKind.CLAUDE -> claudeBackend.sendMessage(text)
+            AgentKind.OPENCODE -> openCodeBackend.sendMessage(text)
+            AgentKind.DEEPSEEK_HARNESS -> dshBackend.sendMessage(text)
+            else -> agyBackend.sendMessage(text)
+        }
+    }
     val isTranscribingAudio = agyBackend.isTranscribingAudio
     fun transcribeAudioFile(file: java.io.File, onDone: (String) -> Unit, onError: (String) -> Unit) = agyBackend.transcribeAudioFile(file, onDone, onError)
-    fun retryMessage(messageId: String) = if (isClaudeActive) claudeBackend.regenerate(messageId) else agyBackend.retryMessage(messageId)
+    fun retryMessage(messageId: String) = when {
+        isOpenCodeActive -> openCodeBackend.regenerate(messageId)
+        isClaudeActive -> claudeBackend.regenerate(messageId)
+        else -> agyBackend.retryMessage(messageId)
+    }
     fun prepareEditMessage(messageId: String): String? {
+        if (isOpenCodeActive) {
+            openCodeNotSupported("Editing a sent message")
+            return null
+        }
         if (isClaudeActive) {
             claudeNotSupported("Editing a sent message")
             return null
         }
         return agyBackend.prepareEditMessage(messageId)?.let(PromptExpansion::collapse)
     }
-    fun revertAndEditLastUserMessage(targetMsg: ChatMessage, onRestored: (String) -> Unit) = if (isClaudeActive) claudeBackend.editMessage(targetMsg.id, restoreCode = false) { onRestored(PromptExpansion.collapse(it)) } else agyBackend.revertAndEditLastUserMessage(targetMsg) { onRestored(PromptExpansion.collapse(it)) }
+    fun revertAndEditLastUserMessage(targetMsg: ChatMessage, onRestored: (String) -> Unit) = when {
+        isOpenCodeActive -> openCodeBackend.editMessage(targetMsg.id, restoreFiles = false) { onRestored(PromptExpansion.collapse(it)) }
+        isClaudeActive -> claudeBackend.editMessage(targetMsg.id, restoreCode = false) { onRestored(PromptExpansion.collapse(it)) }
+        else -> agyBackend.revertAndEditLastUserMessage(targetMsg) { onRestored(PromptExpansion.collapse(it)) }
+    }
 
     /** Claude: edit a sent prompt in a copy of the chat that ends before it; optionally restore the files changed since. */
     fun editClaudeMessage(targetMsg: ChatMessage, restoreCode: Boolean, onRestored: (String) -> Unit) =
@@ -296,34 +583,159 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** Sidebar export / share of a Claude chat that is not open. */
     suspend fun loadClaudeMessages(conversationId: String): List<ChatMessage> = claudeBackend.loadMessages(conversationId)
 
-    fun renameConversation(id: String, title: String) {
-        if (agentOf(id) == AgentKind.CLAUDE) claudeBackend.renameConversation(id, title)
+    /** Sidebar export / share of an OpenCode chat that is not open. */
+    suspend fun loadOpenCodeMessages(conversationId: String): List<ChatMessage> = openCodeBackend.loadMessages(conversationId)
+
+    /** Messages of any chat, open or not; the open one is read from the screen's state. */
+    suspend fun loadConversationMessages(agent: AgentKind, conversationId: String): List<ChatMessage> {
+        if (store.currentConversation.value?.id == conversationId) return store.messages.value
+        return when (agent) {
+            AgentKind.CLAUDE -> claudeBackend.loadMessages(conversationId)
+            AgentKind.OPENCODE -> openCodeBackend.loadMessages(conversationId)
+            AgentKind.HERMES -> hermesBackend.loadMessages(conversationId)
+            AgentKind.DEEPSEEK_HARNESS -> dshBackend.loadMessages(conversationId)
+            else -> {
+                val steps = agyHubClient.getCascadeTrajectorySteps(conversationId).getOrElse {
+                    throw IllegalStateException(it.message ?: "the hub did not return the chat")
+                }
+                com.example.gemini.domain.chat.TrajectoryEngine().ingestStepsDirect(steps, conversationId)
+            }
+        }
     }
-    fun stopStreaming() = if (isClaudeActive) claudeBackend.stopStreaming() else agyBackend.stopStreaming()
+
+    /**
+     * Hands [source] over to [target]: opens a new chat of that agent and sends it the
+     * conversation's transcript, so the other agent carries on with the full context.
+     */
+    fun continueConversationIn(source: Conversation, target: AgentKind) {
+        viewModelScope.launch {
+            val messages = runCatching { loadConversationMessages(source.agent, source.id) }
+                .getOrElse {
+                    com.example.gemini.ui.components.AppToastHelper.showToast(
+                        "Could not read this chat: ${it.message}",
+                        com.example.gemini.ui.components.ChatToastType.ERROR
+                    )
+                    return@launch
+                }
+            val handoff = buildHandoffPrompt(source, messages)
+            if (handoff == null) {
+                com.example.gemini.ui.components.AppToastHelper.showToast(
+                    "Nothing to hand over: this chat has no messages yet.",
+                    com.example.gemini.ui.components.ChatToastType.INFO
+                )
+                return@launch
+            }
+            startNewChat(target)
+            val opened = withTimeoutOrNull(5_000) {
+                store.currentConversation.filterNotNull().first { it.agent == target && it.id != source.id }
+            }
+            if (opened == null) {
+                com.example.gemini.ui.components.AppToastHelper.showToast(
+                    "Could not open the new chat. Try again.",
+                    com.example.gemini.ui.components.ChatToastType.ERROR
+                )
+                return@launch
+            }
+            dispatchMessage(opened.agent, handoff)
+        }
+    }
+
+    /**
+     * The first message of a handed-over chat: the last few turns of [source], capped so a
+     * long chat still fits a single prompt. Null when there is nothing worth sending.
+     */
+    private fun buildHandoffPrompt(source: Conversation, messages: List<ChatMessage>): String? {
+        val usable = messages.filter {
+            (it.role == MessageRole.USER || it.role == MessageRole.ASSISTANT) && it.content.isNotBlank()
+        }
+        if (usable.isEmpty()) return null
+        val picked = usable.takeLast(HANDOFF_MAX_MESSAGES)
+        var truncated = picked.size < usable.size
+        val lines = ArrayDeque<String>()
+        var budget = HANDOFF_MAX_CHARS
+        for (msg in picked.asReversed()) {
+            val text = msg.content.trim()
+            val clipped = if (text.length > budget) {
+                truncated = true
+                text.take(budget)
+            } else text
+            val line = "${if (msg.role == MessageRole.USER) "User" else "Assistant"}: $clipped"
+            if (line.length + 2 > budget) {
+                truncated = true
+                break
+            }
+            lines.addFirst(line)
+            budget -= line.length + 2
+            if (clipped.length < text.length) break
+        }
+        val from = source.agent.label()
+        val title = source.title.ifBlank { "Untitled chat" }.replace("\"", "'")
+        return buildString {
+            append("I'm moving this chat from ").append(from).append(" to you. ")
+            append("Here is the conversation so far so you can carry on with the full context — ")
+            append("do not repeat it back to me.\n\n")
+            append("<handoff from=\"").append(from).append("\" title=\"").append(title).append("\">\n")
+            lines.forEach { append(it).append("\n\n") }
+            if (truncated) append("(Only the most recent part of the conversation is included.)\n\n")
+            append("</handoff>\n\n")
+            append("Continue from here.")
+        }
+    }
+
+    fun renameConversation(id: String, title: String) {
+        // AGY titles live in the hub's annotations and are set through the chat itself; this fork's AGY backend has no rename call
+        if (agentOf(id) == AgentKind.CLAUDE) claudeBackend.renameConversation(id, title)
+        else if (agentOf(id) == AgentKind.OPENCODE) openCodeBackend.renameConversation(id, title)
+        else if (agentOf(id) == AgentKind.DEEPSEEK_HARNESS) dshBackend.renameConversation(id, title)
+    }
+    fun stopStreaming() = when {
+        isHermesActive -> hermesBackend.stopStreaming()
+        isClaudeActive -> claudeBackend.stopStreaming()
+        isOpenCodeActive -> openCodeBackend.stopStreaming()
+        isDshActive -> dshBackend.stopStreaming()
+        else -> agyBackend.stopStreaming()
+    }
     fun applyQuotaSummary(summary: com.example.gemini.domain.model.QuotaSummaryResponse) = agyBackend.applyQuotaSummary(summary)
     fun refreshQuotas(force: Boolean = true, showToastFeedback: Boolean = false) {
-        if (isClaudeActive) {
+        if (isOpenCodeActive) {
+            // an OpenCode chat has no plan windows: the model list is what needs refreshing
+            openCodeBackend.refreshModels()
+        } else if (isClaudeActive) {
             claudeBackend.refreshInfo(force)
             agyBackend.refreshQuotas(force, showToastFeedback = false)
         } else {
             agyBackend.refreshQuotas(force, showToastFeedback)
         }
     }
-    fun approveAndExecuteTerminalTool(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String, scope: String? = null) = if (isClaudeActive) claudeBackend.approveTool(toolCall) else agyBackend.approveAndExecuteTerminalTool(toolCall, messageId, scope)
-    fun rejectTerminalTool(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String, reason: String? = null) = if (isClaudeActive) claudeBackend.rejectTool(toolCall, reason) else agyBackend.rejectTerminalTool(toolCall, messageId, reason)
-    fun approveAllPendingTools(list: List<PendingToolApproval>) = if (isClaudeActive) list.forEach { claudeBackend.approveTool(it.toolCall) } else agyBackend.approveAllPendingTools(list)
-    fun rejectAllPendingTools(list: List<PendingToolApproval>, reason: String? = null) = if (isClaudeActive) list.forEach { claudeBackend.rejectTool(it.toolCall, reason) } else agyBackend.rejectAllPendingTools(list, reason)
-    fun terminateRunningTerminalTool(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String) = if (isClaudeActive) claudeBackend.stopStreaming() else agyBackend.terminateRunningTerminalTool(toolCall, messageId)
+    fun approveAndExecuteTerminalTool(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String, scope: String? = null) = if (isOpenCodeActive) openCodeBackend.approveTool(toolCall) else if (isClaudeActive) claudeBackend.approveTool(toolCall) else agyBackend.approveAndExecuteTerminalTool(toolCall, messageId, scope)
+    fun rejectTerminalTool(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String, reason: String? = null) = if (isOpenCodeActive) openCodeBackend.rejectTool(toolCall, reason) else if (isClaudeActive) claudeBackend.rejectTool(toolCall, reason) else agyBackend.rejectTerminalTool(toolCall, messageId, reason)
+    fun approveAllPendingTools(list: List<PendingToolApproval>) = if (isOpenCodeActive) list.forEach { openCodeBackend.approveTool(it.toolCall) } else if (isClaudeActive) list.forEach { claudeBackend.approveTool(it.toolCall) } else agyBackend.approveAllPendingTools(list)
+    fun rejectAllPendingTools(list: List<PendingToolApproval>, reason: String? = null) = if (isOpenCodeActive) list.forEach { openCodeBackend.rejectTool(it.toolCall, reason) } else if (isClaudeActive) list.forEach { claudeBackend.rejectTool(it.toolCall, reason) } else agyBackend.rejectAllPendingTools(list, reason)
+
+    /** P6: shade action routing — allow/deny every pending approval of the active agent. */
+    fun handleShadeApproval(action: String) {
+        if (action == com.example.gemini.data.notifications.ApprovalNotification.ACTION_ALLOW_ALL) {
+            approveAllPendingTools(pendingApprovals.value)
+            if (isClaudeActive) claudeBackend.pendingPermissions.value.filter { it.toolName != "ExitPlanMode" }
+                .forEach { claudeBackend.approveToolAlways(it.toolUseId, -1) }
+            if (isOpenCodeActive) openCodeBackend.pendingPermissions.value.forEach { openCodeBackend.replyPermission(it.id, "once") }
+        } else if (action == com.example.gemini.data.notifications.ApprovalNotification.ACTION_DENY_ALL) {
+            rejectAllPendingTools(pendingApprovals.value)
+            if (isClaudeActive) claudeBackend.pendingPermissions.value.forEach { claudeBackend.rejectToolById(it.toolUseId, null) }
+            if (isOpenCodeActive) openCodeBackend.pendingPermissions.value.forEach { openCodeBackend.replyPermission(it.id, "reject") }
+        }
+    }
+    fun terminateRunningTerminalTool(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String) = if (isOpenCodeActive) openCodeBackend.stopStreaming() else if (isClaudeActive) claudeBackend.stopStreaming() else agyBackend.terminateRunningTerminalTool(toolCall, messageId)
     fun proceedAfterTermination(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String, userInstructions: String?) {
-        if (isClaudeActive) {
+        if (isClaudeActive || isOpenCodeActive) {
             store.terminatedToolDialog.value = null
             return
         }
         agyBackend.proceedAfterTermination(toolCall, messageId, userInstructions)
     }
-    fun submitUserChoices(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String, responses: List<com.example.gemini.data.remote.dto.AskQuestionResponseItemDto>, summaryDisplay: String) = if (isClaudeActive) claudeBackend.submitChoices(toolCall, responses, summaryDisplay) else agyBackend.submitUserChoices(toolCall, messageId, responses, summaryDisplay)
-    fun skipUserChoices(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String, responses: List<com.example.gemini.data.remote.dto.AskQuestionResponseItemDto> = emptyList()) = if (isClaudeActive) claudeBackend.skipChoices(toolCall) else agyBackend.skipUserChoices(toolCall, messageId, responses)
-    fun cancelUserChoices(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String) = if (isClaudeActive) claudeBackend.cancelChoices(toolCall) else agyBackend.cancelUserChoices(toolCall, messageId)
+    fun submitUserChoices(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String, responses: List<com.example.gemini.data.remote.dto.AskQuestionResponseItemDto>, summaryDisplay: String) = if (isOpenCodeActive) openCodeBackend.submitChoices(toolCall, responses) else if (isClaudeActive) claudeBackend.submitChoices(toolCall, responses, summaryDisplay) else agyBackend.submitUserChoices(toolCall, messageId, responses, summaryDisplay)
+    fun skipUserChoices(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String, responses: List<com.example.gemini.data.remote.dto.AskQuestionResponseItemDto> = emptyList()) = if (isOpenCodeActive) openCodeBackend.cancelChoices(toolCall) else if (isClaudeActive) claudeBackend.skipChoices(toolCall) else agyBackend.skipUserChoices(toolCall, messageId, responses)
+    fun cancelUserChoices(toolCall: com.example.gemini.domain.model.ToolCall, messageId: String) = if (isOpenCodeActive) openCodeBackend.cancelChoices(toolCall) else if (isClaudeActive) claudeBackend.cancelChoices(toolCall) else agyBackend.cancelUserChoices(toolCall, messageId)
 
     val mcpServers = mcpManager.mcpServers
     val isMcpLoading = mcpManager.isMcpLoading
@@ -381,15 +793,22 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun setCommandAutoExecutionPolicy(policy: String) = securityManager.setCommandAutoExecutionPolicy(policy)
     fun setCommandSandboxEnabled(enabled: Boolean) = securityManager.setCommandSandboxEnabled(enabled)
 
-    private val oauthManager = GoogleOAuthManager()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     private val _conversations = store.conversations
-    /** Sidebar list: Antigravity and Claude Code conversations together, newest first. */
-    val conversations: StateFlow<List<Conversation>> = combine(_conversations, claudeBackend.conversations, enabledAgents) { agy, claude, enabled ->
+    /** Sidebar list: Antigravity, Claude Code, Hermes, OpenCode and DeepSeek Harness conversations together, newest first. */
+    val conversations: StateFlow<List<Conversation>> = combine(
+        combine(
+            _conversations,
+            claudeBackend.conversations,
+            hermesBackend.conversations,
+            openCodeBackend.conversations,
+            dshBackend.conversations,
+        ) { agy, claude, hermes, openCode, dsh -> agy + claude + hermes + openCode + dsh },
+        enabledAgents
+    ) { all, enabled ->
         // a disabled agent's chats stay on disk but are not listed
-        ((if (AgentKind.AGY in enabled) agy else emptyList()) + (if (AgentKind.CLAUDE in enabled) claude else emptyList()))
-            .sortedByDescending { it.updatedAt }
+        all.filter { it.agent in enabled }.sortedByDescending { it.updatedAt }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _currentConversation = store.currentConversation
@@ -417,23 +836,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** Antigravity's chat state (shared store); Claude Code keeps its own, see [messages]. */
     private val _messages = store.messages
     /** Messages of the chat on screen, from the agent that owns it. */
-    val messages: StateFlow<List<ChatMessage>> = byAgent(_messages, claudeBackend.messages)
+    val messages: StateFlow<List<ChatMessage>> = byAgent(_messages, claudeBackend.messages, hermesBackend.messages, openCodeBackend.messages, dshBackend.messages)
 
     private val _thinkingPreference = MutableStateFlow(com.example.gemini.domain.model.ThinkingPreference())
     val thinkingPreference: StateFlow<com.example.gemini.domain.model.ThinkingPreference> = _thinkingPreference.asStateFlow()
-
-    private val _userEmail = store.userEmail
-    val userEmail: StateFlow<String?> = _userEmail.asStateFlow()
-
-    val isOAuthServerListening: StateFlow<Boolean> = oauthManager.isServerListening.asStateFlow()
-    private val _isOAuthServerLoading = MutableStateFlow(false)
-    val isOAuthServerLoading: StateFlow<Boolean> = _isOAuthServerLoading.asStateFlow()
-
-    private val _projectId = MutableStateFlow("rising-fact-p41fc")
-    val projectId: StateFlow<String> = _projectId.asStateFlow()
-
-    private val _tier = MutableStateFlow("pro")
-    val tier: StateFlow<String> = _tier.asStateFlow()
 
     private val _contextWindowLimit = MutableStateFlow(10)
     val contextWindowLimit: StateFlow<Int> = _contextWindowLimit.asStateFlow()
@@ -509,9 +915,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
             if (bytes != null) {
                 val base64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-                // Antigravity keeps attachments as hub artifacts; a Claude chat sends them itself (inline or saved
-                // on the bridge when the message is sent), so nothing goes to the AGY hub
-                val savedHostUri = if (isClaudeActive) uri.toString() else {
+                // Antigravity keeps attachments as hub artifacts; a Claude or OpenCode chat sends them itself
+                // (inline or saved on the bridge when the message is sent), so nothing goes to the AGY hub
+                val savedHostUri = if (isClaudeActive || isOpenCodeActive) uri.toString() else {
                     agyHubClient.saveMediaAsArtifact(
                         mimeType = mimeType,
                         base64Data = base64,
@@ -919,7 +1325,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val _conversationError = store.conversationError
-    val conversationError: StateFlow<String?> = byAgent(_conversationError, claudeBackend.conversationError)
+    val conversationError: StateFlow<String?> = byAgent(_conversationError, claudeBackend.conversationError, hermesBackend.conversationError, openCodeBackend.conversationError)
 
 
     private val _conversationDrafts = mutableMapOf<String, androidx.compose.ui.text.input.TextFieldValue>()
@@ -930,10 +1336,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _isSearchingConversations = MutableStateFlow(false)
     val isSearchingConversations: StateFlow<Boolean> = _isSearchingConversations.asStateFlow()
 
-    private var serverJob: Job? = null
-    var pendingPkceVerifier: String? = null
-
     init {
+        // P6: keep the shade approval notification in sync with pending tool approvals across agents.
+        val pendingApprovalCounts = listOf(
+            agyBackend.pendingApprovals.map { it.size },
+            claudeBackend.pendingPermissions.map { it.size },
+            openCodeBackend.pendingPermissions.map { it.size },
+        )
+        viewModelScope.launch {
+            combine(pendingApprovalCounts) { totals -> totals.sum() }
+                .onStart { emit(0) }
+                .collect { total -> com.example.gemini.data.notifications.ApprovalNotification.update(getApplication(), total) }
+        }
+
         try {
             val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             cm?.registerDefaultNetworkCallback(networkCallback)
@@ -941,10 +1356,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             android.util.Log.w("ChatViewModel", "Could not register network callback: ${e.message}")
         }
 
+        agyBridgeService.setHubExpected(AgentKind.AGY in enabledAgents.value)
         agyBackend.start()
         if (isClaudeEnabled) claudeBackend.start()
-        // the first chat follows the new-chat agent (Antigravity's own start-up chat only fills in when it is AGY)
-        if (isClaudeEnabled && (newChatAgent.value == AgentKind.CLAUDE || AgentKind.AGY !in enabledAgents.value)) startNewChat()
+        // OpenCode was only ever started from applyAgents: after an app restart (which an agent change also does)
+        // its event stream never connected — replies and errors stayed invisible until the chat was reloaded.
+        if (isOpenCodeEnabled) openCodeBackend.start()
+        // Hermes conversations live in the bridge's session store on disk;
+        // after an app restart the drawer starts empty until they are pulled back
+        if (AgentKind.HERMES in enabledAgents.value) hermesBackend.restoreSessions()
+        // DeepSeek Harness chats are saved by the backend itself, but only a start() restores them:
+        // without this line the drawer was empty after every cold start and the chats written in the
+        // previous run stayed on disk, out of reach, until an agent was toggled.
+        if (isDshEnabled) dshBackend.start()
+        // The app opens on the start screen (agent picker) instead of a chat nobody asked for:
+        // the first message creates the chat of the agent picked there.
         claudeAccount.onAccountChanged = {
             claudeBackend.refreshInfo(force = true)
             viewModelScope.launch { claudeBackend.refreshSessions() }
@@ -981,18 +1407,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             claudeAccount.state.map { it == com.example.gemini.data.agent.claude.ClaudeStatus.READY }.distinctUntilChanged().filter { it }
                 .collect { claudeBackend.refreshInfo(force = false) }
-        }
-
-        viewModelScope.launch {
-            authPrefs.userEmail.collect { _userEmail.value = it }
-        }
-
-        viewModelScope.launch {
-            authPrefs.projectId.collect { it?.let { p -> _projectId.value = p } }
-        }
-
-        viewModelScope.launch {
-            authPrefs.subscriptionTier.collect { it?.let { t -> _tier.value = t } }
         }
 
         viewModelScope.launch {
@@ -1034,199 +1448,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
 
-    suspend fun getValidAccessToken(forceRefresh: Boolean = false): String? {
-        val currentAccess = authPrefs.accessToken.firstOrNull()
-        val currentRefresh = authPrefs.refreshToken.firstOrNull()
-        val expiresAt = authPrefs.expiresAt.firstOrNull() ?: 0L
-
-        val isExpired = forceRefresh || (expiresAt > 0 && System.currentTimeMillis() >= expiresAt - 60_000)
-
-        if (!isExpired && !currentAccess.isNullOrBlank()) {
-            return currentAccess
-        }
-
-        if (!currentRefresh.isNullOrBlank()) {
-            android.util.Log.d("GeminiApp", "[Auth] Refreshing Google OAuth access token using refresh_token...")
-            val result = oauthManager.refreshToken(currentRefresh)
-            if (result.isSuccess) {
-                val tokenData = result.getOrThrow()
-                android.util.Log.d("GeminiApp", "[Auth] Token refreshed successfully! New access token acquired.")
-                authPrefs.saveTokens(
-                    accessToken = tokenData.access_token,
-                    refreshToken = tokenData.refresh_token ?: currentRefresh,
-                    expiresInSeconds = tokenData.expires_in ?: 3600
-                )
-                return tokenData.access_token
-            } else {
-                android.util.Log.e("GeminiApp", "[Auth] Failed to refresh token: ${result.exceptionOrNull()?.message}")
-            }
-        }
-
-        return currentAccess
-    }
-
-
-    fun applyManualInput(input: String) {
-        val trimmed = input.trim()
-        android.util.Log.d("GeminiApp", "[OAuth] applyManualInput received: ${trimmed.take(30)}...")
-        if (trimmed.contains("code=")) {
-            val match = Regex("[?&]code=([^&\\s]+)").find(trimmed)
-            val code = match?.groupValues?.get(1)?.let { java.net.URLDecoder.decode(it, "UTF-8") }
-            if (code != null) {
-                android.util.Log.d("GeminiApp", "[OAuth] Extracted auth code from manual input: ${code.take(15)}...")
-                handleOAuthCode(code)
-                return
-            }
-        }
-
-        if (trimmed.startsWith("4/0")) {
-            val decoded = try { java.net.URLDecoder.decode(trimmed, "UTF-8") } catch (_: Exception) { trimmed }
-            handleOAuthCode(decoded)
-            return
-        }
-
-        // Direct access token (e.g. ya29...)
-        viewModelScope.launch {
-            android.util.Log.d("GeminiApp", "[OAuth] Applying direct token...")
-            authPrefs.saveTokens(trimmed, null, "Manual Token")
-            val assistRes = apiService.loadCodeAssist(trimmed)
-            if (assistRes.isSuccess) {
-                val (proj, tier) = assistRes.getOrThrow()
-                authPrefs.saveProjectInfo(proj, tier)
-                _projectId.value = proj
-                _tier.value = tier
-            }
-            val userRes = oauthManager.fetchUserInfo(trimmed)
-            if (userRes.isSuccess) {
-                userRes.getOrNull()?.email?.let { email ->
-                    authPrefs.saveTokens(trimmed, null, email)
-                    _userEmail.value = email
-                }
-            }
-            refreshQuotas()
-        }
-    }
-
-    fun startOAuthServer() {
-        if (oauthManager.isServerListening.value && serverJob?.isActive == true) {
-            android.util.Log.d("GeminiApp", "[OAuth] Server is already active, ignoring start request")
-            return
-        }
-        serverJob?.cancel()
-        serverJob = viewModelScope.launch {
-            _isOAuthServerLoading.value = true
-            try {
-                if (pendingPkceVerifier == null) {
-                    val pkce = oauthManager.generatePkce()
-                    pendingPkceVerifier = pkce.codeVerifier
-                    android.util.Log.d("GeminiApp", "[OAuth] Generated PKCE verifier for server session")
-                }
-                _isOAuthServerLoading.value = false
-                oauthManager.startLocalCallbackServer { code ->
-                    handleOAuthCode(code)
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("GeminiApp", "[OAuth] Server start failed: ${e.message}")
-                _isOAuthServerLoading.value = false
-            }
-        }
-    }
-
-    fun stopOAuthServer() {
-        serverJob?.cancel()
-        serverJob = null
-        _isOAuthServerLoading.value = false
-        oauthManager.stopLocalCallbackServer()
-    }
-
-    fun toggleOAuthServer(enable: Boolean) {
-        if (enable) {
-            startOAuthServer()
-        } else {
-            stopOAuthServer()
-        }
-    }
-
     fun login() {
         loginToAgyHub()
     }
 
+    /**
+     * Signing out is agy's own logout: the CLI drops the credential inside the container.
+     * The app only forgets its mirrored state and quota snapshot.
+     */
     fun logout() {
-        stopOAuthServer()
-        pendingPkceVerifier = null
         logoutFromAgyHub()
-        viewModelScope.launch {
-            authPrefs.clearAuth()
-        }
-        _userEmail.value = null
-        _projectId.value = "rising-fact-p41fc"
-        _tier.value = "pro"
+        store.userEmail.value = null
         agyBackend.resetQuotaState()
-    }
-
-    fun getGoogleOAuthUrl(): String {
-        val pkce = oauthManager.generatePkce()
-        pendingPkceVerifier = pkce.codeVerifier
-        android.util.Log.d("GeminiApp", "[OAuth] getGoogleOAuthUrl generated verifier (len=${pkce.codeVerifier.length})")
-        startOAuthServer()
-        return pkce.authUrl
-    }
-
-    fun handleOAuthCode(code: String) {
-        val trimmedCode = code.trim()
-        android.util.Log.d("GeminiApp", "[OAuth] handleOAuthCode processing code: ${trimmedCode.take(20)}...")
-        val verifier = pendingPkceVerifier
-        if (verifier == null) {
-            android.util.Log.e("GeminiApp", "[OAuth] ERROR: pendingPkceVerifier is null! Cannot exchange auth code.")
-            return
-        }
-        viewModelScope.launch(Dispatchers.IO) {
-            // Brief delay to let the server socket fully close and free the IO thread pool
-            // before making outbound network calls. This prevents DNS resolution failures
-            // that occur when the token exchange fires from within the server socket callback.
-            delay(400L)
-
-            var tokenRes: Result<GoogleOAuthManager.TokenResponse>? = null
-            for (attempt in 1..3) {
-                android.util.Log.d("GeminiApp", "[OAuth] exchangeCodeForToken attempt $attempt...")
-                tokenRes = oauthManager.exchangeCodeForToken(trimmedCode, verifier)
-                if (tokenRes.isSuccess) break
-                android.util.Log.w("GeminiApp", "[OAuth] Attempt $attempt failed: ${tokenRes.exceptionOrNull()?.message}")
-                if (attempt < 3) delay(1000L * attempt)
-            }
-
-            if (tokenRes?.isSuccess == true) {
-                val tokenData = tokenRes.getOrThrow()
-                android.util.Log.d("GeminiApp", "[OAuth] Token exchange SUCCESS! Fetching user profile...")
-                val userRes = oauthManager.fetchUserInfo(tokenData.access_token)
-                val email = userRes.getOrNull()?.email ?: "Google Account"
-                android.util.Log.d("GeminiApp", "[OAuth] User email resolved: $email")
-
-                authPrefs.saveTokens(
-                    accessToken = tokenData.access_token,
-                    refreshToken = tokenData.refresh_token,
-                    email = email,
-                    expiresInSeconds = tokenData.expires_in ?: 3600
-                )
-                withContext(Dispatchers.Main) { _userEmail.value = email }
-
-                val assistRes = apiService.loadCodeAssist(tokenData.access_token)
-                if (assistRes.isSuccess) {
-                    val (proj, tier) = assistRes.getOrThrow()
-                    android.util.Log.d("GeminiApp", "[OAuth] CodeAssist project: $proj, tier: $tier")
-                    authPrefs.saveProjectInfo(proj, tier)
-                    withContext(Dispatchers.Main) {
-                        _projectId.value = proj
-                        _tier.value = tier
-                    }
-                } else {
-                    android.util.Log.w("GeminiApp", "[OAuth] CodeAssist loading warning: ${assistRes.exceptionOrNull()?.message}")
-                }
-                refreshQuotas()
-            } else {
-                android.util.Log.e("GeminiApp", "[OAuth] Token exchange FAILED after retries: ${tokenRes?.exceptionOrNull()?.message}")
-            }
-        }
     }
 
 

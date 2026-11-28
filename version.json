@@ -1,11 +1,17 @@
 {
-  "version_code": 119,
-  "version_name": "1.0.19",
+  "version_code": 126,
+  "version_name": "1.2.2",
   "min_supported_version_code": 1,
   "changelog": [
-    "Added notes and todos in the app(see in floating one) and its mcp",
-    "Fix bug of copying on expand of code causing crash",
-    "Added video better preview support"
+    "DeepSeek Harness has a plugin of its own, dsh-antigem: the app's seven tools reach the session as mcp__* servers, and the plugin installs itself with the app instead of waiting to be copied by hand",
+    "The conversation is shared again: write in the chat, continue in the harness page, come back, and the same conversation answers on both sides. A session the page still holds is taken back instead of reported as broken",
+    "A harness killed mid-answer left its session locked, and that conversation answered 'already exists' for ever. It is unlocked now, so an old chat continues instead of forcing a new one",
+    "A hidden harness page kept the keyboard bound to itself, which left the chat's field accepting nothing but voice notes",
+    "/compact, /permission, /plan and /goal are suggested as you type in a harness chat, instead of being typed from memory",
+    "Settings → Agents → DeepSeek Harness: the model route, proot or bridge, the sandbox switch, the plugin's state, rewriting its rows and clearing empty sessions, all in one screen",
+    "antigem_health, antigem_notify and antigem_open: the plugin can report what the bridge is doing, post a notification when a long job finishes, and bring the app to the front",
+    "The bridge accepts a key minted for each launch beside the stable device id, so a value read out of a log stops working after a restart",
+    "Rows are written only for the servers that are on: Android automation no longer adds a client that fails at every boot until you grant it in Utilities"
   ],
   "is_critical": false
 }

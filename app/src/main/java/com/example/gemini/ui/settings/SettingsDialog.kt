@@ -86,6 +86,7 @@ import com.example.gemini.data.daemon.IdeApiClient
 enum class SettingsSection(val title: String, val subtitle: String) {
     MAIN("Settings & Preferences", "Configure your AntiGem experience"),
     APPEARANCE("Appearance & Theme", "Theme, dark mode, and chat font scaling"),
+    THEME_COLORS("Accent & background", "The colour the whole app is painted with"),
     SERVERS("Servers & Connectivity", "Configure AGY Hub and IDE Bridge endpoints"),
     WEBVIEW_EXTENSIONS("Custom AntiGem Plugins", "Install and manage plugins: MCP tools and skills"),
     SLASH_COMMANDS("Slash Commands", "Your own / commands and what they expand to"),
@@ -96,7 +97,16 @@ enum class SettingsSection(val title: String, val subtitle: String) {
     DATA_PROTECTION("Data Loss Protection", "Uninstall shield & App Info clear data protection"),
     COMMANDS("Commands & Permissions", "Auto-run policy, sandbox mode, and tool approvals"),
     CLAUDE("Claude Code", "Account, models, permissions, MCP, plugins & memory"),
-    AGENTS("Agents", "Run Antigravity, Claude Code or both"),
+    OPENCODE("OpenCode", "Server, providers, custom OpenAI-compatible endpoints & approvals"),
+    HERMES("Hermes Agent", "Binary path, account, model & custom providers"),
+    HERMES_PLUGINS("Hermes Marketplace", "Plugins and skills for the Hermes Agent"),
+    AGENTS("Agents", "Run Antigravity, Claude Code, Hermes or OpenCode"),
+    AGENT_TOOLS("Agent tools", "Install or update the agents inside the container"),
+    DSH("DeepSeek Harness", "Model route, sandbox, plugin and container"),
+    GLOBAL_CONTEXT("Global context", "What every chat is told about this app, and your own instructions"),
+    AGENT_MEMORY("Agent memory", "The files each agent reads between chats"),
+    GITHUB("GitHub", "Sign in with the GitHub CLI, your repositories and git credentials"),
+    ANDROID_DEV("Android Development", "Build Kotlin / Compose, Flutter and React Native apps on this phone"),
     DIAGNOSTICS("Diagnostics & Performance", "Live network connections, active streams & thread HUD"),
     UTILITIES("Utilities", "Handy device tools"),
     ADB_CONNECT("ADB Connect", "Connect the terminal's adb to this phone over Wireless debugging"),
@@ -104,20 +114,20 @@ enum class SettingsSection(val title: String, val subtitle: String) {
     ABOUT("About & Info", "App version, package details, and bridge export");
 
     /** Where Back goes from this section. */
-    val parent: SettingsSection get() = if (this == ADB_CONNECT || this == ANDROID_AUTOMATION) UTILITIES else MAIN
+    val parent: SettingsSection
+        get() = when (this) {
+            ADB_CONNECT, ANDROID_AUTOMATION, GLOBAL_CONTEXT, AGENT_MEMORY, AGENT_TOOLS, DSH -> AGENTS
+            HERMES_PLUGINS -> HERMES
+            else -> MAIN
+        }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDialog(
-    userEmail: String?,
-    projectId: String,
-    tier: String,
     availableModels: List<AiModel> = AiModel.DEFAULT_MODELS,
     enabledModelIds: Set<String>?,
     quotas: List<ModelQuota>,
-    isServerListening: Boolean = false,
-    isServerLoading: Boolean = false,
     contextWindowLimit: Int = 10,
     summaryModelId: String = "always_ask",
     isDevModeEnabled: Boolean = false,
@@ -138,10 +148,6 @@ fun SettingsDialog(
     terminalTheme: String = "DEFAULT",
     isLocalToolsEnabled: Boolean = false,
     isLocalToolsInstalled: Boolean = false,
-    onLoginWithGoogle: () -> Unit,
-    onToggleServer: (Boolean) -> Unit = {},
-    onLogout: () -> Unit = {},
-    onManualTokenEntered: (String) -> Unit,
     onToggleModelEnabled: (String, Boolean) -> Unit,
     onEnableAllModels: () -> Unit,
     onRefreshQuotas: () -> Unit,
@@ -237,6 +243,9 @@ fun SettingsDialog(
     onOpenNetworkInspector: () -> Unit = {},
     claude: com.example.gemini.ui.claude.ClaudeSettingsDeps? = null,
     initialClaudePage: com.example.gemini.ui.claude.ClaudeSettingsPage? = null,
+    openCode: com.example.gemini.data.agent.opencode.OpenCodeChatBackend? = null,
+    /** Opens on this OpenCode page (e.g. Server & install from an Install button). */
+    initialOpenCodePage: com.example.gemini.ui.opencode.OpenCodeSettingsPage? = null,
     enabledAgents: Set<com.example.gemini.domain.model.AgentKind> = setOf(com.example.gemini.domain.model.AgentKind.AGY),
     isApplyingAgents: Boolean = false,
     onApplyAgents: (Set<com.example.gemini.domain.model.AgentKind>) -> Unit = {},
@@ -244,8 +253,16 @@ fun SettingsDialog(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    var currentSection by remember { mutableStateOf(if (initialClaudePage != null && claude != null) SettingsSection.CLAUDE else SettingsSection.MAIN) }
+    var currentSection by remember { mutableStateOf(if (initialClaudePage != null && claude != null) SettingsSection.CLAUDE else if (initialOpenCodePage != null && openCode != null) SettingsSection.OPENCODE else SettingsSection.MAIN) }
     var claudePage by remember { mutableStateOf(initialClaudePage ?: com.example.gemini.ui.claude.ClaudeSettingsPage.ACCOUNT) }
+    var openCodePage by remember { mutableStateOf(initialOpenCodePage ?: com.example.gemini.ui.opencode.OpenCodeSettingsPage.SERVER) }
+    // a page asked for while the dialog is already open (an Install button, the model picker, "Providers & settings")
+    LaunchedEffect(initialOpenCodePage) {
+        if (initialOpenCodePage != null && openCode != null) {
+            openCodePage = initialOpenCodePage
+            currentSection = SettingsSection.OPENCODE
+        }
+    }
     // Hoisted so the main list keeps its position while a sub-section is open
     val mainMenuScrollState = rememberScrollState()
 
@@ -276,11 +293,12 @@ fun SettingsDialog(
             // Top App Bar
             TopAppBar(
                 title = {
-                    // a Claude Code page names itself here (it has no header of its own)
+                    // an agent page names itself here (it has no header of its own)
                     val isClaudePage = currentSection == SettingsSection.CLAUDE && claude != null
+                    val isOpenCodePage = currentSection == SettingsSection.OPENCODE && openCode != null
                     Column {
                         Text(
-                            text = if (isClaudePage) "Claude Code · ${claudePage.title}" else currentSection.title,
+                            text = if (isClaudePage) "Claude Code · ${claudePage.title}" else if (isOpenCodePage) "OpenCode · ${openCodePage.title}" else currentSection.title,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -289,7 +307,7 @@ fun SettingsDialog(
                         )
                         if (currentSection != SettingsSection.MAIN) {
                             Text(
-                                text = if (isClaudePage) claudePage.subtitle else currentSection.subtitle,
+                                text = if (isClaudePage) claudePage.subtitle else if (isOpenCodePage) openCodePage.subtitle else currentSection.subtitle,
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                                 maxLines = 1,
@@ -368,6 +386,14 @@ fun SettingsDialog(
                         cardBorder = cardBorder,
                         scrollState = mainMenuScrollState,
                         enabledAgents = enabledAgents,
+                        openCodeGroup = openCode?.let { backend ->
+                            {
+                                com.example.gemini.ui.opencode.OpenCodeSettingsGroup(backend, cardBg) { page ->
+                                    openCodePage = page
+                                    currentSection = SettingsSection.OPENCODE
+                                }
+                            }
+                        },
                         claudeGroup = claude?.let { deps ->
                             {
                                 com.example.gemini.ui.claude.ClaudeSettingsGroup(deps) { page ->
@@ -375,6 +401,12 @@ fun SettingsDialog(
                                     currentSection = SettingsSection.CLAUDE
                                 }
                             }
+                        },
+                        hermesGroup = {
+                            com.example.gemini.ui.agents.HermesSettingsGroup(
+                                com.example.gemini.data.preferences.AuthPreferences(LocalContext.current).getHermesBinaryPathSync(),
+                                cardBg,
+                            ) { currentSection = SettingsSection.HERMES }
                         },
                         onNavigate = { currentSection = it }
                     )
@@ -396,8 +428,11 @@ fun SettingsDialog(
                         onSetFloatingSwitcherOrientation = onSetFloatingSwitcherOrientation,
                         onSetFloatingSwitcherItems = onSetFloatingSwitcherItems,
                         onSetFloatingSwitcherAutoCollapseSec = onSetFloatingSwitcherAutoCollapseSec,
-                        onResetFloatingSwitcherPosition = onResetFloatingSwitcherPosition
+                        onResetFloatingSwitcherPosition = onResetFloatingSwitcherPosition,
+                        onOpenColors = { currentSection = SettingsSection.THEME_COLORS }
                     )
+
+                    SettingsSection.THEME_COLORS -> ThemeColorsScreen()
 
                     SettingsSection.SERVERS -> ServersSubScreen(
                         currentHubUrl = agyHubUrl,
@@ -489,7 +524,6 @@ fun SettingsDialog(
                         cardBorder = cardBorder,
                         onStopServer = {
                             LocalServerManager.stopServer()
-                            onToggleServer(false)
                         }
                     )
 
@@ -542,11 +576,60 @@ fun SettingsDialog(
                     SettingsSection.AGENTS -> com.example.gemini.ui.agents.AgentsSettingsPage(
                         enabled = enabledAgents,
                         isApplying = isApplyingAgents,
-                        onApply = onApplyAgents
+                        onApply = onApplyAgents,
+                        onOpenGlobalContext = { currentSection = SettingsSection.GLOBAL_CONTEXT },
+                        onOpenAgentMemory = { currentSection = SettingsSection.AGENT_MEMORY },
+                        onOpenAgentTools = { currentSection = SettingsSection.AGENT_TOOLS },
+                        onOpenDsh = { currentSection = SettingsSection.DSH }
+                    )
+                    SettingsSection.AGENT_TOOLS -> AgentsInstallScreen()
+                    SettingsSection.DSH -> DshSettingsScreen()
+                    SettingsSection.GLOBAL_CONTEXT -> GlobalContextScreen()
+                    SettingsSection.AGENT_MEMORY -> AgentMemoryScreen()
+                    SettingsSection.GITHUB -> GitHubScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder
+                    )
+                    SettingsSection.ANDROID_DEV -> AndroidDevScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder,
+                        onOpenAdbConnect = { currentSection = SettingsSection.ADB_CONNECT },
+                        onOpenPlugins = { currentSection = SettingsSection.SKILLS_PLUGINS }
                     )
                     SettingsSection.CLAUDE -> if (claude != null) {
                         com.example.gemini.ui.claude.ClaudeSettingsScreen(claude, claudePage) { currentSection = SettingsSection.MAIN }
                     }
+                    SettingsSection.OPENCODE -> if (openCode != null) {
+                        // the dialog's header is this screen's Back button, as for the other agent pages
+                        com.example.gemini.ui.opencode.OpenCodeSettingsScreen(openCode, openCodePage)
+                    }
+                    SettingsSection.HERMES -> {
+                        val ap = com.example.gemini.data.preferences.AuthPreferences(LocalContext.current)
+                        val scope = rememberCoroutineScope()
+                        com.example.gemini.ui.agents.HermesSettingsPage(
+                            binaryPath = ap.getHermesBinaryPathSync(),
+                            mcpCount = mcpServers.size,
+                            onSaveBinaryPath = { path -> scope.launch { ap.saveHermesBinaryPath(path) } },
+                            onOpenProviders = {
+                                if (claude != null) {
+                                    claudePage = com.example.gemini.ui.claude.ClaudeSettingsPage.PROVIDERS
+                                    currentSection = SettingsSection.CLAUDE
+                                }
+                            },
+                            onOpenMcp = { currentSection = SettingsSection.MCP },
+                            onOpenMemory = {
+                                if (claude != null) {
+                                    claudePage = com.example.gemini.ui.claude.ClaudeSettingsPage.MEMORY
+                                    currentSection = SettingsSection.CLAUDE
+                                }
+                            },
+                            onOpenPlugins = { currentSection = SettingsSection.HERMES_PLUGINS },
+                            onBack = { currentSection = SettingsSection.MAIN }
+                        )
+                    }
+                    SettingsSection.HERMES_PLUGINS -> com.example.gemini.ui.agents.HermesPluginsScreen(
+                        onBack = { currentSection = SettingsSection.HERMES }
+                    )
                     SettingsSection.UTILITIES -> UtilitiesSubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder,
@@ -589,11 +672,15 @@ private fun MainSettingsMenu(
     cardBorder: BorderStroke,
     scrollState: androidx.compose.foundation.ScrollState,
     claudeGroup: (@Composable () -> Unit)? = null,
+    openCodeGroup: (@Composable () -> Unit)? = null,
+    hermesGroup: (@Composable () -> Unit)? = null,
     enabledAgents: Set<com.example.gemini.domain.model.AgentKind> = setOf(com.example.gemini.domain.model.AgentKind.AGY),
     onNavigate: (SettingsSection) -> Unit
 ) {
     val agyOn = com.example.gemini.domain.model.AgentKind.AGY in enabledAgents
     val claudeOn = com.example.gemini.domain.model.AgentKind.CLAUDE in enabledAgents
+    val hermesOn = com.example.gemini.domain.model.AgentKind.HERMES in enabledAgents
+    val openCodeOn = com.example.gemini.domain.model.AgentKind.OPENCODE in enabledAgents
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -607,8 +694,10 @@ private fun MainSettingsMenu(
             iconTint = MaterialTheme.colorScheme.primary,
             title = "Agents",
             subtitle = when {
-                agyOn && claudeOn -> "Antigravity and Claude Code"
+                enabledAgents.size > 1 -> "${enabledAgents.size} agents active"
+                hermesOn -> "Hermes Agent only"
                 claudeOn -> "Claude Code only"
+                openCodeOn -> "OpenCode only"
                 else -> "Antigravity only"
             },
             badgeText = "${enabledAgents.size} on",
@@ -724,6 +813,15 @@ private fun MainSettingsMenu(
             claudeGroup()
         }
 
+        if (openCodeGroup != null && openCodeOn) {
+            SettingsGroupHeader("OpenCode", com.example.gemini.ui.components.OpenCodeAccent, "Any provider, its own API keys")
+            openCodeGroup()
+        }
+        if (hermesGroup != null && hermesOn) {
+            SettingsGroupHeader("Hermes Agent", MaterialTheme.colorScheme.primary, "Nous Research autonomous agent")
+            hermesGroup()
+        }
+
         SettingsGroupHeader("App", MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), "Shared by both agents")
         // Section 1: Appearance & Display
         val themeLabel = when (themeMode) {
@@ -807,6 +905,26 @@ private fun MainSettingsMenu(
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.UTILITIES) }
+        )
+
+        SettingsGroupHeader("Developer tools", Color(0xFF8B5CF6), "GitHub and the projects on this phone")
+        SettingsCategoryCard(
+            icon = Icons.Outlined.AccountTree,
+            iconTint = Color(0xFFF59E0B),
+            title = SettingsSection.GITHUB.title,
+            subtitle = SettingsSection.GITHUB.subtitle,
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = { onNavigate(SettingsSection.GITHUB) }
+        )
+        SettingsCategoryCard(
+            icon = Icons.Outlined.Android,
+            iconTint = QuotaGreen,
+            title = SettingsSection.ANDROID_DEV.title,
+            subtitle = SettingsSection.ANDROID_DEV.subtitle,
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = { onNavigate(SettingsSection.ANDROID_DEV) }
         )
 
         // Section 7: About & Info
@@ -990,7 +1108,8 @@ private fun AppearanceSubScreen(
     onSetFloatingSwitcherOrientation: (String) -> Unit,
     onSetFloatingSwitcherItems: (List<String>) -> Unit,
     onSetFloatingSwitcherAutoCollapseSec: (Int) -> Unit,
-    onResetFloatingSwitcherPosition: () -> Unit
+    onResetFloatingSwitcherPosition: () -> Unit,
+    onOpenColors: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -1056,6 +1175,50 @@ private fun AppearanceSubScreen(
         }
 
         Spacer(modifier = Modifier.height(6.dp))
+
+        // Accent + background: everything else is derived from the two colours picked here.
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpenColors() },
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            border = cardBorder
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(ClaudeTerracotta, RoundedCornerShape(8.dp))
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Accent & background",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (com.example.gemini.theme.ThemePrefs.enabled) {
+                            "Your colours are in use — tap to adjust or go back to the app palette"
+                        } else {
+                            "Pick the colour the app is painted with"
+                        },
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                )
+            }
+        }
 
         // Font Scaling Section
         Row(
@@ -2185,6 +2348,7 @@ private fun McpSubScreen(
                 McpPreset("Android", "Tap, type & read this phone", Icons.Outlined.PhoneAndroid, Color(0xFF14B8A6),
                     localSpec(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
                 McpPreset("Notes & To-dos", "Read & edit your notes", Icons.Outlined.EditNote, Color(0xFFF59E0B), localSpec(bridge.NOTES_MCP_NAME, "/notes")),
+                McpPreset("Themes", "Change the app\u0027s colours", Icons.Outlined.Palette, Color(0xFF7C3AED), localSpec(bridge.THEME_MCP_NAME, "/theme")),
                 McpPreset("Stitch", "Google Stitch UI design · API key", Icons.Outlined.Palette, Color(0xFFEC4899),
                     com.example.gemini.domain.model.McpServerSpec(serverName = "stitch", serverUrl = "https://stitch.googleapis.com/mcp", headers = mapOf("X-Goog-Api-Key" to "")))
             )
@@ -4201,6 +4365,7 @@ private fun BackupsSubScreen(
     var showServerRunningAlert by remember { mutableStateOf<String?>(null) }
 
     var showBackupChatsPasswordDialog by remember { mutableStateOf(false) }
+    var includeSecretsInRootfsBackup by remember { mutableStateOf(false) }
     var backupChatsPassword by remember { mutableStateOf("") }
     var showBackupPasswordText by remember { mutableStateOf(false) }
 
@@ -4357,11 +4522,60 @@ private fun BackupsSubScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Creates a full, portable backup of all installed packages, libraries, binaries, shell configurations, and user home dotfiles. Excludes active sockets, volatile caches, and auth tokens.",
+                    text = "Creates a full, portable backup of all installed packages, libraries, binaries, shell configurations, and user home dotfiles. Excludes active sockets, volatile caches, and auth tokens. The archive is checked before it is saved: every .zip in the backups folder is complete and restorable.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                     lineHeight = 17.sp
                 )
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Include SSH keys and sign-ins",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Adds ~/.ssh, agent and GitHub logins, shell history and saved AGY accounts. Whoever has the archive can sign in as you.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            lineHeight = 15.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Switch(
+                        checked = includeSecretsInRootfsBackup,
+                        onCheckedChange = { includeSecretsInRootfsBackup = it }
+                    )
+                }
+                if (includeSecretsInRootfsBackup) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFEF4444).copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.Security, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                            Text(
+                                text = "⚠️ This backup will contain your SSH keys and login tokens. Never share it with anyone.",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                lineHeight = 15.sp
+                            )
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
@@ -4395,7 +4609,7 @@ private fun BackupsSubScreen(
                                 activeScriptExecution = ScriptExecutionInfo(
                                     title = "Rootfs System Packager",
                                     scriptName = "backup_bootstrap",
-                                    args = emptyList()
+                                    args = if (includeSecretsInRootfsBackup) listOf("--include-secrets") else emptyList()
                                 )
                             }
                         }
@@ -6411,6 +6625,23 @@ private fun DataProtectionSubScreen(
                     Icon(Icons.Outlined.Storage, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Open Space Manager Preview", fontSize = 13.sp)
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            context.startActivity(Intent(context, com.example.gemini.ui.settings.SchedulesActivity::class.java))
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Could not open Scheduled prompts: ${e.message}", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Scheduled prompts", fontSize = 13.sp)
                 }
             }
         }
