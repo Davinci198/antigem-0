@@ -162,6 +162,14 @@ class DshChatBackend(
         val route: DshModelRoute,
         val workspace: String,
         val session: DshSession,
+        /**
+         * Whether `initialize` has been answered.
+         *
+         * A warmed process is only warm once the SDK is up: a prompt sent to a channel that never initialized is
+         * answered with "SDK server is not initialized", which is exactly how a process opened in the background and then
+         * reused before its handshake made the next turn fail.
+         */
+        val ready: Boolean = true,
     )
 
     private val storage = File(application.filesDir, "dsh-chats")
@@ -630,7 +638,7 @@ class DshChatBackend(
             // falls back to the shared workspace, which is where this app starts every new one.
             val workspace = conversation.workspaceUri.takeIf { it.startsWith("/") } ?: DshGuestPaths.SHARED_WORKSPACE
             val kept = warm?.takeIf {
-                it.conversationId == conversation.id && it.route == route && it.workspace == workspace
+                it.ready && it.conversationId == conversation.id && it.route == route && it.workspace == workspace
             }
             // Taking the session means the page has to let go of it, and the harness enforces that itself. The page is
             // deliberately left running: killing its harness to win the race closed the user's page under them, which
@@ -643,7 +651,7 @@ class DshChatBackend(
                     route = route,
                     environment = guestEnvironment(),
                 ),
-            ).also { warm = WarmSession(conversation.id, route, workspace, it) }
+            ).also { warm = WarmSession(conversation.id, route, workspace, it, ready = false) }
             Log.i(TAG, "bootMs=${System.currentTimeMillis() - bootStarted} reused=${kept != null}")
             // Held in a `val`: the turn's lambdas capture it, so a `var` would stop
             // smart-casting and leave every `opened.send` nullable.
@@ -1298,8 +1306,25 @@ class DshChatBackend(
                     ),
                 )
                 if (warm == null) {
-                    warm = WarmSession(conversation.id, route, workspace, session)
-                    Log.i(TAG, "prewarm: sdk process booted in ${System.currentTimeMillis() - started}ms")
+                    // The handshake is part of warming: without it the process is only a pipe, and the next turn's
+                    // prompt dies with "SDK server is not initialized". Lines are a SharedFlow, so watching them here
+                    // does not steal the copy the turn collects later.
+                    runCatching {
+                        session.send(
+                            DshProtocol.initializeFrame(cwd = workspace, provider = route.provider, model = route.model),
+                        )
+                        val parser = DshSdkParser(conversation.sessionId)
+                        val answered = withTimeoutOrNull(30_000) {
+                            session.lines.firstOrNull { line -> parser.parse(line) is DshEvent.Initialized }
+                        }
+                        if (answered != null) {
+                            warm = WarmSession(conversation.id, route, workspace, session, ready = true)
+                            Log.i(TAG, "prewarm: sdk process ready in ${System.currentTimeMillis() - started}ms")
+                        } else {
+                            Log.w(TAG, "prewarm: no answer to initialize, closing the process")
+                            runCatching { session.close() }
+                        }
+                    }.onFailure { Log.w(TAG, "prewarm handshake failed: ${it.message}") }
                 } else {
                     // Someone else won the race; this one is closed instead of leaked.
                     runCatching { session.close() }
