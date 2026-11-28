@@ -105,10 +105,21 @@ object DshDiskSessions {
     private fun run(context: Context, vararg args: String): String {
         val root = LocalEnvironmentManager.getUbuntuRootDir(context)
         val installed = File(root, SCRIPT_PATH.removePrefix("/"))
-        if (!installed.isFile || installed.length() != SCRIPT.length.toLong()) {
+        // Compare the text, not the byte count: one non-ASCII character in the script makes the
+        // two lengths differ forever, which rewrote the file on every call — including while a
+        // reader started a moment earlier was still opening it.
+        val installedText = runCatching { installed.takeIf { it.isFile }?.readText() }.getOrNull()
+        if (installedText != SCRIPT) {
             runCatching {
                 installed.parentFile?.mkdirs()
-                installed.writeText(SCRIPT)
+                // Written beside the target and renamed into place, so a reader that starts while
+                // the script is being installed never opens half a file.
+                val staging = File(installed.parentFile, "${installed.name}.new")
+                staging.writeText(SCRIPT)
+                if (!staging.renameTo(installed)) {
+                    installed.writeText(SCRIPT)
+                    staging.delete()
+                }
                 Log.i(TAG, "session reader installed in the container")
             }.onFailure { Log.w(TAG, "could not install the session reader: ${it.message}") }
         }
