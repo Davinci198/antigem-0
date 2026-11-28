@@ -925,6 +925,10 @@ class DshChatBackend(
             // (while the page merely existed) made each message pay the 25-40 s boot again.
             clearInteractiveRequests()
             finishStreaming()
+            // The page's harness keeps its own copy of this conversation and is only reloaded before a chat
+            // turn, so the answer just written is invisible there. Mark it stale: coming back to the page
+            // reloads it once, which is the refresh the user otherwise had to perform by hand.
+            if (endedCleanly == true && DshWebServer.isRunning()) DshSessionOwner.markPageStale()
             // A handover that arrived mid-turn was held back so the answer could finish. Now that the turn is over,
             // the page gets the process it asked for — a second or two late instead of never.
             if (handoverPending) {
