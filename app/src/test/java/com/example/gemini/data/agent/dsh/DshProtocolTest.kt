@@ -245,7 +245,14 @@ class DshProtocolTest {
         val request = parser.parse(
             """{"jsonrpc":"2.0","id":"req-7","method":"approval/request","params":{"sessionId":"$sessionId"}}""",
         )
-        assertEquals(DshEvent.ServerRequest(JsonPrimitive("req-7"), "approval/request"), request)
+        assertEquals(
+            DshEvent.ServerRequest(
+                JsonPrimitive("req-7"),
+                "approval/request",
+                kotlinx.serialization.json.buildJsonObject { put("sessionId", sessionId) },
+            ),
+            request,
+        )
 
         // The answer must carry the very id the harness sent, or it waits forever.
         val reply = DshProtocol.serverReply(
@@ -254,6 +261,12 @@ class DshProtocolTest {
         )
         assertTrue(reply.contains("\"id\":\"req-7\""))
         assertTrue(reply.contains("allowed-once"))
+
+        // A denial is a JSON-RPC error a peer cannot mistake for an approval, so a turn the user rejects fails instead of hanging.
+        val denied = DshProtocol.serverDenied(JsonPrimitive("req-7"), "approval/request")
+        assertTrue(denied.contains("-32001"))
+        assertTrue(denied.contains("denied by user"))
+        assertTrue(denied.contains("\"id\":\"req-7\""))
     }
 
     @Test

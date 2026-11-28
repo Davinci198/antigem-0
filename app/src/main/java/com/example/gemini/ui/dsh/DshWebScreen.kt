@@ -167,7 +167,12 @@ fun DshWebScreen(
     LaunchedEffect(isVisible, restartRequested) {
         // Leaving the page rebuilds the chat list: whatever the page started or renamed is already on disk, and half of
         // a shared session that never appears in the other surface is the complaint that started this.
-        if (!isVisible) { com.example.gemini.data.agent.dsh.DshSessionOwner.refreshNow(); return@LaunchedEffect }
+        if (!isVisible) {
+            com.example.gemini.data.agent.dsh.DshSessionOwner.refreshNow()
+            // Leaving the page goes back to the chat: boot its sdk process in the background so the next message does not pay the boot.
+            com.example.gemini.data.agent.dsh.DshSessionOwner.prewarmNow()
+            return@LaunchedEffect
+        }
         // Opening the page is a decision to run the harness, whatever the last stop said.
         com.example.gemini.data.local.ContainerHold.release()
         startFailed = false
@@ -534,6 +539,9 @@ private fun buildDshWebView(
         }
     }
     val injector = DshUiInjector(context)
+    // The page's send path calls back into the app (DshPageBridge): the chat hands over its warm process first,
+    // so a send typed in the page never races the kept-warm chat harness for the session claim.
+    web.addJavascriptInterface(com.example.gemini.data.agent.dsh.DshPageBridge(), "AndroidDSH")
     web.webViewClient = object : WebViewClient() {
         // Keep every navigation inside this WebView so the launch token never
         // leaves the app for an external browser.

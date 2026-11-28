@@ -1,6 +1,7 @@
 package com.example.gemini.data.agent.dsh
 
 import android.app.Application
+import android.os.FileObserver
 import android.util.Log
 import com.example.gemini.data.agent.AgentChatBackend
 import com.example.gemini.data.agent.ChatSessionStore
@@ -8,6 +9,9 @@ import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.domain.model.AgentKind
 import com.example.gemini.domain.model.AiModel
 import com.example.gemini.domain.model.ChatMessage
+import com.example.gemini.domain.model.ChoiceOption
+import com.example.gemini.domain.model.ChoiceQuestion
+import com.example.gemini.domain.model.ChoiceQuestionnaire
 import com.example.gemini.domain.model.Conversation
 import com.example.gemini.domain.model.MessageRole
 import com.example.gemini.domain.model.TokenUsage
@@ -29,12 +33,21 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.io.File
 import java.util.Collections
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * DeepSeek Harness chats.
@@ -48,6 +61,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * the in-app PRoot host or the bridge. That is what keeps both integration paths
  * one code path.
  */
+/** One approval the harness is blocked on; the UI turns it into a panel item. */
+data class DshPendingApproval(
+    val toolCall: ToolCall,
+    val messageId: String,
+)
+
 class DshChatBackend(
     private val application: Application,
     private val backendScope: CoroutineScope,
@@ -63,7 +82,11 @@ class DshChatBackend(
         // the page's first message arrives within a second or two of the page loading, and a close that only starts in
         // a coroutine leaves the claim in place long enough for the harness to refuse that message.
         DshSessionOwner.register { closeWarmNow() }
-        DshSessionOwner.registerRefresh { importSessionsFromDisk() }
+        DshSessionOwner.registerRefresh {
+            importSessionsFromDisk()
+            store.currentConversation.value?.let { mergeDiskTranscript(it) }
+        }
+        DshSessionOwner.registerPrewarm { prewarmForCurrentChat() }
     }
 
     private val _conversations = MutableStateFlow<List<Conversation>>(emptyList())
@@ -116,6 +139,24 @@ class DshChatBackend(
      */
     private val importing = AtomicBoolean(false)
 
+    // ── interactive requests the harness is blocked on ───────────────────────────────
+
+    /**
+     * A `approval/request` the user has not answered yet. Keyed by our own tool call id, which the
+     * approval panel uses; the harness's request id travels in [PendingServerRequest] and never reaches the UI.
+     */
+    private data class PendingServerRequest(val serverRequestId: JsonElement, val method: String)
+
+    /** What the harness is blocked on right now, oldest first. */
+    private val _pendingApprovals = MutableStateFlow<List<DshPendingApproval>>(emptyList())
+    val pendingApprovals: StateFlow<List<DshPendingApproval>> = _pendingApprovals.asStateFlow()
+
+    /** The harness's own request id per tool call, so an answer routes back to the right request. */
+    private val pendingServerRequests = ConcurrentHashMap<String, PendingServerRequest>()
+
+    /** Watches the harness's session store in the guest, so page-side turns merge without a foreground. */
+    private var diskWatcher: FileObserver? = null
+
     private class WarmSession(
         val conversationId: String,
         val route: DshModelRoute,
@@ -134,6 +175,7 @@ class DshChatBackend(
         refreshInstallState()
         refreshModels()
         importSessionsFromDisk()
+        watchDiskSessions()
     }
 
     /**
@@ -239,6 +281,8 @@ class DshChatBackend(
         // looks: without this, coming back to the app left it invisible until the next launch.
         // Guarded so a foreground that changed nothing costs one directory listing.
         if (!importing.get()) importSessionsFromDisk()
+        store.currentConversation.value?.let { mergeDiskTranscript(it) }
+        prewarmForCurrentChat()
     }
 
     fun detach() {
@@ -312,6 +356,8 @@ class DshChatBackend(
         _isLoadingConversation.value = false
         fillMissingTitle(id, _messages.value)
         if (_messages.value.isEmpty() && conversation.stepCount > 0) hydrateFromDisk(conversation)
+        // The page may have added turns since this chat was last opened: fold them in too.
+        mergeDiskTranscript(conversation)
     }
 
     /**
@@ -489,6 +535,7 @@ class DshChatBackend(
             runCatching { session?.close() }
             if (kept?.session !== session) runCatching { kept?.session?.close() }
         }
+        clearInteractiveRequests()
         finishStreaming()
     }
 
@@ -510,6 +557,12 @@ class DshChatBackend(
      */
     fun closeWarmNow() {
         val kept = warm ?: return
+        // A process that never resumed a session holds nothing the page wants, so a blocking close would just make the
+        // next chat turn pay a cold boot again. Only a process that claimed one is handed over.
+        if (loaded.isEmpty()) {
+            Log.i(TAG, "closeWarmNow: the warm process holds no session claim; keeping it")
+            return
+        }
         Log.i(TAG, "dropWarm: closing the kept session (waiting for it)")
         warm = null
         loaded.clear()
@@ -582,6 +635,7 @@ class DshChatBackend(
             // Taking the session means the page has to let go of it, and the harness enforces that itself. The page is
             // deliberately left running: killing its harness to win the race closed the user's page under them, which
             // is worse than an honest message (see friendlyError).
+            val bootStarted = System.currentTimeMillis()
             val opened = kept?.session ?: host.open(
                 DshSessionRequest(
                     setupId = conversation.sessionId,
@@ -590,6 +644,7 @@ class DshChatBackend(
                     environment = guestEnvironment(),
                 ),
             ).also { warm = WarmSession(conversation.id, route, workspace, it) }
+            Log.i(TAG, "bootMs=${System.currentTimeMillis() - bootStarted} reused=${kept != null}")
             // Held in a `val`: the turn's lambdas capture it, so a `var` would stop
             // smart-casting and leave every `opened.send` nullable.
             session = opened
@@ -602,12 +657,15 @@ class DshChatBackend(
                 // one is created by the prompt itself, while a loaded one would reject the prompt.
                 // A lambda, not a local `fun`: `send` suspends and a plain local function cannot call it.
                 var promptsSent = 0
+                var promptSentAt = 0L
+                var firstEventAt = 0L
                 var recoveries = 0
                 // Once per turn: the page is reloaded at most once, or a failing session would make it flash.
                 var pageReleased = false
                 val promptOnce: suspend () -> Unit = {
                     if (promptsSent == 0) {
                         promptsSent = 1
+                        promptSentAt = System.currentTimeMillis()
                         opened.send(
                             // A `/`-line is the harness's own input syntax, not prose: `session/query`
                             // hands it to the command table, so `/compact`, `/permission`, `/plan` and
@@ -631,6 +689,10 @@ class DshChatBackend(
                         val listener = launch {
                             opened.lines.collect { line ->
                                 val event = parser.parse(line)
+                                if (promptSentAt != 0L && firstEventAt == 0L) {
+                                    firstEventAt = System.currentTimeMillis()
+                                    Log.i(TAG, "promptMs=${firstEventAt - promptSentAt}")
+                                }
                                 // The token accounting rides on the same frame as the text, so it is
                                 // taken here rather than as an event of its own.
                                 addUsage(assistantId, parser.takeUsage(), turnStartedAt, modelLabel)
@@ -679,31 +741,17 @@ class DshChatBackend(
                                         }
                                         throw TurnFinished()
                                     }
-                                    is DshEvent.ServerRequest -> opened.send(
-                                        when (event.method) {
-                                            // The harness may ask before running something it was
-                                            // allowed to run anyway; refusing here would just stall.
-                                            "approval/request" -> {
-                                                Log.i(TAG, "approving a harness request")
-                                                DshProtocol.serverReply(
-                                                    event.id,
-                                                    buildJsonObject { put("outcome", "allowed-once") },
-                                                )
-                                            }
-                                            // A question needs a human; the chat has no card for it yet.
-                                            "user-question/ask" -> {
-                                                Log.i(TAG, "declining a harness question")
-                                                DshProtocol.serverReply(
-                                                    event.id,
-                                                    buildJsonObject { put("cancelled", true) },
-                                                )
-                                            }
-                                            else -> {
-                                                Log.w(TAG, "refusing ${event.method}")
-                                                DshProtocol.serverRefusal(event.id, event.method)
-                                            }
-                                        },
-                                    )
+                                    is DshEvent.ServerRequest -> when (event.method) {
+                                        // The harness waits on the user's answer: ask through the chat's approval panel
+                                        // instead of allowing the tool blindly.
+                                        "approval/request" -> registerApproval(assistantId, event)
+                                        // A question needs a human: ask through the chat's question panel.
+                                        "user-question/ask" -> registerQuestion(assistantId, event)
+                                        else -> {
+                                            Log.w(TAG, "refusing ${event.method}")
+                                            opened.send(DshProtocol.serverRefusal(event.id, event.method))
+                                        }
+                                    }
                                     is DshEvent.Text -> appendText(assistantId, event.delta)
                                     is DshEvent.Reasoning -> appendThought(assistantId, event.delta)
                                     is DshEvent.ToolStarted ->
@@ -830,6 +878,7 @@ class DshChatBackend(
             // Only while the user is actually on the page: the page's harness outlives the visit, and treating "it is
             // running" as "it is in front" dropped the warm session after every turn, so each message paid a boot.
             if (DshSessionOwner.pageVisible) closeWarmNow()
+            clearInteractiveRequests()
             finishStreaming()
         }
     }
@@ -959,6 +1008,362 @@ class DshChatBackend(
                 )
             },
         )
+    }
+
+    // ── interactive requests the harness is blocked on ─────────────────────
+
+    private fun appendToolCall(messageId: String, toolCall: ToolCall) {
+        setMessages(_messages.value.map { message ->
+            if (message.id == messageId) message.copy(toolCalls = message.toolCalls + toolCall) else message
+        })
+    }
+
+    private fun markToolCall(id: String, status: String, output: String? = null) {
+        setMessages(_messages.value.map { message ->
+            if (message.toolCalls.none { it.id == id }) return@map message
+            message.copy(
+                toolCalls = message.toolCalls.map {
+                    if (it.id == id) it.copy(status = status, output = output ?: it.output) else it
+                },
+            )
+        })
+    }
+
+    /**
+     * The turn the user is answering ended (or never completed): the harness stopped waiting, so any
+     * request still on screen is dead and its card is settled as rejected.
+     */
+    private fun clearInteractiveRequests() {
+        if (pendingServerRequests.isNotEmpty()) {
+            Log.i(TAG, "dropping ${pendingServerRequests.size} unanswered harness request(s)")
+        }
+        pendingServerRequests.clear()
+        if (_pendingApprovals.value.isNotEmpty()) _pendingApprovals.value = emptyList()
+        setMessages(_messages.value.map { message ->
+            if (message.toolCalls.none { it.status == "PENDING_APPROVAL" || it.status == "AWAITING_CHOICE" }) return@map message
+            message.copy(
+                toolCalls = message.toolCalls.map {
+                    if (it.status == "PENDING_APPROVAL" || it.status == "AWAITING_CHOICE") {
+                        it.copy(status = "REJECTED", output = "The turn ended")
+                    } else {
+                        it
+                    }
+                },
+            )
+        })
+    }
+
+    /** The harness is blocked on an approval: show it in the chat instead of auto-allowing it. */
+    private fun registerApproval(assistantId: String, event: DshEvent.ServerRequest) {
+        val (name, detail) = scrapeApproval(event.params)
+        val hasCommand = event.params?.get("command") != null || event.params?.get("cmd") != null
+        val toolCall = ToolCall(
+            id = "dsh-approval-${UUID.randomUUID()}",
+            name = name,
+            toolType = if (hasCommand) ToolType.BASH else ToolType.UNKNOWN,
+            command = detail,
+            status = "PENDING_APPROVAL",
+        )
+        pendingServerRequests[toolCall.id] = PendingServerRequest(event.id, event.method)
+        appendToolCall(assistantId, toolCall)
+        _pendingApprovals.value = _pendingApprovals.value + DshPendingApproval(toolCall, assistantId)
+        saveMessages()
+        Log.i(TAG, "approval requested for '$name'; waiting for the user")
+    }
+
+    /** A question the harness cannot answer itself: asks it through the chat's question panel. */
+    private fun registerQuestion(assistantId: String, event: DshEvent.ServerRequest) {
+        val questionnaire = synthesizeQuestionnaire(event.params)
+        val toolCall = ToolCall(
+            id = "dsh-question-${UUID.randomUUID()}",
+            name = "question",
+            toolType = ToolType.ASK_CHOICE,
+            command = questionnaire.questions.firstOrNull()?.prompt.orEmpty().take(200),
+            status = "AWAITING_CHOICE",
+            questionnaire = questionnaire,
+        )
+        pendingServerRequests[toolCall.id] = PendingServerRequest(event.id, event.method)
+        appendToolCall(assistantId, toolCall)
+        saveMessages()
+        Log.i(TAG, "question asked by the harness; waiting for the user")
+    }
+
+    /** Allow once: the harness proceeds with the tool it asked about. */
+    fun approveTool(toolCall: ToolCall) = resolveApproval(toolCall, approved = true, feedback = null)
+
+    /** Deny, optionally with the reason the user typed: the harness fails the turn instead of hanging. */
+    fun rejectTool(toolCall: ToolCall, reason: String? = null) = resolveApproval(toolCall, approved = false, feedback = reason)
+
+    fun approveAll() = _pendingApprovals.value.toList().forEach { approveTool(it.toolCall) }
+
+    fun rejectAll(reason: String? = null) = _pendingApprovals.value.toList().forEach { rejectTool(it.toolCall, reason) }
+
+    private fun resolveApproval(toolCall: ToolCall, approved: Boolean, feedback: String?) {
+        val pending = pendingServerRequests.remove(toolCall.id)
+        if (pending == null) {
+            Log.w(TAG, "approval ${toolCall.id} is no longer pending")
+        } else {
+            val session = activeSession ?: warm?.session
+            backendScope.launch {
+                if (session == null) {
+                    Log.w(TAG, "the harness session is gone; the answer is dropped")
+                    return@launch
+                }
+                val frame = if (approved) {
+                    // The one payload shape the harness has answered to so far: the same one this app used to send blindly.
+                    DshProtocol.serverReply(pending.serverRequestId, buildJsonObject { put("outcome", "allowed-once") })
+                } else {
+                    DshProtocol.serverDenied(pending.serverRequestId, pending.method, feedback)
+                }
+                runCatching { session.send(frame) }
+                    .onFailure { Log.w(TAG, "could not answer the harness: ${it.message}") }
+            }
+        }
+        markToolCall(
+            toolCall.id,
+            if (approved) "SUCCESS" else "REJECTED",
+            if (approved) "Approved" else feedback?.takeIf { it.isNotBlank() } ?: "Denied",
+        )
+        _pendingApprovals.value = _pendingApprovals.value.filterNot { it.toolCall.id == toolCall.id }
+        saveMessages()
+        Log.i(TAG, "approval for '${toolCall.name}' ${if (approved) "allowed" else "denied"}")
+    }
+
+    /** Answers a `user-question/ask` request through the question panel. */
+    fun submitChoices(toolCall: ToolCall, responses: List<com.example.gemini.data.remote.dto.AskQuestionResponseItemDto>) {
+        val pending = pendingServerRequests.remove(toolCall.id)
+        if (pending == null) {
+            Log.w(TAG, "question ${toolCall.id} is no longer pending")
+            return
+        }
+        val session = activeSession ?: warm?.session
+        backendScope.launch {
+            if (session == null) {
+                Log.w(TAG, "the harness session is gone; the answer is dropped")
+                return@launch
+            }
+            val frame = DshProtocol.serverReply(pending.serverRequestId, questionAnswers(responses))
+            runCatching { session.send(frame) }
+                .onFailure { Log.w(TAG, "could not answer the harness: ${it.message}") }
+        }
+        val summary = responses.mapNotNull { r ->
+            r.writeInResponse?.takeIf { it.isNotBlank() }
+                ?: r.selectedOptionIds?.mapNotNull { id -> r.options.firstOrNull { it.id == id }?.text }
+                    ?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+        }.joinToString(" · ").ifBlank { "Answered" }
+        markToolCall(toolCall.id, "SUCCESS", summary)
+        saveMessages()
+    }
+
+    /** Declines a question; the harness reads `cancelled` and stops waiting. */
+    fun cancelChoices(toolCall: ToolCall) {
+        val pending = pendingServerRequests.remove(toolCall.id)
+        if (pending != null) {
+            val session = activeSession ?: warm?.session
+            backendScope.launch {
+                if (session == null) {
+                    Log.w(TAG, "the harness session is gone; the cancellation is dropped")
+                    return@launch
+                }
+                val frame = DshProtocol.serverReply(pending.serverRequestId, buildJsonObject { put("cancelled", true) })
+                runCatching { session.send(frame) }
+                    .onFailure { Log.w(TAG, "could not cancel the harness question: ${it.message}") }
+            }
+        }
+        markToolCall(toolCall.id, "REJECTED", "Skipped")
+        saveMessages()
+    }
+
+    private fun questionAnswers(responses: List<com.example.gemini.data.remote.dto.AskQuestionResponseItemDto>) =
+        buildJsonObject {
+            put("cancelled", false)
+            put("items", JsonArray(responses.map { r ->
+                buildJsonObject {
+                    put("question", r.question)
+                    put("isMultiSelect", r.isMultiSelect ?: false)
+                    put("skipped", r.skipped ?: false)
+                    r.selectedOptionIds?.let { ids -> put("selectedOptionIds", JsonArray(ids.map { JsonPrimitive(it) })) }
+                    r.writeInResponse?.takeIf { it.isNotBlank() }?.let { put("writeInResponse", it) }
+                    put("options", JsonArray(r.options.map { o -> buildJsonObject { put("id", o.id); put("text", o.text) } }))
+                }
+            }))
+            put("answers", JsonArray(responses.map { r ->
+                buildJsonObject {
+                    put("question", r.question)
+                    val answer = r.writeInResponse?.takeIf { it.isNotBlank() }
+                        ?: r.selectedOptionIds?.mapNotNull { id -> r.options.firstOrNull { it.id == id }?.text }
+                            ?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                        ?: ""
+                    put("answer", answer)
+                }
+            }))
+        }
+
+    private fun scrapeApproval(params: JsonObject?): Pair<String, String> {
+        if (params == null) return "harness" to "The harness asked to run a tool."
+        fun str(vararg keys: String): String? =
+            keys.firstNotNullOfOrNull { key -> params[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } }
+        val name = str("tool", "toolName", "name", "method", "verb") ?: "tool"
+        val body = listOfNotNull(
+            str("command", "cmd"),
+            str("path", "file", "filePath", "url", "target", "cwd"),
+            str("detail", "input", "arguments", "commandPreview"),
+            str("reason", "description", "why", "message")?.let { "Reason: $it" },
+        ).joinToString("\n").ifBlank {
+            runCatching { params.toString() }.getOrDefault("").take(800)
+        }
+        return name to body
+    }
+
+    private fun firstString(obj: JsonObject?, vararg keys: String): String? =
+        obj?.let { o -> keys.firstNotNullOfOrNull { k -> o[k]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } } }
+
+    private fun firstBool(obj: JsonObject?, vararg keys: String): Boolean? =
+        obj?.let { o -> keys.firstNotNullOfOrNull { k -> o[k]?.booleanOrNull } }
+
+    private fun synthesizeQuestionnaire(params: JsonObject?): ChoiceQuestionnaire {
+        fun questionsArray(o: JsonObject?): JsonArray? {
+            if (o == null) return null
+            for (key in listOf("questions", "items", "prompts", "entries")) {
+                (o[key] as? JsonArray)?.let { return it }
+            }
+            return o.values.filterIsInstance<JsonArray>().firstOrNull { array -> array.firstOrNull() is JsonObject }
+        }
+        val questions = questionsArray(params)?.mapNotNull { element ->
+            val q = element as? JsonObject ?: return@mapNotNull null
+            val prompt = firstString(q, "question", "text", "prompt", "title", "label", "message", "header", "body")
+                ?: return@mapNotNull null
+            val multi = firstBool(q, "isMultiSelect", "multiSelect", "multiple", "multi", "is_multi_select") ?: false
+            val allowCustom =
+                firstBool(q, "allowCustomAnswer", "custom", "freeText", "allowFreeText", "allowCustom", "writeIn", "allow_write_in") ?: true
+            val options = (q["options"] as? JsonArray)?.mapNotNull { opt ->
+                when (opt) {
+                    is JsonPrimitive -> opt.contentOrNull?.takeIf { it.isNotBlank() }?.let { text -> ChoiceOption(label = text) }
+                    is JsonObject -> firstString(opt, "label", "text", "value", "title", "option", "name")?.let { label ->
+                        ChoiceOption(label = label, description = firstString(opt, "description", "detail", "hint", "summary"))
+                    }
+                    else -> null
+                }
+            }.orEmpty()
+            ChoiceQuestion(prompt = prompt, isMultiSelect = multi, options = options, allowCustomAnswer = allowCustom)
+        }.orEmpty()
+        if (questions.isNotEmpty()) {
+            return ChoiceQuestionnaire(title = "DeepSeek Harness asks", questions = questions)
+        }
+        // Fallback: one free-text question, so the turn unblocks through the panel instead of being cancelled outright.
+        val prompt = firstString(params, "question", "text", "prompt", "title", "message", "body")
+            ?: "DeepSeek Harness needs your input" + (params?.let { "\n\n${it.toString().take(600)}" } ?: "")
+        return ChoiceQuestionnaire(
+            title = "DeepSeek Harness asks",
+            questions = listOf(ChoiceQuestion(prompt = prompt, options = emptyList(), allowCustomAnswer = true)),
+        )
+    }
+
+    // ── pre-warm and disk merge ──────────────────────────────────────────────
+
+    /** Boots the sdk process for the current conversation so the next turn can reuse it. Safe to call any time. */
+    fun prewarmNow() = prewarmForCurrentChat()
+
+    private val prewarming = AtomicBoolean(false)
+
+    /**
+     * Boots the sdk process for the current conversation without prompting, so the next chat turn reuses a live
+     * harness instead of paying the PRoot boot again. Never provisions anything, never prompts.
+     */
+    private fun prewarmForCurrentChat() {
+        if (warm != null || _isStreaming.value) {
+            Log.d(TAG, "prewarm skipped: a warm process is already held or a turn is running")
+            return
+        }
+        val conversation = store.currentConversation.value ?: return
+        if (conversation.agent != AgentKind.DEEPSEEK_HARNESS) return
+        if (!prewarming.compareAndSet(false, true)) return
+        val route = resolvedRoute(prefs.route.value)
+        val workspace = conversation.workspaceUri.takeIf { it.startsWith("/") } ?: DshGuestPaths.SHARED_WORKSPACE
+        backendScope.launch {
+            try {
+                val started = System.currentTimeMillis()
+                val host = host()
+                if (!runCatching { host.available() }.getOrDefault(false)) {
+                    Log.d(TAG, "prewarm skipped: the harness is not installed")
+                    return@launch
+                }
+                val session = host.open(
+                    DshSessionRequest(
+                        setupId = conversation.sessionId,
+                        workspace = workspace,
+                        route = route,
+                        environment = guestEnvironment(),
+                    ),
+                )
+                if (warm == null) {
+                    warm = WarmSession(conversation.id, route, workspace, session)
+                    Log.i(TAG, "prewarm: sdk process booted in ${System.currentTimeMillis() - started}ms")
+                } else {
+                    // Someone else won the race; this one is closed instead of leaked.
+                    runCatching { session.close() }
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "prewarm failed: ${t.message}")
+            } finally {
+                prewarming.set(false)
+            }
+        }
+    }
+
+    /** Folds whatever the harness wrote to disk since the last look into the open chat. */
+    private fun mergeDiskTranscript(conversation: Conversation) {
+        if (_isStreaming.value) {
+            Log.d(TAG, "disk merge skipped: a turn is in flight")
+            return
+        }
+        backendScope.launch {
+            val disk = runCatching { DshDiskSessions.transcript(application, conversation.sessionId) }.getOrDefault(emptyList())
+            if (disk.isEmpty()) return@launch
+            if (store.currentConversation.value?.id != conversation.id) return@launch
+            if (_isStreaming.value) return@launch
+            val current = _messages.value
+            val merged = DshTranscriptMerge.merge(conversation.id, current, disk)
+            if (merged === current) {
+                Log.d(TAG, "disk merge: nothing new")
+                return@launch
+            }
+            setMessages(merged)
+            writeMessages(conversation.id, merged)
+            Log.i(TAG, "merged ${merged.size - current.size} disk message(s) into the open chat")
+        }
+    }
+
+    /**
+     * Watches the harness's session store in the guest filesystem (it maps straight onto the host fs), so a turn
+     * the user ran in the web page shows up in the chat without an app foreground or a manual refresh.
+     */
+    private fun watchDiskSessions() {
+        val dir = File(
+            com.example.gemini.data.local.LocalEnvironmentManager.getUbuntuRootDir(application),
+            "root/.dsh/storages/session_projcache/sessions",
+        )
+        if (!dir.isDirectory) {
+            Log.i(TAG, "disk session store not found at $dir; watcher disabled")
+            return
+        }
+        runCatching {
+            val debounce = AtomicLong(0)
+            diskWatcher = object : FileObserver(dir.absolutePath, FileObserver.CLOSE_WRITE or FileObserver.CREATE or FileObserver.MOVED_TO) {
+                override fun onEvent(event: Int, path: String?) {
+                    val now = System.currentTimeMillis()
+                    if (now - debounce.getAndSet(now) < 1_500) return
+                    Log.i(TAG, "disk session store changed (${path ?: "?"}); merging")
+                    val conversation = store.currentConversation.value ?: return
+                    if (conversation.agent != AgentKind.DEEPSEEK_HARNESS) return
+                    backendScope.launch {
+                        importSessionsFromDisk()
+                        mergeDiskTranscript(conversation)
+                    }
+                }
+            }.also { it.startWatching() }
+            Log.i(TAG, "watching ${dir.absolutePath}")
+        }.onFailure { Log.w(TAG, "could not watch the disk session store: ${it.message}") }
     }
 
     // ── hosts ───────────────────────────────────────────────────────────────

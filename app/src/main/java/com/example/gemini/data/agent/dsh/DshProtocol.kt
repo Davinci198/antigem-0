@@ -108,6 +108,23 @@ object DshProtocol {
         put("result", result)
     }.toString()
 
+    /**
+     * Refuses a request the user denied. A JSON-RPC error, not an invented payload: every JSON-RPC peer
+     * is required to stop waiting on it, so the turn fails instead of hanging — without guessing what an
+     * "outcome" field the harness may not know would mean.
+     */
+    fun serverDenied(id: JsonElement, method: String, reason: String? = null): String = buildJsonObject {
+        put("jsonrpc", "2.0")
+        put("id", id)
+        put(
+            "error",
+            buildJsonObject {
+                put("code", -32001)
+                put("message", "denied by user: $method" + (reason?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""))
+            },
+        )
+    }.toString()
+
     /** Refuses a request the app does not implement, so the harness stops waiting for it. */
     fun serverRefusal(id: JsonElement, method: String): String = buildJsonObject {
         put("jsonrpc", "2.0")
@@ -179,8 +196,12 @@ sealed interface DshEvent {
     /**
      * A request the harness is waiting on, e.g. an approval or a question it wants asked. Ignoring it
      * leaves the turn blocked until the timeout, so every one is answered.
+     *
+     * [params] is whatever the harness sent with the request, carried through unmodified: the approval
+     * detail and the question text are scraped from it defensively at the call site, because the shapes
+     * are not part of the SDK contract this app parses.
      */
-    data class ServerRequest(val id: JsonElement, val method: String) : DshEvent
+    data class ServerRequest(val id: JsonElement, val method: String, val params: JsonObject? = null) : DshEvent
 
     data object ShutdownAcknowledged : DshEvent
 
@@ -249,7 +270,7 @@ class DshSdkParser(sessionId: String) {
         frame["method"]?.jsonPrimitive?.contentOrNull?.let { method ->
             val id = frame["id"]
             if (id != null && frame["result"] == null && frame["error"] == null) {
-                return DshEvent.ServerRequest(id, method)
+                return DshEvent.ServerRequest(id, method, frame["params"] as? JsonObject)
             }
         }
 

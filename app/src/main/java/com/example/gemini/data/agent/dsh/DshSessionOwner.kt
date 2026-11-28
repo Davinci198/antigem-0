@@ -16,6 +16,7 @@ object DshSessionOwner {
     private val release = AtomicReference<() -> Unit>({})
     private val refresh = AtomicReference<() -> Unit>({})
     private val pageRelease = AtomicReference<() -> Unit>({})
+    private val prewarm = AtomicReference<() -> Unit>({})
 
     /**
      * Whether the user is looking at the DSH page right now.
@@ -35,6 +36,19 @@ object DshSessionOwner {
     /** Asks whoever holds a session right now to close it. Safe to call when nothing is held. */
     fun releaseNow() {
         runCatching { release.get().invoke() }
+    }
+
+    /**
+     * Called when the DSH page hides. The chat backend registers here to boot its sdk process for the
+     * current conversation without sending anything, so the next turn does not pay the harness boot again.
+     */
+    fun registerPrewarm(action: () -> Unit) {
+        prewarm.set(action)
+    }
+
+    /** Boots the chat's sdk process in the background, if one is not already warm. Fire and forget. */
+    fun prewarmNow() {
+        runCatching { prewarm.get().invoke() }
     }
 
     /**
