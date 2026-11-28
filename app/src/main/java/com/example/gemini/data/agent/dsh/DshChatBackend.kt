@@ -784,11 +784,11 @@ class DshChatBackend(
                                                     DshSessionOwner.releasePage()
                                                     delay(2_500)
                                                 } else {
-                                                    // Nobody is looking at the page, so its harness has no claim worth
-                                                    // protecting: it is what holds the session, and stopping it is the
-                                                    // one action that frees the conversation without touching the user.
-                                                    Log.i(TAG, "an unseen page holds the session: stopping its harness")
-                                                    DshWebServer.stopNow()
+                                                    // The page is retained even when it is out of sight, so it can still be
+                                                    // asked to let go by reloading it. Stopping its harness closed the page
+                                                    // under the user, which is what made the harness page disappear.
+                                                    Log.i(TAG, "the retained page holds the session: asking it to release it")
+                                                    DshSessionOwner.releasePage()
                                                     delay(1_500)
                                                 }
                                             }
@@ -883,9 +883,9 @@ class DshChatBackend(
             // its own terms instead of being killed under proot.
             if (warm?.session !== finished || endedCleanly != true) dropWarmIfOurs(finished)
             if (activeSession === session) activeSession = null
-            // Only while the user is actually on the page: the page's harness outlives the visit, and treating "it is
-            // running" as "it is in front" dropped the warm session after every turn, so each message paid a boot.
-            if (DshSessionOwner.pageVisible) closeWarmNow()
+            // Nothing is dropped here. The page hands itself over: opening it releases this process, and a message
+            // typed there asks for the same through the page hook. Closing the warm session at the end of every turn
+            // (while the page merely existed) made each message pay the 25-40 s boot again.
             clearInteractiveRequests()
             finishStreaming()
         }
