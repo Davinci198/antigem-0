@@ -1315,7 +1315,7 @@ class DshChatBackend(
                         )
                         val parser = DshSdkParser(conversation.sessionId)
                         val answered = withTimeoutOrNull(30_000) {
-                            session.lines.firstOrNull { line -> parser.parse(line) is DshEvent.Initialized }
+                            session.lines.first { line: String -> parser.parse(line) is DshEvent.Initialized }
                         }
                         if (answered != null) {
                             warm = WarmSession(conversation.id, route, workspace, session, ready = true)
