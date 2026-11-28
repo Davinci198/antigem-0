@@ -19,10 +19,19 @@ class DshPageBridge {
 
     @JavascriptInterface
     fun onPageMessageSent() {
+        // A hidden page still dispatches DOM events: the WebView is never removed from the layout, only moved out of
+        // sight, so its listeners stay alive while the user types in the chat. Closing the warm process on a keystroke
+        // that was never meant for the page made every second message pay the whole harness boot again — the close
+        // landed a second or two before the chat's own turn needed the process. A page nobody is looking at cannot be
+        // sending anything.
+        if (!DshSessionOwner.pageVisible) {
+            Log.i(TAG, "page send ignored: the page is not in front of the user")
+            return
+        }
         Log.i(TAG, "the page sent a message: asking the chat to release its warm process")
         // JS bridge callbacks arrive on the WebView's JavaBridge thread; a blocking close would stall every later
         // JS-to-Java call behind it, and the page's own harness request goes over HTTP anyway — so hand it off.
-        Thread { runCatching { DshSessionOwner.releaseNow() } }.start()
+        Thread { runCatching { DshSessionOwner.releaseNow("page-hook") } }.start()
     }
 
     private companion object {

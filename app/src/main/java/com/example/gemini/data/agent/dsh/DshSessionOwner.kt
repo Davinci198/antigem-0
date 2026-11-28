@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicReference
  */
 object DshSessionOwner {
 
-    private val release = AtomicReference<() -> Unit>({})
+    private val release = AtomicReference<(String) -> Unit>({})
     private val refresh = AtomicReference<() -> Unit>({})
     private val pageRelease = AtomicReference<() -> Unit>({})
     private val prewarm = AtomicReference<() -> Unit>({})
@@ -29,13 +29,19 @@ object DshSessionOwner {
     var pageVisible: Boolean = false
 
     /** Called by the chat backend when it is created, so the web page can ask it to let go. */
-    fun register(action: () -> Unit) {
+    fun register(action: (String) -> Unit) {
         release.set(action)
     }
 
-    /** Asks whoever holds a session right now to close it. Safe to call when nothing is held. */
-    fun releaseNow() {
-        runCatching { release.get().invoke() }
+    /**
+     * Asks whoever holds a session right now to close it. Safe to call when nothing is held.
+     *
+     * [reason] is log-only, and it is not decoration: closing a warm process costs the next turn a full harness
+     * boot, so when that close turns up at the wrong moment the first question is who asked for it. Without the
+     * reason, the log says only "the process was closed" and every surface is a suspect.
+     */
+    fun releaseNow(reason: String = "unspecified") {
+        runCatching { release.get().invoke(reason) }
     }
 
     /**

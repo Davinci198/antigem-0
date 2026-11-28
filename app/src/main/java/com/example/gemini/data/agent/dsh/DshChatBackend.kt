@@ -81,7 +81,7 @@ class DshChatBackend(
         // go; the screen asks through the holder instead of reaching into the backend. It has to be the blocking close:
         // the page's first message arrives within a second or two of the page loading, and a close that only starts in
         // a coroutine leaves the claim in place long enough for the harness to refuse that message.
-        DshSessionOwner.register { closeWarmNow() }
+        DshSessionOwner.register { reason -> closeWarmNow(reason) }
         DshSessionOwner.registerRefresh {
             importSessionsFromDisk()
             store.currentConversation.value?.let { mergeDiskTranscript(it) }
@@ -563,15 +563,15 @@ class DshChatBackend(
      * by dropping our reference to it. The page's first message arrives a second or two after it loads, so the close has
      * to have happened by then.
      */
-    fun closeWarmNow() {
+    fun closeWarmNow(reason: String) {
         val kept = warm ?: return
         // A process that never resumed a session holds nothing the page wants, so a blocking close would just make the
         // next chat turn pay a cold boot again. Only a process that claimed one is handed over.
         if (loaded.isEmpty()) {
-            Log.i(TAG, "closeWarmNow: the warm process holds no session claim; keeping it")
+            Log.i(TAG, "closeWarmNow: the warm process holds no session claim; keeping it (asked by $reason)")
             return
         }
-        Log.i(TAG, "dropWarm: closing the kept session (waiting for it)")
+        Log.i(TAG, "dropWarm: closing the kept session (waiting for it) — asked by $reason")
         warm = null
         loaded.clear()
         if (activeSession === kept.session) activeSession = null
@@ -637,6 +637,14 @@ class DshChatBackend(
             // an imported chat only resumes under the directory it was created in. A chat with none
             // falls back to the shared workspace, which is where this app starts every new one.
             val workspace = conversation.workspaceUri.takeIf { it.startsWith("/") } ?: DshGuestPaths.SHARED_WORKSPACE
+            // A prewarm already in flight is exactly the boot this turn would pay for: waiting for it costs nothing
+            // extra, and the first message of a chat usually arrives while it is still booting. Bounded, so a hung
+            // prewarm cannot eat the turn's own timeout.
+            prewarmJob?.takeIf { it.isActive && prewarmConversationId == conversation.id }?.let { boot ->
+                Log.i(TAG, "turn: waiting for the prewarm already in flight")
+                withTimeoutOrNull(PREWARM_JOIN_MS) { boot.join() }
+                Log.i(TAG, "turn: prewarm settled (warm=${warm != null})")
+            }
             val kept = warm?.takeIf {
                 it.ready && it.conversationId == conversation.id && it.route == route && it.workspace == workspace
             }
@@ -1279,6 +1287,16 @@ class DshChatBackend(
     private val prewarming = AtomicBoolean(false)
 
     /**
+     * The boot in flight and the chat it is booting for.
+     *
+     * A prewarm starts when the chat screen takes focus, which is usually a second or two before the user hits send —
+     * so the first message of a chat used to open a *second* process next to the one already booting and pay the whole
+     * 20-25 s anyway. A turn that finds a boot in flight for its own conversation waits for that one instead.
+     */
+    @Volatile private var prewarmJob: kotlinx.coroutines.Job? = null
+    @Volatile private var prewarmConversationId: String? = null
+
+    /**
      * Boots the sdk process for the current conversation without prompting, so the next chat turn reuses a live
      * harness instead of paying the PRoot boot again. Never provisions anything, never prompts.
      */
@@ -1292,7 +1310,8 @@ class DshChatBackend(
         if (!prewarming.compareAndSet(false, true)) return
         val route = resolvedRoute(prefs.route.value)
         val workspace = conversation.workspaceUri.takeIf { it.startsWith("/") } ?: DshGuestPaths.SHARED_WORKSPACE
-        backendScope.launch {
+        prewarmConversationId = conversation.id
+        prewarmJob = backendScope.launch {
             try {
                 val started = System.currentTimeMillis()
                 val host = host()
@@ -1501,6 +1520,12 @@ class DshChatBackend(
         const val TAG = "DshChatBackend"
         const val NEW_CHAT_TITLE = "New Chat"
         const val TURN_TIMEOUT_MS = 30 * 60 * 1000L
+
+        /**
+         * How long a turn waits for a prewarm that is already booting. The boot itself is ~20-25 s on this phone,
+         * so anything shorter than that would give up right before the process was ready.
+         */
+        const val PREWARM_JOIN_MS = 30_000L
 
         /** Session ids the user deleted, so the container import stops offering them again. */
         const val FORGOTTEN_FILE = "deleted-sessions.txt"

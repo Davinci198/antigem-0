@@ -183,7 +183,7 @@ fun DshWebScreen(
             // The chat keeps the process it booted; the harness lets one client own a session, so hand it over here
             // before the page's own harness starts, or every continuation reads "the session is owned by another
             // client".
-            com.example.gemini.data.agent.dsh.DshSessionOwner.releaseNow()
+            com.example.gemini.data.agent.dsh.DshSessionOwner.releaseNow("page-open")
             DshWebServer.start(context) { line -> Log.d(TAG, line) }
         }
         if (started == null) {

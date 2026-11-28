@@ -30,20 +30,26 @@
 
   function sendSelectorMatch(el) {
     if (!el || el.nodeType !== 1) return false;
-    var haystack = [el.getAttribute('aria-label'), el.getAttribute('title'), el.getAttribute('data-testid'), el.getAttribute('data-test'), el.getAttribute('data-cy'), el.id, el.className]
+    var tag = (el.tagName || '').toLowerCase();
+    var role = (el.getAttribute('role') || '').toLowerCase();
+    // Real controls only: the harness GUI is a desktop layout, so the send affordance is a button or a link.
+    if (tag !== 'button' && tag !== 'a' && role !== 'button') return false;
+    // The element's own labels. Walking up to any ancestor whose class contains "send" also matched transcript nodes
+    // such as "message-sender", so an ordinary tap in the conversation closed the chat's warm process.
+    var haystack = [el.getAttribute('aria-label'), el.getAttribute('title'), el.getAttribute('data-testid'), el.getAttribute('data-test'), el.getAttribute('data-cy'), el.id]
       .map(function (v) { return (v || '').toString().toLowerCase(); })
       .join(' ');
-    if (haystack.indexOf('send') === -1) return false;
-    // keep it to real controls, not any label that happens to contain "send" (e.g. "sender")
-    var tag = (el.tagName || '').toLowerCase();
-    return tag === 'button' || tag === 'a' || el.getAttribute('role') === 'button' || haystack.indexOf('send') !== -1;
+    return haystack.indexOf('send') !== -1;
   }
 
   document.addEventListener('click', function (ev) {
+    // The click may land on an icon inside the button, so a few ancestors are checked — a few, not the whole tree.
     var el = ev.target;
-    while (el && el !== document) {
+    var depth = 0;
+    while (el && el !== document && depth < 4) {
       if (sendSelectorMatch(el)) { notify(); return; }
       el = el.parentElement;
+      depth++;
     }
   }, true);
 
