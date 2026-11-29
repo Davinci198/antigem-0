@@ -241,6 +241,15 @@ fun DshWebScreen(
             // Each visit gets its free re-boot again: a harness stopped on the user's behalf (a
             // session delete from the page) must restart when they come back, every time.
             autoRestartUsed = false
+            // A chat turn refreshed the web profile's MCP rows: the running harness still carries the
+            // old port and token, so it restarts now, before the page reopens its conversation.
+            if (DshSessionOwner.pageHarnessRestartPending) {
+                DshSessionOwner.pageHarnessRestartPending = false
+                DshWebServer.stopNow()
+                DshWebRetained.dropPage()
+                instance = null
+                restartRequested++
+            }
             page?.onResume()
             page?.resumeTimers()
             // The chat answered while this page was out of sight, so the page's in-memory copy is one turn

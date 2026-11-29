@@ -95,6 +95,13 @@ object DshSessionOwner {
     }
 
     /**
+     * Set when the chat refreshed the web profile's MCP rows: the running page harness still carries
+     * the old port and token in memory, so it must restart to pick the fresh ones up.
+     */
+    @Volatile
+    var pageHarnessRestartPending: Boolean = false
+
+    /**
      * Set when the chat has answered in a session the retained page is still showing.
      *
      * The page's harness keeps its own copy of the conversation in memory, and it is only asked to let go

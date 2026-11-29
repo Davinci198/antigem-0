@@ -318,6 +318,30 @@ class ProotDshHost(
             )
         }
         if (next != sdkRaw) sdkPatch.writeText(if (next.endsWith("\n")) next else next + "\n")
+
+        // The web profile's patch is the harness UI's own file, so only the app-owned MCP rows are
+        // touched: its providers stay exactly as the page wrote them. Without this the page's agent
+        // keeps calling a bridge port and token from whenever the profile was installed — every MCP
+        // tool (terminal included) fails there with whatever error the model paraphrases as a missing
+        // "sandbox backend".
+        val webPatch = File(home, "profiles/web/cordis.patch.yml")
+        if (webPatch.isFile) {
+            val webRaw = webPatch.readText()
+            val webNext = DshProfilePatch.replaceMcpRows(
+                webRaw,
+                DshProfilePatch.mcpClients(
+                    port = bridgeEnv["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
+                    deviceId = bridgeEnv["ANTIGEM_DEVICE_ID"],
+                    bridgeKey = bridgeEnv["ANTIGEM_BRIDGE_TOKEN"],
+                    enabledServers = DshGuestEnvironment.enabledServers(context),
+                ),
+            )
+            if (webNext != webRaw) {
+                webPatch.writeText(if (webNext.endsWith("\n")) webNext else webNext + "\n")
+                // The running page harness read the old rows at boot: it restarts on the page's next visit.
+                DshSessionOwner.pageHarnessRestartPending = true
+            }
+        }
     }
 
     /** Home-patch entry for a custom OpenAI-compatible endpoint; a preset route needs none (see above). */
