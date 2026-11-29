@@ -339,8 +339,8 @@ class ProotDshHost(
                 val webNext = DshProfilePatch.replaceMcpRows(webRaw, rows)
                 if (webNext != webRaw) {
                     webPatch.writeText(if (webNext.endsWith("\n")) webNext else webNext + "\n")
-                    // The running page harness read the old rows at boot: it restarts on the next visit.
-                    DshSessionOwner.pageHarnessRestartPending = true
+                    // Only a running page harness read the old rows at boot; a first boot reads this fresh file.
+                    DshSessionOwner.pageHarnessRestartPending = DshWebServer.isRunning()
                 }
             }
         }
