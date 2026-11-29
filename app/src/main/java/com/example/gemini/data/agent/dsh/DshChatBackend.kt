@@ -695,8 +695,6 @@ class DshChatBackend(
                 var promptSentAt = 0L
                 var firstEventAt = 0L
                 var recoveries = 0
-                // Once per turn: the page is reloaded at most once, or a failing session would make it flash.
-                var pageReleased = false
                 val promptOnce: suspend () -> Unit = {
                     if (promptsSent == 0) {
                         promptsSent = 1
@@ -802,37 +800,30 @@ class DshChatBackend(
                                         // create it again (`already exists`), or another client holds it outright. Both
                                         // are answered by resuming, but only after the other side has let go — and the
                                         // other side here is the page's own harness, which is asked to release the
-                                        // conversation by reloading it, once per turn.
+                                        // conversation by reloading it.
                                         val holdsIt = event.message.contains("already exists", ignoreCase = true) ||
                                             event.message.contains("owned by another", ignoreCase = true)
                                         if (holdsIt && recoveries < 3) {
                                             recoveries++
-                                            if (!pageReleased && DshWebServer.isRunning()) {
-                                                pageReleased = true
+                                            if (DshWebServer.isRunning()) {
+                                                // The page re-claims the conversation as soon as it reloads — its GUI
+                                                // reopens the chat it had open — so one hand-over is not always enough:
+                                                // ask again on every retry, bounded by the same recoveries cap.
                                                 if (DshSessionOwner.pageVisible) {
                                                     Log.i(TAG, "the page owns the session: asking it to release it")
-                                                    DshSessionOwner.releasePage()
-                                                    delay(2_500)
                                                 } else {
-                                                    // The page is retained even when it is out of sight, so it can still be
-                                                    // asked to let go by reloading it. Stopping its harness closed the page
-                                                    // under the user, which is what made the harness page disappear.
                                                     Log.i(TAG, "the retained page holds the session: asking it to release it")
-                                                    DshSessionOwner.releasePage()
-                                                    delay(1_500)
                                                 }
+                                                DshSessionOwner.releasePage()
+                                                delay(2_500)
                                             }
                                             Log.i(TAG, "the harness still holds the session: resuming it and asking again")
                                             // A killed harness leaves its lock behind, and a stale lock is what keeps
-                                            // answering "already exists" long after the process is gone. A page that is
-                                            // running and in front of the user is not that case: its harness holds the
-                                            // claim legitimately, and deleting the lock from under a live harness is
-                                            // what left the guest answering nothing at all afterwards.
-                                            val pageHoldsItLegitimately =
-                                                DshWebServer.isRunning() && DshSessionOwner.pageVisible
-                                            if (pageHoldsItLegitimately) {
-                                                Log.i(TAG, "the page's harness is alive and holds the claim; not touching its lock")
-                                            } else if (DshMaintenance.clearStaleSessionLock(
+                                            // answering "already exists" long after the process is gone. The guard is
+                                            // the file lock itself: tryLock only succeeds when no process holds it, so
+                                            // a live harness's claim is never ripped away — even when its page is in
+                                            // front of the user, which used to veto the clear and dead-end the turn.
+                                            if (DshMaintenance.clearStaleSessionLock(
                                                     application,
                                                     conversation.sessionId,
                                                 )
