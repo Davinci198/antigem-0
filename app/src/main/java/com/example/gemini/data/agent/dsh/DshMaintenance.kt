@@ -53,11 +53,12 @@ object DshMaintenance {
      * Only `rows.title.val` changes — the version and sequence counters stay, so the harness does not treat
      * the row as a newer edit from another client. Empty results fall back to a readable name.
      */
-    fun cleanDiskSessionTitles(context: Context): Int {
+    fun cleanDiskSessionTitles(context: Context, realTitles: Map<String, String>): Int {
         val dir = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/storages/session_projcache/sessions")
         if (!dir.isDirectory) return 0
         var cleaned = 0
         dir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".json") }.forEach { file ->
+            val sessionId = file.name.removeSuffix(".json")
             val before = runCatching { file.readText() }.getOrNull() ?: return@forEach
             val root = runCatching { Json.parseToJsonElement(before) as? JsonObject }.getOrNull() ?: return@forEach
             val record = root["record"] as? JsonObject ?: return@forEach
@@ -65,12 +66,11 @@ object DshMaintenance {
             val title = rows["title"] as? JsonObject ?: return@forEach
             val raw = title["val"]?.jsonPrimitive?.content ?: return@forEach
             if (!raw.contains("<antigem-expansion")) return@forEach
-            val collapsed = PromptExpansion.cleanTitle(raw)
-            val fixed = collapsed.ifBlank {
-                // The harness truncates the title, so the closing tag is gone and `collapse` cannot match.
-                // Strip just the opening tag and keep whatever text followed it.
-                if (raw.startsWith("<antigem-expansion")) raw.substringAfter('>', "").trim() else ""
-            }.ifBlank { "AntiGem chat" }
+            // The harness's title is the hidden block plus a truncated tail. Use the first real
+            // user line of this session instead, so each chat gets its own readable name.
+            val fixed = realTitles[sessionId]?.take(48)?.ifBlank { null }
+                ?: PromptExpansion.cleanTitle(raw).ifBlank { null }
+                ?: "AntiGem chat"
             val newTitle = buildJsonObject {
                 title.forEach { (key, value) -> if (key == "val") put(key, JsonPrimitive(fixed)) else put(key, value) }
             }
@@ -80,6 +80,40 @@ object DshMaintenance {
             if (after != before && runCatching { file.writeText(after) }.isSuccess) cleaned++
         }
         return cleaned
+    }
+
+    /** Changes only `rows.title.val` in the harness's cache; the page reads this file. */
+    fun renameSession(context: Context, sessionId: String, title: String): Boolean {
+        val file = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') +
+            "/storages/session_projcache/sessions/$sessionId.json")
+        if (!file.isFile) return false
+        val before = runCatching { file.readText() }.getOrNull() ?: return false
+        val root = runCatching { Json.parseToJsonElement(before) as? JsonObject }.getOrNull() ?: return false
+        val record = root["record"] as? JsonObject ?: return false
+        val rows = record["rows"] as? JsonObject ?: return false
+        val old = rows["title"] as? JsonObject ?: return false
+        val newTitle = buildJsonObject {
+            old.forEach { (key, value) -> if (key == "val") put(key, JsonPrimitive(title)) else put(key, value) }
+        }
+        val newRows = buildJsonObject { rows.forEach { (key, value) -> if (key == "title") put(key, newTitle) else put(key, value) } }
+        val newRecord = buildJsonObject { record.forEach { (key, value) -> if (key == "rows") put(key, newRows) else put(key, value) } }
+        val after = buildJsonObject { root.forEach { (key, value) -> if (key == "record") put(key, newRecord) else put(key, value) } }.toString()
+        return after != before && runCatching { file.writeText(after) }.isSuccess
+    }
+
+    /** Removes every folder of a session and its title cache; the page reload rebuilds its list. */
+    fun deleteSession(context: Context, sessionId: String): Boolean {
+        if (sessionId.isBlank()) return false
+        var removed = false
+        val sessionsRoot = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/sessions")
+        sessionsRoot.listFiles().orEmpty().filter { it.isDirectory }.forEach { workspace ->
+            val folder = File(workspace, sessionId)
+            if (folder.isDirectory && runCatching { folder.deleteRecursively() }.getOrDefault(false)) removed = true
+        }
+        val cache = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') +
+            "/storages/session_projcache/sessions/$sessionId.json")
+        if (cache.isFile && runCatching { cache.delete() }.getOrDefault(false)) removed = true
+        return removed
     }
 
     /**

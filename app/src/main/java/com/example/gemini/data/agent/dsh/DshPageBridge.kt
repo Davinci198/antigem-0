@@ -15,7 +15,7 @@ import android.webkit.JavascriptInterface
  * Deliberately tiny: no ids, no payload, no file access. It is registered under the name `AndroidDSH` and
  * only wired to [DshSessionOwner.releaseNow].
  */
-class DshPageBridge {
+class DshPageBridge(private val context: android.content.Context) {
 
     @JavascriptInterface
     fun onPageMessageSent() {
@@ -32,6 +32,30 @@ class DshPageBridge {
         // JS bridge callbacks arrive on the WebView's JavaBridge thread; a blocking close would stall every later
         // JS-to-Java call behind it, and the page's own harness request goes over HTTP anyway — so hand it off.
         Thread { runCatching { DshSessionOwner.releaseNow("page-hook") } }.start()
+    }
+
+    /** Renames a session in the harness's own cache, which is what the DSH page shows. */
+    @JavascriptInterface
+    fun renameSession(sessionId: String, title: String) {
+        if (sessionId.isBlank() || title.isBlank()) return
+        Thread {
+            runCatching {
+                val changed = DshMaintenance.renameSession(context, sessionId, title.take(48))
+                Log.i(TAG, "page rename $sessionId -> $title: $changed row(s)")
+            }.onFailure { Log.w(TAG, "page rename failed: ${it.message}") }
+        }.start()
+    }
+
+    /** Deletes a session folder and its title cache. The page must reload to drop it from its list. */
+    @JavascriptInterface
+    fun deleteSession(sessionId: String) {
+        if (sessionId.isBlank()) return
+        Thread {
+            runCatching {
+                val removed = DshMaintenance.deleteSession(context, sessionId)
+                Log.i(TAG, "page delete $sessionId: $removed")
+            }.onFailure { Log.w(TAG, "page delete failed: ${it.message}") }
+        }.start()
     }
 
     private companion object {

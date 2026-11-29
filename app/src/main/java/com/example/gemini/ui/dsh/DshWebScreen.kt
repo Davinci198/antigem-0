@@ -9,6 +9,8 @@ import android.view.ViewGroup
 import android.webkit.*
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -28,6 +30,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.gemini.R
+import com.example.gemini.data.agent.dsh.DshDiskSessions
+import com.example.gemini.data.agent.dsh.DshMaintenance
 import com.example.gemini.data.agent.dsh.DshPreferences
 import com.example.gemini.data.agent.dsh.DshSessionOwner
 import com.example.gemini.data.agent.dsh.DshUiInjector
@@ -146,6 +150,11 @@ fun DshWebScreen(
      * again, so a page loaded from an older URL stops being authorised.
      */
     var authReloads by remember { mutableIntStateOf(0) }
+    /** Sessions shown by the manage dialog, loaded from the same disk store the harness writes. */
+    var manageSessions by remember { mutableStateOf<List<DshDiskSessions.DiskSession>>(emptyList()) }
+    var showManage by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<DshDiskSessions.DiskSession?>(null) }
+    var renameText by remember { mutableStateOf("") }
 
     // The harness outlives this screen: [DshWebServer] owns one process and this
     // effect only attaches to it, so reopening the screen is instant and does not
@@ -338,6 +347,15 @@ fun DshWebScreen(
                         .weight(1f)
                         .padding(start = 12.dp)
                 )
+                IconButton(onClick = {
+                    showManage = true
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.List,
+                        contentDescription = "Manage sessions",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
                 IconButton(onClick = toggleFullAccess) {
                     // Filled means the wider sandbox is on; outlined means the workspace bounds it.
                     Icon(
@@ -457,6 +475,74 @@ fun DshWebScreen(
             }
         }
     }
+
+    if (showManage) {
+        LaunchedEffect(Unit) {
+            manageSessions = withContext(Dispatchers.IO) {
+                runCatching { DshDiskSessions.list(context) }.getOrDefault(emptyList())
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showManage = false },
+            title = { Text("Manage DSH sessions") },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    items(manageSessions, key = { it.id }) { session ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = session.title ?: session.id.take(12),
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = {
+                                renaming = session
+                                renameText = (session.title ?: "").ifBlank { session.id.take(12) }
+                            }) { Text("Rename") }
+                            TextButton(onClick = {
+                                runCatching { DshMaintenance.deleteSession(context, session.id) }
+                                manageSessions = manageSessions.filter { it.id != session.id }
+                                DshWebRetained.releasePageSession()
+                            }) { Text("Delete") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showManage = false }) { Text("Close") } },
+        )
+    }
+    if (renaming != null) {
+        val target = renaming ?: return
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rename session") },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true,
+                    label = { Text("Title") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (renameText.isNotBlank()) {
+                        runCatching { DshMaintenance.renameSession(context, target.id, renameText.trim().take(48)) }
+                        manageSessions = manageSessions.map {
+                            if (it.id == target.id) it.copy(title = renameText.trim().take(48)) else it
+                        }
+                        DshWebRetained.releasePageSession()
+                    }
+                    renaming = null
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
+        )
+    }
 }
 
 /**
@@ -548,7 +634,7 @@ private fun buildDshWebView(
     val injector = DshUiInjector(context)
     // The page's send path calls back into the app (DshPageBridge): the chat hands over its warm process first,
     // so a send typed in the page never races the kept-warm chat harness for the session claim.
-    web.addJavascriptInterface(com.example.gemini.data.agent.dsh.DshPageBridge(), "AndroidDSH")
+    web.addJavascriptInterface(com.example.gemini.data.agent.dsh.DshPageBridge(context), "AndroidDSH")
     web.webViewClient = object : WebViewClient() {
         // Keep every navigation inside this WebView so the launch token never
         // leaves the app for an external browser.

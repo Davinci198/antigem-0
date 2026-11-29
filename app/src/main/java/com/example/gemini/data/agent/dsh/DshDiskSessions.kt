@@ -81,6 +81,18 @@ object DshDiskSessions {
         return path
     }
 
+    /** The first visible user line of every session, for readable titles in the harness's own cache. */
+    suspend fun titles(context: Context): Map<String, String> = withContext(Dispatchers.IO) {
+        val raw = run(context, "--titles")
+        val rows = runCatching { Json.parseToJsonElement(raw) as JsonArray }.getOrNull() ?: return@withContext emptyMap()
+        rows.mapNotNull { element ->
+            val row = element as? JsonObject ?: return@mapNotNull null
+            val id = row.string("id") ?: return@mapNotNull null
+            val title = row.string("title")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            id to title
+        }.toMap()
+    }
+
     suspend fun transcript(context: Context, sessionId: String): List<DiskMessage> = withContext(Dispatchers.IO) {
         val raw = run(context, "--transcript", sessionId)
         val rows = runCatching { Json.parseToJsonElement(raw) as JsonArray }.getOrNull()
@@ -224,6 +236,27 @@ object DshDiskSessions {
           try { return zlib.zstdDecompressSync(buffer); } catch (e) { return Buffer.alloc(0); }
         }
 
+        function firstUserText(s) {
+          if (!s || !s.log) return null;
+          let buffer;
+          try { buffer = fs.readFileSync(s.log); } catch (e) { return null; }
+          if (s.log.endsWith('.zstd')) {
+            try { buffer = inflate(buffer); } catch (e) { return null; }
+          }
+          for (const line of buffer.toString('utf8').split('\n')) {
+            if (!line.trim()) continue;
+            let entry;
+            try { entry = JSON.parse(line); } catch (e) { continue; }
+            const event = entry.event || entry;
+            const type = event.type || event.kind;
+            const data = event.data || {};
+            if (type !== 'user/message') continue;
+            const text = visibleUserText(textOf((data.message && data.message.content) || data.content));
+            if (text) return text;
+          }
+          return null;
+        }
+
         function sessions() {
           const out = [];
           let workspaces = [];
@@ -261,7 +294,14 @@ object DshDiskSessions {
           return (record && record.rows) || {};
         }
 
-        if (mode === '--list') {
+        if (mode === '--titles') {
+          const answer = [];
+          for (const s of sessions()) {
+            const first = firstUserText(s);
+            if (first) answer.push({ id: s.id, title: first });
+          }
+          process.stdout.write(JSON.stringify(answer));
+        } else if (mode === '--list') {
           const answer = sessions().filter(s => s.log).map(s => {
             const r = rows(s.id);
             const title = r.title && r.title.val;
