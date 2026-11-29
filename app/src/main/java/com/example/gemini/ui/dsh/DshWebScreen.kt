@@ -80,6 +80,14 @@ private object DshWebRetained {
     /** The retained page, so the screen can pause it while it is out of sight. */
     fun page(): WebView? = webView
 
+    /** The last real harness URL loaded, so a detached page can be brought back to it. */
+    private var liveUrl: String? = null
+
+    /** True while the page is parked on about:blank to free the session. */
+    private var detached = false
+
+    fun isDetached(): Boolean = detached
+
     fun attach(context: Context, url: String, key: String, onAuthPage: () -> Unit): WebView {
         val existing = webView
         if (existing != null && webKey == key) {
@@ -89,6 +97,8 @@ private object DshWebRetained {
         }
         existing?.let { runCatching { (it.parent as? ViewGroup)?.removeView(it) }; runCatching { it.destroy() } }
         Log.i(TAG, "loading the harness page: ${url.substringBefore('?')}")
+        detached = false
+        liveUrl = url
         return buildDshWebView(context, url, onAuthPage).also {
             webView = it
             webKey = key
@@ -105,32 +115,29 @@ private object DshWebRetained {
     /**
      * Lets go of the conversation the page has open, without closing the page.
      *
-     * The harness hands one session to one client, so a chat turn needs the page to abandon it. A plain
-     * reload cannot do that: the GUI reopens the conversation the moment it loads and re-claims it. What
-     * actually frees it is the GUI switching away — clicking its own New Session control, whose fresh
-     * empty session makes the harness release the previous one. If the control is not found, reload.
+     * The harness hands one session to one client, so a chat turn needs the page to let go. A reload cannot
+     * do it (the GUI reopens the conversation on load and re-claims it) and clicking its New Session control
+     * navigated away — and created an empty session per hand-over. Parking the page on about:blank closes
+     * its client connection, which is what actually releases the session, and leaves the conversation as the
+     * one the GUI restores when the page is brought back.
      */
     fun releasePageSession() {
         val page = webView ?: return
-        val js = """
-            (function(){
-              var items = document.querySelectorAll('button, [role=button], a');
-              for (var i = 0; i < items.length; i++) {
-                var b = items[i];
-                var t = ((b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '') + ' ' +
-                         (b.getAttribute('data-testid') || '')).toLowerCase();
-                if (t.indexOf('new session') !== -1 || t.indexOf('new chat') !== -1) { b.click(); return 'clicked'; }
-              }
-              window.location.replace(window.location.pathname + window.location.search);
-              return 'reloaded';
-            })()
-        """.trimIndent()
-        page.evaluateJavascript(js) { result -> Log.i(TAG, "page release: ${result ?: "?"}") }
+        detached = true
+        Log.i(TAG, "page release: parked on about:blank")
+        runCatching { page.loadUrl("about:blank") }
     }
 
-    /** Reloads the page onto the same URL — the refresh the user used to perform by hand. */
+    /** Brings a detached page back to the harness, or reloads it onto the same URL. */
     fun reloadPageSession() {
         val page = webView ?: return
+        val url = liveUrl
+        if (detached && url != null) {
+            detached = false
+            Log.i(TAG, "page restore: ${url.substringBefore('?')}")
+            runCatching { page.loadUrl(url) }
+            return
+        }
         runCatching { page.evaluateJavascript("window.location.replace(window.location.pathname + window.location.search)", null) }
     }
 }
@@ -252,6 +259,8 @@ fun DshWebScreen(
             }
             page?.onResume()
             page?.resumeTimers()
+            // A page parked on about:blank to free the session is brought back to the conversation.
+            if (DshWebRetained.isDetached()) DshWebRetained.reloadPageSession()
             // A WebView recreated under an open keyboard keeps a dead input connection: the IME
             // opens but every keystroke goes nowhere (inputType=NULL in the IME log). Re-attach it.
             page?.requestFocus()
