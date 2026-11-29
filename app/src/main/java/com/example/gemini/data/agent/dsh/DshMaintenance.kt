@@ -65,7 +65,10 @@ object DshMaintenance {
             val rows = record["rows"] as? JsonObject ?: return@forEach
             val title = rows["title"] as? JsonObject ?: return@forEach
             val raw = title["val"]?.jsonPrimitive?.content ?: return@forEach
-            if (!raw.contains("<antigem-expansion")) return@forEach
+            // Revisit titles we already flattened to `[AntiGem` as well: the first pass had no
+            // per-session text and left every session with the same placeholder.
+            val needsFix = raw.contains("<antigem-expansion") || raw == "[AntiGem" || raw == "AntiGem chat"
+            if (!needsFix) return@forEach
             // The harness's title is the hidden block plus a truncated tail. Use the first real
             // user line of this session instead, so each chat gets its own readable name.
             val fixed = realTitles[sessionId]?.take(48)?.ifBlank { null }
