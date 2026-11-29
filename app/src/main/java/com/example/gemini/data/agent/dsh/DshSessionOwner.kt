@@ -127,6 +127,13 @@ object DshSessionOwner {
     var pageHarnessRestartPending: Boolean = false
 
     /**
+     * True while the page's harness is being restarted in the background so it re-reads the session
+     * the chat just wrote. The screen drops the dead page instead of showing a dead server.
+     */
+    @Volatile
+    var pageHarnessRestarting: Boolean = false
+
+    /**
      * Set when the chat has answered in a session the retained page is still showing.
      *
      * The page's harness keeps its own copy of the conversation in memory, and it is only asked to let go

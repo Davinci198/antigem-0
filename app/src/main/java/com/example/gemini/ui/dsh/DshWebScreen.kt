@@ -67,12 +67,14 @@ private val PIN_SESSION_JS = """
     (function () {
       try {
         var id = '__ID__';
+        var raw = localStorage.getItem('dsh.sessions.current');
         var cur = '';
-        try { cur = (JSON.parse(localStorage.getItem('dsh.sessions.current') || '{}') || {}).sessionId || ''; } catch (e) { cur = ''; }
+        try { cur = (JSON.parse(raw || '{}') || {}).sessionId || ''; } catch (e) { cur = ''; }
         function norm(v) { return String(v || '').replace(/^session-/, ''); }
-        if (norm(cur) === norm(id)) return 'same:' + cur;
+        if (raw && norm(cur) === norm(id)) return 'same:' + cur;
         localStorage.setItem('dsh.sessions.current', JSON.stringify({ sessionId: id }));
-        return 'switched:' + cur;
+        // Nothing stored yet means the GUI has not restored anything: it will read this on mount.
+        return raw ? ('switched:' + cur) : ('seeded:' + id);
       } catch (e) { return 'error:' + (e && e.message); }
     })()
 """.trimIndent()
@@ -157,8 +159,11 @@ private object DshWebRetained {
      * (`dsh.sessions.current`) and restores it on every load. With per-chat workspaces that remembered
      * conversation belongs to another chat, so the page and the chat were reading and writing different
      * sessions. Writing the key and reloading puts the page on the chat's conversation.
+     *
+     * [reloadSeeded] is for a page that is already mounted: there a freshly seeded key would be shown
+     * only after a reload. On page-finished the key is written before the GUI mounts, so no reload.
      */
-    fun openChatSession(sessionId: String?) {
+    fun openChatSession(sessionId: String?, reloadSeeded: Boolean = false) {
         val page = webView ?: return
         if (sessionId.isNullOrBlank() || detached) return
         if (sessionId == pinnedSession) return
@@ -166,16 +171,19 @@ private object DshWebRetained {
             if (result == null) return@evaluateJavascript
             // Only a real answer counts: on about:blank (or before the GUI's origin exists) the script
             // cannot read storage, and marking the id as pinned would skip the attempt after the load.
-            if (!result.contains("same") && !result.contains("switched")) {
+            val same = result.contains("same")
+            val switched = result.contains("switched")
+            val seeded = result.contains("seeded")
+            if (!same && !switched && !seeded) {
                 Log.w(TAG, "cannot point the page at the chat's session yet: $result")
                 return@evaluateJavascript
             }
             pinnedSession = sessionId
-            if (result.contains("switched")) {
+            if (switched || (seeded && reloadSeeded)) {
                 Log.i(TAG, "the page remembered another conversation; opening the chat's session and reloading")
                 page.post { runCatching { page.evaluateJavascript("window.location.reload()", null) } }
             } else {
-                Log.i(TAG, "the page is already on the chat's session")
+                Log.i(TAG, "the page is on the chat's session (stored=${!seeded})")
             }
         }
     }
@@ -336,6 +344,12 @@ fun DshWebScreen(
     // chat runs its timers and animations forever and eats the phone alive (the chat stopped
     // answering because of it), so pausing costs nothing and restoring is still instant.
     DisposableEffect(isVisible) {
+        // A chat turn restarted the page's harness in the background and its new address is not known
+        // yet: drop the dead page now, so the user sees the boot state instead of a dead-server page.
+        if (isVisible && (DshSessionOwner.pageHarnessRestarting || instance?.isAlive == false)) {
+            DshWebRetained.dropPage()
+            instance = null
+        }
         val page = DshWebRetained.page()
         if (isVisible) {
             // Each visit gets its free re-boot again: a harness stopped on the user's behalf (a
@@ -369,7 +383,7 @@ fun DshWebScreen(
             }
             // A page that stayed loaded (a revisit, not a restore) still opens whatever conversation it
             // remembered, so entering the screen has to point it at the chat's session too.
-            DshWebRetained.openChatSession(DshSessionOwner.activeSessionId())
+            DshWebRetained.openChatSession(DshSessionOwner.activeSessionId(), reloadSeeded = true)
         } else {
             // No pauseTimers(): it stops every JS timer in the page, including the harness client's
             // own liveness/stream timers. A paused page came back looking dead and needed a reload.
