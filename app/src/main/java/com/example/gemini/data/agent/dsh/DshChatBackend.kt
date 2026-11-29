@@ -1412,6 +1412,9 @@ class DshChatBackend(
             do {
                 synchronized(pageFreshLock) { pageFreshAgain = false }
                 if (DshSessionOwner.pageVisible) return
+                // This boot reads the profile fresh, so the pending "MCP rows changed" restart is already
+                // covered; leaving it set cost a second full boot the next time the page was opened.
+                DshSessionOwner.pageHarnessRestartPending = false
                 DshSessionOwner.pageHarnessRestarting = true
                 try {
                     DshWebServer.stopNow()
