@@ -902,6 +902,20 @@ private fun buildDshWebView(
             }
         }
 
+        override fun onReceivedHttpError(
+            view: WebView,
+            request: WebResourceRequest,
+            errorResponse: android.webkit.WebResourceResponse,
+        ) {
+            // The harness authorises the tab with a 303 that sets an authority-scoped cookie; when that
+            // cookie is not applied, / answers 401 and the WebView shows an error page instead of the GUI.
+            // Reloading against the freshest advertised URL (which re-issues the token) recovers it.
+            if (!request.isForMainFrame) return
+            val code = errorResponse.statusCode
+            Log.w(TAG, "page http $code on ${request.url}")
+            if (code == 401 || code == 403) onAuthPage()
+        }
+
         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
             // Returning true takes ownership: the dead view must not be used again. Rebuild it, or the
             // user is left with a blank page that never recovers.
