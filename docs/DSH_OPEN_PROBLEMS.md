@@ -66,14 +66,20 @@ Kill the logcat watcher when done. Never `adb reboot`.
    "Se pornește DeepSeek Harness…". A lighter way to make the harness re-read a
    session (an unload/resume in its own RPC) would remove this; nobody found one
    yet.
-3. **The page agent's bridge tools were never exercised with a real task.** Only
-   echo-style messages were tested. Do something like "list the workspace and
-   write note.md", then check that `terminal_send_command` /
-   `antigem_session_journal` work from the page.
-4. **Model/provider quirks.** `dsh-tool-bash` fails with
+3. **Model/provider quirks.** `dsh-tool-bash` fails with
    `SANDBOX_ESCALATION_UNAVAILABLE` under this guest; the working path is the
    bridge MCP tools. Some OpenCode Go models answer `400 ... trains on request
    data` until privacy opt-in is enabled in the provider console.
+
+## Closed by another agent
+
+- **Bridge tools from the page agent.** "Beam Free" built `arena/dsh-integration`
+  at `80928373` through CI (run `46320545896`), verified the artifact's SHA256,
+  installed it on `emulator-5554`, and gave the page agent a real task instead of
+  an echo. `terminal_send_command` ran `ls -la /root/workspace-dsh` and `pwd`,
+  `antigem_session_journal` listed the recent sessions, and both answers reached
+  the chat through the disk merge. The bridge path works; no code changed for it.
+
 
 ## Environment traps
 
@@ -91,3 +97,13 @@ Kill the logcat watcher when done. Never `adb reboot`.
   The hook is serialized — one command at a time, kill stragglers.
 - The WebView keeps no browser state of its own that matters; cookies are pruned
   on every load because they pile up per `host:port`.
+- `terminal_send_command` starts in `/root`, not in the conversation's workspace:
+  use absolute paths or `cd /root/workspace-dsh` first, or an agent writing with
+  a relative path leaves files outside the workspace.
+- The bridge's `/browser` endpoint needs Node.js on the Android side ("Node.js is
+  required in the local terminal to run browser extensions") and fails in this
+  setup. Not blocking: the guest's node only serves DSH itself.
+- When the GUI cannot restore a conversation it creates an empty session of its
+  own (`session-<uuid>` in `--root-workspace--`). Those show up in the journal and
+  the page's list; they hold no messages. Removing them means also clearing them
+  from the GUI's storage, or it creates new ones.
