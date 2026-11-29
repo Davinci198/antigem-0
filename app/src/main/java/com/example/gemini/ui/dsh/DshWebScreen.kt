@@ -86,6 +86,9 @@ private object DshWebRetained {
     /** True while the page is parked on about:blank to free the session. */
     private var detached = false
 
+    /** When the page was last restored from about:blank, so the stale reload does not load it twice. */
+    private var restoredAt: Long = 0L
+
     fun isDetached(): Boolean = detached
 
     fun attach(context: Context, url: String, key: String, onAuthPage: () -> Unit): WebView {
@@ -134,10 +137,13 @@ private object DshWebRetained {
         val url = liveUrl
         if (detached && url != null) {
             detached = false
+            restoredAt = System.currentTimeMillis()
             Log.i(TAG, "page restore: ${url.substringBefore('?')}")
             runCatching { page.loadUrl(url) }
             return
         }
+        // The return-to-page path already restored it a moment ago; a second load only flashes the page.
+        if (System.currentTimeMillis() - restoredAt < 3_000) return
         runCatching { page.evaluateJavascript("window.location.replace(window.location.pathname + window.location.search)", null) }
     }
 }

@@ -27,8 +27,10 @@ import java.util.concurrent.TimeUnit
  * carries the process launch token as its `token` query parameter; without that
  * token the web GUI answers 401, so [extractAdvertisedUrl] only accepts lines
  * whose URL is absolute http(s) and carries a non-blank token. The spawn passes
- * `--no-open --port 0`: no browser launch inside the guest, and the OS picks a
- * port so a second instance never fights the first.
+ * `--no-open --port <fixed>`: no browser launch inside the guest, and a stable
+ * port so the WebView keeps the same origin across harness restarts — the GUI
+ * stores the conversation it had open per origin, and a rotating port made every
+ * first open land on an empty New Session. A stray `dsh web` is killed first.
  *
  * The guest process is spawned through [LocalEnvironmentManager.startGuestProcess],
  * which merges stderr into stdout, so one reader sees everything the harness
@@ -44,6 +46,13 @@ object DshWebServer {
 
     /** Query parameter carrying the process launch token. */
     const val TOKEN_QUERY_PARAM = "token"
+
+    /**
+     * The guest port the web profile binds. Fixed on purpose: the WebView origin is `host:port`, and
+     * the GUI keeps the conversation it had open per origin — with a random port every harness restart
+     * was a new origin, so the first open always landed on an empty New Session.
+     */
+    const val WEB_PORT = 43117
 
     /**
      * Extracts the advertised web URL from one output line, token included.
@@ -185,7 +194,7 @@ object DshWebServer {
                 guestArgv = listOf(
                     "/bin/sh",
                     "-c",
-                    "exec ${DshGuestPaths.DSH_BIN} web --no-open --port 0",
+                    "exec ${DshGuestPaths.DSH_BIN} web --no-open --port $WEB_PORT",
                 ),
                 guestCwd = DshGuestPaths.SHARED_WORKSPACE,
                 environment = mapOf(
