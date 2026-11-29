@@ -282,6 +282,13 @@ fun DshWebScreen(
         if (instance !== running) return@LaunchedEffect
         DshWebServer.stopNow()
         instance = null
+        if (!isVisible) {
+            // The user is in the chat: restarting now would load the page, which reopens its last
+            // conversation and steals the session right back mid-turn. Restart on the way back in.
+            Log.i(TAG, "the harness stopped while the page was hidden; restarting when it is shown")
+            restartRequested++
+            return@LaunchedEffect
+        }
         if (running.url.value != null && !autoRestartUsed) {
             // A stop from Android Development is deliberate: do not undo it seconds later.
             if (com.example.gemini.data.local.ContainerHold.recentlyStopped()) {
