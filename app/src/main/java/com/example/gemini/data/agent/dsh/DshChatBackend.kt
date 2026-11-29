@@ -360,21 +360,18 @@ class DshChatBackend(
     override fun startNewChat() {
         detach()
         val id = UUID.randomUUID().toString()
-        // One folder per chat, named like Mobile-Harness's quick projects (`bright-turing`): the
-        // harness files a session under the directory it ran in, so its web page then shows one
-        // workspace per conversation instead of a single "Ungrouped" pile.
-        val used = _conversations.value.mapNotNull {
-            com.example.gemini.data.workspace.ChatWorkspace.conversationOf(it.workspaceUri)
-        }.toSet()
-        val slug = com.example.gemini.data.workspace.ChatWorkspace.generateSlug(used)
-        val workspace = com.example.gemini.data.workspace.ChatWorkspace.guestPath(slug)
-        runCatching { com.example.gemini.data.workspace.ChatWorkspace.ensure(application, slug) }
+        // DSH sessions all live in the shared workspace on purpose. The harness web page groups
+        // conversations by the directory they ran in and restores its own "open conversation" per
+        // origin; a folder per chat split the chat and the page across workspaces, and the page then
+        // restored another conversation, opened one of its own, or answered "this session is already
+        // in use". One workspace keeps both surfaces in the same list, which is how DSH is meant to be
+        // used. Existing chats keep the folder they were created in (their sessions live there).
         val conversation = Conversation(
             id = id,
             sessionId = UUID.randomUUID().toString(),
             agent = AgentKind.DEEPSEEK_HARNESS,
             modelId = prefs.route.value.model,
-            workspaceUri = workspace,
+            workspaceUri = DshGuestPaths.SHARED_WORKSPACE,
         )
         _conversations.value = _conversations.value + conversation
         store.currentConversation.value = conversation
