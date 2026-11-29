@@ -81,7 +81,13 @@ class DshChatBackend(
         // go; the screen asks through the holder instead of reaching into the backend. It has to be the blocking close:
         // the page's first message arrives within a second or two of the page loading, and a close that only starts in
         // a coroutine leaves the claim in place long enough for the harness to refuse that message.
-        DshSessionOwner.register { reason -> closeWarmNow(reason) }
+        DshSessionOwner.register { reason ->
+            closeWarmNow(reason)
+            // The page just took the conversation, so the chat's warm copy was stale and dropped.
+            // Boot the fresh one right now, while the user is still reading the page — the 25-30 s
+            // boot overlaps with their time there, and the next chat message answers instantly.
+            if (reason == "page-hook" || reason == "page-open") prewarmForCurrentChat()
+        }
         DshSessionOwner.registerRefresh {
             importSessionsFromDisk()
             store.currentConversation.value?.let { mergeDiskTranscript(it) }
@@ -183,7 +189,22 @@ class DshChatBackend(
          * reused before its handshake made the next turn fail.
          */
         @Volatile var ready: Boolean = true,
-    )
+    ) {
+        /**
+         * Whether this process has the conversation's session active in memory. A refused resume means
+         * two different things depending on it: the session is active here (the prompt continues it), or
+         * it never was / was taken by the page (prompting dies with "already exists" — it must be
+         * re-loaded after the page lets go).
+         */
+        @Volatile var loadedSession: Boolean = false
+    }
+
+    /**
+     * Whether [WarmSession] actually has the conversation's session loaded in its process. A refused
+     * resume means two different things depending on this: the session is active here (prompt continues
+     * it), or it never was / was taken away (prompting dies with "already exists" — it must be re-loaded).
+     */
+    private fun warmHoldsSession() = warm?.loadedSession == true
 
     private val storage = File(application.filesDir, "dsh-chats")
 
@@ -711,6 +732,8 @@ class DshChatBackend(
                     if (promptsSent == 0) {
                         promptsSent = 1
                         promptSentAt = System.currentTimeMillis()
+                        // The prompt activates the session in this process: created here or continued.
+                        warm?.loadedSession = true
                         opened.send(
                             // A `/`-line is the harness's own input syntax, not prose: `session/query`
                             // hands it to the command table, so `/compact`, `/permission`, `/plan` and
@@ -758,18 +781,33 @@ class DshChatBackend(
                                         promptOnce()
                                     }
                                     DshEvent.ResumeMissed -> when {
-                                        // Normal on a warm process: the session is active, not
-                                        // persisted-and-idle, so the prompt continues it in place.
-                                        kept != null -> {
+                                        // Active in this very process: the prompt just continues it.
+                                        warmHoldsSession() -> {
                                             Log.i(TAG, "resume refused: the prompt continues it")
                                             loaded.add(conversation.sessionId)
                                             promptOnce()
                                         }
-                                        // A chat this device knows about but the harness no longer
-                                        // has: prompting would silently start an empty one.
-                                        conversation.stepCount > 0 -> throw TurnFailed(
-                                            "This chat no longer exists in DeepSeek Harness.",
-                                        )
+                                        // Not loaded here, but it exists on disk — the page created it or
+                                        // still holds it. Free it (the page's GUI switches to a fresh session)
+                                        // and load it here; prompting directly dies with "already exists".
+                                        DshMaintenance.sessionExistsOnDisk(application, conversation.sessionId) && recoveries < 3 -> {
+                                            recoveries++
+                                            if (DshWebServer.isRunning()) {
+                                                Log.i(TAG, "the page holds the session: asking it to switch away")
+                                                DshSessionOwner.releasePage()
+                                                delay(2_500)
+                                            }
+                                            if (DshMaintenance.clearStaleSessionLock(
+                                                    application,
+                                                    conversation.sessionId,
+                                                )
+                                            ) {
+                                                Log.i(TAG, "cleared a session lock nobody holds")
+                                                delay(500)
+                                            }
+                                            warm?.loadedSession = false
+                                            opened.send(DshProtocol.resumeFrame(sessionId = parser.sessionIdInUse))
+                                        }
                                         else -> {
                                             Log.i(TAG, "no stored session yet: the prompt creates it")
                                             promptOnce()
@@ -829,6 +867,9 @@ class DshChatBackend(
                                                 DshSessionOwner.releasePage()
                                                 delay(2_500)
                                             }
+                                            // The claim was lost to the page: this process must re-load the
+                                            // session, not keep treating it as active here.
+                                            warm?.loadedSession = false
                                             Log.i(TAG, "the harness still holds the session: resuming it and asking again")
                                             // A killed harness leaves its lock behind, and a stale lock is what keeps
                                             // answering "already exists" long after the process is gone. The guard is

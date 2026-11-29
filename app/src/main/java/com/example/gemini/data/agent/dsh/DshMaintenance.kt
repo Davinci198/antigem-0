@@ -85,6 +85,17 @@ object DshMaintenance {
         return cleaned
     }
 
+    /** True when the session folder exists in any workspace of the harness store. */
+    fun sessionExistsOnDisk(context: Context, sessionId: String): Boolean {
+        if (sessionId.isBlank()) return false
+        val root = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/sessions")
+        if (!root.isDirectory) return false
+        root.listFiles().orEmpty().filter { it.isDirectory }.forEach { workspace ->
+            if (File(workspace, sessionId).isDirectory) return true
+        }
+        return false
+    }
+
     /** Changes only `rows.title.val` in the harness's cache; the page reads this file. */
     fun renameSession(context: Context, sessionId: String, title: String): Boolean {
         val file = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') +
