@@ -18,6 +18,7 @@ object DshSessionOwner {
     private val pageRelease = AtomicReference<() -> Unit>({})
     private val prewarm = AtomicReference<() -> Unit>({})
     private val deleted = AtomicReference<(String) -> Unit>({})
+    private val pageRestart = AtomicReference<() -> Unit>({})
 
     /**
      * Whether the user is looking at the DSH page right now.
@@ -92,6 +93,15 @@ object DshSessionOwner {
 
     fun notifyDeleted(sessionId: String) {
         runCatching { deleted.get().invoke(sessionId) }
+    }
+
+    /** Called by the page after a delete: the harness was stopped to free the folders and must come back. */
+    fun registerPageRestart(action: () -> Unit) {
+        pageRestart.set(action)
+    }
+
+    fun restartPage() {
+        runCatching { pageRestart.get().invoke() }
     }
 
     /**

@@ -71,7 +71,7 @@
       for (var k in picked) if (picked[k]) ids.push(k);
       if (!ids.length) return;
       if (!window.confirm('Delete ' + ids.length + ' session(s)?\n\nThis removes them from the harness too.')) return;
-      ids.forEach(function (id) { try { b.deleteSession(id); } catch (e) {} });
+      try { b.deleteSessions(ids.join(',')); } catch (e) {}
       panel.remove();
       setTimeout(function () { location.reload(); }, 900);
     };

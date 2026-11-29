@@ -197,7 +197,12 @@ fun DshWebScreen(
     // The chat asks the page to let go of a conversation by reloading it, so the page keeps its process and its token.
     DisposableEffect(instance) {
         DshSessionOwner.registerPageRelease { DshWebRetained.releasePageSession() }
-        onDispose { DshSessionOwner.registerPageRelease {} }
+        // A delete from the page stops the harness to free the folders; it must come straight back.
+        DshSessionOwner.registerPageRestart { restartRequested++ }
+        onDispose {
+            DshSessionOwner.registerPageRelease {}
+            DshSessionOwner.registerPageRestart {}
+        }
     }
 
     LaunchedEffect(isVisible) {

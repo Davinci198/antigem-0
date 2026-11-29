@@ -93,6 +93,26 @@ class DshPageBridge(private val context: android.content.Context) {
                 if (removed) DshSessionOwner.notifyDeleted(sessionId)
                 Log.i(TAG, "page delete $sessionId: $removed")
             }.onFailure { Log.w(TAG, "page delete failed: ${it.message}") }
+            // The folders are gone and the harness was stopped for it: bring it straight back, or the
+            // page stays on a dead server and nothing typed there reaches the harness any more.
+            DshSessionOwner.restartPage()
+        }.start()
+    }
+
+    /** Deletes several sessions in one go (the panel's multi-select), then restarts the harness once. */
+    @JavascriptInterface
+    fun deleteSessions(sessionIds: String) {
+        if (sessionIds.isBlank()) return
+        Thread {
+            val ids = sessionIds.split(',').map { it.trim() }.filter { it.isNotBlank() }
+            ids.forEach { id ->
+                runCatching {
+                    val removed = DshMaintenance.deleteSession(context, id)
+                    if (removed) DshSessionOwner.notifyDeleted(id)
+                    Log.i(TAG, "page delete $id: $removed")
+                }.onFailure { Log.w(TAG, "page delete $id failed: ${it.message}") }
+            }
+            DshSessionOwner.restartPage()
         }.start()
     }
 }
