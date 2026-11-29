@@ -818,12 +818,15 @@ class DshChatBackend(
                                         if (holdsIt && recoveries < 3) {
                                             recoveries++
                                             if (DshWebServer.isRunning()) {
-                                                // Reloading the page cannot free the session: its GUI reopens the
-                                                // conversation the moment it loads and the claim comes right back.
-                                                // Stop the page's harness instead — the process is what holds the
-                                                // session in memory, and the screen restarts it when the user returns.
-                                                Log.i(TAG, "the page holds the session: stopping its harness so the chat can take it")
-                                                DshWebServer.stopNow()
+                                                // The page's harness holds the session in memory. Reloading the
+                                                // page re-claims it on load, so the hand-over asks the GUI to switch
+                                                // to a fresh session instead — that is what actually frees this one.
+                                                if (DshSessionOwner.pageVisible) {
+                                                    Log.i(TAG, "the page owns the session: asking it to release it")
+                                                } else {
+                                                    Log.i(TAG, "the retained page holds the session: asking it to release it")
+                                                }
+                                                DshSessionOwner.releasePage()
                                                 delay(2_500)
                                             }
                                             Log.i(TAG, "the harness still holds the session: resuming it and asking again")

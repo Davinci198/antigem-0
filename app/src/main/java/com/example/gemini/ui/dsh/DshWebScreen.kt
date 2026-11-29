@@ -105,11 +105,31 @@ private object DshWebRetained {
     /**
      * Lets go of the conversation the page has open, without closing the page.
      *
-     * The harness gives a session to one client, so a message typed in the chat while the page sits on that session is
-     * refused. Reloading the page leaves the conversation there — the harness releases it — while the page, its token
-     * and the running process survive, so coming back costs a redraw and not a boot.
+     * The harness hands one session to one client, so a chat turn needs the page to abandon it. A plain
+     * reload cannot do that: the GUI reopens the conversation the moment it loads and re-claims it. What
+     * actually frees it is the GUI switching away — clicking its own New Session control, whose fresh
+     * empty session makes the harness release the previous one. If the control is not found, reload.
      */
     fun releasePageSession() {
+        val page = webView ?: return
+        val js = """
+            (function(){
+              var items = document.querySelectorAll('button, [role=button], a');
+              for (var i = 0; i < items.length; i++) {
+                var b = items[i];
+                var t = ((b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '') + ' ' +
+                         (b.getAttribute('data-testid') || '')).toLowerCase();
+                if (t.indexOf('new session') !== -1 || t.indexOf('new chat') !== -1) { b.click(); return 'clicked'; }
+              }
+              window.location.replace(window.location.pathname + window.location.search);
+              return 'reloaded';
+            })()
+        """.trimIndent()
+        page.evaluateJavascript(js) { result -> Log.i(TAG, "page release: ${result ?: "?"}") }
+    }
+
+    /** Reloads the page onto the same URL — the refresh the user used to perform by hand. */
+    fun reloadPageSession() {
         val page = webView ?: return
         runCatching { page.evaluateJavascript("window.location.replace(window.location.pathname + window.location.search)", null) }
     }
@@ -228,7 +248,7 @@ fun DshWebScreen(
             // way back in, after the page has resumed so the reload actually runs.
             if (DshSessionOwner.takePageStale()) {
                 Log.i(TAG, "the chat wrote to this conversation while the page was away; reloading it once")
-                DshWebRetained.releasePageSession()
+                DshWebRetained.reloadPageSession()
             }
         } else {
             page?.onPause()
