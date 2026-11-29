@@ -1,0 +1,93 @@
+# DSH integration — open problems (handoff for another agent)
+
+This branch (`arena/dsh-integration`) is a lab copy of the DeepSeek Harness
+integration as it stands after a long debugging session. It contains every fix
+that was verified on a real device, plus `docs/DSH_INTEGRATION.md` (the
+invariants). Read that document first; this one is the "what is still wrong"
+half.
+
+Tag `dsh-v39-known-good` marks the exact build that was verified. Anything you
+change should be compared against it.
+
+## What works (verified on device, not by reading code)
+
+1. Chat and DSH page are on the **same conversation**: a message typed in the
+   chat appears in the page, and a message typed in the page appears in the chat
+   (`merged N disk message(s) into the open chat` in the log).
+2. The page opens on the chat's conversation even when the GUI remembered
+   another one (`pin verified: the page is showing the chat's conversation`).
+3. No ANR, no crash during a full round trip, including the harness restarts.
+4. Minimize → return restores the page instantly (no reload, no boot).
+5. `HTTP 431` (the stale `dsh-auth-*` cookie pile) and `EADDRINUSE` (port race)
+   are both handled.
+
+## How to reproduce the test on the device
+
+```bash
+# 1. build (CI; a push to this branch starts it)
+gh run list -R Davinci198/antigem-0 --branch arena/dsh-integration --limit 1
+gh run download <run-id> -R Davinci198/antigem-0 -D apk
+cd apk/antigem-standard-signed
+sha256sum -c SHA256SUMS   # paths are prefixed with output/, compare by hand
+adb -s emulator-5554 install -r antiGem-standard-release-signed.apk
+cp antiGem-standard-release-signed.apk /storage/emulated/0/Download/
+
+# 2. watch the app only (bare "port" matches thousands of system lines)
+adb -s emulator-5554 logcat -c
+adb -s emulator-5554 logcat -v time \
+  -s DshChatBackend DshWebScreen DshPageBridge DshWebServer AndroidRuntime
+
+# 3. in the app: open a DSH chat, send a message, open the page (robot icon),
+#    type there, go back to the chat, refresh.
+```
+
+Kill the logcat watcher when done. Never `adb reboot`.
+
+## Already ruled out — do not spend time on these
+
+| Hypothesis | Why it is wrong (evidence) |
+|---|---|
+| The GUI keeps the open session in the URL fragment | It has no session route at all; state is in `localStorage` (`dsh.sessions.current`, `dsh.conversation.*`, `dsh.workspace.view.v5`). The fragment code was removed. |
+| A browser reload makes the harness re-read the session | It does not: the reloaded page still showed the previous transcript. Only a fresh profile reads from disk. |
+| Per-chat workspaces are fine for DSH | They split chat and page across workspaces (`--root-chats-<slug>--` vs `--root-workspace--`) and produced "page shows another conversation" and "session already in use". DSH is back on one workspace; Claude/OpenCode keep per-chat folders. |
+| "Session already in use" is a harness bug | It is the one-client-per-session rule: the chat's warm process was kept because the app's local bookkeeping said it claimed nothing, while the harness still counted the session as taken. Page-open now always hands the process over. |
+| The page error was a 401 | It was `HTTP 431` (headers too large): `dsh-auth-<host:port>` cookies accumulate for 30 days on `127.0.0.1` across fallback ports. |
+| Waiting longer in `DshWebServer.start` under the lock is harmless | It caused a real ANR: the lock was held ~64 s while `isRunning()`/`stopNow()` waited on it from the main thread. |
+
+## Open problems
+
+1. **Double boot on the first page visit after app start.** The chat boot
+   refreshes the web profile's MCP rows and sets `pageHarnessRestartPending`; the
+   page visit then restarts an already-fresh harness. Likely fix: only flag the
+   restart when a page harness is *already running* at refresh time (and confirm
+   what `refreshWebProfileRows` changes vs. `DshPluginInstaller.install`).
+2. **Cost of freshness.** After every chat turn the page harness restarts in the
+   background (~60–90 s under proot). Entering the page immediately shows
+   "Se pornește DeepSeek Harness…". A lighter way to make the harness re-read a
+   session (an unload/resume in its own RPC) would remove this; nobody found one
+   yet.
+3. **The page agent's bridge tools were never exercised with a real task.** Only
+   echo-style messages were tested. Do something like "list the workspace and
+   write note.md", then check that `terminal_send_command` /
+   `antigem_session_journal` work from the page.
+4. **Model/provider quirks.** `dsh-tool-bash` fails with
+   `SANDBOX_ESCALATION_UNAVAILABLE` under this guest; the working path is the
+   bridge MCP tools. Some OpenCode Go models answer `400 ... trains on request
+   data` until privacy opt-in is enabled in the provider console.
+
+## Environment traps
+
+- Two harness processes share the sessions on disk: the chat's SDK process and
+  the page's `dsh web`. One session, one client — always hand over.
+- Sessions live in `~/.dsh/sessions/<workspace-id>/<session-id>/`, workspace ids
+  are the cwd path with `/` replaced by `-` and wrapped in `--`
+  (`/root/chats/bold-darwin` → `--root-chats-bold-darwin--`).
+- The guest is a PRoot Ubuntu image; a cold `dsh web` boot takes 10–25 s to
+  announce its URL and up to ~55 s to fail on a taken port.
+- Guest commands go through the app's debug hook:
+  `am start -n com.antigem/com.example.gemini.MainActivity --es cmd '<cmd>'`, and
+  the output appears in
+  `/storage/emulated/0/Android/data/com.antigem/files/exec.log` ~15 s later.
+  The hook is serialized — one command at a time, kill stragglers.
+- The WebView keeps no browser state of its own that matters; cookies are pruned
+  on every load because they pile up per `host:port`.
