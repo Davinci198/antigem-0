@@ -83,6 +83,9 @@ private object DshWebRetained {
     /** The last real harness URL loaded, so a detached page can be brought back to it. */
     private var liveUrl: String? = null
 
+    /** The page's full URL including its fragment — the GUI keeps the open conversation there. */
+    private var lastHref: String? = null
+
     /** True while the page is parked on about:blank to free the session. */
     private var detached = false
 
@@ -126,25 +129,40 @@ private object DshWebRetained {
      */
     fun releasePageSession() {
         val page = webView ?: return
-        detached = true
-        Log.i(TAG, "page release: parked on about:blank")
-        runCatching { page.loadUrl("about:blank") }
+        // The GUI keeps the conversation it has open in the URL fragment. Read the full href first:
+        // parking without it brought the page back on whatever session the fresh GUI chose.
+        page.evaluateJavascript("location.href") { href ->
+            if (!href.isNullOrBlank() && href.length > 2) lastHref = href.trim('"')
+            detached = true
+            Log.i(TAG, "page release: parked on about:blank (had href=${lastHref != null})")
+            page.post { runCatching { page.loadUrl("about:blank") } }
+        }
     }
 
     /** Brings a detached page back to the harness, or reloads it onto the same URL. */
     fun reloadPageSession() {
         val page = webView ?: return
-        val url = liveUrl
-        if (detached && url != null) {
+        val base = liveUrl
+        if (detached && base != null) {
             detached = false
             restoredAt = System.currentTimeMillis()
+            val saved = lastHref
+            val baseNoQuery = base.substringBefore('?').substringBefore('#')
+            val url = when {
+                // Same harness: the saved href already carries the fragment and its token.
+                saved != null && saved.substringBefore('?').substringBefore('#') == baseNoQuery -> saved
+                // A restarted harness has a new port/token; the fragment is host-independent.
+                saved != null && '#' in saved -> base + saved.substringAfter('#').let { "#$it" }
+                else -> base
+            }
             Log.i(TAG, "page restore: ${url.substringBefore('?')}")
             runCatching { page.loadUrl(url) }
             return
         }
         // The return-to-page path already restored it a moment ago; a second load only flashes the page.
         if (System.currentTimeMillis() - restoredAt < 3_000) return
-        runCatching { page.evaluateJavascript("window.location.replace(window.location.pathname + window.location.search)", null) }
+        // Reload the full href, fragment included: pathname+search dropped the open conversation.
+        runCatching { page.evaluateJavascript("window.location.replace(window.location.href)", null) }
     }
 }
 
