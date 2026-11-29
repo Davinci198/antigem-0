@@ -177,15 +177,25 @@ object DshWebServer {
         }.onFailure { Log.w(TAG, "could not clear a leftover dsh web: ${it.message}") }
     }
 
-    /** True when nothing listens on the guest port any more (it shares the app's network namespace). */
+    /**
+     * True when nothing listens on the guest port any more (it shares the app's network namespace).
+     *
+     * A refused connection means free, but a *timeout* must count as busy: under load the guest node
+     * accepts slowly, and treating a slow accept as "nothing there" made the harness bind into a port
+     * that was still taken, dying with EADDRINUSE a minute later.
+     */
+    private fun portIsFree(port: Int): Boolean = runCatching {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", port), 900) }
+        false
+    }.getOrElse { error -> error !is java.net.SocketTimeoutException }
+
     private fun waitForPortFree(port: Int, timeoutMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            val listening = runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", port), 250) } }.isSuccess
-            if (!listening) return true
-            Thread.sleep(200)
+            if (portIsFree(port)) return true
+            Thread.sleep(250)
         }
-        return runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", port), 250) } }.isFailure
+        return portIsFree(port)
     }
 
     private fun startLocked(context: Context, log: (String) -> Unit): DshWebServerInstance? {

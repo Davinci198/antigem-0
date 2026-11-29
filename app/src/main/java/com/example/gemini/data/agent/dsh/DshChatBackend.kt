@@ -1413,7 +1413,7 @@ class DshChatBackend(
                 try {
                     DshWebServer.stopNow()
                     if (DshSessionOwner.pageVisible) return
-                    DshWebServer.start(application)
+                    DshWebServer.start(application) { line -> Log.d(TAG, line) }
                 } finally {
                     DshSessionOwner.pageHarnessRestarting = false
                 }
