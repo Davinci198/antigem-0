@@ -218,6 +218,9 @@ fun DshWebScreen(
     DisposableEffect(isVisible) {
         val page = DshWebRetained.page()
         if (isVisible) {
+            // Each visit gets its free re-boot again: a harness stopped on the user's behalf (a
+            // session delete from the page) must restart when they come back, every time.
+            autoRestartUsed = false
             page?.onResume()
             page?.resumeTimers()
             // The chat answered while this page was out of sight, so the page's in-memory copy is one turn
