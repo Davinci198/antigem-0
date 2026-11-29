@@ -972,7 +972,9 @@ class DshChatBackend(
                     // instead and leave the restart to the next visit.
                     DshSessionOwner.markPageStale()
                 } else {
-                    backendScope.launch {
+                    // Off the main thread: the stop/spawn pair waits for the old port and for the new
+                    // harness's URL, which is seconds to a minute of blocking.
+                    backendScope.launch(Dispatchers.IO) {
                         runCatching { restartPageHarnessForFreshRead() }
                             .onFailure { Log.w(TAG, "page harness restart failed: ${it.message}") }
                     }

@@ -55,10 +55,11 @@ object DshWebServer {
     const val WEB_PORT = 43117
 
     /**
-     * How long a fresh `dsh web` may take to announce its URL before a restart counts as a lost bind
-     * race. A healthy boot prints the URL within a few seconds of the process starting.
+     * How long a fresh `dsh web` may take to announce its URL before a start counts as failed. A healthy
+     * boot under proot prints it in 10–25 s, but a bind failure only surfaces when its slow boot reaches
+     * the listener (measured at ~53 s on device).
      */
-    private const val BIND_RACE_WAIT_MS = 18_000L
+    private const val BIND_RACE_WAIT_MS = 90_000L
 
     /**
      * Extracts the advertised web URL from one output line, token included.
@@ -204,15 +205,17 @@ object DshWebServer {
             killStrayWebProfiles(context, log)
             // The fixed port is preferred (a stable origin keeps the GUI on the same conversation), but a
             // port still held after the kill must not leave the page dead: fall back to an OS-picked port.
-            val port = if (waitForPortFree(WEB_PORT, 0)) WEB_PORT else 0
+            // Wait a few seconds for it: the previous node releases the socket a moment after it stops
+            // answering, and binding into that gap kills the new harness with EADDRINUSE tens of
+            // seconds later (the failure only surfaces when its slow boot reaches the listener).
+            val port = if (waitForPortFree(WEB_PORT, 8_000)) WEB_PORT else 0
             if (port == 0) log("[dsh-web] port $WEB_PORT is still busy; starting on a random one")
             val first = spawn(context, log, port)
-            // A restart loses the bind race now and then: the previous node has stopped answering but
-            // still holds the port for a moment, so this one dies with EADDRINUSE before printing a URL
-            // (seen on device right after a chat-turn restart). Retry once on an OS-picked port instead
-            // of leaving the page dead until the user notices.
-            if (first != null && !first.awaitUrl(BIND_RACE_WAIT_MS) && !first.isAlive) {
-                log("[dsh-web] the harness died before announcing a URL (port race); retrying on a free port")
+            // Second line of defence: the harness printed a bind failure (or died) before announcing a
+            // URL. Retry once on an OS-picked port instead of leaving the page dead until the user
+            // notices; a slow but healthy boot is waited for, not killed.
+            if (!first.awaitUrl(BIND_RACE_WAIT_MS) && (first.hasFailed || !first.isAlive)) {
+                log("[dsh-web] the harness could not take its port; retrying on a free one")
                 runCatching { first.stop() }
                 spawn(context, log, 0)
             } else {
@@ -268,17 +271,23 @@ class DshWebServerInstance internal constructor(
 
     val isAlive: Boolean get() = process.isAlive
 
+    /** True once the harness printed a startup failure (a bind error), so a retry is warranted. */
+    @Volatile
+    private var failed = false
+
+    val hasFailed: Boolean get() = failed
+
     /**
      * Waits up to [timeoutMs] for the harness to announce its URL.
      *
-     * Returns true as soon as one arrives, false when the time runs out — the caller distinguishes a
-     * slow boot (process still alive, wait more) from a lost bind race (process already gone).
+     * Returns true as soon as one arrives, false when the time runs out or the harness reported a
+     * startup failure — the caller distinguishes a slow boot (alive, no failure) from a lost bind race.
      */
     fun awaitUrl(timeoutMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             if (urlState.value != null) return true
-            if (!process.isAlive) return urlState.value != null
+            if (failed || !process.isAlive) return urlState.value != null
             Thread.sleep(150)
         }
         return urlState.value != null
@@ -291,6 +300,7 @@ class DshWebServerInstance internal constructor(
                     while (true) {
                         val line = reader.readLine() ?: break
                         if (line.isBlank()) continue
+                        if (line.contains("EADDRINUSE") || line.contains("startup failed")) failed = true
                         Log.i(DshWebServer.TAG, "dsh web: $line")
                         DshWebServer.extractAdvertisedUrl(line)?.let { urlState.value = it }
                     }
