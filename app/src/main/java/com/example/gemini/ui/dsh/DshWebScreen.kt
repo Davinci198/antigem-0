@@ -252,6 +252,13 @@ fun DshWebScreen(
             }
             page?.onResume()
             page?.resumeTimers()
+            // A WebView recreated under an open keyboard keeps a dead input connection: the IME
+            // opens but every keystroke goes nowhere (inputType=NULL in the IME log). Re-attach it.
+            page?.requestFocus()
+            if (page != null) {
+                (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                    ?.restartInput(page)
+            }
             // The chat answered while this page was out of sight, so the page's in-memory copy is one turn
             // behind. Reloading it here is the refresh the user used to do by hand; it happens once, on the
             // way back in, after the page has resumed so the reload actually runs.
