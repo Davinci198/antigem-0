@@ -95,7 +95,13 @@ private object DshWebRetained {
 
     fun isDetached(): Boolean = detached
 
-    fun attach(context: Context, url: String, key: String, onAuthPage: () -> Unit): WebView {
+    fun attach(
+        context: Context,
+        url: String,
+        key: String,
+        onAuthPage: () -> Unit,
+        onRendererGone: () -> Unit = {},
+    ): WebView {
         val existing = webView
         if (existing != null && webKey == key) {
             Log.i(TAG, "reusing the loaded page (no reload)")
@@ -106,7 +112,7 @@ private object DshWebRetained {
         Log.i(TAG, "loading the harness page: ${url.substringBefore('?')}")
         detached = false
         liveUrl = url
-        return buildDshWebView(context, url, onAuthPage).also {
+        return buildDshWebView(context, url, onAuthPage, onRendererGone).also {
             webView = it
             webKey = key
         }
