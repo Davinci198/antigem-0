@@ -159,12 +159,26 @@ object DshWebServer {
         runCatching {
             val killer = LocalEnvironmentManager.startGuestProcess(
                 context = context,
-                guestArgv = listOf("/bin/sh", "-c", "pkill -f 'dsh web' >/dev/null 2>&1; true"),
+                guestArgv = listOf("/bin/sh", "-c", "pkill -9 -f 'dsh web' >/dev/null 2>&1; true"),
                 guestCwd = "/root",
             )
             if (!killer.waitFor(8, TimeUnit.SECONDS)) killer.destroyForcibly()
-            log("[dsh-web] cleared leftover web profiles")
+            // pkill returns as soon as it signals; the node process releases the port a moment later.
+            // Binding immediately then fails with EADDRINUSE and the page never comes up.
+            val free = waitForPortFree(WEB_PORT, 6_000)
+            log("[dsh-web] cleared leftover web profiles (port free=$free)")
         }.onFailure { Log.w(TAG, "could not clear a leftover dsh web: ${it.message}") }
+    }
+
+    /** True when nothing listens on the guest port any more (it shares the app's network namespace). */
+    private fun waitForPortFree(port: Int, timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val listening = runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", port), 250) } }.isSuccess
+            if (!listening) return true
+            Thread.sleep(200)
+        }
+        return runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", port), 250) } }.isFailure
     }
 
     private fun startLocked(context: Context, log: (String) -> Unit): DshWebServerInstance? {
@@ -182,6 +196,10 @@ object DshWebServer {
         }
         return try {
             killStrayWebProfiles(context, log)
+            // The fixed port is preferred (a stable origin keeps the GUI on the same conversation), but a
+            // port still held after the kill must not leave the page dead: fall back to an OS-picked port.
+            val port = if (waitForPortFree(WEB_PORT, 0)) WEB_PORT else 0
+            if (port == 0) log("[dsh-web] port $WEB_PORT is still busy; starting on a random one")
             // proot refuses to start in a working directory that does not exist inside the rootfs,
             // and the shared workspace is created on first use rather than shipped in the image.
             runCatching {
@@ -194,7 +212,7 @@ object DshWebServer {
                 guestArgv = listOf(
                     "/bin/sh",
                     "-c",
-                    "exec ${DshGuestPaths.DSH_BIN} web --no-open --port $WEB_PORT",
+                    "exec ${DshGuestPaths.DSH_BIN} web --no-open --port $port",
                 ),
                 guestCwd = DshGuestPaths.SHARED_WORKSPACE,
                 environment = mapOf(

@@ -260,7 +260,7 @@ class ClaudeChatBackend(
         }
         val conv = Conversation(
             id = id,
-            title = slug?.let { com.example.gemini.data.workspace.ChatWorkspace.displayName(it) } ?: "New Chat",
+            title = "New Chat",
             modelId = _selectedModelId.value,
             sessionId = id,
             workspaceUri = workspaceUri,

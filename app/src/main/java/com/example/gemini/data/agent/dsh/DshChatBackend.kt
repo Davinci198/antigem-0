@@ -369,7 +369,6 @@ class DshChatBackend(
         val conversation = Conversation(
             id = id,
             sessionId = UUID.randomUUID().toString(),
-            title = com.example.gemini.data.workspace.ChatWorkspace.displayName(slug),
             agent = AgentKind.DEEPSEEK_HARNESS,
             modelId = prefs.route.value.model,
             workspaceUri = workspace,
