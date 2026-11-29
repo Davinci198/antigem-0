@@ -92,3 +92,35 @@
   install();
   setInterval(install, 1500);
 })();
+
+/* Diagnostic probe: report how the GUI stores the selected session, so the app can open the
+   conversation the chat is in instead of whatever the page remembered. Log only, no changes. */
+(function () {
+  'use strict';
+  if (window.__dshPageProbe) return;
+  window.__dshPageProbe = true;
+  function probe() {
+    try {
+      var b = window.AndroidDSH;
+      if (!b || typeof b.logPageInfo !== 'function') return;
+      var keys = Object.keys(localStorage);
+      var attrs = {};
+      var nodes = document.querySelectorAll('[data-session-id],[data-id],[data-testid],[data-session]');
+      for (var i = 0; i < nodes.length && i < 6; i++) {
+        var n = nodes[i];
+        attrs[n.tagName.toLowerCase()] = Array.prototype.slice.call(n.attributes)
+          .map(function (a) { return a.name + '=' + String(a.value).slice(0, 40); }).join(' ');
+      }
+      b.logPageInfo(JSON.stringify({
+        url: location.href,
+        keys: keys,
+        storage: keys.slice(0, 12).map(function (k) {
+          return k + '=' + String(localStorage.getItem(k)).slice(0, 60);
+        }),
+        rows: document.querySelectorAll('[data-session-id],[data-session]').length,
+        attrs: attrs
+      }));
+    } catch (e) { /* never break the page */ }
+  }
+  setTimeout(probe, 2500);
+})();

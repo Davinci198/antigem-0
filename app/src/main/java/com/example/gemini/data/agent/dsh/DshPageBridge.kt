@@ -79,6 +79,12 @@ class DshPageBridge(private val context: android.content.Context) {
         }
     }
 
+    /** Diagnostic only: the page reports how it stores state, so the app can open the right session. */
+    @JavascriptInterface
+    fun logPageInfo(info: String) {
+        Log.i(TAG, "page info: ${info.take(1200)}")
+    }
+
     /** Deletes a session folder and its title cache. The page must reload to drop it from its list. */
     @JavascriptInterface
     fun deleteSession(sessionId: String) {
