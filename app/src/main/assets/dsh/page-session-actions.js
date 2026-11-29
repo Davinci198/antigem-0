@@ -13,9 +13,9 @@
     return n;
   }
 
-  var BTN = 'position:fixed;left:12px;bottom:74px;z-index:2147483000;width:46px;height:46px;' +
-    'border-radius:23px;border:none;background:#1f2937;color:#fff;font-size:20px;' +
-    'box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;';
+  var BTN = 'position:fixed;right:0;top:52%;z-index:2147483000;width:26px;height:64px;' +
+    'border-radius:14px 0 0 14px;border:none;background:#1f2937;color:#fff;font-size:15px;' +
+    'box-shadow:-2px 2px 10px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;';
   var PANEL = 'position:fixed;left:12px;right:12px;bottom:130px;top:90px;z-index:2147483001;' +
     'background:#fff;color:#111;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.4);' +
     'display:flex;flex-direction:column;overflow:hidden;font:14px system-ui,sans-serif;';
