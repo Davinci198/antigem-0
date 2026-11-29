@@ -327,19 +327,21 @@ class ProotDshHost(
         val webPatch = File(home, "profiles/web/cordis.patch.yml")
         if (webPatch.isFile) {
             val webRaw = webPatch.readText()
-            val webNext = DshProfilePatch.replaceMcpRows(
-                webRaw,
-                DshProfilePatch.mcpClients(
-                    port = bridgeEnv["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
-                    deviceId = bridgeEnv["ANTIGEM_DEVICE_ID"],
-                    bridgeKey = bridgeEnv["ANTIGEM_BRIDGE_TOKEN"],
-                    enabledServers = DshGuestEnvironment.enabledServers(context),
-                ),
+            // A bridge that is not listening answers no rows: leave the existing ones alone rather
+            // than stripping the page's tools down to nothing.
+            val rows = DshProfilePatch.mcpClients(
+                port = bridgeEnv["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
+                deviceId = bridgeEnv["ANTIGEM_DEVICE_ID"],
+                bridgeKey = bridgeEnv["ANTIGEM_BRIDGE_TOKEN"],
+                enabledServers = DshGuestEnvironment.enabledServers(context),
             )
-            if (webNext != webRaw) {
-                webPatch.writeText(if (webNext.endsWith("\n")) webNext else webNext + "\n")
-                // The running page harness read the old rows at boot: it restarts on the page's next visit.
-                DshSessionOwner.pageHarnessRestartPending = true
+            if (rows.isNotBlank()) {
+                val webNext = DshProfilePatch.replaceMcpRows(webRaw, rows)
+                if (webNext != webRaw) {
+                    webPatch.writeText(if (webNext.endsWith("\n")) webNext else webNext + "\n")
+                    // The running page harness read the old rows at boot: it restarts on the next visit.
+                    DshSessionOwner.pageHarnessRestartPending = true
+                }
             }
         }
     }
