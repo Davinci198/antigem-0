@@ -93,6 +93,9 @@ class DshChatBackend(
             store.currentConversation.value?.let { mergeDiskTranscript(it) }
         }
         DshSessionOwner.registerPrewarm { prewarmForCurrentChat() }
+        // The page opens whatever conversation it last had, which after per-chat workspaces is often another
+        // chat's. The screen reads the chat's session from here and points the page at it.
+        DshSessionOwner.registerActiveSession { store.currentConversation.value?.sessionId }
         // A session deleted from the page is gone from disk; drop its chat from the app list too.
         DshSessionOwner.registerDeleted { sessionId ->
             _conversations.value.firstOrNull { it.sessionId == sessionId }?.let { deleteConversation(it.id) }

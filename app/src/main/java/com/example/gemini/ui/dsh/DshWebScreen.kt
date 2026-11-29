@@ -59,6 +59,24 @@ private const val AUTH_PAGE_PROBE =
 /** How many times one visit may reload the page after landing on the 401 page. */
 private const val MAX_AUTH_RELOADS = 3
 
+/**
+ * Points the GUI at one conversation. The GUI restores `dsh.sessions.current` on boot, so writing the key
+ * before it mounts is what decides which conversation the page opens; `__ID__` is replaced with the id.
+ */
+private val PIN_SESSION_JS = """
+    (function () {
+      try {
+        var id = '__ID__';
+        var cur = '';
+        try { cur = (JSON.parse(localStorage.getItem('dsh.sessions.current') || '{}') || {}).sessionId || ''; } catch (e) { cur = ''; }
+        function norm(v) { return String(v || '').replace(/^session-/, ''); }
+        if (norm(cur) === norm(id)) return 'same:' + cur;
+        localStorage.setItem('dsh.sessions.current', JSON.stringify({ sessionId: id }));
+        return 'switched:' + cur;
+      } catch (e) { return 'error:' + (e && e.message); }
+    })()
+""".trimIndent()
+
 /** How long `dsh web` may take to print its URL before the screen fails. */
 private const val WEB_READY_TIMEOUT_MS = 120_000L
 
@@ -89,6 +107,12 @@ private object DshWebRetained {
 
     /** True while the page is parked on about:blank to free the session. */
     private var detached = false
+
+    /**
+     * The conversation this page was last pointed at. A pin is attempted once per session id: a GUI that
+     * refuses an id must not start a reload loop.
+     */
+    private var pinnedSession: String? = null
 
     /** When the page was last restored from about:blank, so the stale reload does not load it twice. */
     private var restoredAt: Long = 0L
@@ -123,6 +147,37 @@ private object DshWebRetained {
         webView?.let { runCatching { (it.parent as? ViewGroup)?.removeView(it) }; runCatching { it.destroy() } }
         webView = null
         webKey = null
+        pinnedSession = null
+    }
+
+    /**
+     * Opens [sessionId] — the conversation the chat has — in the web GUI.
+     *
+     * The GUI has no route for this: it keeps "which conversation is open" in the origin's storage
+     * (`dsh.sessions.current`) and restores it on every load. With per-chat workspaces that remembered
+     * conversation belongs to another chat, so the page and the chat were reading and writing different
+     * sessions. Writing the key and reloading puts the page on the chat's conversation.
+     */
+    fun openChatSession(sessionId: String?) {
+        val page = webView ?: return
+        if (sessionId.isNullOrBlank() || detached) return
+        if (sessionId == pinnedSession) return
+        page.evaluateJavascript(PIN_SESSION_JS.replace("__ID__", sessionId)) { result ->
+            if (result == null) return@evaluateJavascript
+            // Only a real answer counts: on about:blank (or before the GUI's origin exists) the script
+            // cannot read storage, and marking the id as pinned would skip the attempt after the load.
+            if (!result.contains("same") && !result.contains("switched")) {
+                Log.w(TAG, "cannot point the page at the chat's session yet: $result")
+                return@evaluateJavascript
+            }
+            pinnedSession = sessionId
+            if (result.contains("switched")) {
+                Log.i(TAG, "the page remembered another conversation; opening the chat's session and reloading")
+                page.post { runCatching { page.evaluateJavascript("window.location.reload()", null) } }
+            } else {
+                Log.i(TAG, "the page is already on the chat's session")
+            }
+        }
     }
 
     /**
@@ -312,6 +367,9 @@ fun DshWebScreen(
                 Log.i(TAG, "the chat wrote to this conversation while the page was away; reloading it once")
                 DshWebRetained.reloadPageSession()
             }
+            // A page that stayed loaded (a revisit, not a restore) still opens whatever conversation it
+            // remembered, so entering the screen has to point it at the chat's session too.
+            DshWebRetained.openChatSession(DshSessionOwner.activeSessionId())
         } else {
             // No pauseTimers(): it stops every JS timer in the page, including the harness client's
             // own liveness/stream timers. A paused page came back looking dead and needed a reload.
@@ -761,6 +819,11 @@ private fun buildDshWebView(
         override fun onPageFinished(view: WebView, pageUrl: String?) {
             Log.i(TAG, "page finished: ${pageUrl?.substringBefore('?')}")
             injector.inject(view)
+            // The GUI decides which conversation to open from its own storage, which after per-chat
+            // workspaces is often another chat's: point it at the chat's session before it mounts.
+            if (pageUrl != null && pageUrl != "about:blank") {
+                DshWebRetained.openChatSession(DshSessionOwner.activeSessionId())
+            }
             // A stale launch token is not an error: the harness answers 200 with a
             // small "authentication required" page. Read it and let the caller
             // reload against the freshest advertised URL instead of leaving the

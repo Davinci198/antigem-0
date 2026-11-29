@@ -100,6 +100,21 @@ object DshSessionOwner {
         pageRestart.set(action)
     }
 
+    private val activeSession = AtomicReference<() -> String?>({ null })
+
+    /**
+     * Registered by the chat backend: the session of the conversation the chat has open right now.
+     *
+     * The web page restores whatever conversation it last had open from its own storage, so after per-chat
+     * workspaces it routinely came back in a different chat's conversation. The screen asks here to learn
+     * which one the user is actually talking to.
+     */
+    fun registerActiveSession(action: () -> String?) {
+        activeSession.set(action)
+    }
+
+    fun activeSessionId(): String? = runCatching { activeSession.get().invoke() }.getOrNull()
+
     fun restartPage() {
         runCatching { pageRestart.get().invoke() }
     }
