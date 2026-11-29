@@ -203,6 +203,8 @@ fun DshWebScreen(
      * again, so a page loaded from an older URL stops being authorised.
      */
     var authReloads by remember { mutableIntStateOf(0) }
+    /** Bumped when the WebView's renderer process dies; the view is rebuilt against the same URL. */
+    var rendererReloads by remember { mutableIntStateOf(0) }
     /** Sessions shown by the manage dialog, loaded from the same disk store the harness writes. */
     var manageSessions by remember { mutableStateOf<List<DshDiskSessions.DiskSession>>(emptyList()) }
     var showManage by remember { mutableStateOf(false) }
@@ -487,7 +489,7 @@ fun DshWebScreen(
                 // Recreate the WebView when the advertised URL changes, and also when
                 // a load landed on the harness 401 page: that reload has to re-read the
                 // freshest URL (its launch token), which only a fresh page load does.
-                key(currentUrl, authReloads) {
+                key(currentUrl, authReloads, rendererReloads) {
                     AndroidView(
                         factory = { ctx ->
                             DshWebRetained.attach(
@@ -501,6 +503,10 @@ fun DshWebScreen(
                                     } else {
                                         Log.w(TAG, "still unauthorised after $MAX_AUTH_RELOADS reloads")
                                     }
+                                },
+                                onRendererGone = {
+                                    Log.w(TAG, "the page's renderer died; rebuilding the view")
+                                    rendererReloads++
                                 }
                             )
                         },
@@ -643,7 +649,8 @@ fun DshWebScreen(
 private fun buildDshWebView(
     context: Context,
     url: String,
-    onAuthPage: () -> Unit
+    onAuthPage: () -> Unit,
+    onRendererGone: () -> Unit = {}
 ): WebView {
     val web = WebView(context)
     web.layoutParams = ViewGroup.LayoutParams(
@@ -657,6 +664,11 @@ private fun buildDshWebView(
         databaseEnabled = true
         useWideViewPort = true
         setSupportMultipleWindows(true)
+        // Keep the raster warm while the page is translated out of sight; otherwise every return
+        // repaints from scratch and can flash or stall.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            runCatching { setOffscreenPreRaster(true) }
+        }
         mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
     }
     // The page is a live app, not an article: keep its renderer important while the app is in front,
@@ -752,6 +764,15 @@ private fun buildDshWebView(
                     onAuthPage()
                 }
             }
+        }
+
+        override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+            // Returning true takes ownership: the dead view must not be used again. Rebuild it, or the
+            // user is left with a blank page that never recovers.
+            Log.w(TAG, "renderer process gone (crashed=${detail.didCrash()})")
+            runCatching { view.destroy() }
+            onRendererGone()
+            return true
         }
 
         override fun onReceivedError(
