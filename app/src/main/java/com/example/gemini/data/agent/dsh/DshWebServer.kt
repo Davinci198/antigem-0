@@ -55,6 +55,12 @@ object DshWebServer {
     const val WEB_PORT = 43117
 
     /**
+     * How long a fresh `dsh web` may take to announce its URL before a restart counts as a lost bind
+     * race. A healthy boot prints the URL within a few seconds of the process starting.
+     */
+    private const val BIND_RACE_WAIT_MS = 18_000L
+
+    /**
      * Extracts the advertised web URL from one output line, token included.
      * Returns null for anything that is not a usable announcement: other
      * `dsh web:` chatter, URLs without the token, or non-http(s) schemes.
@@ -200,33 +206,49 @@ object DshWebServer {
             // port still held after the kill must not leave the page dead: fall back to an OS-picked port.
             val port = if (waitForPortFree(WEB_PORT, 0)) WEB_PORT else 0
             if (port == 0) log("[dsh-web] port $WEB_PORT is still busy; starting on a random one")
-            // proot refuses to start in a working directory that does not exist inside the rootfs,
-            // and the shared workspace is created on first use rather than shipped in the image.
-            runCatching {
-                val rootfs = LocalEnvironmentManager.getUbuntuRootDir(context)
-                File(rootfs, DshGuestPaths.SHARED_WORKSPACE.trimStart('/'))
-                    .let { if (!it.isDirectory) it.mkdirs() }
+            val first = spawn(context, log, port)
+            // A restart loses the bind race now and then: the previous node has stopped answering but
+            // still holds the port for a moment, so this one dies with EADDRINUSE before printing a URL
+            // (seen on device right after a chat-turn restart). Retry once on an OS-picked port instead
+            // of leaving the page dead until the user notices.
+            if (first != null && !first.awaitUrl(BIND_RACE_WAIT_MS) && !first.isAlive) {
+                log("[dsh-web] the harness died before announcing a URL (port race); retrying on a free port")
+                runCatching { first.stop() }
+                spawn(context, log, 0)
+            } else {
+                first
             }
-            val process = LocalEnvironmentManager.startGuestProcess(
-                context = context,
-                guestArgv = listOf(
-                    "/bin/sh",
-                    "-c",
-                    "exec ${DshGuestPaths.DSH_BIN} web --no-open --port $port",
-                ),
-                guestCwd = DshGuestPaths.SHARED_WORKSPACE,
-                environment = mapOf(
-                    "NARB_DISABLE_NATIVE_CACHE" to "1",
-                    "DSH_HOME" to DshGuestPaths.DSH_HOME,
-                ) + DshGuestEnvironment.of(context, DshPreferences(context).fullAccessNow()),
-            )
-            log("[dsh-web] dsh web spawned; waiting for its URL...")
-            DshWebServerInstance(process, CoroutineScope(SupervisorJob() + Dispatchers.IO))
         } catch (e: IOException) {
             Log.w(TAG, "dsh web spawn failed: ${e.message}")
             log("[dsh-web] could not spawn dsh web: ${e.message}")
             null
         }
+    }
+
+    /** Starts one `dsh web` on [port] (0 = OS-picked) and returns it before its URL arrives. */
+    private fun spawn(context: Context, log: (String) -> Unit, port: Int): DshWebServerInstance {
+        // proot refuses to start in a working directory that does not exist inside the rootfs,
+        // and the shared workspace is created on first use rather than shipped in the image.
+        runCatching {
+            val rootfs = LocalEnvironmentManager.getUbuntuRootDir(context)
+            File(rootfs, DshGuestPaths.SHARED_WORKSPACE.trimStart('/'))
+                .let { if (!it.isDirectory) it.mkdirs() }
+        }
+        val process = LocalEnvironmentManager.startGuestProcess(
+            context = context,
+            guestArgv = listOf(
+                "/bin/sh",
+                "-c",
+                "exec ${DshGuestPaths.DSH_BIN} web --no-open --port $port",
+            ),
+            guestCwd = DshGuestPaths.SHARED_WORKSPACE,
+            environment = mapOf(
+                "NARB_DISABLE_NATIVE_CACHE" to "1",
+                "DSH_HOME" to DshGuestPaths.DSH_HOME,
+            ) + DshGuestEnvironment.of(context, DshPreferences(context).fullAccessNow()),
+        )
+        log("[dsh-web] dsh web spawned on port ${if (port == 0) "auto" else port}; waiting for its URL...")
+        return DshWebServerInstance(process, CoroutineScope(SupervisorJob() + Dispatchers.IO))
     }
 }
 
@@ -245,6 +267,22 @@ class DshWebServerInstance internal constructor(
     val url: StateFlow<String?> = urlState.asStateFlow()
 
     val isAlive: Boolean get() = process.isAlive
+
+    /**
+     * Waits up to [timeoutMs] for the harness to announce its URL.
+     *
+     * Returns true as soon as one arrives, false when the time runs out — the caller distinguishes a
+     * slow boot (process still alive, wait more) from a lost bind race (process already gone).
+     */
+    fun awaitUrl(timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (urlState.value != null) return true
+            if (!process.isAlive) return urlState.value != null
+            Thread.sleep(150)
+        }
+        return urlState.value != null
+    }
 
     init {
         scope.launch {
