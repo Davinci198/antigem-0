@@ -6,6 +6,7 @@ import com.example.gemini.data.remote.PromptExpansion
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
@@ -71,7 +72,7 @@ object DshMaintenance {
                 if (raw.startsWith("<antigem-expansion")) raw.substringAfter('>', "").trim() else ""
             }.ifBlank { "AntiGem chat" }
             val newTitle = buildJsonObject {
-                title.forEach { (key, value) -> if (key == "val") put(key, fixed) else put(key, value) }
+                title.forEach { (key, value) -> if (key == "val") put(key, JsonPrimitive(fixed)) else put(key, value) }
             }
             val newRows = buildJsonObject { rows.forEach { (key, value) -> if (key == "title") put(key, newTitle) else put(key, value) } }
             val newRecord = buildJsonObject { record.forEach { (key, value) -> if (key == "rows") put(key, newRows) else put(key, value) } }
