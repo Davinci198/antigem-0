@@ -659,6 +659,11 @@ private fun buildDshWebView(
         setSupportMultipleWindows(true)
         mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
     }
+    // The page is a live app, not an article: keep its renderer important while the app is in front,
+    // so the system does not deprioritise it and hand back a frozen page.
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        runCatching { web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false) }
+    }
     CookieManager.getInstance().apply {
         setAcceptCookie(true)
         setAcceptThirdPartyCookies(web, true)
