@@ -288,7 +288,6 @@ fun DshWebScreen(
                 restartRequested++
             }
             page?.onResume()
-            page?.resumeTimers()
             // A page parked on about:blank to free the session is brought back to the conversation.
             if (DshWebRetained.isDetached()) DshWebRetained.reloadPageSession()
             // A WebView recreated under an open keyboard keeps a dead input connection: the IME
@@ -306,18 +305,16 @@ fun DshWebScreen(
                 DshWebRetained.reloadPageSession()
             }
         } else {
+            // No pauseTimers(): it stops every JS timer in the page, including the harness client's
+            // own liveness/stream timers. A paused page came back looking dead and needed a reload.
             page?.onPause()
-            page?.pauseTimers()
             // A WebView keeps input focus after it is hidden: the keyboard stays bound to it, so every keystroke goes to
             // the harness page instead of the chat's field and the composer looks like it only accepts voice notes.
             page?.clearFocus()
         }
         onDispose {
             startFailed = false
-            if (!isVisible) {
-                page?.onPause()
-                page?.pauseTimers()
-            }
+            if (!isVisible) page?.onPause()
         }
     }
 
@@ -433,20 +430,6 @@ fun DshWebScreen(
                         .weight(1f)
                         .padding(start = 12.dp)
                 )
-                IconButton(onClick = {
-                    // The harness listens on the phone's loopback, so the device browser can open the
-                    // same page with the launch token — a way out when the WebView misbehaves.
-                    val url = instance?.url?.value
-                    if (url != null) {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-                    }
-                }) {
-                    Icon(
-                        imageVector = Icons.Default.OpenInBrowser,
-                        contentDescription = "Open in browser",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
                 IconButton(onClick = {
                     showManage = true
                 }) {
