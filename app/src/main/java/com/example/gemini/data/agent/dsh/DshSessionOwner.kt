@@ -17,6 +17,7 @@ object DshSessionOwner {
     private val refresh = AtomicReference<() -> Unit>({})
     private val pageRelease = AtomicReference<() -> Unit>({})
     private val prewarm = AtomicReference<() -> Unit>({})
+    private val deleted = AtomicReference<(String) -> Unit>({})
 
     /**
      * Whether the user is looking at the DSH page right now.
@@ -82,6 +83,15 @@ object DshSessionOwner {
 
     fun releasePage() {
         runCatching { pageRelease.get().invoke() }
+    }
+
+    /** Called when a session is deleted from the page, so the chat list drops it too. */
+    fun registerDeleted(action: (String) -> Unit) {
+        deleted.set(action)
+    }
+
+    fun notifyDeleted(sessionId: String) {
+        runCatching { deleted.get().invoke(sessionId) }
     }
 
     /**

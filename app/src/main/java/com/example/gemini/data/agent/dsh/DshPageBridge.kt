@@ -46,6 +46,39 @@ class DshPageBridge(private val context: android.content.Context) {
         }.start()
     }
 
+    /** The session list for the page's own delete panel: `[{"id":…,"title":…}]`. */
+    @JavascriptInterface
+    fun sessionsJson(): String = sessionsSnapshot
+
+    companion object {
+        private const val TAG = "DshPageBridge"
+
+        /** Written by the chat backend when it imports sessions, read by the page's panel. */
+        @Volatile
+        var sessionsSnapshot: String = "[]"
+
+        fun updateSessions(rows: List<Pair<String, String>>) {
+            sessionsSnapshot = rows.joinToString(prefix = "[", postfix = "]") { (id, title) ->
+                "{\"id\":${quote(id)},\"title\":${quote(title)}}"
+            }
+        }
+
+        fun quote(value: String): String = buildString {
+            append('"')
+            value.forEach { c ->
+                when (c) {
+                    '"' -> append("\\\"")
+                    '\\' -> append("\\\\")
+                    '\n' -> append("\\n")
+                    '\r' -> append("\\r")
+                    '\t' -> append("\\t")
+                    else -> if (c < ' ') append(String.format("\\u%04x", c.code)) else append(c)
+                }
+            }
+            append('"')
+        }
+    }
+
     /** Deletes a session folder and its title cache. The page must reload to drop it from its list. */
     @JavascriptInterface
     fun deleteSession(sessionId: String) {
@@ -53,12 +86,9 @@ class DshPageBridge(private val context: android.content.Context) {
         Thread {
             runCatching {
                 val removed = DshMaintenance.deleteSession(context, sessionId)
+                if (removed) DshSessionOwner.notifyDeleted(sessionId)
                 Log.i(TAG, "page delete $sessionId: $removed")
             }.onFailure { Log.w(TAG, "page delete failed: ${it.message}") }
         }.start()
-    }
-
-    private companion object {
-        const val TAG = "DshPageBridge"
     }
 }

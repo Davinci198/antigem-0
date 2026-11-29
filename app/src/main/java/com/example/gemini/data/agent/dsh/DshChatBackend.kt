@@ -87,6 +87,10 @@ class DshChatBackend(
             store.currentConversation.value?.let { mergeDiskTranscript(it) }
         }
         DshSessionOwner.registerPrewarm { prewarmForCurrentChat() }
+        // A session deleted from the page is gone from disk; drop its chat from the app list too.
+        DshSessionOwner.registerDeleted { sessionId ->
+            _conversations.value.firstOrNull { it.sessionId == sessionId }?.let { deleteConversation(it.id) }
+        }
     }
 
     private val _conversations = MutableStateFlow<List<Conversation>>(emptyList())
@@ -209,6 +213,10 @@ class DshChatBackend(
                 val realTitles = runCatching { DshDiskSessions.titles(application) }.getOrDefault(emptyMap())
                 runCatching { DshMaintenance.cleanDiskSessionTitles(application, realTitles) }
                 val disk = runCatching { DshDiskSessions.list(application) }.getOrDefault(emptyList())
+                // The page's delete panel reads this snapshot; keeping it here avoids a guest call per open.
+                runCatching {
+                    DshPageBridge.updateSessions(disk.map { it.id to (it.title ?: it.id.take(12)) })
+                }
                 if (disk.isEmpty()) return@launch
                 // A folder with neither a title nor a finished turn is an empty shell from dsh itself.
                 val usable = disk.filter { it.title != null || it.turns > 0 }

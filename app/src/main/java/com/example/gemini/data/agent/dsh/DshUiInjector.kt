@@ -24,6 +24,7 @@ class DshUiInjector(context: Context) {
     private val css: String by lazy { read("dsh/mobile-ng.css") }
     private val js: String by lazy { read("dsh/inject-ng.js") }
     private val sendHook: String by lazy { read("dsh/page-send-hook.js") }
+    private val sessionActions: String by lazy { read("dsh/page-session-actions.js") }
 
     /** Must run before the harness scripts, so it is injected on page start. */
     fun injectEarlyPolyfill(webView: WebView) {
@@ -50,6 +51,8 @@ class DshUiInjector(context: Context) {
         if (js.isNotBlank()) webView.evaluateJavascript(js, null)
         // Tells the app when the user sends a message in the page, so it can hand over a warm chat process first.
         if (sendHook.isNotBlank()) webView.evaluateJavascript(sendHook, null)
+        // A floating button that lists the harness sessions and deletes one, without touching its DOM.
+        if (sessionActions.isNotBlank()) webView.evaluateJavascript(sessionActions, null)
     }
 
     private fun read(name: String): String = try {
