@@ -246,15 +246,21 @@ class ClaudeChatBackend(
     override fun startNewChat() {
         val id = UUID.randomUUID().toString()
         // A chat that is not working inside a project the user opened gets a folder of its own, created before the
-        // first turn, so two chats never write in the same place.
+        // first turn, so two chats never write in the same place. The folder is named like Mobile-Harness's quick
+        // projects (`bright-turing`) instead of a raw id, and that readable name is the chat's title until the first
+        // message replaces it.
         val project = defaultWorkspaceUri()
+        val used = _conversations.value.mapNotNull {
+            com.example.gemini.data.workspace.ChatWorkspace.conversationOf(it.workspaceUri)
+        }.toSet()
+        val slug = if (project.isBlank()) com.example.gemini.data.workspace.ChatWorkspace.generateSlug(used) else null
         val workspaceUri = project.ifBlank {
-            runCatching { com.example.gemini.data.workspace.ChatWorkspace.ensure(application, id) }
-            com.example.gemini.data.workspace.ChatWorkspace.uri(id)
+            runCatching { com.example.gemini.data.workspace.ChatWorkspace.ensure(application, slug!!) }
+            com.example.gemini.data.workspace.ChatWorkspace.uri(slug!!)
         }
         val conv = Conversation(
             id = id,
-            title = "New Chat",
+            title = slug?.let { com.example.gemini.data.workspace.ChatWorkspace.displayName(it) } ?: "New Chat",
             modelId = _selectedModelId.value,
             sessionId = id,
             workspaceUri = workspaceUri,

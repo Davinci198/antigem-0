@@ -357,16 +357,19 @@ class DshChatBackend(
     override fun startNewChat() {
         detach()
         val id = UUID.randomUUID().toString()
-        // One directory for every DSH chat: the harness files a session under the directory it ran
-        // in, so a shared workspace is what makes all of them appear together — one folder to open
-        // in DSH's own web page, and every chat in it reachable from here. Unlike the per-chat
-        // folders the other agents use, this one is deliberately common: it is the workspace, not
-        // the chat, that the harness treats as the unit of storage.
-        val workspace = DshGuestPaths.SHARED_WORKSPACE
-        ensureSharedWorkspace()
+        // One folder per chat, named like Mobile-Harness's quick projects (`bright-turing`): the
+        // harness files a session under the directory it ran in, so its web page then shows one
+        // workspace per conversation instead of a single "Ungrouped" pile.
+        val used = _conversations.value.mapNotNull {
+            com.example.gemini.data.workspace.ChatWorkspace.conversationOf(it.workspaceUri)
+        }.toSet()
+        val slug = com.example.gemini.data.workspace.ChatWorkspace.generateSlug(used)
+        val workspace = com.example.gemini.data.workspace.ChatWorkspace.guestPath(slug)
+        runCatching { com.example.gemini.data.workspace.ChatWorkspace.ensure(application, slug) }
         val conversation = Conversation(
             id = id,
             sessionId = UUID.randomUUID().toString(),
+            title = com.example.gemini.data.workspace.ChatWorkspace.displayName(slug),
             agent = AgentKind.DEEPSEEK_HARNESS,
             modelId = prefs.route.value.model,
             workspaceUri = workspace,
@@ -382,19 +385,6 @@ class DshChatBackend(
      */
     private fun guestEnvironment(): Map<String, String> =
         DshGuestEnvironment.of(application, prefs.fullAccessNow())
-
-    /**
-     * Creates the shared workspace inside the container before the first turn, so the harness finds
-     * it instead of having to create it and the chat has a stable path from the moment it exists.
-     */
-    private fun ensureSharedWorkspace() {
-        runCatching {
-            // The container root holds the guest's filesystem, so a guest path maps to it directly —
-            // the same mapping `ProotDshHost` uses for the workspace it is asked to run in.
-            val rootfs = com.example.gemini.data.local.LocalEnvironmentManager.getUbuntuRootDir(application)
-            File(rootfs, DshGuestPaths.SHARED_WORKSPACE.trimStart('/')).let { if (!it.isDirectory) it.mkdirs() }
-        }
-    }
 
     override fun selectConversation(id: String) {
         val conversation = _conversations.value.firstOrNull { it.id == id } ?: return
