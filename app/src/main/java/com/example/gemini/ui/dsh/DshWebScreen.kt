@@ -144,6 +144,7 @@ private object DshWebRetained {
         }
         existing?.let { runCatching { (it.parent as? ViewGroup)?.removeView(it) }; runCatching { it.destroy() } }
         Log.i(TAG, "loading the harness page: ${url.substringBefore('?')}")
+        pruneHarnessCookies()
         detached = false
         pinConfirmedFor = null
         pinRetries = 0
@@ -233,6 +234,32 @@ private object DshWebRetained {
     }
 
     private fun normaliseSession(id: String) = id.trim().removePrefix("session-")
+
+    /**
+     * Drops the auth cookies earlier harness boots left behind.
+     *
+     * `dsh web` authorises a tab with a cookie named after its authority (host:port) that lives for 30
+     * days. Every restart on a different port (the fallback when 43117 is still busy) adds another one,
+     * and the URLs are all `127.0.0.1`, so the cookies pile up on one origin; the request then carries
+     * so many headers that the harness answers HTTP 431 and the WebView shows an error page. The cookie
+     * for the current boot is set again by the token request, so removing them all here is safe.
+     */
+    private fun pruneHarnessCookies() {
+        runCatching {
+            val manager = CookieManager.getInstance()
+            val origin = "http://127.0.0.1/"
+            val stored = manager.getCookie(origin).orEmpty()
+            if (stored.isBlank()) return
+            var removed = 0
+            stored.split(';').forEach { pair ->
+                val name = pair.substringBefore('=').trim()
+                if (!name.startsWith("dsh-auth-")) return@forEach
+                manager.setCookie(origin, "$name=; Max-Age=0; Path=/")
+                removed++
+            }
+            if (removed > 0) Log.i(TAG, "pruned $removed stale harness auth cookie(s) from an earlier boot")
+        }
+    }
 
     /**
      * Lets go of the conversation the page has open, without closing the page.
@@ -913,7 +940,8 @@ private fun buildDshWebView(
             if (!request.isForMainFrame) return
             val code = errorResponse.statusCode
             Log.w(TAG, "page http $code on ${request.url}")
-            if (code == 401 || code == 403) onAuthPage()
+            // 431: the request carried too many headers, which is the pile of old auth cookies above.
+            if (code == 401 || code == 403 || code == 431) onAuthPage()
         }
 
         override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
