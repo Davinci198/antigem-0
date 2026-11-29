@@ -115,8 +115,17 @@ object DshWebServer {
      * own input — which is exactly what an ANR on typing looks like. `exec`
      * keeps this a single process, so the URL line still arrives on stdout.
      */
-    private val lock = Any()
+    /** Serialises spawning only; never held by a caller that just reads state. */
+    private val spawnLock = Any()
+
+    @Volatile
     private var current: DshWebServerInstance? = null
+
+    /**
+     * Bumped by every [stopNow]. A boot that was in flight when a stop arrived is killed on return
+     * instead of being published, so a stop cannot be outrun by the slow proot boot.
+     */
+    private val stopEpoch = java.util.concurrent.atomic.AtomicInteger(0)
 
     /**
      * Returns the running web profile, spawning one only when there is none.
@@ -125,30 +134,45 @@ object DshWebServer {
      * of seconds, and every tap on the chat's robot button used to spawn another
      * `dsh web` (a new port, another Node VM). One process now serves every
      * visit, and the screen's refresh action is the only thing that restarts it.
+     *
+     * Call it off the main thread: a cold boot waits here for the URL (tens of seconds).
      */
-    fun start(context: Context, log: (String) -> Unit = {}): DshWebServerInstance? = synchronized(lock) {
-        current?.let { existing ->
-            if (existing.isAlive) {
-                log("[dsh-web] reusing the running web profile")
-                return existing
-            }
-            current = null
+    fun start(context: Context, log: (String) -> Unit = {}): DshWebServerInstance? {
+        current?.takeIf { it.isAlive }?.let {
+            log("[dsh-web] reusing the running web profile")
+            return it
         }
-        startLocked(context, log)?.also { current = it }
+        val epoch = stopEpoch.get()
+        synchronized(spawnLock) {
+            current?.takeIf { it.isAlive }?.let { return it }
+            if (stopEpoch.get() != epoch) return null
+            val started = startLocked(context, log) ?: return null
+            // A stop arrived while this one booted: honour it rather than publishing a profile the
+            // caller already asked to be gone.
+            if (stopEpoch.get() != epoch) {
+                runCatching { started.stop() }
+                return null
+            }
+            current = started
+            return started
+        }
     }
 
-    /** True while the page's own harness is up, so the chat knows the session is shared. */
-
-    /** Stops the background web profile (the screen's refresh action, or the user asking). */
+    /**
+     * Stops the background web profile (the screen's refresh action, or the user asking).
+     *
+     * Never blocks on a boot in progress: it only bumps the epoch and destroys what is published, and
+     * the booting caller notices the epoch and kills its own fresh profile.
+     */
     fun stopNow() {
-        val running = synchronized(lock) {
-            current.also { current = null }
-        }
+        stopEpoch.incrementAndGet()
+        val running = current
+        current = null
         running?.stop()
     }
 
-    /** True while a web profile is alive, so the screen can show its state. */
-    fun isRunning(): Boolean = synchronized(lock) { current?.isAlive == true }
+    /** True while a web profile is alive, so the screen can show its state. Safe from the main thread. */
+    fun isRunning(): Boolean = current?.isAlive == true
 
 
     /**
