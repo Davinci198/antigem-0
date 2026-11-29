@@ -2,7 +2,12 @@ package com.example.gemini.data.agent.dsh
 
 import android.content.Context
 import com.example.gemini.data.remote.AndroidLocalBridgeServer
+import com.example.gemini.data.remote.PromptExpansion
 import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 
 /**
  * The maintenance the Settings screen offers: rewriting the rows the plugin depends on, and clearing the sessions that
@@ -38,6 +43,42 @@ object DshMaintenance {
         if (after != before) file.writeText(after)
         val count = after.lines().count { it.trimStart().startsWith("- id: antigem-mcp-") }
         return "Rewrote $count row(s) for port ${AndroidLocalBridgeServer.instance.boundPort}."
+    }
+
+    /**
+     * Rewrites the harness's own title cache so the DSH web page stops showing `<antigem-expansion …>`
+     * as a session name. The app already cleans titles in its own list; the page reads this file directly.
+     *
+     * Only `rows.title.val` changes — the version and sequence counters stay, so the harness does not treat
+     * the row as a newer edit from another client. Empty results fall back to a readable name.
+     */
+    fun cleanDiskSessionTitles(context: Context): Int {
+        val dir = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/storages/session_projcache/sessions")
+        if (!dir.isDirectory) return 0
+        var cleaned = 0
+        dir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".json") }.forEach { file ->
+            val before = runCatching { file.readText() }.getOrNull() ?: return@forEach
+            val root = runCatching { Json.parseToJsonElement(before) as? JsonObject }.getOrNull() ?: return@forEach
+            val record = root["record"] as? JsonObject ?: return@forEach
+            val rows = record["rows"] as? JsonObject ?: return@forEach
+            val title = rows["title"] as? JsonObject ?: return@forEach
+            val raw = title["val"]?.jsonPrimitive?.content ?: return@forEach
+            if (!raw.contains("<antigem-expansion")) return@forEach
+            val collapsed = PromptExpansion.cleanTitle(raw)
+            val fixed = collapsed.ifBlank {
+                // The harness truncates the title, so the closing tag is gone and `collapse` cannot match.
+                // Strip just the opening tag and keep whatever text followed it.
+                if (raw.startsWith("<antigem-expansion")) raw.substringAfter('>', "").trim() else ""
+            }.ifBlank { "AntiGem chat" }
+            val newTitle = buildJsonObject {
+                title.forEach { (key, value) -> if (key == "val") put(key, fixed) else put(key, value) }
+            }
+            val newRows = buildJsonObject { rows.forEach { (key, value) -> if (key == "title") put(key, newTitle) else put(key, value) } }
+            val newRecord = buildJsonObject { record.forEach { (key, value) -> if (key == "rows") put(key, newRows) else put(key, value) } }
+            val after = buildJsonObject { root.forEach { (key, value) -> if (key == "record") put(key, newRecord) else put(key, value) } }.toString()
+            if (after != before && runCatching { file.writeText(after) }.isSuccess) cleaned++
+        }
+        return cleaned
     }
 
     /**

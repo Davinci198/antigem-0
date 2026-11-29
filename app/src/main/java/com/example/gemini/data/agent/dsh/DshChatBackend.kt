@@ -204,6 +204,9 @@ class DshChatBackend(
         backendScope.launch {
             try {
                 adoptWorkspacesFromDisk()
+                // The page reads the harness's own title cache directly, so clean that too: otherwise
+                // its sidebar keeps showing `<antigem-expansion …>` where the app's list is readable.
+                runCatching { DshMaintenance.cleanDiskSessionTitles(application) }
                 val disk = runCatching { DshDiskSessions.list(application) }.getOrDefault(emptyList())
                 if (disk.isEmpty()) return@launch
                 // A folder with neither a title nor a finished turn is an empty shell from dsh itself.
