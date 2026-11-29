@@ -600,10 +600,16 @@ class DshChatBackend(
     fun closeWarmNow(reason: String) {
         val kept = warm ?: return
         // A process that never resumed a session holds nothing the page wants, so a blocking close would just make the
-        // next chat turn pay a cold boot again. Only a process that claimed one is handed over.
-        if (loaded.isEmpty()) {
+        // next chat turn pay a cold boot again. But the page is not a guess: when it asks for the conversation, this
+        // process is closed whatever the local bookkeeping says. The harness keeps a session claim of its own, and a
+        // process we believed idle still made the page answer "this session is already in use" and open another one.
+        val pageAsks = reason == "page-open" || reason == "page-hook"
+        if (loaded.isEmpty() && !pageAsks) {
             Log.i(TAG, "closeWarmNow: the warm process holds no session claim; keeping it (asked by $reason)")
             return
+        }
+        if (loaded.isEmpty()) {
+            Log.i(TAG, "closeWarmNow: closing the kept process so the page can take the session (asked by $reason)")
         }
         // A turn that is running owns the process: its prompt has already gone out and the answer is streaming back
         // over the same pipe. Closing here closed that pipe under the turn — the user saw "[DSH] failed: Stream

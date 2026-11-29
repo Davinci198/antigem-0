@@ -59,6 +59,10 @@ private const val AUTH_PAGE_PROBE =
 /** How many times one visit may reload the page after landing on the 401 page. */
 private const val MAX_AUTH_RELOADS = 3
 
+/** Reads the conversation the GUI has stored, so a pin can be verified after it mounts. */
+private const val CURRENT_SESSION_JS =
+    "(function(){try{return (JSON.parse(localStorage.getItem('dsh.sessions.current')||'{}')||{}).sessionId||''}catch(e){return ''}})()"
+
 /**
  * Points the GUI at one conversation. The GUI restores `dsh.sessions.current` on boot, so writing the key
  * before it mounts is what decides which conversation the page opens; `__ID__` is replaced with the id.
@@ -116,6 +120,10 @@ private object DshWebRetained {
      */
     private var pinnedSession: String? = null
 
+    /** The session id this page was last confirmed to be showing, and how many re-pins were spent. */
+    private var pinConfirmedFor: String? = null
+    private var pinRetries = 0
+
     /** When the page was last restored from about:blank, so the stale reload does not load it twice. */
     private var restoredAt: Long = 0L
 
@@ -137,6 +145,8 @@ private object DshWebRetained {
         existing?.let { runCatching { (it.parent as? ViewGroup)?.removeView(it) }; runCatching { it.destroy() } }
         Log.i(TAG, "loading the harness page: ${url.substringBefore('?')}")
         detached = false
+        pinConfirmedFor = null
+        pinRetries = 0
         liveUrl = url
         return buildDshWebView(context, url, onAuthPage, onRendererGone).also {
             webView = it
@@ -150,6 +160,8 @@ private object DshWebRetained {
         webView = null
         webKey = null
         pinnedSession = null
+        pinConfirmedFor = null
+        pinRetries = 0
     }
 
     /**
@@ -167,6 +179,7 @@ private object DshWebRetained {
         val page = webView ?: return
         if (sessionId.isNullOrBlank() || detached) return
         if (sessionId == pinnedSession) return
+        if (pinConfirmedFor != sessionId) pinRetries = 0
         page.evaluateJavascript(PIN_SESSION_JS.replace("__ID__", sessionId)) { result ->
             if (result == null) return@evaluateJavascript
             // Only a real answer counts: on about:blank (or before the GUI's origin exists) the script
@@ -187,6 +200,39 @@ private object DshWebRetained {
             }
         }
     }
+
+    /**
+     * Re-checks the pin once the GUI has mounted.
+     *
+     * Writing the key before the GUI boots is not always enough: on a fresh harness origin the GUI restored
+     * nothing, opened a session of its own and overwrote the key, so the page ended up in another
+     * conversation (and the user saw "this session is already in use"). This reads what the GUI actually
+     * stored and re-pins once or twice, then stops so a GUI that refuses the id cannot spin.
+     */
+    fun verifyChatSession(sessionId: String?) {
+        val page = webView ?: return
+        if (sessionId.isNullOrBlank() || detached) return
+        if (pinConfirmedFor == sessionId) return
+        page.evaluateJavascript(CURRENT_SESSION_JS) { result ->
+            val actual = (result ?: "").trim('"')
+            if (normaliseSession(actual) == normaliseSession(sessionId)) {
+                pinConfirmedFor = sessionId
+                Log.i(TAG, "pin verified: the page is showing the chat's conversation")
+                return@evaluateJavascript
+            }
+            if (pinRetries >= 2) {
+                pinConfirmedFor = sessionId
+                Log.w(TAG, "the page stayed on its own session ($actual); not retrying this visit")
+                return@evaluateJavascript
+            }
+            pinRetries++
+            Log.i(TAG, "the GUI opened $actual instead of the chat's session; pinning again")
+            pinnedSession = null
+            openChatSession(sessionId, reloadSeeded = true)
+        }
+    }
+
+    private fun normaliseSession(id: String) = id.trim().removePrefix("session-")
 
     /**
      * Lets go of the conversation the page has open, without closing the page.
@@ -837,6 +883,13 @@ private fun buildDshWebView(
             // workspaces is often another chat's: point it at the chat's session before it mounts.
             if (pageUrl != null && pageUrl != "about:blank") {
                 DshWebRetained.openChatSession(DshSessionOwner.activeSessionId())
+                // The GUI can replace the seeded conversation with one of its own while it boots, so check
+                // again once it has mounted instead of trusting the pre-mount write.
+                view.postDelayed({
+                    if (DshWebRetained.page() === view) {
+                        DshWebRetained.verifyChatSession(DshSessionOwner.activeSessionId())
+                    }
+                }, 4_000)
             }
             // A stale launch token is not an error: the harness answers 200 with a
             // small "authentication required" page. Read it and let the caller
