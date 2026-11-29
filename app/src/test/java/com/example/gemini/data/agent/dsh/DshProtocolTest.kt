@@ -154,22 +154,25 @@ class DshProtocolTest {
     }
 
     @Test
-    fun `an unknown session is adopted once, then a stranger is ignored`() {
-        // A resumed harness answers under its own id. Ignoring it dropped every event,
-        // turn/end included: the first turn worked and the rest sat mute.
+    fun `answers under different session labels are all delivered`() {
+        // One process serves one turn, so every event on its stream belongs to that turn whatever
+        // label the harness put on it. Filtering by id used to drop the assistant text of a session
+        // the harness created under its own id, while the same answer was still written to disk.
         val adopted = parser.parse(
             """{"jsonrpc":"2.0","method":"session.event","params":{"sessionId":"other",
                "event":{"type":"assistant/chunk","data":{"turn":0,"step":0,
                "chunk":{"type":"text-delta","index":0,"text":"mine"}}}}}""",
         )
         assertEquals(DshEvent.Text("mine"), adopted)
+        assertEquals("other", parser.sessionIdInUse)
 
-        val stranger = parser.parse(
+        val next = parser.parse(
             """{"jsonrpc":"2.0","method":"session.event","params":{"sessionId":"third",
                "event":{"type":"assistant/chunk","data":{"turn":0,"step":0,
                "chunk":{"type":"text-delta","index":0,"text":"nope"}}}}}""",
         )
-        assertEquals(DshEvent.Ignored, stranger)
+        assertEquals(DshEvent.Text("nope"), next)
+        assertEquals("third", parser.sessionIdInUse)
     }
 
     @Test
@@ -189,21 +192,21 @@ class DshProtocolTest {
     }
 
     @Test
-    fun `the session id the harness answers under is adopted once`() {
-        // A resumed harness keeps its own session id. Filtering it out dropped every event,
-        // turn/end included, and the turn looked mute: first message answered, the rest hung.
+    fun `turn end is delivered under the harness's own id too`() {
+        // A resumed harness keeps its own session id, and a fresh one may label turn/end with yet
+        // another id. Dropping either left the turn hanging after the answer had been written.
         val adopted = parser.parse(
             """{"jsonrpc":"2.0","method":"session.event","params":{"sessionId":"harness-own",
                "event":{"type":"turn/end","data":{"reason":null}}}}""",
         )
         assertEquals(DshEvent.TurnCompleted, adopted)
+        assertEquals("harness-own", parser.sessionIdInUse)
 
-        // Only one adoption: a third session cannot steal the turn mid-stream.
-        val stranger = parser.parse(
+        val next = parser.parse(
             """{"jsonrpc":"2.0","method":"session.event","params":{"sessionId":"someone-else",
                "event":{"type":"turn/end","data":{"reason":null}}}}""",
         )
-        assertEquals(DshEvent.Ignored, stranger)
+        assertEquals(DshEvent.TurnCompleted, next)
     }
 
     @Test
