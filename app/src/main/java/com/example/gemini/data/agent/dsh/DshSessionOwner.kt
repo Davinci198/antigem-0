@@ -30,6 +30,17 @@ object DshSessionOwner {
     @Volatile
     var pageVisible: Boolean = false
 
+    /**
+     * True once the page has sent something since the current page harness booted.
+     *
+     * The harness serves a transcript from memory only while it holds that session live; a page that
+     * merely opened a conversation and never prompted is served from disk, so the chat's next turn needs
+     * no restart for it. Only a page that actually used the session forces one. Reset by [DshWebServer]
+     * whenever a profile is published, so it always describes the running harness, not an older one.
+     */
+    @Volatile
+    var pagePrompted: Boolean = false
+
     /** Called by the chat backend when it is created, so the web page can ask it to let go. */
     fun register(action: (String) -> Unit) {
         release.set(action)

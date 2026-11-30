@@ -29,6 +29,9 @@ class DshPageBridge(private val context: android.content.Context) {
             return
         }
         Log.i(TAG, "the page sent a message: asking the chat to release its warm process")
+        // From now on this harness holds a session live, so a chat turn must restart it to be visible
+        // here; a page that only browsed never gets that cost.
+        DshSessionOwner.pagePrompted = true
         // JS bridge callbacks arrive on the WebView's JavaBridge thread; a blocking close would stall every later
         // JS-to-Java call behind it, and the page's own harness request goes over HTTP anyway — so hand it off.
         Thread { runCatching { DshSessionOwner.releaseNow("page-hook") } }.start()

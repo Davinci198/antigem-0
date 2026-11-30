@@ -974,13 +974,22 @@ class DshChatBackend(
                     // The page is in front of the user, so a restart would be visible: ask it to reload
                     // instead and leave the restart to the next visit.
                     DshSessionOwner.markPageStale()
-                } else {
+                } else if (DshSessionOwner.pagePrompted) {
+                    // Only a harness that used this session holds it live; that one must boot again to
+                    // read the turn. A page that only browsed is served from disk and needs nothing.
                     // Off the main thread: the stop/spawn pair waits for the old port and for the new
                     // harness's URL, which is seconds to a minute of blocking.
                     backendScope.launch(Dispatchers.IO) {
                         runCatching { restartPageHarnessForFreshRead() }
-                            .onFailure { Log.w(TAG, "page harness restart failed: ${it.message}") }
+                            .onFailure {
+                                Log.w(TAG, "page harness restart failed: ${it.message}; retrying on the next visit")
+                                // Today a failure left the page stale forever; the visit path already
+                                // restarts a harness when this flag is set.
+                                DshSessionOwner.pageHarnessRestartPending = true
+                            }
                     }
+                } else {
+                    Log.i(TAG, "the page never used this session; no restart needed after the turn")
                 }
             }
             // A handover that arrived mid-turn was held back so the answer could finish. Now that the turn is over,

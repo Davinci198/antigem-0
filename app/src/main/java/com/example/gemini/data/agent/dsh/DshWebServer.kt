@@ -166,6 +166,9 @@ object DshWebServer {
                     return null
                 }
                 current = started
+                // A freshly published profile has not been used by the page yet; freshness bookkeeping
+                // starts from zero for it.
+                DshSessionOwner.pagePrompted = false
                 return started
             } finally {
                 starting = false
