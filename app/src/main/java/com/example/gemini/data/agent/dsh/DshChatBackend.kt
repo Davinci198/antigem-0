@@ -1498,6 +1498,10 @@ class DshChatBackend(
      * harness instead of paying the PRoot boot again. Never provisions anything, never prompts.
      */
     private fun prewarmForCurrentChat() {
+        // The page is the session's writer while it is up: a chat turn goes through its process, so an
+        // SDK booted behind it holds no claim on the session and only burns CPU. This is the path that
+        // still started one 5.7 s after a page send (the log showed "dsh sdk spawned" -> "ready in 26.9 s").
+        if (DshSessionOwner.pageVisible) return
         if (warm != null || _isStreaming.value) {
             Log.d(TAG, "prewarm skipped: a warm process is already held or a turn is running")
             return

@@ -366,7 +366,10 @@ fun DshWebScreen(
         // a shared session that never appears in the other surface is the complaint that started this.
         if (!isVisible) {
             com.example.gemini.data.agent.dsh.DshSessionOwner.refreshNow()
-            // Leaving the page goes back to the chat: boot its sdk process in the background so the next message does not pay the boot.
+            // Leaving the page goes back to the chat: boot its sdk process in the background so the next
+            // message does not pay the boot. The flag is cleared here, before the prewarm, because the two
+            // effects are not ordered: the prewarm refuses while the page still counts as visible.
+            com.example.gemini.data.agent.dsh.DshSessionOwner.pageVisible = false
             com.example.gemini.data.agent.dsh.DshSessionOwner.prewarmNow()
             return@LaunchedEffect
         }
