@@ -655,9 +655,11 @@ fun DshWebScreen(
                     AndroidView(
                         factory = { ctx ->
                             DshWebRetained.attach(
-                                context = ctx,
+                                // The retained page outlives the Activity on purpose; an Activity context
+                                // here would keep it alive for the life of the process.
+                                context = ctx.applicationContext,
                                 url = currentUrl,
-                                key = "$currentUrl#$authReloads",
+                                key = "$currentUrl#$authReloads#$rendererReloads",
                                 onAuthPage = {
                                     if (authReloads < MAX_AUTH_RELOADS) {
                                         Log.w(TAG, "the page is the harness 401 page; reloading with the current token")
@@ -668,6 +670,9 @@ fun DshWebScreen(
                                 },
                                 onRendererGone = {
                                     Log.w(TAG, "the page's renderer died; rebuilding the view")
+                                    // The dead view was destroyed: drop it, or every later attach hands the
+                                    // destroyed WebView back and the page stays white until the app restarts.
+                                    DshWebRetained.dropPage()
                                     rendererReloads++
                                 }
                             )

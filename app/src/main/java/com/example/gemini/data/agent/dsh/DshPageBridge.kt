@@ -118,6 +118,9 @@ class DshPageBridge(private val context: android.content.Context) {
                     Log.i(TAG, "page delete $id: $removed")
                 }.onFailure { Log.w(TAG, "page delete $id failed: ${it.message}") }
             }
+            // restartPage() only bumps a counter, and start() reuses a live harness: without this stop the
+            // sessions the page still holds in memory stay answerable - the failure the single delete fixed.
+            DshWebServer.stopNow("sessions were deleted from the page")
             DshSessionOwner.restartPage()
         }.start()
     }

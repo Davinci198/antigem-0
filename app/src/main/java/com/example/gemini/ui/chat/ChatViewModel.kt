@@ -1606,6 +1606,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             cm?.unregisterNetworkCallback(networkCallback)
         } catch (_: Exception) {}
         agyBackend.dispose()
+        // The DSH backend watches the session store and holds a warm process; neither must survive the
+        // ViewModel, or a stale backend keeps merging into a chat that no longer exists.
+        runCatching { dshBackend.stop() }
     }
 }
 

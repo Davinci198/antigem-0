@@ -82,17 +82,30 @@ object DshWebBridge {
                 }
             }.getOrNull() ?: return@withContext false
 
+            var written = false
             try {
                 connection.outputStream.use { it.write(body.toString().toByteArray()) }
+                // From here on the harness may already have queued the prompt: a failure below must not be
+                // reported as "not admitted", or the caller runs the same turn again on the SDK path and the
+                // user gets two answers (and two sets of tool calls).
+                written = true
                 val status = connection.responseCode
                 val payload = (if (status in 200..299) connection.inputStream else connection.errorStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
-                val accepted = status in 200..299 && payload.contains("\"accepted\":true")
+                // Parse the envelope instead of matching a substring: a pretty-printed body, or the word
+                // "accepted" inside a message, would otherwise decide the shape of the turn.
+                val accepted = status in 200..299 && runCatching {
+                    JSONObject(payload).getJSONObject("result").getJSONObject("value").optBoolean("accepted")
+                }.getOrDefault(false)
                 Log.i(TAG, "web prompt for $sessionId: HTTP $status accepted=$accepted")
                 accepted
             } catch (error: Exception) {
-                Log.w(TAG, "web prompt failed: ${error.message}")
-                false
+                // A refused connection never reached the harness, so the SDK path is safe. Anything that
+                // happened after the bytes went out is treated as admitted: a duplicate turn is worse than a
+                // turn the page answers without the chat showing it.
+                val reached = written
+                Log.w(TAG, "web prompt failed after ${if (reached) "sending" else "connecting"}: ${error.message}")
+                reached
             } finally {
                 runCatching { connection.disconnect() }
             }

@@ -328,6 +328,10 @@ class DshChatBackend(
     fun stop() {
         stopStreaming()
         dropWarm()
+        // The watcher thread outlives the ViewModel otherwise: it keeps importing and merging for a screen
+        // that is gone, and keeps this backend alive through the singletons in DshSessionOwner.
+        runCatching { diskWatcher?.stopWatching() }
+        diskWatcher = null
     }
 
     override fun retryConnections() {
@@ -590,6 +594,13 @@ class DshChatBackend(
     /** Shuts the kept process down, e.g. when the conversation is closed or the app stops. */
     private fun dropWarm() {
         val kept = warm ?: return
+        // Closing here closes the pipe the answer is streaming on: a "new chat", a conversation switch or a
+        // model change mid-answer killed it and the user saw a truncated turn.
+        if (_isStreaming.value && activeSession === kept.session) {
+            handoverPending = true
+            Log.i(TAG, "dropWarm: a turn is using the process; closing it when the turn ends")
+            return
+        }
         Log.i(TAG, "dropWarm: closing the kept session")
         warm = null
         loaded.clear()
@@ -611,7 +622,10 @@ class DshChatBackend(
         // process we believed idle still made the page answer "this session is already in use" and open another one.
         // A page-owned turn ends with the page's process writing the session, so the chat's warm process
         // must be gone too - it is the same handover as a page send.
-        val pageAsks = reason == "page-open" || reason == "page-hook" || reason == "web-turn"
+        // "deferred" is the page asking twice: the first ask arrived mid-turn and was held back, and
+        // the second one lands when the turn ends, with `loaded` still empty for a session the turn
+        // created. Refusing it left the warm process holding a claim the page needed.
+        val pageAsks = reason == "page-open" || reason == "page-hook" || reason == "web-turn" || reason == "deferred"
         if (loaded.isEmpty() && !pageAsks) {
             Log.i(TAG, "closeWarmNow: the warm process holds no session claim; keeping it (asked by $reason)")
             return
@@ -740,7 +754,17 @@ class DshChatBackend(
             // it live and nothing has to restart. Falls back to the SDK only when the harness did not
             // admit the prompt - never after admission, or the same turn would run twice.
             run {
-                val pageUrl = DshWebServer.url()
+                // The harness publishes its URL only at the end of a boot, while isRunning() is already true: a
+                // turn sent in that window quietly took the SDK path and claimed the session the page was about
+                // to claim, which is how "owned by another client" and empty sessions happened.
+                var pageUrl = DshWebServer.url()
+                if (pageUrl == null && DshWebServer.isStarting()) {
+                    pageUrl = withTimeoutOrNull(PAGE_BOOT_JOIN_MS) {
+                        while (DshWebServer.url() == null) delay(250)
+                        DshWebServer.url()
+                    }
+                    Log.i(TAG, "turn: waited for the booting page harness (url=${pageUrl != null})")
+                }
                 if (pageUrl == null || DshSessionOwner.activeSessionId() != conversation.sessionId) return@run
                 when (val web = runWebTurn(conversation, prompt, pageUrl)) {
                     is WebTurn.Answered -> {
@@ -1748,6 +1772,12 @@ class DshChatBackend(
          * second one beside it.
          */
         const val PREWARM_JOIN_MS = 65_000L
+
+        /**
+         * How long a turn waits for a booting page harness to publish its URL. Long enough to cover a cold
+         * boot under proot, and bounded so a hung boot still falls back to the SDK path.
+         */
+        const val PAGE_BOOT_JOIN_MS = 45_000L
 
         /**
          * How long a page-owned turn waits for its answer to appear in the session file. Generous: the turn
