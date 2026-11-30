@@ -94,7 +94,7 @@ class DshPageBridge(private val context: android.content.Context) {
                 // The page's own harness holds the deleted sessions open in memory: deleting the
                 // folders under it left it answering nothing. Stop it first — the screen restarts
                 // it on the way back, so the reload lands on a fresh, consistent harness.
-                DshWebServer.stopNow()
+                DshWebServer.stopNow("a session was deleted from the page")
                 val removed = DshMaintenance.deleteSession(context, sessionId)
                 if (removed) DshSessionOwner.notifyDeleted(sessionId)
                 Log.i(TAG, "page delete $sessionId: $removed")

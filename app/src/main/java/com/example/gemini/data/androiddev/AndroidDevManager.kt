@@ -243,7 +243,7 @@ object AndroidDevManager {
         // The screens that watch the guest restart it the moment it disappears (the harness web page revives
         // `dsh web`), which made a stop look like it did nothing. Marking the stop first keeps them down.
         com.example.gemini.data.local.ContainerHold.markStopped()
-        runCatching { com.example.gemini.data.agent.dsh.DshWebServer.stopNow() }
+        runCatching { com.example.gemini.data.agent.dsh.DshWebServer.stopNow("the container was stopped deliberately") }
         Log.i(TAG, "stop: ${victims.size} guest process(es): ${victims.joinToString()}")
         victims.forEach { pid -> runCatching { android.os.Process.sendSignal(pid, 15) } }
         scope.launch {

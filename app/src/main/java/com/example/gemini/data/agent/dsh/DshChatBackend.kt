@@ -1476,7 +1476,7 @@ class DshChatBackend(
                 DshSessionOwner.pageHarnessRestartPending = false
                 DshSessionOwner.pageHarnessRestarting = true
                 try {
-                    DshWebServer.stopNow()
+                    DshWebServer.stopNow("a chat turn wrote the session; the page needs a fresh read")
                     if (DshSessionOwner.pageVisible) return
                     DshWebServer.start(application) { line -> Log.d(TAG, line) }
                 } finally {

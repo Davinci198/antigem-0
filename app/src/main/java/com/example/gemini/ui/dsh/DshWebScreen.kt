@@ -397,7 +397,7 @@ fun DshWebScreen(
             if (DshSessionOwner.pageHarnessRestartPending) {
                 DshSessionOwner.pageHarnessRestartPending = false
                 Log.i(TAG, "the web profile changed while the harness booted; restarting it once")
-                DshWebServer.stopNow()
+                DshWebServer.stopNow("the web profile changed while this harness was booting")
                 DshWebRetained.dropPage()
                 instance = null
                 restartRequested++
@@ -432,7 +432,7 @@ fun DshWebScreen(
             // old port and token, so it restarts now, before the page reopens its conversation.
             if (DshSessionOwner.pageHarnessRestartPending) {
                 DshSessionOwner.pageHarnessRestartPending = false
-                DshWebServer.stopNow()
+                DshWebServer.stopNow("the MCP rows changed while the page was away")
                 DshWebRetained.dropPage()
                 instance = null
                 restartRequested++
@@ -481,7 +481,7 @@ fun DshWebScreen(
         while (waited < WEB_READY_TIMEOUT_MS) {
             if (running.url.value != null) return@LaunchedEffect
             if (!running.isAlive) {
-                DshWebServer.stopNow()
+                DshWebServer.stopNow("the harness died before announcing its URL")
                 instance = null
                 startFailed = true
                 return@LaunchedEffect
@@ -490,7 +490,7 @@ fun DshWebScreen(
             waited += 500
         }
         if (instance === running) {
-            DshWebServer.stopNow()
+            DshWebServer.stopNow("the harness missed its ready timeout")
             instance = null
             startFailed = true
         }
@@ -505,7 +505,7 @@ fun DshWebScreen(
         val running = instance ?: return@LaunchedEffect
         while (running.isAlive) delay(1_000)
         if (instance !== running) return@LaunchedEffect
-        DshWebServer.stopNow()
+        DshWebServer.stopNow("the harness did not survive while the page was hidden")
         instance = null
         if (!isVisible) {
             // The user is in the chat: restarting now would load the page, which reopens its last
@@ -611,7 +611,7 @@ fun DshWebScreen(
                     )
                 }
                 IconButton(onClick = {
-                    DshWebServer.stopNow()
+                    DshWebServer.stopNow("the page toolbar was asked to restart it")
                     DshWebRetained.instance = null
                     DshWebRetained.dropPage()
                     instance = null

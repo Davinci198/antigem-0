@@ -182,11 +182,22 @@ object DshWebServer {
      * Never blocks on a boot in progress: it only bumps the epoch and destroys what is published, and
      * the booting caller notices the epoch and kills its own fresh profile.
      */
-    fun stopNow() {
+    /**
+     * Stops the running harness.
+     *
+     * [reason] is logged because the number of boots is what the page costs the user: every stop
+     * here is a boot later, and a stop nobody can attribute was costing one full boot per visit.
+     */
+    fun stopNow(reason: String) {
         stopEpoch.incrementAndGet()
         val running = current
+        if (running == null) {
+            Log.i(TAG, "dsh web: no harness to stop ($reason)")
+            return
+        }
+        Log.i(TAG, "dsh web: stopping the harness ($reason)")
         current = null
-        running?.stop()
+        running.stop()
     }
 
     /** True while a web profile is alive, so the screen can show its state. Safe from the main thread. */
