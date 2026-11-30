@@ -450,13 +450,6 @@ fun DshWebScreen(
                 (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
                     ?.restartInput(page)
             }
-            // The chat answered while this page was out of sight, so the page's in-memory copy is one turn
-            // behind. Reloading it here is the refresh the user used to do by hand; it happens once, on the
-            // way back in, after the page has resumed so the reload actually runs.
-            if (DshSessionOwner.takePageStale()) {
-                Log.i(TAG, "the chat wrote to this conversation while the page was away; reloading it once")
-                DshWebRetained.reloadPageSession()
-            }
             // A page that stayed loaded (a revisit, not a restore) still opens whatever conversation it
             // remembered, so entering the screen has to point it at the chat's session too.
             DshWebRetained.openChatSession(DshSessionOwner.activeSessionId(), reloadSeeded = true)

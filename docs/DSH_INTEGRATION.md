@@ -12,7 +12,7 @@ one reproduces a known failure.
 | Surface | Process | Lifetime |
 |---|---|---|
 | Chat | `dsh` SDK process, resumed per conversation | Kept warm after a turn; closed on page-open or page send |
-| Page | `dsh web` (fixed port preferred) | Kept while the screen exists; restarted after a chat turn and on request |
+| Page | `dsh web` (fixed port preferred) | Kept while the screen exists; restarted only when its profile changes, while hidden |
 
 The chat keeps its process warm because a proot boot costs 20–40 s. The page
 harness is separate; it does not share memory with the chat's process, only the
@@ -56,16 +56,17 @@ A browser reload does **not** make `dsh web` re-read a session from disk. A turn
 written by the chat was still missing in the page after a full reload; only a
 fresh profile showed it. Therefore:
 
-- after a chat turn ends while the page is out of sight, the page harness is
-  **restarted in the background** (the boot overlaps with the user reading the
-  chat),
-- a turn that lands during a boot requests one more pass instead of stacking
-  boots,
-- if the page is actually in front, it is reloaded instead (no restart under
-  the user's eyes).
+- when the page harness is up and shows this conversation, a chat turn **runs in
+  the page's own process** (write-through), so there is nothing to refresh;
+- a turn that takes the SDK path anyway (page down, another conversation) leaves
+  the page's in-memory copy one turn behind. The page keeps its state; it shows
+  the turn after a profile restart (a model/MCP change, applied while it is
+  hidden) or the toolbar refresh;
+- a profile change cannot reach a running harness, so it is applied the moment
+  the page is not on screen, never on the way back in.
 
-Cost: ~60–90 s of background boot per chat turn. Entering the page immediately
-shows the boot spinner.
+Cost: one background boot per *profile change*, not per turn. Returning to the
+page is ~1.2 s when that boot finished while the chat was open.
 
 ## Ports and authorisation
 
@@ -107,7 +108,7 @@ under `~/.dsh/sessions/--root-chats-<slug>--`); only new chats use the shared on
 | `DshChatBackend.kt` | Chat turns, warm process, handover, background page-harness restart, merges from disk |
 | `DshWebServer.kt` / `DshWebServerInstance` | Spawn/stop, port policy, URL announce, bind-race retry |
 | `DshWebScreen.kt` (`DshWebRetained`) | Retained WebView, pin/verify, park/restore, cookie pruning, renderer recovery |
-| `DshSessionOwner.kt` | The two surfaces' handshake (release, prewarm, page visible/stale/restarting, active session) |
+| `DshSessionOwner.kt` | The two surfaces' handshake (release, prewarm, page visible/restarting, active session) |
 | `DshPageBridge.kt` | JS bridge: rename/delete sessions, diagnostics |
 | `assets/dsh/page-session-actions.js`, `page-send-hook.js` | In-page controls and the send handover signal |
 
@@ -120,7 +121,7 @@ Lines that tell the story:
 - `pin verified: the page is showing the chat's conversation`
 - `the GUI opened <id> instead of the chat's session; pinning again`
 - `dropWarm: closing the kept session … asked by page-open|page-hook`
-- `page harness restarted after a chat turn so the page reads the fresh transcript`
+- `page harness restarted (the reason)`
 - `pruned N stale harness auth cookie(s)`
 - `page http 431 …` (a cookie pile your prune did not catch)
 - `merged N disk message(s) into the open chat` (the page's turn reached the chat)

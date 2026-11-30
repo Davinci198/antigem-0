@@ -238,7 +238,9 @@ class DshChatBackend(
      */
     private fun importSessionsFromDisk() {
         if (!importing.compareAndSet(false, true)) return
-        backendScope.launch {
+        // Titles, cleanup and the session scan are file work: this runs on every foreground and on every
+        // watcher hit, i.e. while the user is typing.
+        backendScope.launch(Dispatchers.IO) {
             try {
                 adoptWorkspacesFromDisk()
                 // The page reads the harness's own title cache directly. Replace the hidden block with

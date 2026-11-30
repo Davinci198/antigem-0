@@ -147,26 +147,4 @@ object DshSessionOwner {
     @Volatile
     var pageHarnessRestarting: Boolean = false
 
-    /**
-     * Set when the chat has answered in a session the retained page is still showing.
-     *
-     * The page's harness keeps its own copy of the conversation in memory, and it is only asked to let go
-     * before a chat turn — never after one. So a turn finished in the chat is invisible in the page until it
-     * is reloaded, which is exactly the refresh the user used to perform by hand. The reload cannot run while
-     * the page is paused (its scripts do not execute), so the flag waits for the user to come back.
-     */
-    @Volatile
-    var pageStale: Boolean = false
-        private set
-
-    fun markPageStale() {
-        pageStale = true
-    }
-
-    /** True once per staleness: the page reloads for it, and a second visit must not reload again. */
-    fun takePageStale(): Boolean {
-        if (!pageStale) return false
-        pageStale = false
-        return true
-    }
 }
