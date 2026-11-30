@@ -969,27 +969,12 @@ class DshChatBackend(
             // showed the previous transcript). Restart it now, while the user is still in the chat, so
             // the next visit finds a harness that reads the session fresh and the boot overlaps with
             // their reading instead of blocking the page.
-            if (endedCleanly == true && (DshWebServer.isRunning() || DshSessionOwner.pageHarnessRestarting)) {
-                if (DshSessionOwner.pageVisible) {
-                    // The page is in front of the user, so a restart would be visible: ask it to reload
-                    // instead and leave the restart to the next visit.
-                    DshSessionOwner.markPageStale()
-                } else {
-                    // Every chat turn restarts it. Measured on device: a page that only *opened* the
-                    // conversation keeps it live in the harness, so skipping the restart leaves it
-                    // stale (11:17 turn missing at 11:18). The cost is real; correctness wins.
-                    // Off the main thread: the stop/spawn pair waits for the old port and for the new
-                    // harness's URL, which is seconds to a minute of blocking.
-                    backendScope.launch(Dispatchers.IO) {
-                        runCatching { restartPageHarnessForFreshRead() }
-                            .onFailure {
-                                Log.w(TAG, "page harness restart failed: ${it.message}; retrying on the next visit")
-                                // Today a failure left the page stale forever; the visit path already
-                                // restarts a harness when this flag is set.
-                                DshSessionOwner.pageHarnessRestartPending = true
-                            }
-                    }
-                }
+            if (endedCleanly == true && DshWebServer.isRunning()) {
+                // The page keeps its state across chat <-> page switches: no restart, no reload, no
+                // re-pin. Measured on device: a page that opened the conversation holds it live in the
+                // harness, so its transcript is one turn behind until the user asks for a refresh with
+                // the toolbar action (a harness boot, the only thing that re-reads a session).
+                Log.i(TAG, "turn done: the page keeps its state; refresh it from the toolbar when needed")
             }
             // A handover that arrived mid-turn was held back so the answer could finish. Now that the turn is over,
             // the page gets the process it asked for — a second or two late instead of never.
