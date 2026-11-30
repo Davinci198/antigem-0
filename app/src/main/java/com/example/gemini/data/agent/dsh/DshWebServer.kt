@@ -192,6 +192,9 @@ object DshWebServer {
     /** True while a web profile is alive, so the screen can show its state. Safe from the main thread. */
     fun isRunning(): Boolean = current?.isAlive == true
 
+    /** The advertised URL of the running profile (token included), or null when none is up. */
+    fun url(): String? = current?.url?.value
+
     /**
      * True while a spawn is in flight, before its URL is published. A writer of the web profile uses it
      * to know that a harness may already have read the old rows even though [isRunning] is still false.

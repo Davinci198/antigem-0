@@ -644,6 +644,46 @@ class DshChatBackend(
         }
     }
 
+    /** How a page-owned turn ended; only [NotAdmitted] may fall back to the SDK without duplicating work. */
+    private sealed interface WebTurn {
+        data class Answered(val text: String) : WebTurn
+        data object TimedOut : WebTurn
+        data object NotAdmitted : WebTurn
+    }
+
+    /**
+     * Submits [prompt] through the page harness and waits for its answer to land on disk.
+     *
+     * The page's process owns the session, so it runs the turn; the chat reads the result from the same
+     * session file it already merges. The SDK process is closed first (one writer per session).
+     */
+    private suspend fun runWebTurn(conversation: Conversation, prompt: String, baseUrl: String): WebTurn {
+        val before = runCatching {
+            DshDiskSessions.transcript(application, conversation.sessionId).size
+        }.getOrDefault(0)
+        // One writer per session: let go of the chat's SDK process before the page takes it. Off the main
+        // thread - the close waits for the guest to acknowledge, up to eight seconds.
+        withContext(Dispatchers.IO) { closeWarmNow("web-turn") }
+        if (!DshWebBridge.prompt(application, baseUrl, conversation.sessionId, prompt)) return WebTurn.NotAdmitted
+        Log.i(TAG, "web turn admitted by the page harness; waiting for the answer on disk")
+        val deadline = System.currentTimeMillis() + WEB_TURN_TIMEOUT_MS
+        var lastSize = before
+        var stable = 0
+        while (System.currentTimeMillis() < deadline) {
+            delay(2_000)
+            val disk = runCatching {
+                DshDiskSessions.transcript(application, conversation.sessionId)
+            }.getOrDefault(emptyList())
+            if (disk.size == lastSize) stable++ else { lastSize = disk.size; stable = 0 }
+            val tail = disk.lastOrNull()
+            // Two equal polls after the user+assistant pair: the file is not being appended any more.
+            if (stable >= 1 && disk.size > before && tail != null && tail.role == "assistant" && tail.text.isNotBlank()) {
+                return WebTurn.Answered(tail.text)
+            }
+        }
+        return WebTurn.TimedOut
+    }
+
     private suspend fun runTurn(conversation: Conversation, prompt: String, assistantId: String) {
         val turnStartedAt = System.currentTimeMillis()
         val route = resolvedRoute(prefs.route.value)
@@ -684,6 +724,30 @@ class DshChatBackend(
             // an imported chat only resumes under the directory it was created in. A chat with none
             // falls back to the shared workspace, which is where this app starts every new one.
             val workspace = conversation.workspaceUri.takeIf { it.startsWith("/") } ?: DshGuestPaths.SHARED_WORKSPACE
+            // Page-owned turn: when the page harness is up and shows this conversation, submit the prompt
+            // through it. The turn then runs in the process that owns the session, so the open page shows
+            // it live and nothing has to restart. Falls back to the SDK only when the harness did not
+            // admit the prompt - never after admission, or the same turn would run twice.
+            run {
+                val pageUrl = DshWebServer.url()
+                if (pageUrl == null || DshSessionOwner.activeSessionId() != conversation.sessionId) return@run
+                when (val web = runWebTurn(conversation, prompt, pageUrl)) {
+                    is WebTurn.Answered -> {
+                        appendText(assistantId, web.text)
+                        endedCleanly = true
+                        return
+                    }
+                    WebTurn.TimedOut -> {
+                        failTurn(
+                            "The page is answering this in the harness (it owns the conversation), and it is taking " +
+                                "longer than this app waits. Open the DSH page to see the result; send again here only " +
+                                "after it finishes.",
+                        )
+                        return
+                    }
+                    WebTurn.NotAdmitted -> Log.i(TAG, "web turn not admitted; continuing on the SDK path")
+                }
+            }
             // A prewarm already in flight is exactly the boot this turn would pay for: waiting for it costs nothing
             // extra, and the first message of a chat usually arrives while it is still booting. Bounded, so a hung
             // prewarm cannot eat the turn's own timeout.
@@ -1666,6 +1730,13 @@ class DshChatBackend(
          * second one beside it.
          */
         const val PREWARM_JOIN_MS = 65_000L
+
+        /**
+         * How long a page-owned turn waits for its answer to appear in the session file. Generous: the turn
+         * runs in the page's process, whose model call can be slower than the SDK path, and the chat shows a
+         * "check the page" message instead of duplicating the prompt when this expires.
+         */
+        const val WEB_TURN_TIMEOUT_MS = 180_000L
 
         /** Session ids the user deleted, so the container import stops offering them again. */
         const val FORGOTTEN_FILE = "deleted-sessions.txt"
