@@ -56,17 +56,29 @@ Kill the logcat watcher when done. Never `adb reboot`.
 
 ## Open problems
 
-1. **Cost of freshness.** After every chat turn the page harness restarts in the
-   background (~60–90 s under proot). Entering the page immediately shows
-   "Se pornește DeepSeek Harness…". A lighter way to make the harness re-read a
-   session (an unload/resume in its own RPC) would remove this; nobody found one
-   yet.
+1. **Cost of freshness.** A profile change cannot reach a running harness, so it
+   restarts (~40–60 s under proot). Since 1.2.4 that restart happens while the page is
+   hidden, not on the way back in, so the common cycle costs one background boot and
+   the return to the page is ~1.2 s. Measured on device 2026-12-01:
+   `page open 1 boot / leave 1 stop + 1 boot / return 0 boots`. What remains is that a
+   boot still costs a full minute of CPU somewhere; an unload/resume in the harness' own
+   RPC would remove it, and nobody found one yet.
 2. **Model/provider quirks.** `dsh-tool-bash` fails with
    `SANDBOX_ESCALATION_UNAVAILABLE` under this guest; the working path is the
    bridge MCP tools. Some OpenCode Go models answer `400 ... trains on request
    data` until privacy opt-in is enabled in the provider console.
 
 ## Closed
+- **A planned restart looked like a crash (2026-12-01).** The "harness is gone" watchdog
+  answered the stop of a planned restart with its own `stopNow`, which bumped the epoch
+  and made the fresh boot kill itself. The log read like two independent events; the
+  watchdog now ignores a restart it can see in `pageHarnessRestarting`.
+- **Two boots per visit (2026-12-01).** The MCP-rows restart was consumed on the way
+  back into the page, so the boot landed in front of the user. It is now applied where
+  the rows change, when the page is not on screen.
+- **Prewarm behind the page (2026-12-01).** `prewarmForCurrentChat()` had no
+  page-visibility guard; a page send left an SDK process booting ~27 s for no claim.
+  Guarded on `pageVisible`, and leaving the page clears the flag before it prewarms.
 
 - **Double boot on the first page visit after app start.** Fixed in two commits:
   `3c70d739` only flags a restart when a page harness already runs (a profile that
