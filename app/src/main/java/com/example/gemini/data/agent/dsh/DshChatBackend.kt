@@ -1487,7 +1487,10 @@ class DshChatBackend(
                 try {
                     DshWebServer.stopNow("a chat turn wrote the session; the page needs a fresh read")
                     if (DshSessionOwner.pageVisible) return
-                    DshWebServer.start(application) { line -> Log.d(TAG, line) }
+                    // A stop that arrives during this boot makes start() kill its own fresh profile
+                    // (the epoch check), so a null here is a cancelled restart, not a boot failure.
+                    val started = DshWebServer.start(application) { line -> Log.d(TAG, line) }
+                    if (started == null) Log.w(TAG, "the planned page restart was stopped while it booted")
                 } finally {
                     DshSessionOwner.pageHarnessRestarting = false
                 }

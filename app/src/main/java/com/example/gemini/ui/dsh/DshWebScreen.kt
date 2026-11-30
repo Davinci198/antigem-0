@@ -508,6 +508,14 @@ fun DshWebScreen(
         val running = instance ?: return@LaunchedEffect
         while (running.isAlive) delay(1_000)
         if (instance !== running) return@LaunchedEffect
+        // A planned restart stops this process on purpose. Treating that as a death cost a second
+        // stop in the same second, which invalidated the fresh boot through the epoch and left the
+        // page with nothing to reuse - a full boot in front of the user on the way back.
+        if (DshSessionOwner.pageHarnessRestarting) {
+            Log.i(TAG, "the harness stopped for a planned restart; not counting it as a death")
+            instance = null
+            return@LaunchedEffect
+        }
         DshWebServer.stopNow("the harness did not survive while the page was hidden")
         instance = null
         if (!isVisible) {
