@@ -83,10 +83,10 @@ class DshChatBackend(
         // a coroutine leaves the claim in place long enough for the harness to refuse that message.
         DshSessionOwner.register { reason ->
             closeWarmNow(reason)
-            // The page just took the conversation, so the chat's warm copy was stale and dropped.
-            // Boot the fresh one right now, while the user is still reading the page — the 25-30 s
-            // boot overlaps with their time there, and the next chat message answers instantly.
-            if (reason == "page-hook" || reason == "page-open") prewarmForCurrentChat()
+            // Do NOT prewarm here. The page owns the session while it is in use, and a process booted
+            // right after a page send re-resumes that session: the guest then has two writers on one
+            // session (seen in /proc: the web's lock on a deleted inode plus a fresh session.lock from
+            // the SDK). The screen prewarms when the user leaves the page, which is the right moment.
         }
         DshSessionOwner.registerRefresh {
             importSessionsFromDisk()
@@ -966,30 +966,11 @@ class DshChatBackend(
             finishStreaming()
             // The page's harness keeps its own copy of this conversation and a browser reload does NOT
             // make it re-read the file (verified on device: after a chat turn the reloaded page still
-            // showed the previous transcript). Restart it now, while the user is still in the chat, so
-            // the next visit finds a harness that reads the session fresh and the boot overlaps with
-            // their reading instead of blocking the page.
-            if (endedCleanly == true && (DshWebServer.isRunning() || DshSessionOwner.pageHarnessRestarting)) {
-                if (DshSessionOwner.pageVisible) {
-                    // The page is in front of the user, so a restart would be visible: ask it to reload
-                    // instead and leave the restart to the next visit.
-                    DshSessionOwner.markPageStale()
-                } else {
-                    // Every chat turn restarts it. Measured on device: a page that only *opened* the
-                    // conversation keeps it live in the harness, so skipping the restart leaves it
-                    // stale (11:17 turn missing at 11:18). The cost is real; correctness wins.
-                    // Off the main thread: the stop/spawn pair waits for the old port and for the new
-                    // harness's URL, which is seconds to a minute of blocking.
-                    backendScope.launch(Dispatchers.IO) {
-                        runCatching { restartPageHarnessForFreshRead() }
-                            .onFailure {
-                                Log.w(TAG, "page harness restart failed: ${it.message}; retrying on the next visit")
-                                // Today a failure left the page stale forever; the visit path already
-                                // restarts a harness when this flag is set.
-                                DshSessionOwner.pageHarnessRestartPending = true
-                            }
-                    }
-                }
+            // showed the previous transcript). Do not restart it here any more: the page asks the user
+            // once (chip) and the reload is tried first. Measured on device: only a boot re-reads the
+            // session, so the chip is what makes that boot explicit instead of a silent background one.
+            if (endedCleanly == true && DshWebServer.isRunning()) {
+                DshSessionOwner.markPageStale(prompt)
             }
             // A handover that arrived mid-turn was held back so the answer could finish. Now that the turn is over,
             // the page gets the process it asked for — a second or two late instead of never.
@@ -1395,52 +1376,6 @@ class DshChatBackend(
      */
     @Volatile private var prewarmJob: kotlinx.coroutines.Job? = null
     @Volatile private var prewarmConversationId: String? = null
-
-    /**
-     * Restarts the page's harness so it reads the session from disk again.
-     *
-     * `dsh web` keeps an open session in memory and answers a browser reload from that copy, so a turn
-     * written by the chat's SDK process is invisible in the page until the profile boots again
-     * (measured on device: the reloaded page still showed the previous transcript). The restart runs
-     * while the page is away, so the boot overlaps with the user reading the chat instead of blocking
-     * their return to the page.
-     */
-    private fun restartPageHarnessForFreshRead() {
-        if (DshSessionOwner.pageVisible) return
-        // A boot is already running: one more turn landed meanwhile, so run exactly one more pass after
-        // it instead of stacking boots (each one costs tens of seconds on this phone).
-        synchronized(pageFreshLock) {
-            if (pageFreshRestarting) {
-                pageFreshAgain = true
-                return
-            }
-            pageFreshRestarting = true
-        }
-        try {
-            do {
-                synchronized(pageFreshLock) { pageFreshAgain = false }
-                if (DshSessionOwner.pageVisible) return
-                // This boot reads the profile fresh, so the pending "MCP rows changed" restart is already
-                // covered; leaving it set cost a second full boot the next time the page was opened.
-                DshSessionOwner.pageHarnessRestartPending = false
-                DshSessionOwner.pageHarnessRestarting = true
-                try {
-                    DshWebServer.stopNow()
-                    if (DshSessionOwner.pageVisible) return
-                    DshWebServer.start(application) { line -> Log.d(TAG, line) }
-                } finally {
-                    DshSessionOwner.pageHarnessRestarting = false
-                }
-                Log.i(TAG, "page harness restarted after a chat turn so the page reads the fresh transcript")
-            } while (synchronized(pageFreshLock) { pageFreshAgain })
-        } finally {
-            synchronized(pageFreshLock) { pageFreshRestarting = false }
-        }
-    }
-
-    private val pageFreshLock = Any()
-    private var pageFreshRestarting = false
-    private var pageFreshAgain = false
 
     /**
      * Boots the sdk process for the current conversation without prompting, so the next chat turn reuses a live

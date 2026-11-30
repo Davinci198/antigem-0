@@ -127,13 +127,6 @@ object DshSessionOwner {
     var pageHarnessRestartPending: Boolean = false
 
     /**
-     * True while the page's harness is being restarted in the background so it re-reads the session
-     * the chat just wrote. The screen drops the dead page instead of showing a dead server.
-     */
-    @Volatile
-    var pageHarnessRestarting: Boolean = false
-
-    /**
      * Set when the chat has answered in a session the retained page is still showing.
      *
      * The page's harness keeps its own copy of the conversation in memory, and it is only asked to let go
@@ -145,14 +138,30 @@ object DshSessionOwner {
     var pageStale: Boolean = false
         private set
 
-    fun markPageStale() {
+    /** Text of the last chat message, so the page can prove whether it actually rendered it. */
+    @Volatile
+    private var staleText: String? = null
+
+    fun markPageStale(lastUserText: String? = null) {
+        staleText = lastUserText
+            ?.replace(Regex("\\s+"), " ")
+            ?.trim()
+            ?.takeIf { it.length >= 4 }
+            ?.take(48)
         pageStale = true
     }
 
-    /** True once per staleness: the page reloads for it, and a second visit must not reload again. */
-    fun takePageStale(): Boolean {
-        if (!pageStale) return false
+    /**
+     * Consumes the staleness once.
+     *
+     * Returns null when the page is fresh, "" when it is stale but there is no text to look for, or
+     * a short snippet of the last chat message so the screen can verify the reload really rendered it.
+     */
+    fun takePageStale(): String? {
+        if (!pageStale) return null
         pageStale = false
-        return true
+        val text = staleText
+        staleText = null
+        return text ?: ""
     }
 }
