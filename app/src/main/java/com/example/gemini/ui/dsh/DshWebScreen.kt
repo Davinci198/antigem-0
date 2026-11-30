@@ -9,10 +9,14 @@ import android.view.ViewGroup
 import android.webkit.*
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.LockOpen
@@ -28,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.gemini.R
+import com.example.gemini.data.agent.dsh.DshDiskSessions
+import com.example.gemini.data.agent.dsh.DshMaintenance
 import com.example.gemini.data.agent.dsh.DshPreferences
 import com.example.gemini.data.agent.dsh.DshSessionOwner
 import com.example.gemini.data.agent.dsh.DshUiInjector
@@ -53,6 +59,30 @@ private const val AUTH_PAGE_PROBE =
 /** How many times one visit may reload the page after landing on the 401 page. */
 private const val MAX_AUTH_RELOADS = 3
 
+/** Reads the conversation the GUI has stored, so a pin can be verified after it mounts. */
+private const val CURRENT_SESSION_JS =
+    "(function(){try{return (JSON.parse(localStorage.getItem('dsh.sessions.current')||'{}')||{}).sessionId||''}catch(e){return ''}})()"
+
+/**
+ * Points the GUI at one conversation. The GUI restores `dsh.sessions.current` on boot, so writing the key
+ * before it mounts is what decides which conversation the page opens; `__ID__` is replaced with the id.
+ */
+private val PIN_SESSION_JS = """
+    (function () {
+      try {
+        var id = '__ID__';
+        var raw = localStorage.getItem('dsh.sessions.current');
+        var cur = '';
+        try { cur = (JSON.parse(raw || '{}') || {}).sessionId || ''; } catch (e) { cur = ''; }
+        function norm(v) { return String(v || '').replace(/^session-/, ''); }
+        if (raw && norm(cur) === norm(id)) return 'same:' + cur;
+        localStorage.setItem('dsh.sessions.current', JSON.stringify({ sessionId: id }));
+        // Nothing stored yet means the GUI has not restored anything: it will read this on mount.
+        return raw ? ('switched:' + cur) : ('seeded:' + id);
+      } catch (e) { return 'error:' + (e && e.message); }
+    })()
+""".trimIndent()
+
 /** How long `dsh web` may take to print its URL before the screen fails. */
 private const val WEB_READY_TIMEOUT_MS = 120_000L
 
@@ -75,7 +105,34 @@ private object DshWebRetained {
     /** The retained page, so the screen can pause it while it is out of sight. */
     fun page(): WebView? = webView
 
-    fun attach(context: Context, url: String, key: String, onAuthPage: () -> Unit): WebView {
+    /** The last real harness URL loaded (token included), so a detached page can be brought back to it. */
+    private var liveUrl: String? = null
+
+    /** True while the page is parked on about:blank to free the session. */
+    private var detached = false
+
+    /**
+     * The conversation this page was last pointed at. A pin is attempted once per session id: a GUI that
+     * refuses an id must not start a reload loop.
+     */
+    private var pinnedSession: String? = null
+
+    /** The session id this page was last confirmed to be showing, and how many re-pins were spent. */
+    private var pinConfirmedFor: String? = null
+    private var pinRetries = 0
+
+    /** When the page was last restored from about:blank, so the stale reload does not load it twice. */
+    private var restoredAt: Long = 0L
+
+    fun isDetached(): Boolean = detached
+
+    fun attach(
+        context: Context,
+        url: String,
+        key: String,
+        onAuthPage: () -> Unit,
+        onRendererGone: () -> Unit = {},
+    ): WebView {
         val existing = webView
         if (existing != null && webKey == key) {
             Log.i(TAG, "reusing the loaded page (no reload)")
@@ -84,7 +141,12 @@ private object DshWebRetained {
         }
         existing?.let { runCatching { (it.parent as? ViewGroup)?.removeView(it) }; runCatching { it.destroy() } }
         Log.i(TAG, "loading the harness page: ${url.substringBefore('?')}")
-        return buildDshWebView(context, url, onAuthPage).also {
+        pruneHarnessCookies()
+        detached = false
+        pinConfirmedFor = null
+        pinRetries = 0
+        liveUrl = url
+        return buildDshWebView(context, url, onAuthPage, onRendererGone).also {
             webView = it
             webKey = key
         }
@@ -95,18 +157,141 @@ private object DshWebRetained {
         webView?.let { runCatching { (it.parent as? ViewGroup)?.removeView(it) }; runCatching { it.destroy() } }
         webView = null
         webKey = null
+        pinnedSession = null
+        pinConfirmedFor = null
+        pinRetries = 0
+    }
+
+    /**
+     * Opens [sessionId] — the conversation the chat has — in the web GUI.
+     *
+     * The GUI has no route for this: it keeps "which conversation is open" in the origin's storage
+     * (`dsh.sessions.current`) and restores it on every load. With per-chat workspaces that remembered
+     * conversation belongs to another chat, so the page and the chat were reading and writing different
+     * sessions. Writing the key and reloading puts the page on the chat's conversation.
+     *
+     * [reloadSeeded] is for a page that is already mounted: there a freshly seeded key would be shown
+     * only after a reload. On page-finished the key is written before the GUI mounts, so no reload.
+     */
+    fun openChatSession(sessionId: String?, reloadSeeded: Boolean = false) {
+        val page = webView ?: return
+        if (sessionId.isNullOrBlank() || detached) return
+        if (sessionId == pinnedSession) return
+        if (pinConfirmedFor != sessionId) pinRetries = 0
+        page.evaluateJavascript(PIN_SESSION_JS.replace("__ID__", sessionId)) { result ->
+            if (result == null) return@evaluateJavascript
+            // Only a real answer counts: on about:blank (or before the GUI's origin exists) the script
+            // cannot read storage, and marking the id as pinned would skip the attempt after the load.
+            val same = result.contains("same")
+            val switched = result.contains("switched")
+            val seeded = result.contains("seeded")
+            if (!same && !switched && !seeded) {
+                Log.w(TAG, "cannot point the page at the chat's session yet: $result")
+                return@evaluateJavascript
+            }
+            pinnedSession = sessionId
+            if (switched || (seeded && reloadSeeded)) {
+                Log.i(TAG, "the page remembered another conversation; opening the chat's session and reloading")
+                page.post { runCatching { page.evaluateJavascript("window.location.reload()", null) } }
+            } else {
+                Log.i(TAG, "the page is on the chat's session (stored=${!seeded})")
+            }
+        }
+    }
+
+    /**
+     * Re-checks the pin once the GUI has mounted.
+     *
+     * Writing the key before the GUI boots is not always enough: on a fresh harness origin the GUI restored
+     * nothing, opened a session of its own and overwrote the key, so the page ended up in another
+     * conversation (and the user saw "this session is already in use"). This reads what the GUI actually
+     * stored and re-pins once or twice, then stops so a GUI that refuses the id cannot spin.
+     */
+    fun verifyChatSession(sessionId: String?) {
+        val page = webView ?: return
+        if (sessionId.isNullOrBlank() || detached) return
+        if (pinConfirmedFor == sessionId) return
+        page.evaluateJavascript(CURRENT_SESSION_JS) { result ->
+            val actual = (result ?: "").trim('"')
+            if (normaliseSession(actual) == normaliseSession(sessionId)) {
+                pinConfirmedFor = sessionId
+                Log.i(TAG, "pin verified: the page is showing the chat's conversation")
+                return@evaluateJavascript
+            }
+            if (pinRetries >= 2) {
+                pinConfirmedFor = sessionId
+                Log.w(TAG, "the page stayed on its own session ($actual); not retrying this visit")
+                return@evaluateJavascript
+            }
+            pinRetries++
+            Log.i(TAG, "the GUI opened $actual instead of the chat's session; pinning again")
+            pinnedSession = null
+            openChatSession(sessionId, reloadSeeded = true)
+        }
+    }
+
+    private fun normaliseSession(id: String) = id.trim().removePrefix("session-")
+
+    /**
+     * Drops the auth cookies earlier harness boots left behind.
+     *
+     * `dsh web` authorises a tab with a cookie named after its authority (host:port) that lives for 30
+     * days. Every restart on a different port (the fallback when 43117 is still busy) adds another one,
+     * and the URLs are all `127.0.0.1`, so the cookies pile up on one origin; the request then carries
+     * so many headers that the harness answers HTTP 431 and the WebView shows an error page. The cookie
+     * for the current boot is set again by the token request, so removing them all here is safe.
+     */
+    private fun pruneHarnessCookies() {
+        runCatching {
+            val manager = CookieManager.getInstance()
+            val origin = "http://127.0.0.1/"
+            val stored = manager.getCookie(origin).orEmpty()
+            if (stored.isBlank()) return
+            var removed = 0
+            stored.split(';').forEach { pair ->
+                val name = pair.substringBefore('=').trim()
+                if (!name.startsWith("dsh-auth-")) return@forEach
+                manager.setCookie(origin, "$name=; Max-Age=0; Path=/")
+                removed++
+            }
+            if (removed > 0) Log.i(TAG, "pruned $removed stale harness auth cookie(s) from an earlier boot")
+        }
     }
 
     /**
      * Lets go of the conversation the page has open, without closing the page.
      *
-     * The harness gives a session to one client, so a message typed in the chat while the page sits on that session is
-     * refused. Reloading the page leaves the conversation there — the harness releases it — while the page, its token
-     * and the running process survive, so coming back costs a redraw and not a boot.
+     * The harness hands one session to one client, so a chat turn needs the page to let go. A reload cannot
+     * do it (the GUI reopens the conversation on load and re-claims it) and clicking its New Session control
+     * navigated away — and created an empty session per hand-over. Parking the page on about:blank closes
+     * its client connection, which is what actually releases the session, and leaves the conversation as the
+     * one the GUI restores when the page is brought back.
      */
     fun releasePageSession() {
         val page = webView ?: return
-        runCatching { page.evaluateJavascript("window.location.replace(window.location.pathname + window.location.search)", null) }
+        // Nothing to read first: the GUI keeps which conversation is open in the origin's storage, not in
+        // the URL (it has no route for it), so parking is enough — the pin decides what comes back.
+        detached = true
+        Log.i(TAG, "page release: parked on about:blank")
+        page.post { runCatching { page.loadUrl("about:blank") } }
+    }
+
+    /** Brings a detached page back to the harness, or reloads it onto the same URL. */
+    fun reloadPageSession() {
+        val page = webView ?: return
+        val base = liveUrl
+        if (detached && base != null) {
+            detached = false
+            restoredAt = System.currentTimeMillis()
+            // The current URL, not a remembered one: after a harness restart the old port and token are
+            // dead, and the token is what authorises the tab.
+            Log.i(TAG, "page restore: ${base.substringBefore('?')}")
+            runCatching { page.loadUrl(base) }
+            return
+        }
+        // The return-to-page path already restored it a moment ago; a second load only flashes the page.
+        if (System.currentTimeMillis() - restoredAt < 3_000) return
+        runCatching { page.evaluateJavascript("window.location.reload()", null) }
     }
 }
 
@@ -146,6 +331,13 @@ fun DshWebScreen(
      * again, so a page loaded from an older URL stops being authorised.
      */
     var authReloads by remember { mutableIntStateOf(0) }
+    /** Bumped when the WebView's renderer process dies; the view is rebuilt against the same URL. */
+    var rendererReloads by remember { mutableIntStateOf(0) }
+    /** Sessions shown by the manage dialog, loaded from the same disk store the harness writes. */
+    var manageSessions by remember { mutableStateOf<List<DshDiskSessions.DiskSession>>(emptyList()) }
+    var showManage by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<DshDiskSessions.DiskSession?>(null) }
+    var renameText by remember { mutableStateOf("") }
 
     // The harness outlives this screen: [DshWebServer] owns one process and this
     // effect only attaches to it, so reopening the screen is instant and does not
@@ -154,7 +346,12 @@ fun DshWebScreen(
     // The chat asks the page to let go of a conversation by reloading it, so the page keeps its process and its token.
     DisposableEffect(instance) {
         DshSessionOwner.registerPageRelease { DshWebRetained.releasePageSession() }
-        onDispose { DshSessionOwner.registerPageRelease {} }
+        // A delete from the page stops the harness to free the folders; it must come straight back.
+        DshSessionOwner.registerPageRestart { restartRequested++ }
+        onDispose {
+            DshSessionOwner.registerPageRelease {}
+            DshSessionOwner.registerPageRestart {}
+        }
     }
 
     LaunchedEffect(isVisible) {
@@ -167,7 +364,12 @@ fun DshWebScreen(
     LaunchedEffect(isVisible, restartRequested) {
         // Leaving the page rebuilds the chat list: whatever the page started or renamed is already on disk, and half of
         // a shared session that never appears in the other surface is the complaint that started this.
-        if (!isVisible) { com.example.gemini.data.agent.dsh.DshSessionOwner.refreshNow(); return@LaunchedEffect }
+        if (!isVisible) {
+            com.example.gemini.data.agent.dsh.DshSessionOwner.refreshNow()
+            // Leaving the page goes back to the chat: boot its sdk process in the background so the next message does not pay the boot.
+            com.example.gemini.data.agent.dsh.DshSessionOwner.prewarmNow()
+            return@LaunchedEffect
+        }
         // Opening the page is a decision to run the harness, whatever the last stop said.
         com.example.gemini.data.local.ContainerHold.release()
         startFailed = false
@@ -178,7 +380,7 @@ fun DshWebScreen(
             // The chat keeps the process it booted; the harness lets one client own a session, so hand it over here
             // before the page's own harness starts, or every continuation reads "the session is owned by another
             // client".
-            com.example.gemini.data.agent.dsh.DshSessionOwner.releaseNow()
+            com.example.gemini.data.agent.dsh.DshSessionOwner.releaseNow("page-open")
             DshWebServer.start(context) { line -> Log.d(TAG, line) }
         }
         if (started == null) {
@@ -186,6 +388,17 @@ fun DshWebScreen(
         } else {
             instance = started
             DshWebRetained.instance = started
+            // A profile refresh that landed while this harness booted cannot be applied to it: its config
+            // was read at start, and the flag was set after this visit already checked it. Consume it now,
+            // so the page is not left calling a bridge port from the previous profile until the next visit.
+            if (DshSessionOwner.pageHarnessRestartPending) {
+                DshSessionOwner.pageHarnessRestartPending = false
+                Log.i(TAG, "the web profile changed while the harness booted; restarting it once")
+                DshWebServer.stopNow()
+                DshWebRetained.dropPage()
+                instance = null
+                restartRequested++
+            }
         }
     }
 
@@ -201,23 +414,57 @@ fun DshWebScreen(
     // chat runs its timers and animations forever and eats the phone alive (the chat stopped
     // answering because of it), so pausing costs nothing and restoring is still instant.
     DisposableEffect(isVisible) {
+        // A chat turn restarted the page's harness in the background and its new address is not known
+        // yet: drop the dead page now, so the user sees the boot state instead of a dead-server page.
+        if (isVisible && (DshSessionOwner.pageHarnessRestarting || instance?.isAlive == false)) {
+            DshWebRetained.dropPage()
+            instance = null
+        }
         val page = DshWebRetained.page()
         if (isVisible) {
+            // Each visit gets its free re-boot again: a harness stopped on the user's behalf (a
+            // session delete from the page) must restart when they come back, every time.
+            autoRestartUsed = false
+            // A chat turn refreshed the web profile's MCP rows: the running harness still carries the
+            // old port and token, so it restarts now, before the page reopens its conversation.
+            if (DshSessionOwner.pageHarnessRestartPending) {
+                DshSessionOwner.pageHarnessRestartPending = false
+                DshWebServer.stopNow()
+                DshWebRetained.dropPage()
+                instance = null
+                restartRequested++
+            }
             page?.onResume()
-            page?.resumeTimers()
+            // A page parked on about:blank to free the session is brought back to the conversation.
+            if (DshWebRetained.isDetached()) DshWebRetained.reloadPageSession()
+            // A WebView recreated under an open keyboard keeps a dead input connection: the IME
+            // opens but every keystroke goes nowhere (inputType=NULL in the IME log). Re-attach it.
+            page?.requestFocus()
+            if (page != null) {
+                (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                    ?.restartInput(page)
+            }
+            // The chat answered while this page was out of sight, so the page's in-memory copy is one turn
+            // behind. Reloading it here is the refresh the user used to do by hand; it happens once, on the
+            // way back in, after the page has resumed so the reload actually runs.
+            if (DshSessionOwner.takePageStale()) {
+                Log.i(TAG, "the chat wrote to this conversation while the page was away; reloading it once")
+                DshWebRetained.reloadPageSession()
+            }
+            // A page that stayed loaded (a revisit, not a restore) still opens whatever conversation it
+            // remembered, so entering the screen has to point it at the chat's session too.
+            DshWebRetained.openChatSession(DshSessionOwner.activeSessionId(), reloadSeeded = true)
         } else {
+            // No pauseTimers(): it stops every JS timer in the page, including the harness client's
+            // own liveness/stream timers. A paused page came back looking dead and needed a reload.
             page?.onPause()
-            page?.pauseTimers()
             // A WebView keeps input focus after it is hidden: the keyboard stays bound to it, so every keystroke goes to
             // the harness page instead of the chat's field and the composer looks like it only accepts voice notes.
             page?.clearFocus()
         }
         onDispose {
             startFailed = false
-            if (!isVisible) {
-                page?.onPause()
-                page?.pauseTimers()
-            }
+            if (!isVisible) page?.onPause()
         }
     }
 
@@ -257,6 +504,13 @@ fun DshWebScreen(
         if (instance !== running) return@LaunchedEffect
         DshWebServer.stopNow()
         instance = null
+        if (!isVisible) {
+            // The user is in the chat: restarting now would load the page, which reopens its last
+            // conversation and steals the session right back mid-turn. Restart on the way back in.
+            Log.i(TAG, "the harness stopped while the page was hidden; restarting when it is shown")
+            restartRequested++
+            return@LaunchedEffect
+        }
         if (running.url.value != null && !autoRestartUsed) {
             // A stop from Android Development is deliberate: do not undo it seconds later.
             if (com.example.gemini.data.local.ContainerHold.recentlyStopped()) {
@@ -326,6 +580,15 @@ fun DshWebScreen(
                         .weight(1f)
                         .padding(start = 12.dp)
                 )
+                IconButton(onClick = {
+                    showManage = true
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.List,
+                        contentDescription = "Manage sessions",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
                 IconButton(onClick = toggleFullAccess) {
                     // Filled means the wider sandbox is on; outlined means the workspace bounds it.
                     Icon(
@@ -374,7 +637,7 @@ fun DshWebScreen(
                 // Recreate the WebView when the advertised URL changes, and also when
                 // a load landed on the harness 401 page: that reload has to re-read the
                 // freshest URL (its launch token), which only a fresh page load does.
-                key(currentUrl, authReloads) {
+                key(currentUrl, authReloads, rendererReloads) {
                     AndroidView(
                         factory = { ctx ->
                             DshWebRetained.attach(
@@ -388,6 +651,10 @@ fun DshWebScreen(
                                     } else {
                                         Log.w(TAG, "still unauthorised after $MAX_AUTH_RELOADS reloads")
                                     }
+                                },
+                                onRendererGone = {
+                                    Log.w(TAG, "the page's renderer died; rebuilding the view")
+                                    rendererReloads++
                                 }
                             )
                         },
@@ -445,6 +712,74 @@ fun DshWebScreen(
             }
         }
     }
+
+    if (showManage) {
+        LaunchedEffect(Unit) {
+            manageSessions = withContext(Dispatchers.IO) {
+                runCatching { DshDiskSessions.list(context) }.getOrDefault(emptyList())
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showManage = false },
+            title = { Text("Manage DSH sessions") },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    items(manageSessions, key = { it.id }) { session ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = session.title ?: session.id.take(12),
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = {
+                                renaming = session
+                                renameText = (session.title ?: "").ifBlank { session.id.take(12) }
+                            }) { Text("Rename") }
+                            TextButton(onClick = {
+                                runCatching { DshMaintenance.deleteSession(context, session.id) }
+                                manageSessions = manageSessions.filter { it.id != session.id }
+                                DshWebRetained.releasePageSession()
+                            }) { Text("Delete") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showManage = false }) { Text("Close") } },
+        )
+    }
+    if (renaming != null) {
+        val target = renaming ?: return
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rename session") },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true,
+                    label = { Text("Title") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (renameText.isNotBlank()) {
+                        runCatching { DshMaintenance.renameSession(context, target.id, renameText.trim().take(48)) }
+                        manageSessions = manageSessions.map {
+                            if (it.id == target.id) it.copy(title = renameText.trim().take(48)) else it
+                        }
+                        DshWebRetained.releasePageSession()
+                    }
+                    renaming = null
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
+        )
+    }
 }
 
 /**
@@ -462,7 +797,8 @@ fun DshWebScreen(
 private fun buildDshWebView(
     context: Context,
     url: String,
-    onAuthPage: () -> Unit
+    onAuthPage: () -> Unit,
+    onRendererGone: () -> Unit = {}
 ): WebView {
     val web = WebView(context)
     web.layoutParams = ViewGroup.LayoutParams(
@@ -476,7 +812,17 @@ private fun buildDshWebView(
         databaseEnabled = true
         useWideViewPort = true
         setSupportMultipleWindows(true)
+        // Keep the raster warm while the page is translated out of sight; otherwise every return
+        // repaints from scratch and can flash or stall.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            runCatching { setOffscreenPreRaster(true) }
+        }
         mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+    }
+    // The page is a live app, not an article: keep its renderer important while the app is in front,
+    // so the system does not deprioritise it and hand back a frozen page.
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        runCatching { web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false) }
     }
     CookieManager.getInstance().apply {
         setAcceptCookie(true)
@@ -534,6 +880,9 @@ private fun buildDshWebView(
         }
     }
     val injector = DshUiInjector(context)
+    // The page's send path calls back into the app (DshPageBridge): the chat hands over its warm process first,
+    // so a send typed in the page never races the kept-warm chat harness for the session claim.
+    web.addJavascriptInterface(com.example.gemini.data.agent.dsh.DshPageBridge(context), "AndroidDSH")
     web.webViewClient = object : WebViewClient() {
         // Keep every navigation inside this WebView so the launch token never
         // leaves the app for an external browser.
@@ -554,6 +903,18 @@ private fun buildDshWebView(
         override fun onPageFinished(view: WebView, pageUrl: String?) {
             Log.i(TAG, "page finished: ${pageUrl?.substringBefore('?')}")
             injector.inject(view)
+            // The GUI decides which conversation to open from its own storage, which after per-chat
+            // workspaces is often another chat's: point it at the chat's session before it mounts.
+            if (pageUrl != null && pageUrl != "about:blank") {
+                DshWebRetained.openChatSession(DshSessionOwner.activeSessionId())
+                // The GUI can replace the seeded conversation with one of its own while it boots, so check
+                // again once it has mounted instead of trusting the pre-mount write.
+                view.postDelayed({
+                    if (DshWebRetained.page() === view) {
+                        DshWebRetained.verifyChatSession(DshSessionOwner.activeSessionId())
+                    }
+                }, 4_000)
+            }
             // A stale launch token is not an error: the harness answers 200 with a
             // small "authentication required" page. Read it and let the caller
             // reload against the freshest advertised URL instead of leaving the
@@ -563,6 +924,30 @@ private fun buildDshWebView(
                     onAuthPage()
                 }
             }
+        }
+
+        override fun onReceivedHttpError(
+            view: WebView,
+            request: WebResourceRequest,
+            errorResponse: android.webkit.WebResourceResponse,
+        ) {
+            // The harness authorises the tab with a 303 that sets an authority-scoped cookie; when that
+            // cookie is not applied, / answers 401 and the WebView shows an error page instead of the GUI.
+            // Reloading against the freshest advertised URL (which re-issues the token) recovers it.
+            if (!request.isForMainFrame) return
+            val code = errorResponse.statusCode
+            Log.w(TAG, "page http $code on ${request.url}")
+            // 431: the request carried too many headers, which is the pile of old auth cookies above.
+            if (code == 401 || code == 403 || code == 431) onAuthPage()
+        }
+
+        override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+            // Returning true takes ownership: the dead view must not be used again. Rebuild it, or the
+            // user is left with a blank page that never recovers.
+            Log.w(TAG, "renderer process gone (crashed=${detail.didCrash()})")
+            runCatching { view.destroy() }
+            onRendererGone()
+            return true
         }
 
         override fun onReceivedError(

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,12 +23,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -94,7 +96,8 @@ fun GlobalContextScreen() {
     val entries by GlobalContext.entries.collectAsState()
     var showBuiltIn by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<GlobalContext.Entry?>(null) }
-    val builtIn = remember { GlobalContext.builtInText() }
+    var editingBuiltIn by remember { mutableStateOf(false) }
+    var builtIn by remember { mutableStateOf(GlobalContext.builtInText()) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -115,9 +118,9 @@ fun GlobalContextScreen() {
                     Column(Modifier.weight(1f)) {
                         Text("Built-in context", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Lock, null, tint = muted, modifier = Modifier.size(12.dp))
+                            Icon(Icons.Outlined.Edit, null, tint = muted, modifier = Modifier.size(12.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("By AntiGem · read-only · first message", fontSize = 12.sp, color = muted)
+                            Text("Editable · first message", fontSize = 12.sp, color = muted)
                         }
                     }
                     Switch(checked = builtInOn, onCheckedChange = { GlobalContext.setBuiltInEnabled(it) })
@@ -130,6 +133,9 @@ fun GlobalContextScreen() {
                 )
                 TextButton(onClick = { showBuiltIn = !showBuiltIn }, contentPadding = PaddingValues(horizontal = 0.dp)) {
                     Text(if (showBuiltIn) "Hide the text" else "Show exactly what is sent")
+                }
+                TextButton(onClick = { editingBuiltIn = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text("Edit this text")
                 }
                 if (showBuiltIn) {
                     SelectionContainer {
@@ -182,6 +188,48 @@ fun GlobalContextScreen() {
             onSave = { GlobalContext.upsert(it); editing = null },
             onDelete = { GlobalContext.delete(e.id); editing = null },
             onDismiss = { editing = null }
+        )
+    }
+
+    if (editingBuiltIn) {
+        var draft by remember { mutableStateOf(GlobalContext.builtInText()) }
+        AlertDialog(
+            onDismissRequest = { editingBuiltIn = false },
+            title = { Text("Built-in context") },
+            text = {
+                Column {
+                    Text(
+                        "Sent hidden in front of the first message of a chat. Editing it makes the app's own " +
+                            "text yours; reset brings the default back.",
+                        fontSize = 12.5.sp, lineHeight = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 340.dp),
+                        textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    GlobalContext.setBuiltInText(draft)
+                    builtIn = GlobalContext.builtInText()
+                    editingBuiltIn = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        GlobalContext.setBuiltInText(null)
+                        builtIn = GlobalContext.builtInText()
+                        editingBuiltIn = false
+                    }) { Text("Reset") }
+                    TextButton(onClick = { editingBuiltIn = false }) { Text("Cancel") }
+                }
+            }
         )
     }
 }

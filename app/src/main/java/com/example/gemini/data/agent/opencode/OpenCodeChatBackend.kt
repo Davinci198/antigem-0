@@ -563,11 +563,16 @@ class OpenCodeChatBackend(
     override fun startNewChat() {
         val id = newId("ses", descending = true)
         // Same rule as the other agents: a chat outside a project the user opened works in its own folder, made
-        // before the first turn.
+        // before the first turn. The folder gets a readable generated name (`bright-turing`), which is also the
+        // title until the first message replaces it.
         val project = defaultWorkspaceUri()
+        val used = _conversations.value.mapNotNull {
+            com.example.gemini.data.workspace.ChatWorkspace.conversationOf(it.workspaceUri)
+        }.toSet()
+        val slug = if (project.isBlank()) com.example.gemini.data.workspace.ChatWorkspace.generateSlug(used) else null
         val workspaceUri = project.ifBlank {
-            runCatching { com.example.gemini.data.workspace.ChatWorkspace.ensure(application, id) }
-            com.example.gemini.data.workspace.ChatWorkspace.uri(id)
+            runCatching { com.example.gemini.data.workspace.ChatWorkspace.ensure(application, slug!!) }
+            com.example.gemini.data.workspace.ChatWorkspace.uri(slug!!)
         }
         val conv = Conversation(
             id = id,

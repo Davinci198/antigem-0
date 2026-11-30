@@ -16,6 +16,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import java.io.File
 import java.util.concurrent.TimeUnit
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Reads the chats DeepSeek Harness keeps on disk, so a conversation survives the app: the harness
@@ -81,6 +83,37 @@ object DshDiskSessions {
         return path
     }
 
+    /**
+     * The raw event journal of one session, newest last: type, timestamp and a short text for message
+     * events. Read-only and bounded — this is what a session-reading tool hands to a model.
+     */
+    suspend fun events(context: Context, sessionId: String, last: Int): JSONArray = withContext(Dispatchers.IO) {
+        val raw = run(context, "--events", sessionId, last.coerceIn(1, 200).toString())
+        val rows = runCatching { Json.parseToJsonElement(raw) as JsonArray }.getOrNull() ?: return@withContext JSONArray()
+        val out = JSONArray()
+        rows.forEach { row ->
+            val obj = row as? JsonObject ?: return@forEach
+            out.put(
+                JSONObject()
+                    .put("time", obj.string("time") ?: JSONObject.NULL)
+                    .put("type", obj.string("type") ?: "?")
+                    .put("text", obj.string("text") ?: JSONObject.NULL)
+            )
+        }
+        out
+    }
+
+    /** The first visible user line of every session, for readable titles in the harness's own cache. */
+    suspend fun titles(context: Context): Map<String, String> = withContext(Dispatchers.IO) {        val raw = run(context, "--titles")
+        val rows = runCatching { Json.parseToJsonElement(raw) as JsonArray }.getOrNull() ?: return@withContext emptyMap()
+        rows.mapNotNull { element ->
+            val row = element as? JsonObject ?: return@mapNotNull null
+            val id = row.string("id") ?: return@mapNotNull null
+            val title = row.string("title")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            id to title
+        }.toMap()
+    }
+
     suspend fun transcript(context: Context, sessionId: String): List<DiskMessage> = withContext(Dispatchers.IO) {
         val raw = run(context, "--transcript", sessionId)
         val rows = runCatching { Json.parseToJsonElement(raw) as JsonArray }.getOrNull()
@@ -105,10 +138,21 @@ object DshDiskSessions {
     private fun run(context: Context, vararg args: String): String {
         val root = LocalEnvironmentManager.getUbuntuRootDir(context)
         val installed = File(root, SCRIPT_PATH.removePrefix("/"))
-        if (!installed.isFile || installed.length() != SCRIPT.length.toLong()) {
+        // Compare the text, not the byte count: one non-ASCII character in the script makes the
+        // two lengths differ forever, which rewrote the file on every call — including while a
+        // reader started a moment earlier was still opening it.
+        val installedText = runCatching { installed.takeIf { it.isFile }?.readText() }.getOrNull()
+        if (installedText != SCRIPT) {
             runCatching {
                 installed.parentFile?.mkdirs()
-                installed.writeText(SCRIPT)
+                // Written beside the target and renamed into place, so a reader that starts while
+                // the script is being installed never opens half a file.
+                val staging = File(installed.parentFile, "${installed.name}.new")
+                staging.writeText(SCRIPT)
+                if (!staging.renameTo(installed)) {
+                    installed.writeText(SCRIPT)
+                    staging.delete()
+                }
                 Log.i(TAG, "session reader installed in the container")
             }.onFailure { Log.w(TAG, "could not install the session reader: ${it.message}") }
         }
@@ -169,6 +213,71 @@ object DshDiskSessions {
           return content.filter(b => b && b.type === 'text').map(b => b.text || '').join('');
         }
 
+        // A user record is what the harness received, not what the person typed: the app's hidden
+        // context block, the harness's system reminders and its own notices are all stored as user
+        // messages. Collapse the block back to its command, the way the chat already does, and drop
+        // the records that leave nothing behind — otherwise a reopened chat fills with plumbing.
+        const EXPANSION = /<antigem-expansion command="([^"]*)">[\s\S]*?<\/antigem-expansion>/g;
+        const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
+        const NOTICE = /^(Time sampled while preparing turn|Browser time zone for this request|Elapsed since the preceding model-visible message|The user changed the approval policy)\b/;
+
+        function unescapeAttr(value) {
+          return value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+        }
+
+        function visibleUserText(text) {
+          const collapsed = text.replace(EXPANSION, (m, command) => unescapeAttr(command)).replace(REMINDER, '');
+          return collapsed.split('\n').filter(line => !NOTICE.test(line.trim())).join('\n').trim();
+        }
+
+        // The harness appends one zstd frame per write, so a session log is a chain of frames.
+        // zstdDecompressSync stops after the first one, which is why a chat that looked empty
+        // still held every message: only the session header frame was ever read. Walk the frame
+        // magic instead and decode each frame in turn.
+        function inflate(buffer) {
+          const starts = [];
+          for (let i = 0; i + 4 <= buffer.length; i++) {
+            if (buffer[i] === 0x28 && buffer[i + 1] === 0xB5 && buffer[i + 2] === 0x2F && buffer[i + 3] === 0xFD) starts.push(i);
+          }
+          const out = [];
+          for (let i = 0; i < starts.length; i++) {
+            let end = i + 1 < starts.length ? starts[i + 1] : buffer.length;
+            let j = i + 1, decoded = null;
+            for (;;) {
+              try { decoded = zlib.zstdDecompressSync(buffer.subarray(starts[i], end)); break; } catch (e) {}
+              if (j >= starts.length) break;
+              end = j + 1 < starts.length ? starts[j + 1] : buffer.length;
+              j++;
+            }
+            if (!decoded) break;
+            out.push(decoded);
+            i = j - 1;
+          }
+          if (out.length) return Buffer.concat(out);
+          try { return zlib.zstdDecompressSync(buffer); } catch (e) { return Buffer.alloc(0); }
+        }
+
+        function firstUserText(s) {
+          if (!s || !s.log) return null;
+          let buffer;
+          try { buffer = fs.readFileSync(s.log); } catch (e) { return null; }
+          if (s.log.endsWith('.zstd')) {
+            try { buffer = inflate(buffer); } catch (e) { return null; }
+          }
+          for (const line of buffer.toString('utf8').split('\n')) {
+            if (!line.trim()) continue;
+            let entry;
+            try { entry = JSON.parse(line); } catch (e) { continue; }
+            const event = entry.event || entry;
+            const type = event.type || event.kind;
+            const data = event.data || {};
+            if (type !== 'user/message') continue;
+            const text = visibleUserText(textOf((data.message && data.message.content) || data.content));
+            if (text) return text;
+          }
+          return null;
+        }
+
         function sessions() {
           const out = [];
           let workspaces = [];
@@ -206,7 +315,45 @@ object DshDiskSessions {
           return (record && record.rows) || {};
         }
 
-        if (mode === '--list') {
+        if (mode === '--titles') {
+          const answer = [];
+          for (const s of sessions()) {
+            const first = firstUserText(s);
+            if (first) answer.push({ id: s.id, title: first });
+          }
+          process.stdout.write(JSON.stringify(answer));
+        } else if (mode === '--events') {
+          // The raw event journal of one session, newest last: type, timestamp and a short text for
+          // message events. This is what a session-reading tool hands to a model that may not run
+          // bash or fetch the harness URL itself.
+          const wanted = process.argv[3];
+          const last = Math.max(1, Math.min(200, parseInt(process.argv[4] || '30', 10) || 30));
+          const found = sessions().find(s => s.id === wanted);
+          if (!found || !found.log) { process.stdout.write('[]'); }
+          else {
+            let buffer;
+            try { buffer = fs.readFileSync(found.log); } catch (e) { buffer = Buffer.alloc(0); }
+            if (found.log.endsWith('.zstd')) {
+              try { buffer = inflate(buffer); } catch (e) { buffer = Buffer.alloc(0); }
+            }
+            const events = [];
+            for (const line of buffer.toString('utf8').split('\n')) {
+              if (!line.trim()) continue;
+              let entry;
+              try { entry = JSON.parse(line); } catch (e) { continue; }
+              const event = entry.event || entry;
+              const type = event.type || event.kind || entry.method || '?';
+              const time = entry.time || entry.timestamp || event.time || event.timestamp || entry.sentAt || event.sentAt || '';
+              let extra = '';
+              if (type === 'assistant/message' || type === 'user/message') {
+                const data = event.data || {};
+                extra = visibleUserText(textOf((data.message && data.message.content) || data.content)).replace(/\s+/g, ' ').slice(0, 140);
+              }
+              events.push({ time: time || null, type: type, text: extra || null });
+            }
+            process.stdout.write(JSON.stringify(events.slice(-last)));
+          }
+        } else if (mode === '--list') {
           const answer = sessions().filter(s => s.log).map(s => {
             const r = rows(s.id);
             const title = r.title && r.title.val;
@@ -232,7 +379,7 @@ object DshDiskSessions {
             let buffer;
             try { buffer = fs.readFileSync(found.log); } catch (e) { buffer = Buffer.alloc(0); }
             if (found.log.endsWith('.zstd')) {
-              try { buffer = zlib.zstdDecompressSync(buffer); } catch (e) { buffer = Buffer.alloc(0); }
+              try { buffer = inflate(buffer); } catch (e) { buffer = Buffer.alloc(0); }
             }
             const messages = [];
             for (const line of buffer.toString('utf8').split('\n')) {
@@ -243,8 +390,8 @@ object DshDiskSessions {
               const type = event.type || event.kind;
               const data = event.data || {};
               if (type === 'user/message') {
-                const text = textOf((data.message && data.message.content) || data.content);
-                if (text.trim()) messages.push({ role: 'user', text: text });
+                const text = visibleUserText(textOf((data.message && data.message.content) || data.content));
+                if (text) messages.push({ role: 'user', text: text });
               } else if (type === 'assistant/message') {
                 const text = textOf((data.message && data.message.content) || data.content);
                 if (text.trim()) messages.push({ role: 'assistant', text: text });

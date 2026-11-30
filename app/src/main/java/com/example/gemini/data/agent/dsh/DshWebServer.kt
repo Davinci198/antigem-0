@@ -27,8 +27,10 @@ import java.util.concurrent.TimeUnit
  * carries the process launch token as its `token` query parameter; without that
  * token the web GUI answers 401, so [extractAdvertisedUrl] only accepts lines
  * whose URL is absolute http(s) and carries a non-blank token. The spawn passes
- * `--no-open --port 0`: no browser launch inside the guest, and the OS picks a
- * port so a second instance never fights the first.
+ * `--no-open --port <fixed>`: no browser launch inside the guest, and a stable
+ * port so the WebView keeps the same origin across harness restarts — the GUI
+ * stores the conversation it had open per origin, and a rotating port made every
+ * first open land on an empty New Session. A stray `dsh web` is killed first.
  *
  * The guest process is spawned through [LocalEnvironmentManager.startGuestProcess],
  * which merges stderr into stdout, so one reader sees everything the harness
@@ -44,6 +46,20 @@ object DshWebServer {
 
     /** Query parameter carrying the process launch token. */
     const val TOKEN_QUERY_PARAM = "token"
+
+    /**
+     * The guest port the web profile binds. Fixed on purpose: the WebView origin is `host:port`, and
+     * the GUI keeps the conversation it had open per origin — with a random port every harness restart
+     * was a new origin, so the first open always landed on an empty New Session.
+     */
+    const val WEB_PORT = 43117
+
+    /**
+     * How long a fresh `dsh web` may take to announce its URL before a start counts as failed. A healthy
+     * boot under proot prints it in 10–25 s, but a bind failure only surfaces when its slow boot reaches
+     * the listener (measured at ~53 s on device).
+     */
+    private const val BIND_RACE_WAIT_MS = 90_000L
 
     /**
      * Extracts the advertised web URL from one output line, token included.
@@ -99,8 +115,27 @@ object DshWebServer {
      * own input — which is exactly what an ANR on typing looks like. `exec`
      * keeps this a single process, so the URL line still arrives on stdout.
      */
-    private val lock = Any()
+    /** Serialises spawning only; never held by a caller that just reads state. */
+    private val spawnLock = Any()
+
+    @Volatile
     private var current: DshWebServerInstance? = null
+
+    /**
+     * True from the moment a spawn begins until the profile is published.
+     *
+     * A writer of the web profile must treat this as "a harness may already have read the old file":
+     * under proot the process reads its config early, long before it announces a URL, so [isRunning]
+     * alone misses the whole boot window.
+     */
+    @Volatile
+    private var starting = false
+
+    /**
+     * Bumped by every [stopNow]. A boot that was in flight when a stop arrived is killed on return
+     * instead of being published, so a stop cannot be outrun by the slow proot boot.
+     */
+    private val stopEpoch = java.util.concurrent.atomic.AtomicInteger(0)
 
     /**
      * Returns the running web profile, spawning one only when there is none.
@@ -109,30 +144,62 @@ object DshWebServer {
      * of seconds, and every tap on the chat's robot button used to spawn another
      * `dsh web` (a new port, another Node VM). One process now serves every
      * visit, and the screen's refresh action is the only thing that restarts it.
+     *
+     * Call it off the main thread: a cold boot waits here for the URL (tens of seconds).
      */
-    fun start(context: Context, log: (String) -> Unit = {}): DshWebServerInstance? = synchronized(lock) {
-        current?.let { existing ->
-            if (existing.isAlive) {
-                log("[dsh-web] reusing the running web profile")
-                return existing
-            }
-            current = null
+    fun start(context: Context, log: (String) -> Unit = {}): DshWebServerInstance? {
+        current?.takeIf { it.isAlive }?.let {
+            log("[dsh-web] reusing the running web profile")
+            return it
         }
-        startLocked(context, log)?.also { current = it }
+        synchronized(spawnLock) {
+            current?.takeIf { it.isAlive }?.let { return it }
+            // Read the epoch INSIDE the lock. Read before it, a stop that happened while this caller was
+            // waiting for a background restart (which stops and starts the profile) looked like "my boot
+            // was stopped", and the caller killed the fresh harness it had just waited for: two boots and
+            // a spinner that never ends.
+            val epoch = stopEpoch.get()
+            starting = true
+            try {
+                val started = startLocked(context, log) ?: return null
+                // A stop arrived while this one booted: honour it rather than publishing a profile the
+                // caller already asked to be gone.
+                if (stopEpoch.get() != epoch) {
+                    runCatching { started.stop() }
+                    return null
+                }
+                current = started
+                return started
+            } finally {
+                starting = false
+            }
+        }
     }
 
-    /** True while the page's own harness is up, so the chat knows the session is shared. */
-
-    /** Stops the background web profile (the screen's refresh action, or the user asking). */
+    /**
+     * Stops the background web profile (the screen's refresh action, or the user asking).
+     *
+     * Never blocks on a boot in progress: it only bumps the epoch and destroys what is published, and
+     * the booting caller notices the epoch and kills its own fresh profile.
+     */
     fun stopNow() {
-        val running = synchronized(lock) {
-            current.also { current = null }
-        }
+        stopEpoch.incrementAndGet()
+        val running = current
+        current = null
         running?.stop()
     }
 
-    /** True while a web profile is alive, so the screen can show its state. */
-    fun isRunning(): Boolean = synchronized(lock) { current?.isAlive == true }
+    /** True while a web profile is alive, so the screen can show its state. Safe from the main thread. */
+    fun isRunning(): Boolean = current?.isAlive == true
+
+    /** The advertised URL of the running profile (token included), or null when none is up. */
+    fun url(): String? = current?.url?.value
+
+    /**
+     * True while a spawn is in flight, before its URL is published. A writer of the web profile uses it
+     * to know that a harness may already have read the old rows even though [isRunning] is still false.
+     */
+    fun isStarting(): Boolean = starting
 
 
     /**
@@ -149,10 +216,10 @@ object DshWebServer {
         if (existing != null) return
         runCatching {
             // `pkill` is not installed in this guest image (verified: neither /usr/bin/pkill nor
-            // /bin/pkill exists), so the old `pkill -f 'dsh web'` silently did nothing and every restart
-            // left an orphan Node behind. Five of them were alive at once, each holding the same session
-            // lock - the real source of `session/writer-held`, EADDRINUSE, random fallback ports and slow
-            // boots. Node is guaranteed here (it runs the harness), so kill by pid from /proc instead.
+            // /bin/pkill exists), so `pkill -9 -f 'dsh web'` silently did nothing and every restart left
+            // an orphan Node behind. Five of them were alive after a few minutes, each holding the same
+            // session lock - the real source of `session/writer-held`, EADDRINUSE, random fallback ports
+            // and slow boots. Node is guaranteed here (it runs the harness), so kill by pid from /proc.
             val killer = LocalEnvironmentManager.startGuestProcess(
                 context = context,
                 guestArgv = listOf(
@@ -167,8 +234,33 @@ object DshWebServer {
                 guestCwd = "/root",
             )
             if (!killer.waitFor(3, TimeUnit.SECONDS)) killer.destroyForcibly()
-            log("[dsh-web] reaped leftover web profiles")
+            // The kills are immediate; a moment for the sockets to close is enough. A port that stays busy
+            // simply becomes an OS-picked one - the pin re-seeds the conversation - so waiting long here
+            // is pure delay on the common path (no stray process).
+            val free = waitForPortFree(WEB_PORT, 2_000)
+            log("[dsh-web] reaped leftover web profiles (port free=$free)")
         }.onFailure { Log.w(TAG, "could not reap a leftover dsh web: ${it.message}") }
+    }
+
+    /**
+     * True when nothing listens on the guest port any more (it shares the app's network namespace).
+     *
+     * A refused connection means free, but a *timeout* must count as busy: under load the guest node
+     * accepts slowly, and treating a slow accept as "nothing there" made the harness bind into a port
+     * that was still taken, dying with EADDRINUSE a minute later.
+     */
+    private fun portIsFree(port: Int): Boolean = runCatching {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", port), 900) }
+        false
+    }.getOrElse { error -> error !is java.net.SocketTimeoutException }
+
+    private fun waitForPortFree(port: Int, timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (portIsFree(port)) return true
+            Thread.sleep(250)
+        }
+        return portIsFree(port)
     }
 
     private fun startLocked(context: Context, log: (String) -> Unit): DshWebServerInstance? {
@@ -186,33 +278,54 @@ object DshWebServer {
         }
         return try {
             killStrayWebProfiles(context, log)
-            // proot refuses to start in a working directory that does not exist inside the rootfs,
-            // and the shared workspace is created on first use rather than shipped in the image.
-            runCatching {
-                val rootfs = LocalEnvironmentManager.getUbuntuRootDir(context)
-                File(rootfs, DshGuestPaths.SHARED_WORKSPACE.trimStart('/'))
-                    .let { if (!it.isDirectory) it.mkdirs() }
+            // The fixed port is preferred (a stable origin keeps the GUI on the same conversation), but a
+            // port still held after the kill must not leave the page dead: fall back to an OS-picked port.
+            // A short wait only: a busy port costs a new origin (the pin re-seeds it), not a failed boot,
+            // so waiting eight seconds on the common path is pure delay.
+            val port = if (waitForPortFree(WEB_PORT, 2_000)) WEB_PORT else 0
+            if (port == 0) log("[dsh-web] port $WEB_PORT is still busy; starting on a random one")
+            val first = spawn(context, log, port)
+            // Second line of defence: the harness printed a bind failure (or died) before announcing a
+            // URL. Retry once on an OS-picked port instead of leaving the page dead until the user
+            // notices; a slow but healthy boot is waited for, not killed.
+            if (!first.awaitUrl(BIND_RACE_WAIT_MS) && (first.hasFailed || !first.isAlive)) {
+                log("[dsh-web] the harness could not take its port; retrying on a free one")
+                runCatching { first.stop() }
+                spawn(context, log, 0)
+            } else {
+                first
             }
-            val process = LocalEnvironmentManager.startGuestProcess(
-                context = context,
-                guestArgv = listOf(
-                    "/bin/sh",
-                    "-c",
-                    "exec ${DshGuestPaths.DSH_BIN} web --no-open --port 0",
-                ),
-                guestCwd = DshGuestPaths.SHARED_WORKSPACE,
-                environment = mapOf(
-                    "NARB_DISABLE_NATIVE_CACHE" to "1",
-                    "DSH_HOME" to DshGuestPaths.DSH_HOME,
-                ) + DshGuestEnvironment.of(context, DshPreferences(context).fullAccessNow()),
-            )
-            log("[dsh-web] dsh web spawned; waiting for its URL...")
-            DshWebServerInstance(process, CoroutineScope(SupervisorJob() + Dispatchers.IO))
         } catch (e: IOException) {
             Log.w(TAG, "dsh web spawn failed: ${e.message}")
             log("[dsh-web] could not spawn dsh web: ${e.message}")
             null
         }
+    }
+
+    /** Starts one `dsh web` on [port] (0 = OS-picked) and returns it before its URL arrives. */
+    private fun spawn(context: Context, log: (String) -> Unit, port: Int): DshWebServerInstance {
+        // proot refuses to start in a working directory that does not exist inside the rootfs,
+        // and the shared workspace is created on first use rather than shipped in the image.
+        runCatching {
+            val rootfs = LocalEnvironmentManager.getUbuntuRootDir(context)
+            File(rootfs, DshGuestPaths.SHARED_WORKSPACE.trimStart('/'))
+                .let { if (!it.isDirectory) it.mkdirs() }
+        }
+        val process = LocalEnvironmentManager.startGuestProcess(
+            context = context,
+            guestArgv = listOf(
+                "/bin/sh",
+                "-c",
+                "exec ${DshGuestPaths.DSH_BIN} web --no-open --port $port",
+            ),
+            guestCwd = DshGuestPaths.SHARED_WORKSPACE,
+            environment = mapOf(
+                "NARB_DISABLE_NATIVE_CACHE" to "1",
+                "DSH_HOME" to DshGuestPaths.DSH_HOME,
+            ) + DshGuestEnvironment.of(context, DshPreferences(context).fullAccessNow()),
+        )
+        log("[dsh-web] dsh web spawned on port ${if (port == 0) "auto" else port}; waiting for its URL...")
+        return DshWebServerInstance(process, CoroutineScope(SupervisorJob() + Dispatchers.IO))
     }
 }
 
@@ -232,6 +345,28 @@ class DshWebServerInstance internal constructor(
 
     val isAlive: Boolean get() = process.isAlive
 
+    /** True once the harness printed a startup failure (a bind error), so a retry is warranted. */
+    @Volatile
+    private var failed = false
+
+    val hasFailed: Boolean get() = failed
+
+    /**
+     * Waits up to [timeoutMs] for the harness to announce its URL.
+     *
+     * Returns true as soon as one arrives, false when the time runs out or the harness reported a
+     * startup failure — the caller distinguishes a slow boot (alive, no failure) from a lost bind race.
+     */
+    fun awaitUrl(timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (urlState.value != null) return true
+            if (failed || !process.isAlive) return urlState.value != null
+            Thread.sleep(150)
+        }
+        return urlState.value != null
+    }
+
     init {
         scope.launch {
             try {
@@ -239,6 +374,7 @@ class DshWebServerInstance internal constructor(
                     while (true) {
                         val line = reader.readLine() ?: break
                         if (line.isBlank()) continue
+                        if (line.contains("EADDRINUSE") || line.contains("startup failed")) failed = true
                         Log.i(DshWebServer.TAG, "dsh web: $line")
                         DshWebServer.extractAdvertisedUrl(line)?.let { urlState.value = it }
                     }

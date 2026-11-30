@@ -108,6 +108,23 @@ object DshProtocol {
         put("result", result)
     }.toString()
 
+    /**
+     * Refuses a request the user denied. A JSON-RPC error, not an invented payload: every JSON-RPC peer
+     * is required to stop waiting on it, so the turn fails instead of hanging — without guessing what an
+     * "outcome" field the harness may not know would mean.
+     */
+    fun serverDenied(id: JsonElement, method: String, reason: String? = null): String = buildJsonObject {
+        put("jsonrpc", "2.0")
+        put("id", id)
+        put(
+            "error",
+            buildJsonObject {
+                put("code", -32001)
+                put("message", "denied by user: $method" + (reason?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""))
+            },
+        )
+    }.toString()
+
     /** Refuses a request the app does not implement, so the harness stops waiting for it. */
     fun serverRefusal(id: JsonElement, method: String): String = buildJsonObject {
         put("jsonrpc", "2.0")
@@ -179,8 +196,12 @@ sealed interface DshEvent {
     /**
      * A request the harness is waiting on, e.g. an approval or a question it wants asked. Ignoring it
      * leaves the turn blocked until the timeout, so every one is answered.
+     *
+     * [params] is whatever the harness sent with the request, carried through unmodified: the approval
+     * detail and the question text are scraped from it defensively at the call site, because the shapes
+     * are not part of the SDK contract this app parses.
      */
-    data class ServerRequest(val id: JsonElement, val method: String) : DshEvent
+    data class ServerRequest(val id: JsonElement, val method: String, val params: JsonObject? = null) : DshEvent
 
     data object ShutdownAcknowledged : DshEvent
 
@@ -213,14 +234,17 @@ sealed interface DshEvent {
 class DshSdkParser(sessionId: String) {
 
     /**
-     * The session id the harness is answering under. It is not necessarily the one the app asked
-     * for: a fresh workspace adopts the prompt's id, but a resumed one keeps its own, and then every
-     * event (turn/end included) is filtered out and the turn looks mute. One process serves one turn
-     * here, so adopting the first id that arrives is safe and it is what makes later turns work.
+     * The session id the harness is actually answering under, remembered for the turn that follows.
+     *
+     * It is not necessarily the one the app asked for: a fresh workspace adopts the prompt's id, but a
+     * resumed one keeps its own. The id is only a label — [parse] must not filter answer events by it.
+     * One process serves one turn here, so every `session.event` on its stream belongs to that turn;
+     * dropping the ones whose label differs is what made a freshly created session look mute while
+     * the very same answer was still written to disk.
      */
     private var expectedSessionId = sessionId
 
-    /** Only one adoption per process: the id the harness announces is trusted once. */
+    /** Whether a real id has been announced yet; an unrelated `session.status` must not win the race. */
     private var adopted = false
 
     /** The session the harness is actually answering under, once it announced one. */
@@ -249,7 +273,7 @@ class DshSdkParser(sessionId: String) {
         frame["method"]?.jsonPrimitive?.contentOrNull?.let { method ->
             val id = frame["id"]
             if (id != null && frame["result"] == null && frame["error"] == null) {
-                return DshEvent.ServerRequest(id, method)
+                return DshEvent.ServerRequest(id, method, frame["params"] as? JsonObject)
             }
         }
 
@@ -281,8 +305,11 @@ class DshSdkParser(sessionId: String) {
         val params = frame["params"] as? JsonObject ?: return DshEvent.Ignored
         return when (frame["method"]?.jsonPrimitive?.contentOrNull) {
             "session.status" -> {
-                if (adopt(params.string("sessionId"))) DshEvent.Status(params.string("status") == "running")
-                else DshEvent.Ignored
+                // Status is never consumed by the chat, and it can name an unrelated session on a
+                // process shared by the workspace. Take its id only as a last resort, and never use
+                // it to reject an answer.
+                if (!adopted) adopt(params.string("sessionId"), fromAnswer = false)
+                DshEvent.Status(params.string("status") == "running")
             }
             "session.event" -> parseSessionEvent(params)
             // A native command settles here instead of on `turn/end`: `/compact` and `/permission`
@@ -296,18 +323,18 @@ class DshSdkParser(sessionId: String) {
     }
 
     /**
-     * True when [sessionId] is the session this parser follows, adopting the first unknown id it
-     * sees. A resumed harness answers under its own id and everything else would be dropped.
+     * Remembers the id an answer arrived under, for the next turn. Unlike before, this never rejects
+     * the answer: the process serves one turn, so every event on its stream is this turn's, whatever
+     * label the harness put on it. A later answer under a different id updates the label once.
      */
-    private fun adopt(sessionId: String): Boolean {
-        if (sessionId == expectedSessionId) return true
-        if (sessionId.isBlank()) return false
-        if (!adopted) {
-            adopted = true
+    private fun adopt(sessionId: String, fromAnswer: Boolean) {
+        if (sessionId.isBlank()) return
+        // An answer always wins: it is this turn's harness speaking. A status from some other
+        // session on a shared process only gets to name the id if no answer has arrived yet.
+        if (fromAnswer || !adopted) {
             expectedSessionId = sessionId
-            return true
+            adopted = true
         }
-        return sessionId == expectedSessionId
     }
 
     private fun diagnostic(line: String): DshEvent {
@@ -318,7 +345,10 @@ class DshSdkParser(sessionId: String) {
     }
 
     private fun parseSessionEvent(params: JsonObject): DshEvent {
-        if (!adopt(params.string("sessionId"))) return DshEvent.Ignored
+        // The harness labels events with the session it settled on, which need not be the id the
+        // prompt was sent under. Remember the label for the next turn, but never drop the event:
+        // this process serves one turn, so every event here is that turn's answer.
+        adopt(params.string("sessionId"), fromAnswer = true)
         val event = params["event"] as? JsonObject ?: return DshEvent.Ignored
         val data = event["data"] as? JsonObject ?: return DshEvent.Ignored
         return when (event.string("type")) {

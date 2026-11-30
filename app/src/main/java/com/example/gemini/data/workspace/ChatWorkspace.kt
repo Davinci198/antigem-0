@@ -18,6 +18,33 @@ object ChatWorkspace {
     /** Guest root for per-chat folders. Not `/root/chat`, which the harness already uses for its own root. */
     const val GUEST_ROOT = "/root/chats"
 
+    private val ADJECTIVES = listOf(
+        "bright", "calm", "clever", "curious", "gentle", "nimble", "quiet", "swift", "wise", "bold",
+    )
+    private val PIONEERS = listOf(
+        "turing", "lovelace", "hopper", "tesla", "curie", "ramanujan", "bose", "kalam", "faraday", "darwin",
+    )
+
+    /**
+     * A readable folder name for a new chat, the way Mobile-Harness names its quick projects: one
+     * adjective and one pioneer, never colliding with [used]. A fallback suffix keeps it unique.
+     */
+    fun generateSlug(used: Set<String>, random: kotlin.random.Random = kotlin.random.Random.Default): String {
+        repeat(20) {
+            val base = "${ADJECTIVES.random(random)}-${PIONEERS.random(random)}"
+            if (base !in used) return base
+        }
+        val base = "${ADJECTIVES.random(random)}-${PIONEERS.random(random)}"
+        var i = 2
+        while ("$base-$i" in used) i++
+        return "$base-$i"
+    }
+
+    /** `bright-turing` → `Bright Turing`, the name a fresh chat shows until its first message. */
+    fun displayName(slug: String): String = slug.split('-').joinToString(" ") { word ->
+        word.replaceFirstChar { c -> if (c.isLowerCase()) c.titlecase(java.util.Locale.US) else c.toString() }
+    }
+
     /** Where the folder sits inside the container's rootfs on the phone. */
     fun hostDir(context: Context, conversationId: String): File =
         File(LocalEnvironmentManager.getUbuntuRootDir(context), "root${GUEST_ROOT}/$conversationId")

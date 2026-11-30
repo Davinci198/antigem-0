@@ -76,12 +76,34 @@ object AntigemMcp {
                 })
             }
         )
+        put(
+            JSONObject().apply {
+                put("name", "antigem_session_journal")
+                put("description", "Read a session's event journal straight from the harness's own store on disk: " +
+                    "types, timestamps and the text of the last messages. Read-only. Without a sessionId it lists " +
+                    "the most recent sessions first.")
+                put("inputSchema", JSONObject().apply {
+                    put("type", "object")
+                    put("properties", JSONObject().apply {
+                        put("sessionId", JSONObject().apply {
+                            put("type", "string")
+                            put("description", "The session id to read. Omit to list the recent sessions.")
+                        })
+                        put("last", JSONObject().apply {
+                            put("type", "integer")
+                            put("description", "How many of the last events to return (default 30).")
+                        })
+                    })
+                })
+            }
+        )
     }
 
-    fun call(context: Context, name: String, args: JSONObject): JSONObject = when (name) {
+    suspend fun call(context: Context, name: String, args: JSONObject): JSONObject = when (name) {
         "antigem_health" -> text(health(context))
         "antigem_notify" -> text(notify(context, args))
         "antigem_open" -> text(open(context))
+        "antigem_session_journal" -> text(sessionJournal(context, args))
         else -> JSONObject().apply {
             put("isError", true)
             put("content", JSONArray().put(JSONObject().apply {
@@ -134,6 +156,31 @@ object AntigemMcp {
                 workspace.listFiles().orEmpty().count { it.isDirectory }
             }
         }.getOrDefault(0)
+    }
+
+    /**
+     * The objective event journal, read through the guest reader from the harness's own store. Without
+     * a sessionId it lists the most recent sessions; with one it returns the last events, timestamps
+     * included. This is exactly what the page's agent cannot get through its own read-only interface.
+     */
+    private suspend fun sessionJournal(context: Context, args: JSONObject): JSONObject {
+        val wanted = args.optString("sessionId").takeIf { it.isNotBlank() }
+        if (wanted == null) {
+            val sessions = runCatching {
+                com.example.gemini.data.agent.dsh.DshDiskSessions.list(context).take(12).map {
+                    JSONObject().put("sessionId", it.id).put("updatedAt", it.updatedAt).put("title", it.title ?: JSONObject.NULL)
+                }
+            }.getOrDefault(emptyList())
+            return JSONObject().put("sessions", JSONArray(sessions))
+        }
+        val last = args.optInt("last", 30)
+        val events = runCatching {
+            com.example.gemini.data.agent.dsh.DshDiskSessions.events(context, wanted, last)
+        }.getOrElse { return JSONObject().put("error", "journal unreadable: ${it.message}") }
+        return JSONObject()
+            .put("sessionId", wanted)
+            .put("events", events)
+            .put("note", "Newest last. Types: turn/start, user/message, assistant/message, tool/*, turn/end.")
     }
 
     private fun notify(context: Context, args: JSONObject): JSONObject {

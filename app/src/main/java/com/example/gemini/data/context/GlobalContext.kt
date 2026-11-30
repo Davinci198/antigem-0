@@ -46,11 +46,15 @@ object GlobalContext {
     /** chat id → fingerprint of the first-message context it got (oldest first, trimmed). */
     private val sent = LinkedHashMap<String, String>()
 
+    /** The user's replacement for the built-in text; null means "use the app's default". */
+    private var builtInOverride: String? = null
+
     fun init(context: Context) {
         if (sp != null) return
         val p = context.applicationContext.getSharedPreferences("global_context", Context.MODE_PRIVATE)
         filesDir = context.applicationContext.filesDir.absolutePath
         _builtInEnabled.value = p.getBoolean("builtin_enabled", true)
+        builtInOverride = p.getString("builtin_text", null)?.takeIf { it.isNotBlank() }
         _entries.value = runCatching {
             val arr = JSONArray(p.getString("entries", "[]"))
             (0 until arr.length()).map { i ->
@@ -78,6 +82,14 @@ object GlobalContext {
         sp?.edit()?.putBoolean("builtin_enabled", on)?.apply()
     }
 
+    /** Replaces the built-in text; a blank value restores the app's default. */
+    fun setBuiltInText(text: String?) {
+        builtInOverride = text?.takeIf { it.isNotBlank() }?.trimEnd()
+        val edit = sp?.edit() ?: return
+        if (builtInOverride == null) edit.remove("builtin_text") else edit.putString("builtin_text", builtInOverride)
+        edit.apply()
+    }
+
     fun upsert(entry: Entry) {
         val list = _entries.value.toMutableList()
         val i = list.indexOfFirst { it.id == entry.id }
@@ -102,7 +114,11 @@ object GlobalContext {
     // ------------------------------------------------------------------ the built-in text
 
     /** The built-in context for this app (Settings shows exactly this). [h]: heading level of its sections. */
-    fun builtInText(h: String = "##"): String = buildString {
+    fun builtInText(h: String = "##"): String =
+        builtInOverride?.takeIf { it.isNotBlank() } ?: defaultBuiltInText(h)
+
+    /** The app's own text, used until the user edits it. */
+    fun defaultBuiltInText(h: String = "##"): String = buildString {
         append("$h Where you run\n")
         append("- Android, inside AntiGem's own container on this phone: no root, no sudo, no system changes.\n")
         append("- Inside the container the usual Debian layout applies (/root, /usr, /tmp). In a Termux shell use ")
@@ -151,7 +167,10 @@ object GlobalContext {
         val first = firstMessageBody()
         val fp = fingerprint()
         val known = chatId?.takeIf { it.isNotBlank() }?.let { id -> synchronized(sent) { sent[id] } }
-        val sendFirst = first != null && (!hasEarlierMessages || known != fp)
+        // Once the chat has this exact context, it is not sent again just because the message list looked
+        // empty for a moment (reopened chat, reloaded store) — that was 7 copies in one 29-message chat.
+        // A chat that truly lost it is remembered in `sent` only after being sent, and `forget()` clears it.
+        val sendFirst = first != null && known != fp
         val every = everyMessageBody()
         if (!sendFirst && every == null) return text to null
         val note = buildString {

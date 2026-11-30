@@ -13,9 +13,12 @@ import java.util.concurrent.atomic.AtomicReference
  */
 object DshSessionOwner {
 
-    private val release = AtomicReference<() -> Unit>({})
+    private val release = AtomicReference<(String) -> Unit>({})
     private val refresh = AtomicReference<() -> Unit>({})
     private val pageRelease = AtomicReference<() -> Unit>({})
+    private val prewarm = AtomicReference<() -> Unit>({})
+    private val deleted = AtomicReference<(String) -> Unit>({})
+    private val pageRestart = AtomicReference<() -> Unit>({})
 
     /**
      * Whether the user is looking at the DSH page right now.
@@ -28,13 +31,32 @@ object DshSessionOwner {
     var pageVisible: Boolean = false
 
     /** Called by the chat backend when it is created, so the web page can ask it to let go. */
-    fun register(action: () -> Unit) {
+    fun register(action: (String) -> Unit) {
         release.set(action)
     }
 
-    /** Asks whoever holds a session right now to close it. Safe to call when nothing is held. */
-    fun releaseNow() {
-        runCatching { release.get().invoke() }
+    /**
+     * Asks whoever holds a session right now to close it. Safe to call when nothing is held.
+     *
+     * [reason] is log-only, and it is not decoration: closing a warm process costs the next turn a full harness
+     * boot, so when that close turns up at the wrong moment the first question is who asked for it. Without the
+     * reason, the log says only "the process was closed" and every surface is a suspect.
+     */
+    fun releaseNow(reason: String = "unspecified") {
+        runCatching { release.get().invoke(reason) }
+    }
+
+    /**
+     * Called when the DSH page hides. The chat backend registers here to boot its sdk process for the
+     * current conversation without sending anything, so the next turn does not pay the harness boot again.
+     */
+    fun registerPrewarm(action: () -> Unit) {
+        prewarm.set(action)
+    }
+
+    /** Boots the chat's sdk process in the background, if one is not already warm. Fire and forget. */
+    fun prewarmNow() {
+        runCatching { prewarm.get().invoke() }
     }
 
     /**
@@ -62,5 +84,75 @@ object DshSessionOwner {
 
     fun releasePage() {
         runCatching { pageRelease.get().invoke() }
+    }
+
+    /** Called when a session is deleted from the page, so the chat list drops it too. */
+    fun registerDeleted(action: (String) -> Unit) {
+        deleted.set(action)
+    }
+
+    fun notifyDeleted(sessionId: String) {
+        runCatching { deleted.get().invoke(sessionId) }
+    }
+
+    /** Called by the page after a delete: the harness was stopped to free the folders and must come back. */
+    fun registerPageRestart(action: () -> Unit) {
+        pageRestart.set(action)
+    }
+
+    private val activeSession = AtomicReference<() -> String?>({ null })
+
+    /**
+     * Registered by the chat backend: the session of the conversation the chat has open right now.
+     *
+     * The web page restores whatever conversation it last had open from its own storage, so after per-chat
+     * workspaces it routinely came back in a different chat's conversation. The screen asks here to learn
+     * which one the user is actually talking to.
+     */
+    fun registerActiveSession(action: () -> String?) {
+        activeSession.set(action)
+    }
+
+    fun activeSessionId(): String? = runCatching { activeSession.get().invoke() }.getOrNull()
+
+    fun restartPage() {
+        runCatching { pageRestart.get().invoke() }
+    }
+
+    /**
+     * Set when the chat refreshed the web profile's MCP rows: the running page harness still carries
+     * the old port and token in memory, so it must restart to pick the fresh ones up.
+     */
+    @Volatile
+    var pageHarnessRestartPending: Boolean = false
+
+    /**
+     * True while the page's harness is being restarted in the background so it re-reads the session
+     * the chat just wrote. The screen drops the dead page instead of showing a dead server.
+     */
+    @Volatile
+    var pageHarnessRestarting: Boolean = false
+
+    /**
+     * Set when the chat has answered in a session the retained page is still showing.
+     *
+     * The page's harness keeps its own copy of the conversation in memory, and it is only asked to let go
+     * before a chat turn — never after one. So a turn finished in the chat is invisible in the page until it
+     * is reloaded, which is exactly the refresh the user used to perform by hand. The reload cannot run while
+     * the page is paused (its scripts do not execute), so the flag waits for the user to come back.
+     */
+    @Volatile
+    var pageStale: Boolean = false
+        private set
+
+    fun markPageStale() {
+        pageStale = true
+    }
+
+    /** True once per staleness: the page reloads for it, and a second visit must not reload again. */
+    fun takePageStale(): Boolean {
+        if (!pageStale) return false
+        pageStale = false
+        return true
     }
 }

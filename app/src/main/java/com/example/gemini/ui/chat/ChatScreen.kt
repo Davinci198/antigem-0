@@ -180,12 +180,18 @@ fun ChatScreen(
             com.example.gemini.ui.components.AppToastHelper.showToast(it, com.example.gemini.ui.components.ChatToastType.INFO)
         }
     }
+    // A DSH chat that just took focus: boot its sdk process in the background so the first message skips the cold boot.
+    LaunchedEffect(isDshChat) {
+        if (isDshChat) viewModel.prewarmDsh()
+    }
     val hermesBackend = viewModel.hermesBackend
     val hermesModels by hermesBackend.models.collectAsState()
     val hermesSelectedModelId by hermesBackend.selectedModelId.collectAsState()
     val hermesSelectedProviderId by hermesBackend.selectedProviderId.collectAsState()
     val hermesModelsRefreshing by hermesBackend.isRefreshingModels.collectAsState()
     val isFreshNewChat = currentConv == null || currentConv?.title == "New Chat"
+    val dshBackend = viewModel.dshBackend
+    val dshPending by dshBackend.pendingApprovals.collectAsState()
     val claudeBackend = viewModel.claudeBackend
     val claudePending by claudeBackend.pendingPermissions.collectAsState()
     val claudeStatus by viewModel.claudeAccount.status.collectAsState()
@@ -832,6 +838,7 @@ fun ChatScreen(
     // The Claude Code-style working row: under the reply for as long as the agent works, but not while it waits for
     // the user (an approval or a question)
     val waitingForUser = (isClaudeChat && claudePending.isNotEmpty()) || (isOpenCodeChat && openCodePending.isNotEmpty()) ||
+        (isDshChat && dshPending.isNotEmpty()) ||
         lastToolCalls.any { it.status == "PENDING_APPROVAL" || it.status == "AWAITING_CHOICE" }
     val showWorkingRow = workingAnimationEnabled && (isRunningOrStreaming || holdingTail) && !waitingForUser && !footerShown
 
@@ -2159,8 +2166,14 @@ fun ChatScreen(
                 }
 
                 // Agent prompts docked above the input (both agents): permission requests, then questions
-                val approvalItems = remember(pendingApprovals, claudePending, openCodePending, isClaudeChat, isOpenCodeChat) {
-                    if (isOpenCodeChat) {
+                val approvalItems = remember(pendingApprovals, claudePending, openCodePending, dshPending, isClaudeChat, isOpenCodeChat, isDshChat) {
+                    if (isDshChat) {
+                        com.example.gemini.ui.agents.dshApprovalItems(
+                            dshPending,
+                            onApprove = { toolCall, msgId -> viewModel.approveAndExecuteTerminalTool(toolCall, msgId) },
+                            onReject = { toolCall, msgId, reason -> viewModel.rejectTerminalTool(toolCall, msgId, reason) }
+                        )
+                    } else if (isOpenCodeChat) {
                         com.example.gemini.ui.opencode.openCodeApprovalItems(openCodePending, openCodeBackend)
                     } else if (isClaudeChat) {
                         com.example.gemini.ui.claude.claudeApprovalItems(claudePending, claudeBackend)
@@ -2182,14 +2195,18 @@ fun ChatScreen(
                 ) {
                     com.example.gemini.ui.agents.AgentApprovalPanel(
                         items = approvalItems.ifEmpty { lastApprovalItems[0] },
-                        onAllowAll = if (isOpenCodeChat) {
+                        onAllowAll = if (isDshChat) {
+                            { dshBackend.approveAll() }
+                        } else if (isOpenCodeChat) {
                             { openCodePending.forEach { openCodeBackend.replyPermission(it.id, "once") } }
                         } else if (isClaudeChat) {
                             { claudePending.filter { it.toolName != "ExitPlanMode" }.forEach { claudeBackend.approveToolAlways(it.toolUseId, -1) } }
                         } else {
                             { viewModel.approveAllPendingTools(pendingApprovals) }
                         },
-                        onDenyAll = if (isOpenCodeChat) {
+                        onDenyAll = if (isDshChat) {
+                            { dshBackend.rejectAll() }
+                        } else if (isOpenCodeChat) {
                             { openCodePending.forEach { openCodeBackend.replyPermission(it.id, "reject") } }
                         } else if (isClaudeChat) {
                             { claudePending.forEach { claudeBackend.rejectToolById(it.toolUseId, null) } }
@@ -2199,9 +2216,14 @@ fun ChatScreen(
                     )
                 }
 
-                val pendingQuestion = remember(messages, isClaudeChat, isOpenCodeChat) {
+                val pendingQuestion = remember(messages, isClaudeChat, isOpenCodeChat, isDshChat) {
                     com.example.gemini.ui.agents.findPendingQuestion(
-                        if (isOpenCodeChat) com.example.gemini.domain.model.AgentKind.OPENCODE else if (isClaudeChat) com.example.gemini.domain.model.AgentKind.CLAUDE else com.example.gemini.domain.model.AgentKind.AGY,
+                        when {
+                            isDshChat -> com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS
+                            isOpenCodeChat -> com.example.gemini.domain.model.AgentKind.OPENCODE
+                            isClaudeChat -> com.example.gemini.domain.model.AgentKind.CLAUDE
+                            else -> com.example.gemini.domain.model.AgentKind.AGY
+                        },
                         messages
                     )
                 }
