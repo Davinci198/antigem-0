@@ -19,6 +19,7 @@ object DshSessionOwner {
     private val prewarm = AtomicReference<() -> Unit>({})
     private val deleted = AtomicReference<(String) -> Unit>({})
     private val pageRestart = AtomicReference<() -> Unit>({})
+    private val applyPendingRestart = AtomicReference<() -> Unit>({})
 
     /**
      * Whether the user is looking at the DSH page right now.
@@ -57,6 +58,19 @@ object DshSessionOwner {
     /** Boots the chat's sdk process in the background, if one is not already warm. Fire and forget. */
     fun prewarmNow() {
         runCatching { prewarm.get().invoke() }
+    }
+
+    /**
+     * Called when the page hides while the harness still carries an old profile: the MCP rows (bridge port and
+     * token) cannot be applied to a running harness, so it is restarted now, out of sight, instead of making the
+     * user sit through the boot on the way back. Fire and forget.
+     */
+    fun registerApplyPendingRestart(action: () -> Unit) {
+        applyPendingRestart.set(action)
+    }
+
+    fun applyPendingRestartNow() {
+        runCatching { applyPendingRestart.get().invoke() }
     }
 
     /**

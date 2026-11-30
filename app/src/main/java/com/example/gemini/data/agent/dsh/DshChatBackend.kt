@@ -93,6 +93,15 @@ class DshChatBackend(
             store.currentConversation.value?.let { mergeDiskTranscript(it) }
         }
         DshSessionOwner.registerPrewarm { prewarmForCurrentChat() }
+        // A profile change that landed while the page was open is applied the moment the page hides: the boot
+        // then overlaps with the user reading the chat instead of blocking their return to the page.
+        DshSessionOwner.registerApplyPendingRestart {
+            if (!DshSessionOwner.pageHarnessRestartPending) return@registerApplyPendingRestart
+            DshSessionOwner.pageHarnessRestartPending = false
+            backendScope.launch {
+                withContext(Dispatchers.IO) { restartPageHarnessForFreshRead("the MCP rows changed while the page was away") }
+            }
+        }
         // The page opens whatever conversation it last had, which after per-chat workspaces is often another
         // chat's. The screen reads the chat's session from here and points the page at it.
         DshSessionOwner.registerActiveSession { store.currentConversation.value?.sessionId }
@@ -1456,7 +1465,7 @@ class DshChatBackend(
      * while the page is away, so the boot overlaps with the user reading the chat instead of blocking
      * their return to the page.
      */
-    private fun restartPageHarnessForFreshRead() {
+    private fun restartPageHarnessForFreshRead(reason: String) {
         if (DshSessionOwner.pageVisible) return
         // A boot is already running: one more turn landed meanwhile, so run exactly one more pass after
         // it instead of stacking boots (each one costs tens of seconds on this phone).
@@ -1482,7 +1491,7 @@ class DshChatBackend(
                 } finally {
                     DshSessionOwner.pageHarnessRestarting = false
                 }
-                Log.i(TAG, "page harness restarted after a chat turn so the page reads the fresh transcript")
+                Log.i(TAG, "page harness restarted ($reason)")
             } while (synchronized(pageFreshLock) { pageFreshAgain })
         } finally {
             synchronized(pageFreshLock) { pageFreshRestarting = false }

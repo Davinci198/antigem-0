@@ -370,6 +370,9 @@ fun DshWebScreen(
             // message does not pay the boot. The flag is cleared here, before the prewarm, because the two
             // effects are not ordered: the prewarm refuses while the page still counts as visible.
             com.example.gemini.data.agent.dsh.DshSessionOwner.pageVisible = false
+            // A profile change waiting for a restart is applied while the page is out of sight: the boot
+            // overlaps with the chat instead of making the user watch "Starting" on the way back.
+            com.example.gemini.data.agent.dsh.DshSessionOwner.applyPendingRestartNow()
             com.example.gemini.data.agent.dsh.DshSessionOwner.prewarmNow()
             return@LaunchedEffect
         }
