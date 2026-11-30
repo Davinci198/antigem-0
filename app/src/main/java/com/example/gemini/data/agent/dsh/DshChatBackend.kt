@@ -1485,7 +1485,7 @@ class DshChatBackend(
                 DshSessionOwner.pageHarnessRestartPending = false
                 DshSessionOwner.pageHarnessRestarting = true
                 try {
-                    DshWebServer.stopNow("a chat turn wrote the session; the page needs a fresh read")
+                    DshWebServer.stopNow("restarting the page harness: $reason")
                     if (DshSessionOwner.pageVisible) return
                     // A stop that arrives during this boot makes start() kill its own fresh profile
                     // (the epoch check), so a null here is a cancelled restart, not a boot failure.
