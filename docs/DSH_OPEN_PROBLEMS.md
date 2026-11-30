@@ -56,22 +56,39 @@ Kill the logcat watcher when done. Never `adb reboot`.
 
 ## Open problems
 
-1. **Double boot on the first page visit after app start.** The chat boot
-   refreshes the web profile's MCP rows and sets `pageHarnessRestartPending`; the
-   page visit then restarts an already-fresh harness. Likely fix: only flag the
-   restart when a page harness is *already running* at refresh time (and confirm
-   what `refreshWebProfileRows` changes vs. `DshPluginInstaller.install`).
-2. **Cost of freshness.** After every chat turn the page harness restarts in the
+1. **Cost of freshness.** After every chat turn the page harness restarts in the
    background (~60–90 s under proot). Entering the page immediately shows
    "Se pornește DeepSeek Harness…". A lighter way to make the harness re-read a
    session (an unload/resume in its own RPC) would remove this; nobody found one
    yet.
-3. **Model/provider quirks.** `dsh-tool-bash` fails with
+2. **Model/provider quirks.** `dsh-tool-bash` fails with
    `SANDBOX_ESCALATION_UNAVAILABLE` under this guest; the working path is the
    bridge MCP tools. Some OpenCode Go models answer `400 ... trains on request
    data` until privacy opt-in is enabled in the provider console.
 
-## Closed by another agent
+## Closed
+
+- **Double boot on the first page visit after app start.** Fixed in two commits:
+  `3c70d739` only flags a restart when a page harness already runs (a profile that
+  has not started reads the fresh file), and `7f7e7a59` covers the window where the
+  refresh lands *while* a harness boots. `DshWebServer.isStarting()` spans spawn to
+  published URL, the writer flags `isRunning() || isStarting()`, and the screen
+  consumes a flag that arrives after its entry check (one bounded restart instead
+  of a page running on the previous profile's rows).
+
+  Device evidence (run `46370135710`, APK `f6a64ed` installed, test under the
+  `deepseek-flash` lease):
+
+  ```text
+  09:12:32 web MCP rows changed (running=false, starting=true): pending=true
+  09:13:03 dsh web: http://127.0.0.1:43117/…   ← the boot that read the old rows
+  09:13:03 dsh web stream closed               ← consumed immediately
+  09:13:56 dsh web: http://127.0.0.1:34333/…   ← fresh boot with the new rows
+  09:13:56 loading the harness page
+  ```
+
+  Counters for that visit: web boots 2, page loads 1, restarts 1. The extra boot
+  happens only when the race is hit; a clean start still boots once.
 
 - **Bridge tools from the page agent.** "Beam Free" built `arena/dsh-integration`
   at `80928373` through CI (run `46320545896`), verified the artifact's SHA256,
