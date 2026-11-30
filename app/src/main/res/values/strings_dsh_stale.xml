@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dsh_stale_turn">The chat changed this conversation</string>
+    <string name="dsh_stale_turn_refresh">Refresh</string>
+</resources>
