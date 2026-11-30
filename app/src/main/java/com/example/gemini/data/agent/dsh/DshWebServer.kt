@@ -148,14 +148,27 @@ object DshWebServer {
         val existing = current?.takeIf { it.isAlive }
         if (existing != null) return
         runCatching {
+            // `pkill` is not installed in this guest image (verified: neither /usr/bin/pkill nor
+            // /bin/pkill exists), so the old `pkill -f 'dsh web'` silently did nothing and every restart
+            // left an orphan Node behind. Five of them were alive at once, each holding the same session
+            // lock - the real source of `session/writer-held`, EADDRINUSE, random fallback ports and slow
+            // boots. Node is guaranteed here (it runs the harness), so kill by pid from /proc instead.
             val killer = LocalEnvironmentManager.startGuestProcess(
                 context = context,
-                guestArgv = listOf("/bin/sh", "-c", "pkill -f 'dsh web' >/dev/null 2>&1; true"),
+                guestArgv = listOf(
+                    "/" + DshGuestPaths.NODE_BIN,
+                    "-e",
+                    "const fs=require('fs');" +
+                        "for(const p of fs.readdirSync('/proc')){if(!/^\\d+$/.test(p))continue;" +
+                        "let c='';try{c=fs.readFileSync('/proc/'+p+'/cmdline','utf8')}catch(e){continue};" +
+                        "if(!c.includes('dsh web'))continue;" +
+                        "try{process.kill(+p,'SIGKILL')}catch(e){}}",
+                ),
                 guestCwd = "/root",
             )
-            if (!killer.waitFor(8, TimeUnit.SECONDS)) killer.destroyForcibly()
-            log("[dsh-web] cleared leftover web profiles")
-        }.onFailure { Log.w(TAG, "could not clear a leftover dsh web: ${it.message}") }
+            if (!killer.waitFor(3, TimeUnit.SECONDS)) killer.destroyForcibly()
+            log("[dsh-web] reaped leftover web profiles")
+        }.onFailure { Log.w(TAG, "could not reap a leftover dsh web: ${it.message}") }
     }
 
     private fun startLocked(context: Context, log: (String) -> Unit): DshWebServerInstance? {
