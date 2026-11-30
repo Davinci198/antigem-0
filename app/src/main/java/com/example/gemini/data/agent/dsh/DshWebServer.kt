@@ -122,6 +122,16 @@ object DshWebServer {
     private var current: DshWebServerInstance? = null
 
     /**
+     * True from the moment a spawn begins until the profile is published.
+     *
+     * A writer of the web profile must treat this as "a harness may already have read the old file":
+     * under proot the process reads its config early, long before it announces a URL, so [isRunning]
+     * alone misses the whole boot window.
+     */
+    @Volatile
+    private var starting = false
+
+    /**
      * Bumped by every [stopNow]. A boot that was in flight when a stop arrived is killed on return
      * instead of being published, so a stop cannot be outrun by the slow proot boot.
      */
@@ -146,15 +156,20 @@ object DshWebServer {
         synchronized(spawnLock) {
             current?.takeIf { it.isAlive }?.let { return it }
             if (stopEpoch.get() != epoch) return null
-            val started = startLocked(context, log) ?: return null
-            // A stop arrived while this one booted: honour it rather than publishing a profile the
-            // caller already asked to be gone.
-            if (stopEpoch.get() != epoch) {
-                runCatching { started.stop() }
-                return null
+            starting = true
+            try {
+                val started = startLocked(context, log) ?: return null
+                // A stop arrived while this one booted: honour it rather than publishing a profile the
+                // caller already asked to be gone.
+                if (stopEpoch.get() != epoch) {
+                    runCatching { started.stop() }
+                    return null
+                }
+                current = started
+                return started
+            } finally {
+                starting = false
             }
-            current = started
-            return started
         }
     }
 
@@ -173,6 +188,12 @@ object DshWebServer {
 
     /** True while a web profile is alive, so the screen can show its state. Safe from the main thread. */
     fun isRunning(): Boolean = current?.isAlive == true
+
+    /**
+     * True while a spawn is in flight, before its URL is published. A writer of the web profile uses it
+     * to know that a harness may already have read the old rows even though [isRunning] is still false.
+     */
+    fun isStarting(): Boolean = starting
 
 
     /**

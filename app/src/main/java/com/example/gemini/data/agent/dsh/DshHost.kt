@@ -339,8 +339,13 @@ class ProotDshHost(
                 val webNext = DshProfilePatch.replaceMcpRows(webRaw, rows)
                 if (webNext != webRaw) {
                     webPatch.writeText(if (webNext.endsWith("\n")) webNext else webNext + "\n")
-                    // Only a running page harness read the old rows at boot; a first boot reads this fresh file.
-                    DshSessionOwner.pageHarnessRestartPending = DshWebServer.isRunning()
+                    // A harness that already started read the old rows at boot — including one still
+                    // booting, whose config was parsed long before it announced a URL. Only a profile that
+                    // has not started yet will read this file, and that one needs no restart.
+                    val live = DshWebServer.isRunning()
+                    val booting = DshWebServer.isStarting()
+                    DshSessionOwner.pageHarnessRestartPending = live || booting
+                    Log.i(TAG, "web MCP rows changed (running=$live, starting=$booting): page restart pending=${live || booting}")
                 }
             }
         }
