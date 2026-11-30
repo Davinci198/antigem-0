@@ -14,6 +14,24 @@ Exposes the seven MCP servers that the AntiGem Android app runs on its loopback 
 
 ![Bundles on the left and the tools they expose on the right, joined by a link pin](preview.svg)
 
+### The app's own tools
+
+Above those seven servers sits one more, `/antigem`: it is about the app itself rather than a capability, and it is the
+first place a session looks when something else fails.
+
+| Tool | What it does |
+| --- | --- |
+| `mcp__antigem__antigem_health` | Bridge port, sandbox mode, workspace, and which of the seven servers answers. |
+| `mcp__antigem__antigem_notify` | Posts a notification, so a long job can report from the background. |
+| `mcp__antigem__antigem_open` | Brings AntiGem to the front. |
+| `mcp__antigem__antigem_open_url` | Hands an http(s) link to the phone's browser, `NEW_TASK` included. |
+| `mcp__antigem__antigem_clipboard` | Copies text to the clipboard for the user to paste elsewhere. |
+| `mcp__antigem__antigem_device` | Battery, charging, free storage, active network, screen state, uptime. |
+| `mcp__antigem__antigem_session_journal` | Reads a session's event journal from the harness store on disk (read-only). |
+
+A background activity start is refused by Android 10+; `antigem_open_url` reports that as an error instead of pretending
+the link opened. The page being in front is the normal case, where it works.
+
 ## Sandbox and approvals
 
 The bundle sets one sandbox mode and leaves approvals alone:

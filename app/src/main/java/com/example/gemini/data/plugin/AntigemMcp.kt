@@ -32,7 +32,9 @@ object AntigemMcp {
     const val INSTRUCTIONS = "The AntiGem application itself. antigem_health reports the bridge port, the sandbox this " +
         "session runs under and which of the app's servers answer, which is the first call to make when another tool " +
         "fails. antigem_notify posts a notification, so a long job can say it finished while the app is in the " +
-        "background. antigem_open brings the app to the front."
+        "background. antigem_open brings the app to the front, antigem_open_url hands a link to the phone's browser, " +
+        "antigem_clipboard copies text for the user to paste elsewhere, and antigem_device reports battery, storage, " +
+        "network and screen state in one call."
 
     fun tools(): JSONArray = JSONArray().apply {
         put(
@@ -97,6 +99,52 @@ object AntigemMcp {
                 })
             }
         )
+
+        put(
+            JSONObject().apply {
+                put("name", "antigem_clipboard")
+                put("description", "Copy text to the phone's clipboard, so the user can paste it into another app. " +
+                    "Returns the number of characters copied.")
+                put("inputSchema", JSONObject().apply {
+                    put("type", "object")
+                    put("properties", JSONObject().apply {
+                        put("text", JSONObject().apply {
+                            put("type", "string")
+                            put("description", "The text to copy")
+                        })
+                    })
+                    put("required", JSONArray().put("text"))
+                })
+            }
+        )
+        put(
+            JSONObject().apply {
+                put("name", "antigem_open_url")
+                put("description", "Open an http(s) link in the phone's browser, instead of pasting the URL into the " +
+                    "chat. Only http and https are opened.")
+                put("inputSchema", JSONObject().apply {
+                    put("type", "object")
+                    put("properties", JSONObject().apply {
+                        put("url", JSONObject().apply {
+                            put("type", "string")
+                            put("description", "An http(s) URL")
+                        })
+                    })
+                    put("required", JSONArray().put("url"))
+                })
+            }
+        )
+        put(
+            JSONObject().apply {
+                put("name", "antigem_device")
+                put("description", "Phone state in one call: battery level and whether it is charging, free storage, " +
+                    "the active network, whether the screen is on and how long the phone has been up.")
+                put("inputSchema", JSONObject().apply {
+                    put("type", "object")
+                    put("properties", JSONObject())
+                })
+            }
+        )
     }
 
     suspend fun call(context: Context, name: String, args: JSONObject): JSONObject = when (name) {
@@ -104,6 +152,9 @@ object AntigemMcp {
         "antigem_notify" -> text(notify(context, args))
         "antigem_open" -> text(open(context))
         "antigem_session_journal" -> text(sessionJournal(context, args))
+        "antigem_clipboard" -> text(clipboard(context, args))
+        "antigem_open_url" -> text(openUrl(context, args))
+        "antigem_device" -> text(device(context))
         else -> JSONObject().apply {
             put("isError", true)
             put("content", JSONArray().put(JSONObject().apply {
@@ -217,4 +268,60 @@ object AntigemMcp {
 
     const val PLUGIN_NAME = "dsh-antigem"
     const val PLUGIN_VERSION = "1.1.0"
+
+    private fun clipboard(context: Context, args: JSONObject): JSONObject {
+        val text = args.optString("text")
+        if (text.isBlank()) return JSONObject().put("ok", false).put("error", "text is empty")
+        return runCatching {
+            val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            manager.setPrimaryClip(android.content.ClipData.newPlainText("AntiGem", text))
+            JSONObject().put("ok", true).put("characters", text.length)
+        }.getOrElse { JSONObject().put("ok", false).put("error", it.message ?: "clipboard refused the write") }
+    }
+
+    private fun openUrl(context: Context, args: JSONObject): JSONObject {
+        val url = args.optString("url").trim()
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            return JSONObject().put("ok", false).put("error", "only http(s) urls are opened")
+        }
+        return runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            JSONObject().put("ok", true).put("url", url)
+        }.getOrElse {
+            // Android 10+ refuses a background activity start; the page being in front is the normal case.
+            JSONObject().put("ok", false).put("error", it.message ?: "no browser accepted the link")
+        }
+    }
+
+    private fun device(context: Context): JSONObject {
+        val battery = context.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+        val status = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val statusCode = status?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val charging = statusCode == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+            statusCode == android.os.BatteryManager.BATTERY_STATUS_FULL
+        val power = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val active = connectivity.activeNetwork
+        val caps = active?.let { connectivity.getNetworkCapabilities(it) }
+        val network = when {
+            caps == null -> "offline"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+            else -> "other"
+        }
+        val stat = android.os.StatFs(context.filesDir.path)
+        return JSONObject().apply {
+            put("batteryPercent", battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY))
+            put("charging", charging)
+            put("screenOn", power.isInteractive)
+            put("network", network)
+            put("storageFreeMb", stat.availableBytes / (1024 * 1024))
+            put("storageTotalMb", stat.totalBytes / (1024 * 1024))
+            put("uptimeSeconds", android.os.SystemClock.elapsedRealtime() / 1000)
+        }
+    }
+
 }

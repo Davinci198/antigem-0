@@ -47,6 +47,9 @@ The app opens every chat in one shared guest directory, so the harness files the
 | `mcp__notes__*` | `/notes` | Notes store |
 | `mcp__theme__*` | `/theme` | App theming |
 
+One more server, `/antigem`, is about the app itself: `antigem_health`, `antigem_notify`, `antigem_open`,
+`antigem_open_url`, `antigem_clipboard`, `antigem_device` and `antigem_session_journal`. See `docs/DETAIL.md`.
+
 ## Limitations
 
 - Every request must carry a valid `X-Device-Id`; a wrong or empty value is rejected by the bridge before the MCP handshake.
