@@ -214,10 +214,12 @@ object DshWebServer {
                 guestArgv = listOf("/bin/sh", "-c", "pkill -9 -f 'dsh web' >/dev/null 2>&1; true"),
                 guestCwd = "/root",
             )
-            if (!killer.waitFor(8, TimeUnit.SECONDS)) killer.destroyForcibly()
+            if (!killer.waitFor(3, TimeUnit.SECONDS)) killer.destroyForcibly()
             // pkill returns as soon as it signals; the node process releases the port a moment later.
-            // Binding immediately then fails with EADDRINUSE and the page never comes up.
-            val free = waitForPortFree(WEB_PORT, 6_000)
+            // Binding immediately then fails with EADDRINUSE and the page never comes up. Waiting long
+            // here is wasted on the common path (no stray process): a couple of seconds is enough, and a
+            // port that is still busy simply becomes an OS-picked one.
+            val free = waitForPortFree(WEB_PORT, 2_000)
             log("[dsh-web] cleared leftover web profiles (port free=$free)")
         }.onFailure { Log.w(TAG, "could not clear a leftover dsh web: ${it.message}") }
     }
@@ -260,10 +262,9 @@ object DshWebServer {
             killStrayWebProfiles(context, log)
             // The fixed port is preferred (a stable origin keeps the GUI on the same conversation), but a
             // port still held after the kill must not leave the page dead: fall back to an OS-picked port.
-            // Wait a few seconds for it: the previous node releases the socket a moment after it stops
-            // answering, and binding into that gap kills the new harness with EADDRINUSE tens of
-            // seconds later (the failure only surfaces when its slow boot reaches the listener).
-            val port = if (waitForPortFree(WEB_PORT, 8_000)) WEB_PORT else 0
+            // A short wait only: a busy port costs a new origin (the pin re-seeds it), not a failed boot,
+            // so waiting eight seconds on the common path is pure delay.
+            val port = if (waitForPortFree(WEB_PORT, 2_000)) WEB_PORT else 0
             if (port == 0) log("[dsh-web] port $WEB_PORT is still busy; starting on a random one")
             val first = spawn(context, log, port)
             // Second line of defence: the harness printed a bind failure (or died) before announcing a
