@@ -152,10 +152,13 @@ object DshWebServer {
             log("[dsh-web] reusing the running web profile")
             return it
         }
-        val epoch = stopEpoch.get()
         synchronized(spawnLock) {
             current?.takeIf { it.isAlive }?.let { return it }
-            if (stopEpoch.get() != epoch) return null
+            // Read the epoch INSIDE the lock. Read before it, a stop that happened while this caller was
+            // waiting for a background restart (which stops and starts the profile) looked like "my boot
+            // was stopped", and the caller killed the fresh harness it had just waited for: two boots and
+            // a spinner that never ends.
+            val epoch = stopEpoch.get()
             starting = true
             try {
                 val started = startLocked(context, log) ?: return null
