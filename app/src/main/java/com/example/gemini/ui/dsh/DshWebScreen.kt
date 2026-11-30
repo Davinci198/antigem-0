@@ -388,6 +388,17 @@ fun DshWebScreen(
         } else {
             instance = started
             DshWebRetained.instance = started
+            // A profile refresh that landed while this harness booted cannot be applied to it: its config
+            // was read at start, and the flag was set after this visit already checked it. Consume it now,
+            // so the page is not left calling a bridge port from the previous profile until the next visit.
+            if (DshSessionOwner.pageHarnessRestartPending) {
+                DshSessionOwner.pageHarnessRestartPending = false
+                Log.i(TAG, "the web profile changed while the harness booted; restarting it once")
+                DshWebServer.stopNow()
+                DshWebRetained.dropPage()
+                instance = null
+                restartRequested++
+            }
         }
     }
 
