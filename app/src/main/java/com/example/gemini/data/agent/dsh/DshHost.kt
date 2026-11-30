@@ -346,6 +346,14 @@ class ProotDshHost(
                     val booting = DshWebServer.isStarting()
                     DshSessionOwner.pageHarnessRestartPending = live || booting
                     Log.i(TAG, "web MCP rows changed (running=$live, starting=$booting): page restart pending=${live || booting}")
+                    // Deferring is only worth it while the page is on screen, where the boot would be watched.
+                    // The rows change right after the user leaves (the leave refreshes the profile), so the
+                    // restart is applied here instead: the ~60 s boot then overlaps with the chat, and coming
+                    // back to the page does not mean watching "Starting DeepSeek Harness...".
+                    if (DshSessionOwner.pageHarnessRestartPending && !DshSessionOwner.pageVisible) {
+                        Log.i(TAG, "the page is not on screen; restarting the harness now, out of sight")
+                        DshSessionOwner.applyPendingRestartNow()
+                    }
                 }
             }
         }
