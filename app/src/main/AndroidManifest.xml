@@ -305,7 +305,7 @@
         <activity
             android:name="com.example.gemini.ui.settings.ManageSpaceActivity"
             android:exported="true"
-            android:label="AntiGem Space Manager"
+            android:label="@string/space_manager_name"
             android:theme="@style/Theme.Gemini">
             <intent-filter>
                 <action android:name="android.intent.action.MANAGE_SPACE" />
@@ -337,7 +337,7 @@
         <activity
             android:name="com.example.gemini.ui.settings.SchedulesActivity"
             android:exported="false"
-            android:label="Scheduled prompts"
+            android:label="@string/scheduled_prompts_name"
             android:theme="@style/Theme.Gemini" />
 
         <!-- Home-screen widgets removed (P5 retired per user request). -->

@@ -1,7 +1,23 @@
 <resources>
-    <!-- Romanian strings for the DeepSeek Harness web screen. The harness page
-         itself is rendered by dsh and is English-only upstream; only the chrome
-         this app draws around it is translated. -->
+    <!-- Romanian strings. The harness page itself is rendered by dsh and is
+         English-only upstream; only the chrome this app draws around it is
+         translated. Brand names (AntiGem, AntiTerm, Termux) are identical. -->
+    <string name="app_name">AntiGem</string>
+    <string name="anti_term_name">AntiTerm</string>
+    <string name="termux_name">Termux</string>
+    <string name="space_manager_name">Manager de spațiu AntiGem</string>
+    <string name="scheduled_prompts_name">Prompturi programate</string>
+    <string name="accessibility_service_name">Automatizare Android AntiGem</string>
+    <string name="accessibility_service_description">Permite agenților AI conectați la serverul MCP de automatizare Android al AntiGem să citească ecranul, să facă capturi, să atingă, să gliseze, să scrie și să deschidă aplicații pe acest telefon. Acționează doar când un agent apelează una dintre aceste unelte.</string>
+    <string name="copy_text">Copiază</string>
+    <string name="paste_text">Lipește</string>
+    <string name="text_selection_more">Mai mult</string>
+    <string name="select_all">Selectează tot</string>
+    <string name="share_text">Distribuie</string>
+    <string name="select_url">Selectează URL-ul</string>
+    <string name="share_transcript">Distribuie transcrierea</string>
+    <string name="reset_terminal">Resetează terminalul</string>
+    <string name="no_urls_found">Nu s-au găsit URL-uri în transcriere</string>
     <string name="dsh_web_title">DeepSeek Harness</string>
     <string name="dsh_web_restart">Repornește harness-ul</string>
     <string name="dsh_web_minimize">Minimizează (pagina rămâne încărcată)</string>
