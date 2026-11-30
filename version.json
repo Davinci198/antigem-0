@@ -1,12 +1,16 @@
 {
-  "version_code": 128,
-  "version_name": "1.2.4",
+  "version_code": 129,
+  "version_name": "1.2.5",
   "min_supported_version_code": 1,
   "changelog": [
-    "A message sent from the harness page no longer boots a second SDK process behind it: the page owns the session, so that process only burned battery and CPU for nothing",
-    "Returning to the page is instant again: a profile change waiting for a restart is applied while the page is hidden, instead of restarting the harness in front of you",
-    "A planned harness restart is no longer mistaken for a crash; that mistake cancelled the fresh boot and left the page with nothing to reuse, so the next visit paid a full boot",
-    "Every harness stop now logs its reason, so a boot nobody asked for can be traced to the surface that caused it"
+    "A chat turn that times out after the harness accepted it is no longer re-run on the SDK path: that fallback answered the same message twice, with two sets of tool calls",
+    "The harness page recovers from a dead WebView renderer instead of staying white until the app is restarted",
+    "Switching conversation or model while an answer is streaming no longer cuts the answer off",
+    "A message sent from the harness page no longer boots a second SDK process behind it, and the page's profile change is applied while it is hidden, so coming back to the page is instant",
+    "A planned harness restart is no longer mistaken for a crash, and every harness stop logs the reason that asked for it",
+    "Sessions deleted from the page's own list stop answering immediately",
+    "The harness agent can now open a link in the browser, copy text to the clipboard, and report battery, storage, network and screen state in one call",
+    "Romanian is complete for every string the app already translated, and the space manager and schedules screens take their labels from resources instead of hardcoded text"
   ],
   "is_critical": false
 }
