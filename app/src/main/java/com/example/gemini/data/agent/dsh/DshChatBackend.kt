@@ -83,10 +83,10 @@ class DshChatBackend(
         // a coroutine leaves the claim in place long enough for the harness to refuse that message.
         DshSessionOwner.register { reason ->
             closeWarmNow(reason)
-            // The page just took the conversation, so the chat's warm copy was stale and dropped.
-            // Boot the fresh one right now, while the user is still reading the page — the 25-30 s
-            // boot overlaps with their time there, and the next chat message answers instantly.
-            if (reason == "page-hook" || reason == "page-open") prewarmForCurrentChat()
+            // No prewarm here. A page send or a page-owned turn finishes with the page's process as the
+            // session's writer; booting an SDK right behind it burns ~30 s of CPU for a process that
+            // holds no claim (the logs show "holds no session claim; keeping it"). The screen prewarms
+            // when the user actually leaves the page, which is the only moment it pays off.
         }
         DshSessionOwner.registerRefresh {
             importSessionsFromDisk()
@@ -600,7 +600,9 @@ class DshChatBackend(
         // next chat turn pay a cold boot again. But the page is not a guess: when it asks for the conversation, this
         // process is closed whatever the local bookkeeping says. The harness keeps a session claim of its own, and a
         // process we believed idle still made the page answer "this session is already in use" and open another one.
-        val pageAsks = reason == "page-open" || reason == "page-hook"
+        // A page-owned turn ends with the page's process writing the session, so the chat's warm process
+        // must be gone too - it is the same handover as a page send.
+        val pageAsks = reason == "page-open" || reason == "page-hook" || reason == "web-turn"
         if (loaded.isEmpty() && !pageAsks) {
             Log.i(TAG, "closeWarmNow: the warm process holds no session claim; keeping it (asked by $reason)")
             return
