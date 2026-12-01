@@ -1,5 +1,6 @@
 package com.example.gemini.ui.settings
 
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -23,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -75,35 +77,35 @@ fun AdbConnectScreen(cardBg: Color, cardBorder: BorderStroke) {
             ) {
                 Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(msg, fontSize = 12.5.sp, color = if (state.isError) MaterialTheme.colorScheme.error else QuotaGreen, modifier = Modifier.weight(1f))
-                    IconButton(onClick = AdbConnectManager::clearMessage) { Icon(Icons.Default.Close, "Dismiss", Modifier.size(18.dp)) }
+                    IconButton(onClick = AdbConnectManager::clearMessage) { Icon(Icons.Default.Close, stringResource(R.string.misc_adb_dismiss), Modifier.size(18.dp)) }
                 }
             }
         }
 
         // Step 1: adb in the terminal
-        StepCard(1, "Install ADB", if (installed) "Installed" else if (state.adbBroken != null) "Broken" else null, cardBg, cardBorder,
+        StepCard(1, stringResource(R.string.misc_adb_install_title), if (installed) stringResource(R.string.misc_adb_installed) else if (state.adbBroken != null) stringResource(R.string.misc_adb_broken) else null, cardBg, cardBorder,
             badgeColor = if (installed) QuotaGreen else MaterialTheme.colorScheme.error) {
             when {
-                state.adbInstalled == null -> Hint("Checking the terminal for adb…")
+                state.adbInstalled == null -> Hint(stringResource(R.string.misc_adb_checking))
                 installed && !state.installing -> Mono(state.adbVersion ?: "adb")
                 state.adbBroken != null && !state.installing -> {
-                    Text("adb is installed but can't start:", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.misc_adb_broken_text), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
                     Mono(state.adbBroken!!)
-                    Hint("Usually a library it needs (such as libprotobuf) is older than adb itself. Repair updates the package lists and upgrades adb and the libraries it uses.")
+                    Hint(stringResource(R.string.misc_adb_broken_hint))
                     Button(onClick = AdbConnectManager::installAdb) {
-                        Icon(Icons.Outlined.Build, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Repair ADB")
+                        Icon(Icons.Outlined.Build, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.misc_adb_repair))
                     }
                 }
                 !state.installing -> {
-                    Hint("adb isn't installed in the terminal yet. This installs the android-tools package (adb, fastboot).")
+                    Hint(stringResource(R.string.misc_adb_not_installed_hint))
                     Button(onClick = AdbConnectManager::installAdb) {
-                        Icon(Icons.Outlined.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Install android-tools")
+                        Icon(Icons.Outlined.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.misc_adb_install_package))
                     }
                 }
             }
             if (state.installing) {
                 LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape))
-                Hint(state.installLog.lastOrNull { !it.startsWith("$") } ?: "Starting…")
+                Hint(state.installLog.lastOrNull { !it.startsWith("$") } ?: stringResource(R.string.misc_adb_starting))
             }
             if (state.installLog.isNotEmpty()) LogBox(state.installLog)
             state.installError?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
@@ -111,38 +113,38 @@ fun AdbConnectScreen(cardBg: Color, cardBorder: BorderStroke) {
 
         // Step 2: Wireless debugging
         val wirelessReady = devOptionsOn && wirelessOn
-        StepCard(2, "Turn on Wireless debugging", if (wirelessReady) "On" else null, cardBg, cardBorder) {
+        StepCard(2, stringResource(R.string.misc_adb_wireless_title), if (wirelessReady) stringResource(R.string.misc_adb_on) else null, cardBg, cardBorder) {
             if (!AdbConnectManager.isWirelessDebuggingSupported()) {
-                Hint("Wireless debugging needs Android 11 or newer. On this phone, run \"adb tcpip 5555\" from a computer once, then connect to localhost port 5555 below.")
+                Hint(stringResource(R.string.misc_adb_unsupported))
                 return@StepCard
             }
-            CheckRow("Developer options", devOptionsOn)
-            CheckRow("Wireless debugging", wirelessOn)
+            CheckRow(stringResource(R.string.misc_adb_dev_options), devOptionsOn)
+            CheckRow(stringResource(R.string.misc_adb_wireless_debugging), wirelessOn)
             Hint(
                 when {
-                    !devOptionsOn -> "Open About phone and tap Build number 7 times to unlock Developer options."
-                    !wirelessOn -> "In Developer options, turn on Wireless debugging. Your phone must be on Wi-Fi."
-                    else -> "Ready. Wireless debugging uses a new port each time it turns on; AntiGem finds it for you."
+                    !devOptionsOn -> stringResource(R.string.misc_adb_unlock_dev)
+                    !wirelessOn -> stringResource(R.string.misc_adb_enable_wireless)
+                    else -> stringResource(R.string.misc_adb_ready)
                 }
             )
             if (!wirelessReady) OutlinedButton(onClick = { AdbConnectManager.openWirelessDebuggingSettings(context) }) {
-                Text(if (devOptionsOn) "Open Wireless debugging" else "Open About phone")
+                Text(if (devOptionsOn) stringResource(R.string.misc_adb_open_wireless) else stringResource(R.string.misc_adb_open_about))
             }
         }
 
         // Step 3: one-time pairing through the notification
-        StepCard(3, "Pair this device", if (state.pairedOnce) "Paired" else "Once", cardBg, cardBorder, badgeColor = if (state.pairedOnce) QuotaGreen else Amber) {
+        StepCard(3, stringResource(R.string.misc_adb_pair_title), if (state.pairedOnce) stringResource(R.string.misc_adb_paired) else stringResource(R.string.misc_adb_once), cardBg, cardBorder, badgeColor = if (state.pairedOnce) QuotaGreen else Amber) {
             PairingSteps()
             if (!notificationsOn) {
                 Surface(shape = RoundedCornerShape(10.dp), color = Amber.copy(alpha = 0.12f)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Notifications are off for AntiGem. The pairing code is entered in a notification, so allow them first.", fontSize = 12.sp)
+                        Text(stringResource(R.string.misc_adb_notifications_off), fontSize = 12.sp)
                         TextButton(onClick = {
                             val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                             else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
                             runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        }, contentPadding = PaddingValues(0.dp)) { Text("Allow notifications") }
+                        }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.misc_adb_allow_notifications)) }
                     }
                 }
             }
@@ -150,8 +152,8 @@ fun AdbConnectScreen(cardBg: Color, cardBorder: BorderStroke) {
             val pairingActive = state.pairing !is Pairing.Idle && state.pairing !is Pairing.Paired
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (pairingActive) {
-                    OutlinedButton(onClick = { AdbConnectManager.stopPairing(context) }) { Text("Stop") }
-                    Button(onClick = { AdbConnectManager.openWirelessDebuggingSettings(context) }) { Text("Open Wireless debugging") }
+                    OutlinedButton(onClick = { AdbConnectManager.stopPairing(context) }) { Text(stringResource(R.string.misc_adb_stop)) }
+                    Button(onClick = { AdbConnectManager.openWirelessDebuggingSettings(context) }) { Text(stringResource(R.string.misc_adb_open_wireless)) }
                 } else {
                     Button(
                         enabled = installed && wirelessReady,
@@ -159,34 +161,34 @@ fun AdbConnectScreen(cardBg: Color, cardBorder: BorderStroke) {
                             AdbConnectManager.startPairing(context)
                             AdbConnectManager.openWirelessDebuggingSettings(context)
                         }
-                    ) { Text(if (state.pairedOnce) "Pair again" else "Start pairing") }
+                    ) { Text(if (state.pairedOnce) stringResource(R.string.misc_adb_pair_again) else stringResource(R.string.misc_adb_start_pairing)) }
                 }
             }
-            if (!installed || !wirelessReady) Hint("Finish the steps above first.")
+            if (!installed || !wirelessReady) Hint(stringResource(R.string.misc_adb_finish_steps))
             ManualPairing(enabled = installed && state.pairing !is Pairing.InProgress)
         }
 
         // Step 4: connect
-        StepCard(4, "Connect", if (connected != null) "Connected" else null, cardBg, cardBorder) {
+        StepCard(4, stringResource(R.string.misc_adb_connect), if (connected != null) stringResource(R.string.misc_adb_connected) else null, cardBg, cardBorder) {
             var host by remember(state.host) { mutableStateOf(state.host) }
             var port by remember { mutableStateOf("") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = host, onValueChange = { host = it.trim() }, label = { Text("IP") }, singleLine = true,
+                    value = host, onValueChange = { host = it.trim() }, label = { Text(stringResource(R.string.misc_adb_ip)) }, singleLine = true,
                     modifier = Modifier.weight(1.4f)
                 )
                 OutlinedTextField(
-                    value = port, onValueChange = { port = it.filter(Char::isDigit).take(5) }, label = { Text("Port") },
-                    placeholder = { Text("Auto") }, singleLine = true, modifier = Modifier.weight(1f),
+                    value = port, onValueChange = { port = it.filter(Char::isDigit).take(5) }, label = { Text(stringResource(R.string.misc_adb_port)) },
+                    placeholder = { Text(stringResource(R.string.misc_adb_auto)) }, singleLine = true, modifier = Modifier.weight(1f),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
             }
-            Hint("Leave the port empty to find it automatically (this phone only). For another device, enter its IP and port.")
+            Hint(stringResource(R.string.misc_adb_connect_hint))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     enabled = installed && state.busy == null,
                     onClick = { AdbConnectManager.setHost(host); AdbConnectManager.connect(port.toIntOrNull()) }
-                ) { Text("Connect") }
+                ) { Text(stringResource(R.string.misc_adb_connect)) }
                 if (state.busy != null) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     Text(state.busy!!, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.weight(1f))
@@ -195,21 +197,21 @@ fun AdbConnectScreen(cardBg: Color, cardBorder: BorderStroke) {
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Reconnect automatically", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-                    Hint("When Wireless debugging turns on again, for example after Wi-Fi reconnects, AntiGem finds the new port and connects while it's running.")
+                    Text(stringResource(R.string.misc_adb_reconnect), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Hint(stringResource(R.string.misc_adb_reconnect_hint))
                 }
                 Spacer(Modifier.width(8.dp))
                 Switch(checked = state.autoReconnect, onCheckedChange = AdbConnectManager::setAutoReconnect)
             }
             if (state.devices.isNotEmpty()) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                Text("Devices", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                Text(stringResource(R.string.misc_adb_devices), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                 state.devices.forEach { device ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(device.serial, fontFamily = FontFamily.Monospace, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
                         Pill(device.state, if (device.state == "device") QuotaGreen else Amber)
                         IconButton(onClick = { AdbConnectManager.disconnect(device.serial) }) {
-                            Icon(Icons.Outlined.LinkOff, "Disconnect", Modifier.size(18.dp))
+                            Icon(Icons.Outlined.LinkOff, stringResource(R.string.misc_adb_disconnect), Modifier.size(18.dp))
                         }
                     }
                 }
@@ -219,7 +221,7 @@ fun AdbConnectScreen(cardBg: Color, cardBorder: BorderStroke) {
         if (connected != null) {
             Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = cardBg), border = cardBorder) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Use it in the terminal", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.misc_adb_terminal_title), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Mono("adb devices\nadb shell\nadb install app.apk")
                 }
             }
@@ -231,12 +233,12 @@ fun AdbConnectScreen(cardBg: Color, cardBorder: BorderStroke) {
 private fun StatusCard(state: AdbConnectManager.State, cardBg: Color, cardBorder: BorderStroke) {
     val connected = state.connectedDevice
     val (icon, tint, title, subtitle) = when {
-        state.adbBroken != null -> Quad(Icons.Outlined.ErrorOutline, MaterialTheme.colorScheme.error, "ADB can't start", "Tap Repair ADB below")
-        state.adbInstalled == false -> Quad(Icons.Outlined.Download, Amber, "ADB not installed", "Install it below to get started")
-        connected != null -> Quad(Icons.Outlined.PhonelinkSetup, QuotaGreen, "Connected", connected.serial)
-        state.busy != null -> Quad(Icons.Outlined.Sync, MaterialTheme.colorScheme.primary, "Connecting…", state.busy)
-        else -> Quad(Icons.Outlined.PhonelinkErase, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), "Not connected",
-            if (state.pairedOnce) "Turn on Wireless debugging to connect" else "Pair once, then connect")
+        state.adbBroken != null -> Quad(Icons.Outlined.ErrorOutline, MaterialTheme.colorScheme.error, stringResource(R.string.misc_adb_cant_start), stringResource(R.string.misc_adb_tap_repair))
+        state.adbInstalled == false -> Quad(Icons.Outlined.Download, Amber, stringResource(R.string.misc_adb_not_installed), stringResource(R.string.misc_adb_install_below))
+        connected != null -> Quad(Icons.Outlined.PhonelinkSetup, QuotaGreen, stringResource(R.string.misc_adb_connected), connected.serial)
+        state.busy != null -> Quad(Icons.Outlined.Sync, MaterialTheme.colorScheme.primary, stringResource(R.string.misc_adb_connecting), state.busy)
+        else -> Quad(Icons.Outlined.PhonelinkErase, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), stringResource(R.string.misc_adb_not_connected),
+            if (state.pairedOnce) stringResource(R.string.misc_adb_turn_on_to_connect) else stringResource(R.string.misc_adb_pair_once_connect))
     }
     Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = cardBg), border = cardBorder) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -250,7 +252,7 @@ private fun StatusCard(state: AdbConnectManager.State, cardBg: Color, cardBorder
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
             }
             if (state.refreshing) CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
-            else IconButton(onClick = { AdbConnectManager.refresh() }) { Icon(Icons.Outlined.Refresh, "Refresh") }
+            else IconButton(onClick = { AdbConnectManager.refresh() }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.misc_adb_refresh)) }
         }
     }
 }
@@ -288,31 +290,38 @@ internal fun StepCard(
     }
 }
 
+private fun pairingSteps(context: Context): List<String> = listOf(
+    context.getString(R.string.misc_adb_pair_step_start),
+    context.getString(R.string.misc_adb_pair_step_dialog),
+    context.getString(R.string.misc_adb_pair_step_code),
+)
+
 @Composable
 private fun PairingSteps() {
+    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf(
-            "Tap Start pairing. A notification appears and Wireless debugging opens.",
-            "Tap \"Pair device with pairing code\".",
-            "Pull down the notification shade and type the 6-digit code into the AntiGem notification.",
-        ).forEachIndexed { i, text -> Hint("${i + 1}. $text") }
+        pairingSteps(context).forEachIndexed { i, text -> Hint(stringResource(R.string.misc_adb_step_item, i + 1, text)) }
         Text(
-            "Stay in Settings while you do this. Android closes the pairing dialog as soon as you leave it.",
+            stringResource(R.string.misc_adb_stay_settings),
             fontSize = 12.sp, color = Amber, fontWeight = FontWeight.Medium
         )
     }
 }
 
 @Composable
+private fun pairingStatus(context: Context, pairing: Pairing, host: String): Pair<String, Color>? = when (pairing) {
+    Pairing.Idle -> null
+    Pairing.Searching -> context.getString(R.string.misc_adb_pair_searching) to MaterialTheme.colorScheme.primary
+    is Pairing.Ready -> context.getString(R.string.misc_adb_pair_ready, pairing.port) to MaterialTheme.colorScheme.primary
+    is Pairing.InProgress -> context.getString(R.string.misc_adb_pair_in_progress, host, pairing.port) to MaterialTheme.colorScheme.primary
+    Pairing.Paired -> context.getString(R.string.misc_adb_pair_paired) to QuotaGreen
+    is Pairing.Failed -> pairing.message to MaterialTheme.colorScheme.error
+}
+
+@Composable
 private fun PairingStatus(pairing: Pairing, host: String) {
-    val (text, color) = when (pairing) {
-        Pairing.Idle -> return
-        Pairing.Searching -> "Waiting for the pairing dialog…" to MaterialTheme.colorScheme.primary
-        is Pairing.Ready -> "Pairing dialog found on port ${pairing.port}. Enter the code in the notification." to MaterialTheme.colorScheme.primary
-        is Pairing.InProgress -> "Pairing with $host:${pairing.port}…" to MaterialTheme.colorScheme.primary
-        Pairing.Paired -> "Paired. You won't need to do this again on this phone." to QuotaGreen
-        is Pairing.Failed -> pairing.message to MaterialTheme.colorScheme.error
-    }
+    val context = LocalContext.current
+    val (text, color) = pairingStatus(context, pairing, host) ?: return
     Surface(shape = RoundedCornerShape(10.dp), color = color.copy(alpha = 0.1f)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (pairing is Pairing.Searching || pairing is Pairing.InProgress) {
@@ -331,24 +340,24 @@ private fun ManualPairing(enabled: Boolean) {
     var port by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     TextButton(onClick = { open = !open }, contentPadding = PaddingValues(0.dp)) {
-        Text(if (open) "Hide manual pairing" else "Pair manually instead", fontSize = 12.5.sp)
+        Text(if (open) stringResource(R.string.misc_adb_hide_manual) else stringResource(R.string.misc_adb_pair_manually), fontSize = 12.5.sp)
     }
     if (!open) return
-    Hint("Use this on a split screen, or for another device: enter the port and code shown in the pairing dialog.")
+    Hint(stringResource(R.string.misc_adb_manual_hint))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            value = port, onValueChange = { port = it.filter(Char::isDigit).take(5) }, label = { Text("Port") }, singleLine = true,
+            value = port, onValueChange = { port = it.filter(Char::isDigit).take(5) }, label = { Text(stringResource(R.string.misc_adb_port)) }, singleLine = true,
             modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
         OutlinedTextField(
-            value = code, onValueChange = { code = it.filter(Char::isDigit).take(6) }, label = { Text("Code") }, singleLine = true,
+            value = code, onValueChange = { code = it.filter(Char::isDigit).take(6) }, label = { Text(stringResource(R.string.misc_adb_code)) }, singleLine = true,
             modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
     }
     Button(
         enabled = enabled && port.isNotEmpty() && code.length == 6,
         onClick = { AdbConnectManager.pairManually(context, port.toInt(), code) }
-    ) { Text("Pair") }
+    ) { Text(stringResource(R.string.misc_adb_pair)) }
 }
 
 @Composable
@@ -360,7 +369,7 @@ internal fun CheckRow(label: String, on: Boolean) {
         )
         Spacer(Modifier.width(8.dp))
         Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text(if (on) "On" else "Off", fontSize = 12.sp, color = if (on) QuotaGreen else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+        Text(if (on) stringResource(R.string.misc_adb_on) else stringResource(R.string.misc_adb_off), fontSize = 12.sp, color = if (on) QuotaGreen else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
     }
 }
 
