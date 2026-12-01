@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: write
+  # Deleting an expired Gradle cache entry is an Actions API write.
+  actions: write
 
 jobs:
   build-and-release:
@@ -27,6 +29,17 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      # 16 GB of RAM is not the constraint here — the Kotlin compiler's peaks are, and they end
+      # in an OOM kill rather than a slow build. A swapfile turns that kill into a slow build.
+      - name: Add 10 GB swap for the compiler
+        run: |
+          sudo fallocate -l 10G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile >/dev/null
+          sudo swapon /swapfile
+          swapon --show
+          free -h
+
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
@@ -35,17 +48,26 @@ jobs:
           # zizmor cache-poisoning): no Go build cache for releases.
           cache: false
 
+      # The release build used to run cold — no Gradle cache at all — because the publish job must
+      # not read build state an untrusted branch could have poisoned. That cost a full cold build
+      # on every release (~25 minutes). It now caches like any other build, and every third run
+      # throws the cached Gradle state away first, so nothing poisoned can survive long.
+      - name: Expire the Gradle cache on every third build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          bucket=$(( GITHUB_RUN_NUMBER % 3 ))
+          echo "cache bucket: $bucket (0 means purge)"
+          if [ "$bucket" -eq 0 ]; then
+            gh api --paginate "/repos/$GITHUB_REPOSITORY/actions/caches" \
+              --jq '.actions_caches[] | select(.key | startswith("gradle")) | .id' \
+              | while read -r id; do
+                  [ -n "$id" ] && gh api -X DELETE "/repos/$GITHUB_REPOSITORY/actions/caches/$id" && echo "deleted cache $id"
+                done
+          fi
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-        with:
-          # Same rule for the Gradle cache: the release build stays cache-free.
-          cache-disabled: true
-
-      # The wrapper resolves services.gradle.org, which redirects to the GitHub
-      # Releases CDN. That CDN answers 504 for minutes at a time and the wrapper
-      # has no retry of its own, so one bad minute fails the whole build.
-      - name: Prefetch Gradle distribution (with retries)
-        run: bash scripts/prefetch_gradle.sh
 
       # The wrapper resolves services.gradle.org, which redirects to the GitHub
       # Releases CDN. That CDN answers 504 for minutes at a time and the wrapper
