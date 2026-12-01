@@ -1,0 +1,35 @@
+name: Prune caches
+
+# Caches are capped at 10 GB per repository, and every branch that builds leaves its own entries.
+# This keeps the newest entry of each cache family and deletes the older ones, so there is always
+# exactly one to restore and the budget cannot be eaten by branches that no longer exist.
+#
+# It runs with no checkout and no repository code: the token it holds can delete caches, and
+# nothing else in the job can run a line of the tree.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep one cache per family, drop the rest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --paginate "/repos/$GITHUB_REPOSITORY/actions/caches" \
+            --jq '.actions_caches[] | "\(.created_at)\t\(.id)\t\(.key)"' \
+            | sort -r \
+            | awk -F'\t' '{ family = $3; sub(/-[0-9a-f]+$/, "", family); if (!(family in kept)) { kept[family] = 1; print "keeping " $3; next } print "deleting " $3 "\t" $2 }' \
+            | tee /tmp/prune.txt
+          grep '^deleting ' /tmp/prune.txt | cut -f2 \
+            | while read -r id; do
+                [ -n "$id" ] && gh api -X DELETE "/repos/$GITHUB_REPOSITORY/actions/caches/$id" >/dev/null && echo "deleted $id"
+              done

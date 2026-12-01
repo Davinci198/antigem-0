@@ -54,28 +54,24 @@ jobs:
       # not read build state an untrusted branch could have poisoned. That cost a full cold build
       # on every release (~25 minutes). It now caches like any other build, and every third run
       # throws the cached Gradle state away first, so nothing poisoned can survive long.
-      # Every third release prunes the Gradle cache, but never to nothing: for each cache family
+      # Every release prunes the Gradle cache, but never to nothing: for each cache family
       # (gradle-dependencies, gradle-transforms, gradle-wrapper-zips, ...) the newest entry is
       # kept and the older ones are deleted. A cold build would cost the 12 minutes this whole
       # change is about; keeping one entry per family means the build always starts warm, and no
       # entry can survive more than three releases.
-      - name: Prune the Gradle cache on every third build
+      - name: Keep one Gradle cache per family, drop the rest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          bucket=$(( GITHUB_RUN_NUMBER % 3 ))
-          echo "cache bucket: $bucket (0 means prune)"
-          if [ "$bucket" -eq 0 ]; then
-            gh api --paginate "/repos/$GITHUB_REPOSITORY/actions/caches" \
-              --jq '.actions_caches[] | select(.key | startswith("gradle")) | "\(.created_at)\t\(.id)\t\(.key)"' \
-              | sort -r \
-              | awk -F'\t' '{ family = $3; sub(/-[0-9a-f]+$/, "", family); if (!(family in kept)) { kept[family] = 1; print "keeping " $3; next } print "deleting " $3 "\t" $2 }' \
-              | tee /tmp/prune.txt
-            grep '^deleting ' /tmp/prune.txt | cut -f2 \
-              | while read -r id; do
-                  [ -n "$id" ] && gh api -X DELETE "/repos/$GITHUB_REPOSITORY/actions/caches/$id" >/dev/null && echo "deleted $id"
-                done
-          fi
+          gh api --paginate "/repos/$GITHUB_REPOSITORY/actions/caches" \
+            --jq '.actions_caches[] | select(.key | startswith("gradle")) | "\(.created_at)\t\(.id)\t\(.key)"' \
+            | sort -r \
+            | awk -F'\t' '{ family = $3; sub(/-[0-9a-f]+$/, "", family); if (!(family in kept)) { kept[family] = 1; print "keeping " $3; next } print "deleting " $3 "\t" $2 }' \
+            | tee /tmp/prune.txt
+          grep '^deleting ' /tmp/prune.txt | cut -f2 \
+            | while read -r id; do
+                [ -n "$id" ] && gh api -X DELETE "/repos/$GITHUB_REPOSITORY/actions/caches/$id" >/dev/null && echo "deleted $id"
+              done
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
