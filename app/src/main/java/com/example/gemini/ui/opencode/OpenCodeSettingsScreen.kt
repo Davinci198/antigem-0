@@ -117,6 +117,7 @@ fun OpenCodeSettingsGroup(backend: OpenCodeChatBackend, cardBg: Color, onOpen: (
         backend.client.customProviders().onSuccess { endpoints = it.size }
         backend.client.mcpList().onSuccess { mcp = it.size }
     }
+    @Composable
     fun row(page: OpenCodeSettingsPage, icon: androidx.compose.ui.graphics.vector.ImageVector, value: String? = null, valueColor: Color? = null) =
         com.example.gemini.ui.settings.SettingsRowItem(icon, OpenCodeAccent, stringResource(page.titleRes), value, valueColor) { onOpen(page) }
     com.example.gemini.ui.settings.SettingsRowList(

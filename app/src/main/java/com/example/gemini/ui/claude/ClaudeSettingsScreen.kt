@@ -300,7 +300,7 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
             Spacer(Modifier.height(8.dp))
             Text(
                 stringResource(if (j.kind == "update") R.string.providers_oc_job_update else R.string.providers_oc_job_install) +
-                    ": " + stringResource(if (j.running) R.string.providers_job_running else R.string.providers_job_finished, j.exit_code),
+                    ": " + stringResource(if (j.running) R.string.providers_job_running else R.string.providers_job_finished, (j.exit_code ?: 0)),
                 fontSize = 12.sp,
                 color = if (!j.running && j.exit_code != 0) QuotaRed else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
             )
@@ -706,9 +706,10 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
                         enabled = !added && !busy,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     ) {
+                        val customServer = stringResource(R.string.providers_preset_custom_server)
                         when {
                             req != null -> addDraft = req
-                            p.name == stringResource(R.string.providers_preset_custom_server) -> addDraft = ClaudeMcpAddRequest(name = "")
+                            p.name == customServer -> addDraft = ClaudeMcpAddRequest(name = "")
                             else -> chooseWebViewExtension = true
                         }
                     }

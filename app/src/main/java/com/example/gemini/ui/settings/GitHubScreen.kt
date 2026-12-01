@@ -274,7 +274,10 @@ private fun AccountCard(state: GitHubManager.State, cardBg: Color, cardBorder: B
                 DetailRow(stringResource(R.string.browser_location), account.location)
                 DetailRow(stringResource(R.string.browser_website), account.blog)
                 DetailRow(stringResource(R.string.browser_repositories), stringResource(R.string.browser_public_count, account.publicRepos) + (account.privateRepos?.let { stringResource(R.string.browser_private_count, it) } ?: ""))
-                DetailRow(stringResource(R.string.browser_followers_count, account.followers, account.following))
+                DetailRow(
+                    stringResource(R.string.browser_followers_label),
+                    stringResource(R.string.browser_followers_count, account.followers, account.following)
+                )
                 DetailRow(stringResource(R.string.browser_member_since), account.createdAt?.take(10))
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))

@@ -1832,7 +1832,8 @@ private fun AddRunProfileDialog(
     val context = LocalContext.current
     val defaultRunner = activeFilePath?.let { RunConfigManager.getDefaultRunnerForFile(it, projectPath) }
 
-    var profileName by remember { mutableStateOf(defaultRunner?.name ?: stringResource(R.string.ide_custom_run)) }
+    val customRunLabel = stringResource(R.string.ide_custom_run)
+    var profileName by remember { mutableStateOf(defaultRunner?.name ?: customRunLabel) }
     var commandInput by remember { mutableStateOf(defaultRunner?.command ?: "python3 \"\${file}\"") }
     var cwdInput by remember { mutableStateOf(defaultRunner?.cwd ?: "\${workspaceFolder}") }
     var isDefault by remember { mutableStateOf(false) }

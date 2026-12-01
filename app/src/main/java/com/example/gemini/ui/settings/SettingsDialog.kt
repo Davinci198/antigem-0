@@ -301,7 +301,7 @@ fun SettingsDialog(
                     val isOpenCodePage = currentSection == SettingsSection.OPENCODE && openCode != null
                     Column {
                         Text(
-                            text = if (isClaudePage) stringResource(R.string.settings_title_claude_page, claudePage.title) else if (isOpenCodePage) stringResource(R.string.settings_title_opencode_page, openCodePage.title) else stringResource(currentSection.titleRes),
+                            text = if (isClaudePage) stringResource(R.string.settings_title_claude_page, stringResource(claudePage.titleRes)) else if (isOpenCodePage) stringResource(R.string.settings_title_opencode_page, stringResource(openCodePage.titleRes)) else stringResource(currentSection.titleRes),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,

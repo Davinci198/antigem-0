@@ -34,6 +34,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.example.gemini.data.adb.AdbConnectManager
 import com.example.gemini.data.adb.AdbConnectManager.Pairing
 import com.example.gemini.theme.QuotaGreen
+import com.example.gemini.R
 import kotlinx.coroutines.delay
 
 internal val Amber = Color(0xFFF59E0B)

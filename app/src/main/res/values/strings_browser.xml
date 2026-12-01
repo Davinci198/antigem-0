@@ -194,4 +194,5 @@
     <string name="browser_clone_and_open">Clone and open</string>
     <string name="browser_open_on_github">Open on GitHub</string>
     <string name="browser_copy_clone_url">Copy clone URL</string>
+    <string name="browser_followers_label">Followers</string>
 </resources>

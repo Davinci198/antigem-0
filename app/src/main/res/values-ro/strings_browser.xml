@@ -194,4 +194,5 @@
     <string name="browser_clone_and_open">Clonează și deschide</string>
     <string name="browser_open_on_github">Deschide pe GitHub</string>
     <string name="browser_copy_clone_url">Copiază URL-ul de clonare</string>
+    <string name="browser_followers_label">Urmăritori</string>
 </resources>

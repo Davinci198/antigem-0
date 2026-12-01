@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.example.gemini.data.remote.CustomSlashCommand
 import com.example.gemini.data.remote.CustomSlashCommands
 import com.example.gemini.ui.browser.BrowserExtensionManager
+import com.example.gemini.R
 
 @Composable
 fun CustomSlashCommandsScreen() {
