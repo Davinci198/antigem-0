@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NotesScreen -->
+    <string name="notesx_back">Back</string>
+    <string name="notesx_clear_search">Clear search</string>
+    <string name="notesx_search_cd">Search</string>
+    <string name="notesx_new_cd">New</string>
+    <string name="notesx_pinned_cd">Pinned</string>
+    <string name="notesx_more_items">+%1$d more</string>
+    <string name="notesx_todo_progress">%1$d/%2$d done</string>
+    <string name="notesx_more_options">More</string>
+    <string name="notesx_remove_item">Remove item</string>
+    <string name="notesx_done_of_total">%1$d of %2$d done</string>
+    <string name="notesx_filter_count">%1$s %2$d</string>
+
+    <!-- ClaudeProvidersPage -->
+    <string name="claudepx_strip_prefix_placeholder">e.g. models/</string>
+
+    <!-- AgentToolCallCard -->
+    <string name="toolcard_approve_mcp">Approve MCP:</string>
+    <string name="toolcard_approve_command">Approve Command:</string>
+    <string name="toolcard_searching_web">Searching web...</string>
+    <string name="toolcard_fetching_page">Fetching page...</string>
+    <string name="toolcard_evaluating_math">Evaluating math...</string>
+    <string name="toolcard_reading_file">Reading file...</string>
+    <string name="toolcard_editing_file">Editing file...</string>
+    <string name="toolcard_listing_dir">Listing directory...</string>
+    <string name="toolcard_searching_code">Searching code...</string>
+    <string name="toolcard_generating_image">Generating image...</string>
+    <string name="toolcard_executing_mcp">Executing MCP tool...</string>
+    <string name="toolcard_system_event">System event...</string>
+    <string name="toolcard_executing_termux">Executing in Termux...</string>
+    <string name="toolcard_system">System:</string>
+    <string name="toolcard_web_search">Web search</string>
+    <string name="toolcard_read_page">Read page</string>
+    <string name="toolcard_math_evaluated">Math evaluated</string>
+    <string name="toolcard_read_file">Read file</string>
+    <string name="toolcard_edited_file">Edited file</string>
+    <string name="toolcard_listed_dir">Listed directory</string>
+    <string name="toolcard_searched_code">Searched code</string>
+    <string name="toolcard_generated_image">Generated image</string>
+    <string name="toolcard_mcp_tool">MCP tool</string>
+    <string name="toolcard_ran_bash">Ran bash</string>
+    <string name="toolcard_stopped">Stopped:</string>
+    <string name="toolcard_rejected">Rejected:</string>
+    <string name="toolcard_failed">Failed:</string>
+    <string name="toolcard_tool">Tool:</string>
+    <string name="toolcard_stopped_badge">stopped</string>
+    <string name="toolcard_exit_code">exit %1$d</string>
+    <string name="toolcard_loading_image">Loading image...</string>
+    <string name="toolcard_image_zoom_hint">Tap image to enlarge • Double-tap zoom</string>
+    <string name="toolcard_full_view">Full view</string>
+    <string name="toolcard_download_image">Download Image</string>
+    <string name="toolcard_failed_cd">Failed</string>
+    <string name="toolcard_stop_command">Stop command</string>
+    <string name="toolcard_copy_output">Copy Output</string>
+    <string name="toolcard_notification_prefix">Notification: %1$s</string>
+    <string name="toolcard_search_query_prefix">Search Query: \"%1$s\"</string>
+    <string name="toolcard_url_prefix">URL: %1$s</string>
+    <string name="toolcard_cas_expr_prefix">CAS Expr: %1$s</string>
+    <string name="toolcard_file_prefix">File: %1$s</string>
+    <string name="toolcard_directory_prefix">Directory: %1$s</string>
+    <string name="toolcard_grep_prefix">Grep: %1$s</string>
+    <string name="toolcard_find_prefix">Find: %1$s</string>
+    <string name="toolcard_prompt_prefix">Prompt: %1$s</string>
+    <string name="toolcard_mcp_prefix">MCP: %1$s</string>
+    <string name="toolcard_bash_prefix">$ %1$s</string>
+    <string name="toolcard_duration">⏱️ %1$s</string>
+    <string name="toolcard_output_copied">Output copied</string>
+    <string name="toolcard_reading_file_contents">Reading file contents...</string>
+    <string name="toolcard_applying_modifications">Applying file modifications...</string>
+    <string name="toolcard_scanning_directory">Scanning directory...</string>
+    <string name="toolcard_searching">Searching...</string>
+    <string name="toolcard_running_termux">Running in Termux...</string>
+    <string name="toolcard_processing">Processing...</string>
+    <string name="toolcard_waiting_approval">(Waiting for approval)</string>
+    <string name="toolcard_file_inspected">(File inspected by model)</string>
+    <string name="toolcard_file_modification_completed">(File modification completed)</string>
+    <string name="toolcard_directory_scanned">(Directory contents scanned)</string>
+    <string name="toolcard_search_no_output">(Search completed - no output)</string>
+    <string name="toolcard_image_generation_completed">(Image generation completed)</string>
+    <string name="toolcard_mcp_no_output">(MCP tool executed - no output)</string>
+    <string name="toolcard_no_output">(No output returned)</string>
+
+    <!-- InteractiveUiView -->
+    <string name="interactive_screenshot_saved">Screenshot saved to Downloads</string>
+    <string name="interactive_screenshot_failed">Could not save screenshot: %1$s</string>
+    <string name="interactive_app_title">Interactive App</string>
+    <string name="interactive_tab_app">App</string>
+    <string name="interactive_tab_code">Code</string>
+    <string name="interactive_restart_app">Restart App</string>
+    <string name="interactive_open_fullscreen">Open Fullscreen</string>
+    <string name="interactive_nothing_to_capture">Nothing to capture yet</string>
+    <string name="interactive_screenshot_attached">Screenshot attached to chat</string>
+    <string name="interactive_capture_screenshot">Capture screenshot</string>
+    <string name="interactive_exit_fullscreen">Exit Fullscreen</string>
+    <string name="interactive_copied_to_clipboard">Copied to clipboard</string>
+</resources>

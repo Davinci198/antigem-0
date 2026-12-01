@@ -175,7 +175,7 @@ private fun NotesList(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { if (searching) { searching = false; query = "" } else onClose() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.notesx_back))
                     }
                     if (searching) {
                         LaunchedEffect(Unit) { searchFocus.requestFocus() }
@@ -187,10 +187,10 @@ private fun NotesList(
                             singleLine = true,
                             modifier = Modifier.weight(1f).focusRequester(searchFocus)
                         )
-                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, contentDescription = "Clear search") }
+                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.notesx_clear_search)) }
                     } else {
                         Text(stringResource(R.string.notes_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 4.dp))
-                        IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, contentDescription = "Search") }
+                        IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.notesx_search_cd)) }
                     }
                 }
                 Row(
@@ -206,7 +206,7 @@ private fun NotesList(
                         FilterChip(
                             selected = filter == f,
                             onClick = { filter = f },
-                            label = { Text(if (count > 0) "${stringResource(f.labelRes)} $count" else stringResource(f.labelRes)) }
+                            label = { Text(if (count > 0) stringResource(R.string.notesx_filter_count, stringResource(f.labelRes), count) else stringResource(f.labelRes)) }
                         )
                     }
                 }
@@ -241,7 +241,7 @@ private fun NotesList(
 
             Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp)) {
                 FloatingActionButton(onClick = { showNewMenu = true }, containerColor = ClaudeTerracotta, contentColor = MaterialTheme.colorScheme.onPrimary) {
-                    Icon(Icons.Outlined.Add, contentDescription = "New")
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.notesx_new_cd))
                 }
                 DropdownMenu(expanded = showNewMenu, onDismissRequest = { showNewMenu = false }) {
                     DropdownMenuItem(
@@ -315,7 +315,7 @@ private fun NoteCard(note: Note, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                if (note.pinned) Icon(Icons.Outlined.PushPin, "Pinned", tint = ClaudeTerracotta, modifier = Modifier.size(16.dp))
+                if (note.pinned) Icon(Icons.Outlined.PushPin, stringResource(R.string.notesx_pinned_cd), tint = ClaudeTerracotta, modifier = Modifier.size(16.dp))
             }
             if (note.kind == NoteKind.TODO) {
                 note.items.filter { it.text.isNotBlank() }.take(4).forEach { item ->
@@ -338,7 +338,7 @@ private fun NoteCard(note: Note, onClick: () -> Unit) {
                     }
                 }
                 val hidden = note.items.count { it.text.isNotBlank() } - 4
-                if (hidden > 0) Text("+$hidden more", fontSize = 12.sp, color = muted)
+                if (hidden > 0) Text(stringResource(R.string.notesx_more_items, hidden), fontSize = 12.sp, color = muted)
             } else if (note.text.isNotBlank()) {
                 Text(note.text.trim(), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f), maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
@@ -346,7 +346,7 @@ private fun NoteCard(note: Note, onClick: () -> Unit) {
                 Text(relativeTime(note.updatedAt).ifEmpty { stringResource(R.string.notes_just_now) }, fontSize = 11.sp, color = muted.copy(alpha = 0.5f), modifier = Modifier.weight(1f))
                 if (note.kind == NoteKind.TODO && note.items.isNotEmpty()) {
                     Text(
-                        "${note.doneCount}/${note.items.size} done",
+                        stringResource(R.string.notesx_todo_progress, note.doneCount, note.items.size),
                         fontSize = 11.sp,
                         color = if (note.doneCount == note.items.size) ClaudeTerracotta else muted.copy(alpha = 0.5f)
                     )
@@ -377,7 +377,7 @@ private fun NoteEditor(note: Note, onBack: () -> Unit, onDelete: () -> Unit) {
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.notesx_back)) }
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = { NotesRepository.update(id) { it.copy(pinned = !it.pinned) } }) {
                     Icon(
@@ -387,7 +387,7 @@ private fun NoteEditor(note: Note, onBack: () -> Unit, onDelete: () -> Unit) {
                     )
                 }
                 Box {
-                    IconButton(onClick = { showMenu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More") }
+                    IconButton(onClick = { showMenu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.notesx_more_options)) }
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                         if (note.kind == NoteKind.TODO) {
                             DropdownMenuItem(
@@ -496,7 +496,7 @@ private fun NoteEditor(note: Note, onBack: () -> Unit, onDelete: () -> Unit) {
                     Text(stringResource(R.string.notes_add_item), fontSize = 15.sp, color = muted)
                 }
                 if (note.items.isNotEmpty()) {
-                    Text("${note.doneCount} of ${note.items.size} done", fontSize = 12.sp, color = muted.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
+                    Text(stringResource(R.string.notesx_done_of_total, note.doneCount, note.items.size), fontSize = 12.sp, color = muted.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
                 }
             }
 
@@ -550,7 +550,7 @@ private fun TodoRow(
             modifier = Modifier.weight(1f).focusRequester(focusRequester)
         )
         IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Outlined.Close, contentDescription = "Remove item", tint = muted, modifier = Modifier.size(18.dp))
+            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.notesx_remove_item), tint = muted, modifier = Modifier.size(18.dp))
         }
     }
 }

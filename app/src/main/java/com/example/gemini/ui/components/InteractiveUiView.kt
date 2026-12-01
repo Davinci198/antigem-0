@@ -29,12 +29,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.gemini.R
 import com.example.gemini.data.security.ExternalLinks
 import com.example.gemini.data.security.LinkDecision
 import com.example.gemini.data.security.LinkOrigin
@@ -55,7 +57,7 @@ class InteractiveUiJsBridge(
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText("Interactive UI", text)
         clipboard.setPrimaryClip(clip)
-        onToast("Copied to clipboard")
+        onToast(context.getString(R.string.interactive_copied_to_clipboard))
     }
 }
 
@@ -89,16 +91,16 @@ private fun saveToDownloads(context: Context, bytes: ByteArray) {
         val file = java.io.File(dir, "AntiGem-${System.currentTimeMillis()}.png")
         file.writeBytes(bytes)
         android.media.MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf("image/png"), null)
-        Toast.makeText(context, "Screenshot saved to Downloads", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.interactive_screenshot_saved), Toast.LENGTH_SHORT).show()
     } catch (e: Exception) {
-        Toast.makeText(context, "Could not save screenshot: ${e.message}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.interactive_screenshot_failed, e.message.orEmpty()), Toast.LENGTH_SHORT).show()
     }
 }
 
 @Composable
 fun InteractiveUiView(
     htmlCode: String,
-    title: String = "Interactive App",
+    title: String = "",
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -108,6 +110,7 @@ fun InteractiveUiView(
     var selectedTab by remember { mutableStateOf(0) } // 0 = App, 1 = Code
     var reloadKey by remember { mutableIntStateOf(0) }
     var isCopied by remember { mutableStateOf(false) }
+    val resolvedTitle = if (title.isBlank()) stringResource(R.string.interactive_app_title) else title
 
     LaunchedEffect(isCopied) {
         if (isCopied) {
@@ -194,7 +197,7 @@ fun InteractiveUiView(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = title,
+                        text = resolvedTitle,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -217,7 +220,7 @@ fun InteractiveUiView(
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = "App",
+                                text = stringResource(R.string.interactive_tab_app),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (selectedTab == 0) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -231,7 +234,7 @@ fun InteractiveUiView(
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = "Code",
+                                text = stringResource(R.string.interactive_tab_code),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (selectedTab == 1) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -248,7 +251,7 @@ fun InteractiveUiView(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Restart App",
+                            contentDescription = stringResource(R.string.interactive_restart_app),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                             modifier = Modifier.size(15.dp)
                         )
@@ -261,7 +264,7 @@ fun InteractiveUiView(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Fullscreen,
-                            contentDescription = "Open Fullscreen",
+                            contentDescription = stringResource(R.string.interactive_open_fullscreen),
                             tint = ClaudeTerracotta,
                             modifier = Modifier.size(18.dp)
                         )
@@ -273,13 +276,13 @@ fun InteractiveUiView(
                             val view = webRef.firstOrNull()
                             val bytes = view?.let { performCapture(it) }
                             if (bytes == null) {
-                                Toast.makeText(context, "Nothing to capture yet", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.interactive_nothing_to_capture), Toast.LENGTH_SHORT).show()
                                 return@IconButton
                             }
                             val sink = ScreenshotSink.sink
                             if (sink != null) {
                                 sink(bytes)
-                                Toast.makeText(context, "Screenshot attached to chat", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.interactive_screenshot_attached), Toast.LENGTH_SHORT).show()
                             } else {
                                 saveToDownloads(context, bytes)
                             }
@@ -288,7 +291,7 @@ fun InteractiveUiView(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.PhotoCamera,
-                            contentDescription = "Capture screenshot",
+                            contentDescription = stringResource(R.string.interactive_capture_screenshot),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                             modifier = Modifier.size(16.dp)
                         )
@@ -403,7 +406,7 @@ fun InteractiveUiView(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = title,
+                                text = resolvedTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -414,14 +417,14 @@ fun InteractiveUiView(
                             IconButton(onClick = { reloadKey++ }) {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
-                                    contentDescription = "Restart App",
+                                    contentDescription = stringResource(R.string.interactive_restart_app),
                                     tint = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             IconButton(onClick = { isFullscreen = false }) {
                                 Icon(
                                     imageVector = Icons.Default.FullscreenExit,
-                                    contentDescription = "Exit Fullscreen",
+                                    contentDescription = stringResource(R.string.interactive_exit_fullscreen),
                                     tint = ClaudeTerracotta
                                 )
                             }
