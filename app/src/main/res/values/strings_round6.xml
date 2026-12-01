@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setx_global_config_line">Global config: %1$s</string>
+    <string name="setx_cwd_label">cwd: %1$s</string>
+    <string name="setx_mcp_args_placeholder">e.g. -y @modelcontextprotocol/server-filesystem .</string>
+    <string name="setx_mcp_cwd_placeholder">e.g. ~/projects/my-app</string>
+    <string name="setx_mcp_sse_url_placeholder">e.g. https://stitch.googleapis.com/mcp or http://127.0.0.1:8000/sse</string>
+    <string name="setx_saves_to_line">Saves to: %1$s</string>
+    <string name="setx_path_label">Path: %1$s</string>
+    <string name="setx_github_repository">GitHub Repository</string>
+    <string name="setx_pattern_command_placeholder">e.g. npm*, git*, *</string>
+    <string name="setx_pattern_mcp_placeholder">e.g. *, local_tools/*</string>
+    <string name="setx_pattern_read_placeholder">e.g. /home/cat/.gemini, *</string>
+    <string name="setx_pattern_write_placeholder">e.g. /home/cat/extra/*, *</string>
+    <string name="setx_pattern_other_placeholder">e.g. *</string>
+</resources>
