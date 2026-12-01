@@ -54,9 +54,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import com.example.gemini.theme.*
 import kotlinx.coroutines.delay
 import java.util.regex.Pattern
+import com.example.gemini.R
 
 // Syntax theme colors (One Dark / VS Code inspired)
 private val SynKeyword = Color(0xFFC678DD)      // Magenta / Purple
@@ -310,7 +312,7 @@ fun CodeBlock(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Reload preview",
+                            contentDescription = stringResource(R.string.code_preview_reload),
                             tint = TextPrimaryDark.copy(alpha = 0.7f),
                             modifier = Modifier.size(15.dp)
                         )
@@ -325,7 +327,7 @@ fun CodeBlock(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.OpenInFull,
-                    contentDescription = "Fullscreen",
+                    contentDescription = stringResource(R.string.code_preview_fullscreen),
                     tint = TextPrimaryDark.copy(alpha = 0.7f),
                     modifier = Modifier.size(14.dp)
                 )
@@ -339,7 +341,7 @@ fun CodeBlock(
                 ) {
                     Icon(
                         imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (isExpanded) "Collapse code block" else "Expand full height",
+                        contentDescription = if (isExpanded) stringResource(R.string.code_block_collapse) else stringResource(R.string.code_block_expand),
                         tint = if (isExpanded) ClaudeTerracotta else TextPrimaryDark.copy(alpha = 0.7f),
                         modifier = Modifier.size(17.dp)
                     )
@@ -353,7 +355,7 @@ fun CodeBlock(
                     val clip = ClipData.newPlainText("Copied Code", code)
                     clipboard.setPrimaryClip(clip)
                     isCopied = true
-                    Toast.makeText(context, "Code copied to clipboard", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.code_copied), Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier.size(28.dp)
             ) {
@@ -590,7 +592,7 @@ fun CodeBlock(
                                     val clip = ClipData.newPlainText("Copied Code", code)
                                     clipboard.setPrimaryClip(clip)
                                     modalCopied = true
-                                    Toast.makeText(context, "Code copied to clipboard", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.code_copied), Toast.LENGTH_SHORT).show()
                                 }
                             ) {
                                 Icon(

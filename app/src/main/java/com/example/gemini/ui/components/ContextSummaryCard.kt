@@ -24,10 +24,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.res.stringResource
 import com.example.gemini.theme.ClaudeTerracotta
 import com.example.gemini.theme.ClaudeThinkingDark
 import com.example.gemini.theme.ClaudeThinkingLight
 import com.example.gemini.theme.QuotaGreen
+import com.example.gemini.R
 
 /**
  * Collapsible & Editable Summary Card shown at the top of the chat
@@ -82,7 +84,7 @@ fun ActiveContextSummaryCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "Context Memory",
+                            text = stringResource(R.string.context_memory),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -95,7 +97,7 @@ fun ActiveContextSummaryCard(
                                 .padding(horizontal = 5.dp, vertical = 1.dp)
                         ) {
                             Text(
-                                text = "Active Summary",
+                                text = stringResource(R.string.context_active_summary),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = QuotaGreen
@@ -103,7 +105,7 @@ fun ActiveContextSummaryCard(
                         }
                     }
                     Text(
-                        text = if (isExpanded) "Tap to collapse" else "Older turns compressed • Tap to view/edit",
+                        text = if (isExpanded) stringResource(R.string.context_tap_collapse) else stringResource(R.string.context_older_compressed),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -116,7 +118,7 @@ fun ActiveContextSummaryCard(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
-                        contentDescription = "Edit Summary",
+                        contentDescription = stringResource(R.string.context_edit_summary),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         modifier = Modifier.size(15.dp)
                     )
@@ -129,7 +131,7 @@ fun ActiveContextSummaryCard(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Delete Summary",
+                        contentDescription = stringResource(R.string.context_delete_summary),
                         tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
                         modifier = Modifier.size(16.dp)
                     )
@@ -212,7 +214,7 @@ fun ContextSummarizeAlertBanner(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Context Threshold Reached ($messageCount msgs)",
+                    text = stringResource(R.string.context_threshold, messageCount),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -221,7 +223,7 @@ fun ContextSummarizeAlertBanner(
 
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Summarizing older conversation turns keeps replies fast and saves tokens while keeping the last $windowLimit messages verbatim.",
+                text = stringResource(R.string.context_explain, windowLimit),
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -239,7 +241,7 @@ fun ContextSummarizeAlertBanner(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         modifier = Modifier.height(32.dp)
                     ) {
-                        Text("Not Now", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.context_not_now), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
 
                     DropdownMenu(
@@ -247,28 +249,28 @@ fun ContextSummarizeAlertBanner(
                         onDismissRequest = { showPostponeMenu = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Ask after +5 messages") },
+                            text = { Text(stringResource(R.string.context_ask_5)) },
                             onClick = {
                                 onPostpone(5)
                                 showPostponeMenu = false
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Ask after +10 messages") },
+                            text = { Text(stringResource(R.string.context_ask_10)) },
                             onClick = {
                                 onPostpone(10)
                                 showPostponeMenu = false
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Ask after +20 messages") },
+                            text = { Text(stringResource(R.string.context_ask_20)) },
                             onClick = {
                                 onPostpone(20)
                                 showPostponeMenu = false
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Never for this session") },
+                            text = { Text(stringResource(R.string.context_never)) },
                             onClick = {
                                 onPostpone(1000)
                                 showPostponeMenu = false
