@@ -15,11 +15,13 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.example.gemini.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -193,7 +195,7 @@ fun GitSourceControlView(
                             onDismissRequest = { showBranchMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("+ Create New Branch", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
+                                text = { Text(stringResource(R.string.ide_git_create_new_branch), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
                                 onClick = {
                                     showBranchMenu = false
                                     newBranchName = ""
@@ -229,9 +231,9 @@ fun GitSourceControlView(
                                             val ok = GitApiClient.checkoutBranch(projPath, b.name, create = false)
                                             if (ok) {
                                                 refreshGitData()
-                                                Toast.makeText(context, "Switched to ${b.name}", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, context.getString(R.string.ide_git_switched_to_branch, b.name), Toast.LENGTH_SHORT).show()
                                             } else {
-                                                Toast.makeText(context, "Failed to switch branch", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, context.getString(R.string.ide_git_failed_switch_branch), Toast.LENGTH_SHORT).show()
                                             }
                                             isOperating = false
                                         }
@@ -242,7 +244,7 @@ fun GitSourceControlView(
                     }
                 } else {
                     Text(
-                        text = "Git Control",
+                        text = stringResource(R.string.ide_git_control),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -257,7 +259,7 @@ fun GitSourceControlView(
                         onClick = { showPullDialog = true },
                         modifier = Modifier.size(28.dp)
                     ) {
-                        Icon(imageVector = Icons.Default.CloudDownload, contentDescription = "Pull", modifier = Modifier.size(16.dp))
+                        Icon(imageVector = Icons.Default.CloudDownload, contentDescription = stringResource(R.string.ide_git_pull), modifier = Modifier.size(16.dp))
                     }
 
                     // Push Button with Unpushed Commit Count Badge
@@ -269,7 +271,7 @@ fun GitSourceControlView(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CloudUpload,
-                                contentDescription = "Push",
+                                contentDescription = stringResource(R.string.ide_git_push),
                                 tint = if (unpushedCount > 0) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -307,7 +309,7 @@ fun GitSourceControlView(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Link,
-                            contentDescription = "Publish to GitHub",
+                            contentDescription = stringResource(R.string.ide_git_publish_github),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                             modifier = Modifier.size(16.dp)
                         )
@@ -319,7 +321,7 @@ fun GitSourceControlView(
                             onClick = { showStashMenu = true },
                             modifier = Modifier.size(28.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.Archive, contentDescription = "Stash", modifier = Modifier.size(16.dp))
+                            Icon(imageVector = Icons.Default.Archive, contentDescription = stringResource(R.string.ide_git_stash), modifier = Modifier.size(16.dp))
                         }
 
                         DropdownMenu(
@@ -327,7 +329,7 @@ fun GitSourceControlView(
                             onDismissRequest = { showStashMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("📦 Stash Changes...") },
+                                text = { Text(stringResource(R.string.ide_git_stash_changes_emoji)) },
                                 onClick = {
                                     showStashMenu = false
                                     stashMessage = ""
@@ -336,7 +338,7 @@ fun GitSourceControlView(
                             )
                             if (status?.hasStash == true) {
                                 DropdownMenuItem(
-                                    text = { Text("📤 Pop Stash (Apply & Drop)") },
+                                    text = { Text(stringResource(R.string.ide_git_pop_stash)) },
                                     onClick = {
                                         showStashMenu = false
                                         val projPath = activeProject?.path ?: return@DropdownMenuItem
@@ -344,7 +346,7 @@ fun GitSourceControlView(
                                             isOperating = true
                                             val ok = GitApiClient.stashPop(projPath)
                                             refreshGitData()
-                                            Toast.makeText(context, if (ok) "Stash applied!" else "Stash pop failed", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(if (ok) R.string.ide_git_stash_applied else R.string.ide_git_stash_pop_failed), Toast.LENGTH_SHORT).show()
                                             isOperating = false
                                         }
                                     }
@@ -373,7 +375,7 @@ fun GitSourceControlView(
                     },
                     modifier = Modifier.size(28.dp)
                 ) {
-                    Icon(imageVector = Icons.Outlined.Settings, contentDescription = "Git Config", modifier = Modifier.size(16.dp))
+                    Icon(imageVector = Icons.Outlined.Settings, contentDescription = stringResource(R.string.ide_git_config), modifier = Modifier.size(16.dp))
                 }
 
                 // Refresh Button
@@ -381,7 +383,7 @@ fun GitSourceControlView(
                     onClick = { refreshGitData() },
                     modifier = Modifier.size(28.dp)
                 ) {
-                    Icon(imageVector = Icons.Default.Refresh, contentDescription = "Refresh", modifier = Modifier.size(16.dp))
+                    Icon(imageVector = Icons.Default.Refresh, contentDescription = stringResource(R.string.ide_refresh), modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -416,14 +418,14 @@ fun GitSourceControlView(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Not a Git Repository",
+                            text = stringResource(R.string.ide_git_not_repo),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Initialize this workspace to track changes, create commits, and sync with remote repositories.",
+                            text = stringResource(R.string.ide_git_init_description),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -436,10 +438,13 @@ fun GitSourceControlView(
                                     isOperating = true
                                     val res = GitApiClient.initRepo(projPath)
                                     if (res.success) {
-                                        Toast.makeText(context, "Git repository initialized!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.ide_git_init_success), Toast.LENGTH_SHORT).show()
                                         refreshGitData()
                                     } else {
-                                        executionError = Pair("Initialization Failed", res.error.ifBlank { "Could not initialize Git repository." })
+                                        executionError = Pair(
+                                            context.getString(R.string.ide_git_init_failed),
+                                            res.error.ifBlank { context.getString(R.string.ide_git_init_failed_detail) }
+                                        )
                                     }
                                     isOperating = false
                                 }
@@ -454,7 +459,7 @@ fun GitSourceControlView(
                                 Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                             }
-                            Text("Initialize Git Repository", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.ide_git_init_repo), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -488,7 +493,7 @@ fun GitSourceControlView(
                         Box(contentAlignment = Alignment.TopStart) {
                             if (commitMessage.isEmpty()) {
                                 Text(
-                                    text = "Commit message...",
+                                    text = stringResource(R.string.ide_git_commit_message_placeholder),
                                     fontSize = 13.sp,
                                     lineHeight = 18.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -506,7 +511,7 @@ fun GitSourceControlView(
             Button(
                 onClick = {
                     if (commitMessage.isBlank()) {
-                        Toast.makeText(context, "Please enter a commit message", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.ide_git_commit_message_required), Toast.LENGTH_SHORT).show()
                         return@Button
                     }
                     val projPath = activeProject?.path ?: return@Button
@@ -521,7 +526,7 @@ fun GitSourceControlView(
                                 configPullRebase = cfg.pullRebase
                                 configRemoteUrl = cfg.remoteUrl
                             }
-                            configPromptReason = "Author Name and Email are required to commit in Git. Please configure them below to proceed:"
+                            configPromptReason = context.getString(R.string.ide_git_author_required)
                             showConfigDialog = true
                         } else {
                             showCommitDialog = true
@@ -545,7 +550,7 @@ fun GitSourceControlView(
                     Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                 }
-                Text("Commit", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ide_git_commit), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -561,7 +566,7 @@ fun GitSourceControlView(
                 if (staged.isNotEmpty()) {
                     item {
                         SectionHeader(
-                            title = "STAGED CHANGES",
+                            title = stringResource(R.string.ide_git_staged_changes),
                             count = staged.size,
                             isExpanded = stagedExpanded,
                             onToggle = { stagedExpanded = !stagedExpanded },
@@ -570,7 +575,7 @@ fun GitSourceControlView(
                                     onClick = { showUnstageAllDialog = true },
                                     modifier = Modifier.size(24.dp)
                                 ) {
-                                    Icon(imageVector = Icons.Default.Remove, contentDescription = "Unstage All", modifier = Modifier.size(14.dp))
+                                    Icon(imageVector = Icons.Default.Remove, contentDescription = stringResource(R.string.ide_git_unstage_all), modifier = Modifier.size(14.dp))
                                 }
                             }
                         )
@@ -589,7 +594,7 @@ fun GitSourceControlView(
                                     }
                                 },
                                 actionIcon = Icons.Default.Remove,
-                                actionDesc = "Unstage"
+                                actionDesc = stringResource(R.string.ide_git_unstage)
                             )
                         }
                     }
@@ -600,7 +605,7 @@ fun GitSourceControlView(
                 if (unstaged.isNotEmpty()) {
                     item {
                         SectionHeader(
-                            title = "CHANGES",
+                            title = stringResource(R.string.ide_git_changes),
                             count = unstaged.size,
                             isExpanded = changesExpanded,
                             onToggle = { changesExpanded = !changesExpanded },
@@ -610,7 +615,7 @@ fun GitSourceControlView(
                                         onClick = { showDiscardAllDialog = true },
                                         modifier = Modifier.size(24.dp)
                                     ) {
-                                        Icon(imageVector = Icons.Default.Undo, contentDescription = "Discard All", modifier = Modifier.size(13.dp), tint = Color(0xFFE57373))
+                                        Icon(imageVector = Icons.Default.Undo, contentDescription = stringResource(R.string.ide_git_discard_all), modifier = Modifier.size(13.dp), tint = Color(0xFFE57373))
                                     }
                                     IconButton(
                                         onClick = {
@@ -622,7 +627,7 @@ fun GitSourceControlView(
                                         },
                                         modifier = Modifier.size(24.dp)
                                     ) {
-                                        Icon(imageVector = Icons.Default.Add, contentDescription = "Stage All", modifier = Modifier.size(14.dp), tint = Color(0xFF81C784))
+                                        Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.ide_git_stage_all), modifier = Modifier.size(14.dp), tint = Color(0xFF81C784))
                                     }
                                 }
                             }
@@ -642,7 +647,7 @@ fun GitSourceControlView(
                                     }
                                 },
                                 actionIcon = Icons.Default.Add,
-                                actionDesc = "Stage",
+                                actionDesc = stringResource(R.string.ide_git_stage),
                                 onDiscard = {
                                     pendingDiscardFile = file.path
                                 }
@@ -656,7 +661,7 @@ fun GitSourceControlView(
                 if (untracked.isNotEmpty()) {
                     item {
                         SectionHeader(
-                            title = "UNTRACKED",
+                            title = stringResource(R.string.ide_git_untracked),
                             count = untracked.size,
                             isExpanded = untrackedExpanded,
                             onToggle = { untrackedExpanded = !untrackedExpanded },
@@ -666,7 +671,7 @@ fun GitSourceControlView(
                                         onClick = { showDiscardAllUntrackedDialog = true },
                                         modifier = Modifier.size(24.dp)
                                     ) {
-                                        Icon(imageVector = Icons.Default.Undo, contentDescription = "Discard All Untracked", modifier = Modifier.size(13.dp), tint = Color(0xFFE57373))
+                                        Icon(imageVector = Icons.Default.Undo, contentDescription = stringResource(R.string.ide_git_discard_all_untracked), modifier = Modifier.size(13.dp), tint = Color(0xFFE57373))
                                     }
                                     IconButton(
                                         onClick = {
@@ -678,7 +683,7 @@ fun GitSourceControlView(
                                         },
                                         modifier = Modifier.size(24.dp)
                                     ) {
-                                        Icon(imageVector = Icons.Default.Add, contentDescription = "Stage All Untracked", modifier = Modifier.size(14.dp), tint = Color(0xFF81C784))
+                                        Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.ide_git_stage_all_untracked), modifier = Modifier.size(14.dp), tint = Color(0xFF81C784))
                                     }
                                 }
                             }
@@ -698,7 +703,7 @@ fun GitSourceControlView(
                                     }
                                 },
                                 actionIcon = Icons.Default.Add,
-                                actionDesc = "Stage",
+                                actionDesc = stringResource(R.string.ide_git_stage),
                                 onDiscard = {
                                     pendingDiscardFile = file.path
                                 }
@@ -719,7 +724,7 @@ fun GitSourceControlView(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(28.dp))
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Text("Working tree is clean", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.ide_git_clean_tree), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -729,7 +734,7 @@ fun GitSourceControlView(
                 item {
                     Spacer(modifier = Modifier.height(12.dp))
                     SectionHeader(
-                        title = "COMMIT HISTORY",
+                        title = stringResource(R.string.ide_git_commit_history),
                         count = commitLogs.size,
                         isExpanded = historyExpanded,
                         onToggle = {
@@ -798,7 +803,7 @@ fun GitSourceControlView(
             icon = { Icon(Icons.Default.Tune, contentDescription = null, tint = ClaudeTerracotta) },
             title = {
                 Text(
-                    text = if (configPromptReason != null) "Git Author Setup" else "Git Configuration",
+                    text = stringResource(if (configPromptReason != null) R.string.ide_git_author_setup else R.string.ide_git_configuration),
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
                 )
@@ -835,12 +840,12 @@ fun GitSourceControlView(
 
                     // user.name
                     Column {
-                        Text("Author Name (user.name)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.ide_git_author_name), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(3.dp))
                         OutlinedTextField(
                             value = configUserName,
                             onValueChange = { configUserName = it },
-                            placeholder = { Text("e.g. John Doe", fontSize = 12.5.sp) },
+                            placeholder = { Text(stringResource(R.string.ide_git_author_name_example), fontSize = 12.5.sp) },
                             singleLine = true,
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
                             modifier = Modifier.fillMaxWidth()
@@ -849,12 +854,12 @@ fun GitSourceControlView(
 
                     // user.email
                     Column {
-                        Text("Author Email (user.email)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.ide_git_author_email), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(3.dp))
                         OutlinedTextField(
                             value = configUserEmail,
                             onValueChange = { configUserEmail = it },
-                            placeholder = { Text("e.g. john@example.com", fontSize = 12.5.sp) },
+                            placeholder = { Text(stringResource(R.string.ide_git_author_email_example), fontSize = 12.5.sp) },
                             singleLine = true,
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
                             modifier = Modifier.fillMaxWidth()
@@ -863,7 +868,7 @@ fun GitSourceControlView(
 
                     // pull.rebase strategy
                     Column {
-                        Text("Pull Rebase Strategy (pull.rebase)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.ide_git_pull_rebase_strategy), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(3.dp))
                         Box {
                             OutlinedCard(
@@ -879,10 +884,10 @@ fun GitSourceControlView(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     val label = when (configPullRebase) {
-                                        "true" -> "Rebase (true)"
-                                        "merges" -> "Preserve merges (merges)"
-                                        "false" -> "Merge / Default (false)"
-                                        else -> if (configPullRebase.isNotBlank()) configPullRebase else "Merge / Default (false)"
+                                        "true" -> stringResource(R.string.ide_git_rebase_true)
+                                        "merges" -> stringResource(R.string.ide_git_preserve_merges)
+                                        "false" -> stringResource(R.string.ide_git_merge_default)
+                                        else -> if (configPullRebase.isNotBlank()) configPullRebase else stringResource(R.string.ide_git_merge_default)
                                     }
                                     Text(label, fontSize = 13.sp)
                                     Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -894,21 +899,21 @@ fun GitSourceControlView(
                                 onDismissRequest = { pullRebaseMenuOpen = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Merge / Default (false)") },
+                                    text = { Text(stringResource(R.string.ide_git_merge_default)) },
                                     onClick = {
                                         configPullRebase = "false"
                                         pullRebaseMenuOpen = false
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Rebase (true)") },
+                                    text = { Text(stringResource(R.string.ide_git_rebase_true)) },
                                     onClick = {
                                         configPullRebase = "true"
                                         pullRebaseMenuOpen = false
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Preserve merges (merges)") },
+                                    text = { Text(stringResource(R.string.ide_git_preserve_merges)) },
                                     onClick = {
                                         configPullRebase = "merges"
                                         pullRebaseMenuOpen = false
@@ -920,7 +925,7 @@ fun GitSourceControlView(
 
                     // Remote Origin URL
                     Column {
-                        Text("Remote Origin URL", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.ide_git_remote_origin_url), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(3.dp))
                         OutlinedTextField(
                             value = configRemoteUrl,
@@ -947,8 +952,8 @@ fun GitSourceControlView(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Column {
-                            Text("Save as Global Config (--global)", fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
-                            Text("Applies across all repositories in Termux", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.ide_git_save_global), fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.ide_git_applies_all_repos), fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -958,7 +963,7 @@ fun GitSourceControlView(
                     onClick = {
                         val projPath = activeProject?.path ?: return@Button
                         if (configUserName.trim().isBlank() || configUserEmail.trim().isBlank()) {
-                            Toast.makeText(context, "Author name and email cannot be empty", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.ide_git_author_fields_required), Toast.LENGTH_SHORT).show()
                             return@Button
                         }
                         scope.launch {
@@ -972,7 +977,7 @@ fun GitSourceControlView(
                                 isGlobal = configIsGlobal
                             )
                             if (res.success) {
-                                Toast.makeText(context, "Git configuration saved!", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ide_git_config_saved), Toast.LENGTH_SHORT).show()
                                 val wasPromptedForCommit = configPromptReason != null
                                 showConfigDialog = false
                                 configPromptReason = null
@@ -980,14 +985,17 @@ fun GitSourceControlView(
                                     showCommitDialog = true
                                 }
                             } else {
-                                executionError = Pair("Config Update Failed", res.error.ifBlank { "Could not save Git configuration." })
+                                executionError = Pair(
+                                    context.getString(R.string.ide_git_config_update_failed),
+                                    res.error.ifBlank { context.getString(R.string.ide_git_config_update_failed_detail) }
+                                )
                             }
                             isOperating = false
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                 ) {
-                    Text(if (configPromptReason != null) "Save & Continue" else "Save")
+                    Text(stringResource(if (configPromptReason != null) R.string.ide_git_save_continue else R.string.ide_save))
                 }
             },
             dismissButton = {
@@ -995,7 +1003,7 @@ fun GitSourceControlView(
                     showConfigDialog = false
                     configPromptReason = null
                 }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.ide_cancel))
                 }
             }
         )
@@ -1030,7 +1038,7 @@ fun GitSourceControlView(
             },
             confirmButton = {
                 TextButton(onClick = { executionError = null }) {
-                    Text("Dismiss", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ide_dismiss), fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -1040,7 +1048,7 @@ fun GitSourceControlView(
     if (showNewBranchDialog) {
         AlertDialog(
             onDismissRequest = { showNewBranchDialog = false },
-            title = { Text("Create & Checkout Branch", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            title = { Text(stringResource(R.string.ide_git_create_checkout_branch), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -1065,7 +1073,7 @@ fun GitSourceControlView(
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (newBranchName.isEmpty()) {
                                     Text(
-                                        text = "Branch name (e.g. feature/login)",
+                                        text = stringResource(R.string.ide_git_branch_name_placeholder),
                                         fontSize = 13.5.sp,
                                         lineHeight = 18.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -1088,9 +1096,9 @@ fun GitSourceControlView(
                                 val ok = GitApiClient.checkoutBranch(projPath, name, create = true)
                                 if (ok) {
                                     refreshGitData()
-                                    Toast.makeText(context, "Branch $name created & active", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.ide_git_branch_created, name), Toast.LENGTH_SHORT).show()
                                 } else {
-                                    Toast.makeText(context, "Failed to create branch", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.ide_git_branch_create_failed), Toast.LENGTH_SHORT).show()
                                 }
                                 isOperating = false
                             }
@@ -1098,12 +1106,12 @@ fun GitSourceControlView(
                         showNewBranchDialog = false
                     }
                 ) {
-                    Text("Create", fontWeight = FontWeight.Bold, color = ClaudeTerracotta)
+                    Text(stringResource(R.string.ide_create), fontWeight = FontWeight.Bold, color = ClaudeTerracotta)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showNewBranchDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.ide_cancel))
                 }
             }
         )
@@ -1113,7 +1121,7 @@ fun GitSourceControlView(
     if (showStashDialog) {
         AlertDialog(
             onDismissRequest = { showStashDialog = false },
-            title = { Text("Stash Changes", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            title = { Text(stringResource(R.string.ide_git_stash_changes), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -1138,7 +1146,7 @@ fun GitSourceControlView(
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (stashMessage.isEmpty()) {
                                     Text(
-                                        text = "Stash message (optional)",
+                                        text = stringResource(R.string.ide_git_stash_message_placeholder),
                                         fontSize = 13.5.sp,
                                         lineHeight = 18.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -1159,21 +1167,21 @@ fun GitSourceControlView(
                             val ok = GitApiClient.stash(projPath, stashMessage.trim())
                             if (ok) {
                                 refreshGitData()
-                                Toast.makeText(context, "Changes stashed!", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ide_git_changes_stashed), Toast.LENGTH_SHORT).show()
                             } else {
-                                Toast.makeText(context, "Stash failed", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ide_git_stash_failed), Toast.LENGTH_SHORT).show()
                             }
                             isOperating = false
                         }
                         showStashDialog = false
                     }
                 ) {
-                    Text("Stash", fontWeight = FontWeight.Bold, color = ClaudeTerracotta)
+                    Text(stringResource(R.string.ide_git_stash), fontWeight = FontWeight.Bold, color = ClaudeTerracotta)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showStashDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.ide_cancel))
                 }
             }
         )
@@ -1186,8 +1194,8 @@ fun GitSourceControlView(
         AlertDialog(
             onDismissRequest = { pendingDiscardFile = null },
             icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE57373)) },
-            title = { Text("Discard Changes", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to discard all changes in '$fileName'? This action cannot be undone.") },
+            title = { Text(stringResource(R.string.ide_git_discard_changes_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.ide_git_discard_file_message, fileName)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1203,12 +1211,12 @@ fun GitSourceControlView(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
                 ) {
-                    Text("Discard")
+                    Text(stringResource(R.string.ide_git_discard))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDiscardFile = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.ide_cancel))
                 }
             }
         )
@@ -1219,8 +1227,8 @@ fun GitSourceControlView(
         AlertDialog(
             onDismissRequest = { showDiscardAllDialog = false },
             icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE57373)) },
-            title = { Text("Discard All Changes", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to discard all unstaged changes? All uncommitted edits will be lost permanently.") },
+            title = { Text(stringResource(R.string.ide_git_discard_all_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.ide_git_discard_all_message)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1235,12 +1243,12 @@ fun GitSourceControlView(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
                 ) {
-                    Text("Discard All")
+                    Text(stringResource(R.string.ide_git_discard_all))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardAllDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.ide_cancel))
                 }
             }
         )
@@ -1251,8 +1259,8 @@ fun GitSourceControlView(
         AlertDialog(
             onDismissRequest = { showDiscardAllUntrackedDialog = false },
             icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFE57373)) },
-            title = { Text("Discard Untracked Files", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to delete all untracked files? This action cannot be undone.") },
+            title = { Text(stringResource(R.string.ide_git_discard_untracked_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.ide_git_discard_untracked_message)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1268,12 +1276,12 @@ fun GitSourceControlView(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
                 ) {
-                    Text("Discard Untracked")
+                    Text(stringResource(R.string.ide_git_discard_untracked))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardAllUntrackedDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.ide_cancel))
                 }
             }
         )
@@ -1285,8 +1293,8 @@ fun GitSourceControlView(
         AlertDialog(
             onDismissRequest = { showUnstageAllDialog = false },
             icon = { Icon(Icons.Default.RemoveCircleOutline, contentDescription = null, tint = Color(0xFFE57373)) },
-            title = { Text("Unstage All Changes", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to unstage all files from the staging area?") },
+            title = { Text(stringResource(R.string.ide_git_unstage_all_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.ide_git_unstage_all_message)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1302,12 +1310,12 @@ fun GitSourceControlView(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                 ) {
-                    Text("Unstage All")
+                    Text(stringResource(R.string.ide_git_unstage_all))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showUnstageAllDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.ide_cancel))
                 }
             }
         )
@@ -1318,8 +1326,8 @@ fun GitSourceControlView(
         AlertDialog(
             onDismissRequest = { showPullDialog = false },
             icon = { Icon(Icons.Default.CloudDownload, contentDescription = null, tint = ClaudeTerracotta) },
-            title = { Text("Git Pull", fontWeight = FontWeight.Bold) },
-            text = { Text("Pull latest changes from the remote repository?") },
+            title = { Text(stringResource(R.string.ide_git_pull_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.ide_git_pull_message)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -1330,21 +1338,24 @@ fun GitSourceControlView(
                             val res = GitApiClient.pullDetailed(projPath)
                             refreshGitData()
                             if (res.success) {
-                                Toast.makeText(context, "Git Pull Successful", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ide_git_pull_success), Toast.LENGTH_SHORT).show()
                             } else {
-                                executionError = Pair("Git Pull Failed", (res.error.ifBlank { res.output }).ifBlank { "Git pull failed." })
+                                executionError = Pair(
+                                    context.getString(R.string.ide_git_pull_failed),
+                                    (res.error.ifBlank { res.output }).ifBlank { context.getString(R.string.ide_git_pull_failed_detail) }
+                                )
                             }
                             isOperating = false
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                 ) {
-                    Text("Pull")
+                    Text(stringResource(R.string.ide_git_pull))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPullDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.ide_cancel))
                 }
             }
         )
@@ -1356,13 +1367,19 @@ fun GitSourceControlView(
         AlertDialog(
             onDismissRequest = { showPushDialog = false },
             icon = { Icon(Icons.Default.CloudUpload, contentDescription = null, tint = ClaudeTerracotta) },
-            title = { Text("Git Push", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ide_git_push_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     if (unpushedCount > 0) {
-                        Text("Push $unpushedCount unpushed commit${if (unpushedCount > 1) "s" else ""} on branch '${status?.branch ?: "HEAD"}' to the remote repository?")
+                        Text(
+                            stringResource(
+                                if (unpushedCount > 1) R.string.ide_git_push_unpushed_many else R.string.ide_git_push_unpushed_one,
+                                unpushedCount,
+                                status?.branch ?: "HEAD"
+                            )
+                        )
                     } else {
-                        Text("Push committed changes on branch '${status?.branch ?: "HEAD"}' to the remote repository?")
+                        Text(stringResource(R.string.ide_git_push_message, status?.branch ?: "HEAD"))
                     }
                 }
             },
@@ -1376,21 +1393,27 @@ fun GitSourceControlView(
                             val res = GitApiClient.pushDetailed(projPath)
                             refreshGitData()
                             if (res.success) {
-                                Toast.makeText(context, "Git Push Successful", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ide_git_push_success), Toast.LENGTH_SHORT).show()
                             } else {
-                                executionError = Pair("Git Push Failed", (res.error.ifBlank { res.output }).ifBlank { "Git push failed." })
+                                executionError = Pair(
+                                    context.getString(R.string.ide_git_push_failed),
+                                    (res.error.ifBlank { res.output }).ifBlank { context.getString(R.string.ide_git_push_failed_detail) }
+                                )
                             }
                             isOperating = false
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                 ) {
-                    Text(if (unpushedCount > 0) "Push ($unpushedCount)" else "Push")
+                    Text(
+                        if (unpushedCount > 0) stringResource(R.string.ide_git_push_with_count, unpushedCount)
+                        else stringResource(R.string.ide_git_push)
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPushDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.ide_cancel))
                 }
             }
         )
@@ -1401,10 +1424,10 @@ fun GitSourceControlView(
         AlertDialog(
             onDismissRequest = { showCommitDialog = false },
             icon = { Icon(Icons.Default.CheckCircle, contentDescription = null, tint = ClaudeTerracotta) },
-            title = { Text("Confirm Commit", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ide_git_confirm_commit), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    Text("Are you sure you want to commit staged changes with the following message?")
+                    Text(stringResource(R.string.ide_git_confirm_commit_message))
                     Spacer(modifier = Modifier.height(8.dp))
                     Surface(
                         shape = RoundedCornerShape(6.dp),
@@ -1434,9 +1457,9 @@ fun GitSourceControlView(
                             if (res.success) {
                                 commitMessage = ""
                                 refreshGitData()
-                                Toast.makeText(context, "Committed successfully!", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ide_git_committed), Toast.LENGTH_SHORT).show()
                             } else {
-                                val err = res.error.takeIf { it.isNotBlank() } ?: "Commit failed"
+                                val err = res.error.takeIf { it.isNotBlank() } ?: context.getString(R.string.ide_git_commit_failed)
                                 Toast.makeText(context, err, Toast.LENGTH_LONG).show()
                             }
                             isOperating = false
@@ -1444,12 +1467,12 @@ fun GitSourceControlView(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                 ) {
-                    Text("Commit")
+                    Text(stringResource(R.string.ide_git_commit))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCommitDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.ide_cancel))
                 }
             }
         )
@@ -1463,12 +1486,12 @@ fun GitSourceControlView(
                 if (!publishBusy) showPublishDialog = false
             },
             icon = { Icon(Icons.Default.Link, contentDescription = null, tint = ClaudeTerracotta) },
-            title = { Text("Publish to GitHub", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ide_git_publish_github), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     if (authPrefs.getGithubClientIdSync().isBlank()) {
                         Text(
-                            "GitHub publish needs an OAuth App client id. Add yours (Settings → GitHub OAuth client id) before publishing.",
+                            stringResource(R.string.ide_git_client_id_needed),
                             fontSize = 12.5.sp
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -1476,7 +1499,7 @@ fun GitSourceControlView(
                             onClick = { showClientIdDialog = true },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Configure client id", fontSize = 13.sp)
+                            Text(stringResource(R.string.ide_git_configure_client_id), fontSize = 13.sp)
                         }
                     } else {
                         when (publishPhase) {
@@ -1484,7 +1507,7 @@ fun GitSourceControlView(
                                 OutlinedTextField(
                                     value = publishRepoName,
                                     onValueChange = { publishRepoName = it },
-                                    label = { Text("Repository name") },
+                                    label = { Text(stringResource(R.string.ide_git_repo_name)) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -1492,7 +1515,7 @@ fun GitSourceControlView(
                                 OutlinedTextField(
                                     value = publishDescription,
                                     onValueChange = { publishDescription = it },
-                                    label = { Text("Description (optional)") },
+                                    label = { Text(stringResource(R.string.ide_git_description_optional)) },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -1503,7 +1526,7 @@ fun GitSourceControlView(
                                         onCheckedChange = { publishPrivate = it },
                                         colors = CheckboxDefaults.colors(checkedColor = ClaudeTerracotta)
                                     )
-                                    Text("Private repository", fontSize = 13.sp)
+                                    Text(stringResource(R.string.ide_git_private_repo), fontSize = 13.sp)
                                 }
                                 if (publishMessage.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(6.dp))
@@ -1527,7 +1550,7 @@ fun GitSourceControlView(
             confirmButton = {
                 if (authPrefs.getGithubClientIdSync().isBlank()) {
                     Button(onClick = { showPublishDialog = false }, colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)) {
-                        Text("Close")
+                        Text(stringResource(R.string.ide_close))
                     }
                 } else if (publishPhase == 0) {
                     Button(
@@ -1541,10 +1564,10 @@ fun GitSourceControlView(
                                     onSuccess = { code ->
                                         publishDeviceCode.value = code
                                         publishPhase = 1
-                                        publishMessage = "Open ${code.verificationUri} in a browser and enter code ${code.userCode}, then press Continue."
+                                        publishMessage = context.getString(R.string.ide_git_device_flow_instructions, code.verificationUri, code.userCode)
                                     },
                                     onFailure = { err ->
-                                        publishMessage = err.message ?: "Device flow failed"
+                                        publishMessage = err.message ?: context.getString(R.string.ide_git_device_flow_failed)
                                     }
                                 )
                                 publishBusy = false
@@ -1552,7 +1575,7 @@ fun GitSourceControlView(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                     ) {
-                        Text("Start", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.ide_git_start), fontWeight = FontWeight.SemiBold)
                     }
                 } else if (publishPhase == 1) {
                     Button(
@@ -1563,7 +1586,7 @@ fun GitSourceControlView(
                                 val clientId = authPrefs.getGithubClientIdSync()
                                 val code = publishDeviceCode.value
                                 if (code == null) {
-                                    publishMessage = "Device flow expired — start again."
+                                    publishMessage = context.getString(R.string.ide_git_device_flow_expired)
                                     publishPhase = 0
                                     publishBusy = false
                                     return@launch
@@ -1583,38 +1606,45 @@ fun GitSourceControlView(
                                                     val push = GitApiClient.pushDetailed(projPath)
                                                     if (push.success) {
                                                         publishPhase = 2
-                                                        publishMessage = "Published to github.com/$owner/$repoName"
+                                                        publishMessage = context.getString(R.string.ide_git_published, owner, repoName)
                                                         refreshGitData()
                                                     } else {
                                                         publishPhase = 2
-                                                        publishMessage = "Repo created (github.com/$owner/$repoName) but push failed: ${push.error}"
+                                                        publishMessage = context.getString(R.string.ide_git_repo_created_push_failed, owner, repoName, push.error)
                                                     }
                                                 } else {
                                                     publishPhase = 2
-                                                    publishMessage = "Repo created but remote config failed: ${cfg.error}"
+                                                    publishMessage = context.getString(R.string.ide_git_repo_created_config_failed, cfg.error)
                                                 }
                                             },
-                                            onFailure = { err -> publishMessage = err.message ?: "Repo creation failed" }
+                                            onFailure = { err ->
+                                                publishMessage = err.message ?: context.getString(R.string.ide_git_repo_creation_failed)
+                                            }
                                         )
                                     },
-                                    onFailure = { err -> publishMessage = err.message ?: "Authorization failed" }
+                                    onFailure = { err ->
+                                        publishMessage = err.message ?: context.getString(R.string.ide_git_authorization_failed)
+                                    }
                                 )
                                 publishBusy = false
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                     ) {
-                        Text(if (publishBusy) "Working…" else "I've authorized — Continue", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            stringResource(if (publishBusy) R.string.ide_git_working else R.string.ide_git_authorized_continue),
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 } else {
                     Button(onClick = { showPublishDialog = false }, colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)) {
-                        Text("Done")
+                        Text(stringResource(R.string.ide_git_done))
                     }
                 }
             },
             dismissButton = {
                 if (!publishBusy && publishPhase != 1) {
-                    TextButton(onClick = { showPublishDialog = false }) { Text("Cancel") }
+                    TextButton(onClick = { showPublishDialog = false }) { Text(stringResource(R.string.ide_cancel)) }
                 }
             }
         )
@@ -1623,11 +1653,11 @@ fun GitSourceControlView(
     if (showClientIdDialog) {
         AlertDialog(
             onDismissRequest = { showClientIdDialog = false },
-            title = { Text("GitHub OAuth client id") },
+            title = { Text(stringResource(R.string.ide_git_oauth_client_id)) },
             text = {
                 Column {
                     Text(
-                        "Create an OAuth App at github.com/settings/developers and paste its Client ID here (no secret needed for device flow).",
+                        stringResource(R.string.ide_git_oauth_instructions),
                         fontSize = 12.5.sp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1647,10 +1677,10 @@ fun GitSourceControlView(
                         showClientIdDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
-                ) { Text("Save") }
+                ) { Text(stringResource(R.string.ide_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showClientIdDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showClientIdDialog = false }) { Text(stringResource(R.string.ide_cancel)) }
             }
         )
     }
@@ -1774,7 +1804,7 @@ private fun GitFileRow(
             ) {
                 Icon(
                     imageVector = Icons.Default.Undo,
-                    contentDescription = "Discard",
+                    contentDescription = stringResource(R.string.ide_git_discard),
                     tint = Color(0xFFE57373),
                     modifier = Modifier.size(13.dp)
                 )
@@ -1852,7 +1882,7 @@ private fun CommitLogRow(
                             )
                             Spacer(modifier = Modifier.width(2.dp))
                             Text(
-                                text = "Not pushed",
+                                text = stringResource(R.string.ide_git_not_pushed),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFE65100)
@@ -1915,7 +1945,7 @@ private fun CommitLogRow(
 
                     if (details.changedFiles.isNotEmpty()) {
                         Text(
-                            text = "CHANGED FILES (${details.changedFiles.size})",
+                            text = stringResource(R.string.ide_git_changed_files, details.changedFiles.size),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -1959,7 +1989,7 @@ private fun CommitLogRow(
                         }
                     } else {
                         Text(
-                            text = "No changed files in this commit",
+                            text = stringResource(R.string.ide_git_no_changed_files),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
