@@ -22,6 +22,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.WrapText
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.example.gemini.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -261,7 +263,7 @@ fun IdeScreen(
                         if (diskContent != null) {
                             val res = TermuxDaemonManager.updateTabFromDisk(currentTab.path, diskContent)
                             if (res == TabDiskUpdateResult.AUTO_UPDATED) {
-                                autoUpdateNotification = "${currentTab.name} reloaded from disk"
+                                autoUpdateNotification = context.getString(R.string.ide_tab_reloaded_from_disk, currentTab.name)
                             }
                         }
                     }
@@ -354,14 +356,19 @@ fun IdeScreen(
                             if (res == null) {
                                 Toast.makeText(
                                     context,
-                                    "Cannot open '${node.name}'. IDE Bridge is offline or file is unreachable.",
+                                    context.getString(R.string.ide_cannot_open_file, node.name),
                                     Toast.LENGTH_LONG
                                 ).show()
                             } else {
                                 if (res.category == "too-large") {
                                     Toast.makeText(
                                         context,
-                                        "'${node.name}' is ${LocalEnvironmentManager.formatFileSize(res.size)} — the editor opens files up to ${LocalEnvironmentManager.formatFileSize(IdeApiClient.MAX_EDITOR_BYTES)}. Use the Terminal instead.",
+                                        context.getString(
+                                            R.string.ide_file_too_large,
+                                            node.name,
+                                            LocalEnvironmentManager.formatFileSize(res.size),
+                                            LocalEnvironmentManager.formatFileSize(IdeApiClient.MAX_EDITOR_BYTES)
+                                        ),
                                         Toast.LENGTH_LONG
                                     ).show()
                                 } else if (res.category == "binary") {
@@ -392,9 +399,17 @@ fun IdeScreen(
                             val ok = IdeApiClient.createFileOrDir(fullPath, isDir)
                             if (ok) {
                                 fileTree = IdeApiClient.getFileTree(activeProject?.path)
-                                Toast.makeText(context, "Created ${if (isDir) "folder" else "file"} '$name'", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    context.getString(if (isDir) R.string.ide_created_folder else R.string.ide_created_file, name),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             } else {
-                                Toast.makeText(context, "Failed to create ${if (isDir) "folder" else "file"}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    context.getString(if (isDir) R.string.ide_failed_create_folder else R.string.ide_failed_create_file),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }
                     },
@@ -405,9 +420,9 @@ fun IdeScreen(
                                 val newName = File(newPath).name
                                 TermuxDaemonManager.renameTab(oldPath, newPath, newName)
                                 fileTree = IdeApiClient.getFileTree(activeProject?.path)
-                                Toast.makeText(context, "Renamed to '$newName'", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ide_renamed_to, newName), Toast.LENGTH_SHORT).show()
                             } else {
-                                Toast.makeText(context, "Failed to rename", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ide_failed_rename), Toast.LENGTH_SHORT).show()
                             }
                         }
                     },
@@ -417,9 +432,9 @@ fun IdeScreen(
                             if (ok) {
                                 TermuxDaemonManager.closeTab(path)
                                 fileTree = IdeApiClient.getFileTree(activeProject?.path)
-                                Toast.makeText(context, "Deleted", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ide_deleted), Toast.LENGTH_SHORT).show()
                             } else {
-                                Toast.makeText(context, "Failed to delete", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ide_failed_delete), Toast.LENGTH_SHORT).show()
                             }
                         }
                     },
@@ -448,7 +463,7 @@ fun IdeScreen(
                         }) {
                             Icon(
                                 imageVector = Icons.Default.Menu,
-                                contentDescription = "Toggle Sidebar"
+                                contentDescription = stringResource(R.string.ide_toggle_sidebar)
                             )
                         }
                     },
@@ -476,7 +491,7 @@ fun IdeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.MoreVert,
-                                        contentDescription = "More editor options",
+                                        contentDescription = stringResource(R.string.ide_more_editor_options),
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -487,7 +502,7 @@ fun IdeScreen(
                                 ) {
                                     // Word Wrap with Checkbox
                                     DropdownMenuItem(
-                                        text = { Text("Word Wrap", fontSize = 13.sp) },
+                                        text = { Text(stringResource(R.string.ide_word_wrap), fontSize = 13.sp) },
                                         leadingIcon = {
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Filled.WrapText,
@@ -509,7 +524,7 @@ fun IdeScreen(
 
                                     // Find / Search in File
                                     DropdownMenuItem(
-                                        text = { Text("Find in File", fontSize = 13.sp) },
+                                        text = { Text(stringResource(R.string.ide_find_in_file), fontSize = 13.sp) },
                                         leadingIcon = {
                                             Icon(
                                                 imageVector = Icons.Default.Search,
@@ -528,7 +543,7 @@ fun IdeScreen(
                                         DropdownMenuItem(
                                             text = {
                                                 Text(
-                                                    text = if (showSvgSource) "Preview SVG Graphic" else "Edit SVG XML Source",
+                                                    text = stringResource(if (showSvgSource) R.string.ide_preview_svg_graphic else R.string.ide_edit_svg_xml_source),
                                                     fontSize = 13.sp
                                                 )
                                             },
@@ -558,7 +573,7 @@ fun IdeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Undo,
-                                    contentDescription = "Undo",
+                                    contentDescription = stringResource(R.string.ide_undo),
                                     tint = if (canUndo && isTextEditable) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -571,7 +586,7 @@ fun IdeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Redo,
-                                    contentDescription = "Redo",
+                                    contentDescription = stringResource(R.string.ide_redo),
                                     tint = if (canRedo && isTextEditable) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -599,7 +614,7 @@ fun IdeScreen(
                                             when (result) {
                                                 is FileSaveResult.Success -> {
                                                     TermuxDaemonManager.markTabSaved(activeTab.path, result.hash)
-                                                    Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.ide_saved), Toast.LENGTH_SHORT).show()
                                                 }
                                                 is FileSaveResult.Conflict -> {
                                                     conflictDialogTab = activeTab.copy(
@@ -608,7 +623,7 @@ fun IdeScreen(
                                                     )
                                                 }
                                                 is FileSaveResult.Error -> {
-                                                    Toast.makeText(context, "Save Error: ${result.message}", Toast.LENGTH_LONG).show()
+                                                    Toast.makeText(context, context.getString(R.string.ide_save_error, result.message), Toast.LENGTH_LONG).show()
                                                 }
                                             }
                                         }
@@ -619,7 +634,7 @@ fun IdeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Save,
-                                    contentDescription = if (isExternal) "Save As..." else "Save File",
+                                    contentDescription = stringResource(if (isExternal) R.string.ide_save_as else R.string.ide_save_file),
                                     tint = if (activeTab.isModified || isExternal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -654,11 +669,11 @@ fun IdeScreen(
                                                     }
                                                 } else {
                                                     val ext = File(activePath).extension
-                                                    Toast.makeText(context, "No default runner for '.$ext'. Configure a run profile.", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, context.getString(R.string.ide_no_default_runner, ext), Toast.LENGTH_SHORT).show()
                                                     showAddProfileDialog = true
                                                 }
                                             } else {
-                                                Toast.makeText(context, "Open a file or select a project run profile", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, context.getString(R.string.ide_open_file_or_run_profile), Toast.LENGTH_SHORT).show()
                                             }
                                         }
                                     },
@@ -670,7 +685,11 @@ fun IdeScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.PlayArrow,
-                                            contentDescription = if (isCustomMode) "Run Profile: $selectedProfileName" else "Run Active File",
+                                            contentDescription = if (isCustomMode) {
+                                                stringResource(R.string.ide_run_profile_label, selectedProfileName ?: "")
+                                            } else {
+                                                stringResource(R.string.ide_run_active_file)
+                                            },
                                             tint = if (isCustomMode) GeminiBlue else Color(0xFF4CAF50),
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -697,7 +716,7 @@ fun IdeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.ArrowDropDown,
-                                        contentDescription = "Run Configurations",
+                                        contentDescription = stringResource(R.string.ide_run_configurations),
                                         tint = if (isCustomMode) GeminiBlue else Color(0xFF4CAF50),
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -718,12 +737,12 @@ fun IdeScreen(
                                     text = {
                                         Column {
                                             Text(
-                                                text = "Auto: Run Active File",
+                                                text = stringResource(R.string.ide_auto_run_active_file),
                                                 fontWeight = if (isAutoMode) FontWeight.Bold else FontWeight.Normal,
                                                 fontSize = 13.sp
                                             )
                                             Text(
-                                                text = if (activeFile != null) activeFile.name else "(No file open)",
+                                                text = if (activeFile != null) activeFile.name else stringResource(R.string.ide_no_file_open),
                                                 fontSize = 11.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -741,7 +760,7 @@ fun IdeScreen(
                                         if (isAutoMode) {
                                             Icon(
                                                 Icons.Default.Check,
-                                                contentDescription = "Selected",
+                                                contentDescription = stringResource(R.string.ide_selected),
                                                 tint = Color(0xFF4CAF50),
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -756,11 +775,11 @@ fun IdeScreen(
                                                 if (runner != null) executeRun(runner)
                                             } else {
                                                 val ext = File(activePath).extension
-                                                Toast.makeText(context, "No default runner for '.$ext'. Configure a run profile.", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, context.getString(R.string.ide_no_default_runner, ext), Toast.LENGTH_SHORT).show()
                                                 showAddProfileDialog = true
                                             }
                                         } else {
-                                            Toast.makeText(context, "Open a file to run", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ide_open_file_to_run), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 )
@@ -769,7 +788,7 @@ fun IdeScreen(
 
                                 // Mode 2: Project Configurations (Custom Mode)
                                 Text(
-                                    text = "PROJECT PROFILES (CUSTOM MODE)",
+                                    text = stringResource(R.string.ide_project_profiles_custom_mode),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
@@ -817,7 +836,7 @@ fun IdeScreen(
                                                 if (isSelected) {
                                                     Icon(
                                                         Icons.Default.Check,
-                                                        contentDescription = "Selected",
+                                                        contentDescription = stringResource(R.string.ide_selected),
                                                         tint = GeminiBlue,
                                                         modifier = Modifier.size(16.dp)
                                                     )
@@ -834,7 +853,7 @@ fun IdeScreen(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                "No custom profiles configured",
+                                                stringResource(R.string.ide_no_custom_profiles),
                                                 fontSize = 12.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                             )
@@ -847,7 +866,7 @@ fun IdeScreen(
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
                                 DropdownMenuItem(
-                                    text = { Text("Add Run Configuration...", fontSize = 13.sp) },
+                                    text = { Text(stringResource(R.string.ide_add_run_configuration_ellipsis), fontSize = 13.sp) },
                                     leadingIcon = {
                                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                     },
@@ -855,7 +874,7 @@ fun IdeScreen(
                                         showRunMenu = false
                                         val projectPath = activeProject?.path ?: ""
                                         if (projectPath.isBlank()) {
-                                            Toast.makeText(context, "Open a project folder first", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ide_open_project_folder_first), Toast.LENGTH_SHORT).show()
                                         } else {
                                             showAddProfileDialog = true
                                         }
@@ -863,7 +882,7 @@ fun IdeScreen(
                                 )
 
                                 DropdownMenuItem(
-                                    text = { Text("Edit launch.json in Editor", fontSize = 13.sp) },
+                                    text = { Text(stringResource(R.string.ide_edit_launch_json), fontSize = 13.sp) },
                                     leadingIcon = {
                                         Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(18.dp))
                                     },
@@ -871,7 +890,7 @@ fun IdeScreen(
                                         showRunMenu = false
                                         val projectPath = activeProject?.path ?: ""
                                         if (projectPath.isBlank()) {
-                                            Toast.makeText(context, "Open a project folder first", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.ide_open_project_folder_first), Toast.LENGTH_SHORT).show()
                                         } else {
                                             val file = RunConfigManager.getOrCreateLaunchJson(projectPath, activeTabPath)
                                             val content = try { file.readText() } catch (_: Exception) { "{}" }
@@ -889,7 +908,7 @@ fun IdeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = "AI Chat",
+                                contentDescription = stringResource(R.string.ide_ai_chat),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -948,14 +967,14 @@ fun IdeScreen(
                                 } else if (tab.isReadOnly) {
                                     Icon(
                                         imageVector = Icons.Default.Lock,
-                                        contentDescription = "Read-Only",
+                                        contentDescription = stringResource(R.string.ide_read_only),
                                         tint = Color(0xFFFBBF24).copy(alpha = 0.85f),
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Spacer(modifier = Modifier.width(5.dp))
                                 }
                                 Text(
-                                    text = if (tab.isModified) "${tab.name} *" else tab.name,
+                                    text = if (tab.isModified) stringResource(R.string.ide_modified_tab_name, tab.name) else tab.name,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (isSelected) (if (tab.isDiff) ClaudeTerracotta else if (tab.isReadOnly) Color(0xFFFDE68A) else Color.White) else (if (tab.isReadOnly) Color(0xFF9CA3AF) else Color.LightGray),
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
@@ -963,7 +982,7 @@ fun IdeScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Close Tab",
+                                    contentDescription = stringResource(R.string.ide_close_tab),
                                     tint = Color.Gray,
                                     modifier = Modifier
                                         .size(14.dp)
@@ -1058,7 +1077,7 @@ fun IdeScreen(
                                         decorationBox = { innerTextField ->
                                             if (findQuery.isEmpty()) {
                                                 Text(
-                                                    text = "Find in file...",
+                                                    text = stringResource(R.string.ide_find_in_file_placeholder),
                                                     color = Color(0xFF888888),
                                                     fontSize = 13.sp,
                                                     fontFamily = FontFamily.Monospace
@@ -1079,7 +1098,7 @@ fun IdeScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Close,
-                                                contentDescription = "Clear",
+                                                contentDescription = stringResource(R.string.ide_clear),
                                                 tint = Color.LightGray,
                                                 modifier = Modifier.size(14.dp)
                                             )
@@ -1091,9 +1110,13 @@ fun IdeScreen(
                             // Match Count Indicator
                             if (findQuery.isNotEmpty()) {
                                 val matchText = if (searchMatchCount > 0) {
-                                    "${if (currentMatchIndex >= 0) currentMatchIndex + 1 else 0}/$searchMatchCount"
+                                    stringResource(
+                                        R.string.ide_match_position,
+                                        if (currentMatchIndex >= 0) currentMatchIndex + 1 else 0,
+                                        searchMatchCount
+                                    )
                                 } else {
-                                    "0 matches"
+                                    stringResource(R.string.ide_no_matches)
                                 }
                                 Text(
                                     text = matchText,
@@ -1112,7 +1135,7 @@ fun IdeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.KeyboardArrowUp,
-                                    contentDescription = "Previous Match",
+                                    contentDescription = stringResource(R.string.ide_previous_match),
                                     tint = if (searchMatchCount > 0) Color.White else Color.DarkGray,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1126,7 +1149,7 @@ fun IdeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.KeyboardArrowDown,
-                                    contentDescription = "Next Match",
+                                    contentDescription = stringResource(R.string.ide_next_match),
                                     tint = if (searchMatchCount > 0) Color.White else Color.DarkGray,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1163,7 +1186,7 @@ fun IdeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Close Find",
+                                    contentDescription = stringResource(R.string.ide_close_find),
                                     tint = Color.Gray,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -1221,7 +1244,7 @@ fun IdeScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Historical Revision • Read-Only",
+                                text = stringResource(R.string.ide_historical_revision_read_only),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontSize = 11.5.sp,
                                 color = Color(0xFFCBD5E1),
@@ -1251,7 +1274,7 @@ fun IdeScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "File modified on disk externally",
+                                text = stringResource(R.string.ide_file_modified_externally),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFFFDE68A),
                                 modifier = Modifier.weight(1f)
@@ -1260,7 +1283,7 @@ fun IdeScreen(
                                 onClick = { conflictDialogTab = activeTab },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                             ) {
-                                Text("Resolve", color = Color(0xFFF59E0B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.ide_resolve), color = Color(0xFFF59E0B), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1291,9 +1314,14 @@ fun IdeScreen(
                                         Toast.makeText(
                                             context,
                                             if (res == null) {
-                                                "Cannot open '$fileName'. IDE Bridge is offline or file is unreachable."
+                                                context.getString(R.string.ide_cannot_open_file, fileName)
                                             } else {
-                                                "'$fileName' is ${LocalEnvironmentManager.formatFileSize(res.size)} — the editor opens files up to ${LocalEnvironmentManager.formatFileSize(IdeApiClient.MAX_EDITOR_BYTES)}. Use the Terminal instead."
+                                                context.getString(
+                                                    R.string.ide_file_too_large,
+                                                    fileName,
+                                                    LocalEnvironmentManager.formatFileSize(res.size),
+                                                    LocalEnvironmentManager.formatFileSize(IdeApiClient.MAX_EDITOR_BYTES)
+                                                )
                                             },
                                             Toast.LENGTH_LONG
                                         ).show()
@@ -1325,7 +1353,7 @@ fun IdeScreen(
                                     if (commitHash != null) {
                                         val content = GitApiClient.getCommitFileContent(projPath, commitHash, relPath) ?: ""
                                         val tabPath = "commit:$commitHash:$fullFilePath"
-                                        val tabName = "${File(fullFilePath).name} (${commitHash.take(7)})"
+                                        val tabName = context.getString(R.string.ide_tab_name_commit, File(fullFilePath).name, commitHash.take(7))
                                         TermuxDaemonManager.openOrSelectTab(
                                             path = tabPath,
                                             name = tabName,
@@ -1335,7 +1363,7 @@ fun IdeScreen(
                                     } else {
                                         val content = GitApiClient.getCommitFileContent(projPath, "HEAD", relPath) ?: (IdeApiClient.readFile(fullFilePath) ?: "")
                                         val tabPath = "revision:HEAD:$fullFilePath"
-                                        val tabName = "${File(fullFilePath).name} (HEAD)"
+                                        val tabName = context.getString(R.string.ide_tab_name_head, File(fullFilePath).name)
                                         TermuxDaemonManager.openOrSelectTab(
                                             path = tabPath,
                                             name = tabName,
@@ -1444,7 +1472,7 @@ fun IdeScreen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Select a file from the sidebar to start editing",
+                                text = stringResource(R.string.ide_select_file_to_edit),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Color.Gray
                             )
@@ -1459,8 +1487,8 @@ fun IdeScreen(
                 AlertDialog(
                     onDismissRequest = { tabToClose = null },
                     icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = ClaudeTerracotta) },
-                    title = { Text("Unsaved Changes", fontWeight = FontWeight.Bold) },
-                    text = { Text("Do you want to save the changes made to '${closingTarget.name}' before closing?") },
+                    title = { Text(stringResource(R.string.ide_unsaved_changes_title), fontWeight = FontWeight.Bold) },
+                    text = { Text(stringResource(R.string.ide_unsaved_changes_message, closingTarget.name)) },
                     confirmButton = {
                         Button(
                             onClick = {
@@ -1475,17 +1503,17 @@ fun IdeScreen(
                                     )
                                     if (res is FileSaveResult.Success) {
                                         TermuxDaemonManager.closeTab(target.path)
-                                        Toast.makeText(context, "Saved and closed", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.ide_saved_and_closed), Toast.LENGTH_SHORT).show()
                                     } else if (res is FileSaveResult.Conflict) {
                                         conflictDialogTab = target.copy(diskConflict = true, diskContentOnConflict = res.diskContent)
                                     } else {
-                                        Toast.makeText(context, "Failed to save file", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.ide_failed_save_file), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                         ) {
-                            Text("Save & Close")
+                            Text(stringResource(R.string.ide_save_and_close))
                         }
                     },
                     dismissButton = {
@@ -1496,7 +1524,7 @@ fun IdeScreen(
                                 TermuxDaemonManager.closeTab(target.path)
                             }
                         ) {
-                            Text("Don't Save", color = Color(0xFFE57373))
+                            Text(stringResource(R.string.ide_dont_save), color = Color(0xFFE57373))
                         }
                     }
                 )
@@ -1508,13 +1536,13 @@ fun IdeScreen(
                 AlertDialog(
                     onDismissRequest = { conflictDialogTab = null },
                     icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFFFA726)) },
-                    title = { Text("File Conflict Detected", fontWeight = FontWeight.Bold) },
+                    title = { Text(stringResource(R.string.ide_file_conflict_detected), fontWeight = FontWeight.Bold) },
                     text = {
                         Column {
-                            Text("The file '${conflictingTarget.name}' has been modified on disk or by AI.")
+                            Text(stringResource(R.string.ide_conflict_file_message, conflictingTarget.name))
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                "Choose whether to overwrite the disk version with your editor changes or reload the version from disk.",
+                                stringResource(R.string.ide_conflict_explanation),
                                 fontSize = 12.sp,
                                 color = Color.Gray
                             )
@@ -1533,15 +1561,15 @@ fun IdeScreen(
                                     )
                                     if (res is FileSaveResult.Success) {
                                         TermuxDaemonManager.markTabSaved(target.path, res.hash)
-                                        Toast.makeText(context, "Saved (Overwritten)", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.ide_saved_overwritten), Toast.LENGTH_SHORT).show()
                                     } else {
-                                        Toast.makeText(context, "Failed to overwrite disk", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.ide_failed_overwrite_disk), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                         ) {
-                            Text("Overwrite Disk (Keep Mine)")
+                            Text(stringResource(R.string.ide_overwrite_disk))
                         }
                     },
                     dismissButton = {
@@ -1550,10 +1578,10 @@ fun IdeScreen(
                                 val target = conflictDialogTab ?: return@TextButton
                                 conflictDialogTab = null
                                 TermuxDaemonManager.resolveTabConflict(target.path, keepMine = false)
-                                Toast.makeText(context, "Reverted to disk version", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ide_reverted_to_disk), Toast.LENGTH_SHORT).show()
                             }
                         ) {
-                            Text("Revert to Disk", color = Color(0xFFE57373))
+                            Text(stringResource(R.string.ide_revert_to_disk), color = Color(0xFFE57373))
                         }
                     }
                 )
@@ -1582,14 +1610,19 @@ fun IdeScreen(
                             if (res == null) {
                                 Toast.makeText(
                                     context,
-                                    "Cannot open '$name'. IDE Bridge is offline or file is unreachable.",
+                                    context.getString(R.string.ide_cannot_open_file, name),
                                     Toast.LENGTH_LONG
                                 ).show()
                             } else {
                                 if (res.category == "too-large") {
                                     Toast.makeText(
                                         context,
-                                        "'$name' is ${LocalEnvironmentManager.formatFileSize(res.size)} — the editor opens files up to ${LocalEnvironmentManager.formatFileSize(IdeApiClient.MAX_EDITOR_BYTES)}. Use the Terminal instead.",
+                                        context.getString(
+                                            R.string.ide_file_too_large,
+                                            name,
+                                            LocalEnvironmentManager.formatFileSize(res.size),
+                                            LocalEnvironmentManager.formatFileSize(IdeApiClient.MAX_EDITOR_BYTES)
+                                        ),
                                         Toast.LENGTH_LONG
                                     ).show()
                                     showFileManager = false
@@ -1646,9 +1679,9 @@ fun IdeScreen(
                                 TermuxDaemonManager.markTabSaved(fullPath, res.hash)
                                 saveAsDialogTab = null
                                 refreshProjectsAndTree()
-                                Toast.makeText(context, "Saved to $fullPath", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.ide_saved_to, fullPath), Toast.LENGTH_SHORT).show()
                             } else if (res is FileSaveResult.Error) {
-                                Toast.makeText(context, "Save Error: ${res.message}", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, context.getString(R.string.ide_save_error, res.message), Toast.LENGTH_LONG).show()
                             }
                         }
                     },
@@ -1669,17 +1702,17 @@ fun IdeScreen(
                         )
                     },
                     title = {
-                        Text("Non-Text File Warning", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.ide_non_text_file_warning), fontWeight = FontWeight.Bold)
                     },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "\"${tabInfo.name}\" appears to be a non-text / binary file (${tabInfo.mimeType}).",
+                                text = stringResource(R.string.ide_non_text_file_message, tabInfo.name, tabInfo.mimeType),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Opening it in the text editor may display garbled characters, cause lag, or corrupt the file if saved.",
+                                text = stringResource(R.string.ide_non_text_file_opening_warning),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1694,12 +1727,12 @@ fun IdeScreen(
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                         ) {
-                            Text("Open Anyway", color = Color.Black, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.ide_open_anyway), color = Color.Black, fontWeight = FontWeight.Bold)
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { binaryWarningDialog = null }) {
-                            Text("Cancel")
+                            Text(stringResource(R.string.ide_cancel))
                         }
                     }
                 )
@@ -1716,7 +1749,7 @@ fun IdeScreen(
                         RunConfigManager.addConfiguration(projPath, newProfile)
                         refreshRunConfigurations()
                         selectedProfileName = newProfile.name
-                        Toast.makeText(context, "Added run configuration: ${newProfile.name}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.ide_added_run_configuration, newProfile.name), Toast.LENGTH_SHORT).show()
                     }
                 )
             }
@@ -1796,24 +1829,25 @@ private fun AddRunProfileDialog(
     onDismiss: () -> Unit,
     onSaveProfile: (RunConfiguration) -> Unit
 ) {
+    val context = LocalContext.current
     val defaultRunner = activeFilePath?.let { RunConfigManager.getDefaultRunnerForFile(it, projectPath) }
 
-    var profileName by remember { mutableStateOf(defaultRunner?.name ?: "Custom Run") }
+    var profileName by remember { mutableStateOf(defaultRunner?.name ?: stringResource(R.string.ide_custom_run)) }
     var commandInput by remember { mutableStateOf(defaultRunner?.command ?: "python3 \"\${file}\"") }
     var cwdInput by remember { mutableStateOf(defaultRunner?.cwd ?: "\${workspaceFolder}") }
     var isDefault by remember { mutableStateOf(false) }
 
     val presets = listOf(
-        "Python" to "python3 \"\${file}\"",
-        "Node.js" to "node \"\${file}\"",
-        "C Program" to "mkdir -p \"\${TMPDIR:-\$PREFIX/tmp}\" && gcc -Wall -O2 \"\${file}\" -o \"\${TMPDIR:-\$PREFIX/tmp}/\${fileBasenameNoExtension}\" && \"\${TMPDIR:-\$PREFIX/tmp}/\${fileBasenameNoExtension}\"",
-        "C++" to "mkdir -p \"\${TMPDIR:-\$PREFIX/tmp}\" && g++ -Wall -O2 \"\${file}\" -o \"\${TMPDIR:-\$PREFIX/tmp}/\${fileBasenameNoExtension}\" && \"\${TMPDIR:-\$PREFIX/tmp}/\${fileBasenameNoExtension}\"",
-        "TypeScript" to "npx tsx \"\${file}\"",
-        "PHP" to "php \"\${file}\"",
-        "Bash Shell" to "bash \"\${file}\"",
-        "Rust" to "mkdir -p \"\${TMPDIR:-\$PREFIX/tmp}\" && rustc \"\${file}\" -o \"\${TMPDIR:-\$PREFIX/tmp}/\${fileBasenameNoExtension}\" && \"\${TMPDIR:-\$PREFIX/tmp}/\${fileBasenameNoExtension}\"",
-        "Go" to "go run \"\${file}\"",
-        "Dev Server" to "npm run dev"
+        stringResource(R.string.ide_preset_python) to "python3 \"\${file}\"",
+        stringResource(R.string.ide_preset_node) to "node \"\${file}\"",
+        stringResource(R.string.ide_preset_c) to "mkdir -p \"\${TMPDIR:-\$PREFIX/tmp}\" && gcc -Wall -O2 \"\${file}\" -o \"\${TMPDIR:-\$PREFIX/tmp}/\${fileBasenameNoExtension}\" && \"\${TMPDIR:-\$PREFIX/tmp}/\${fileBasenameNoExtension}\"",
+        stringResource(R.string.ide_preset_cpp) to "mkdir -p \"\${TMPDIR:-\$PREFIX/tmp}\" && g++ -Wall -O2 \"\${file}\" -o \"\${TMPDIR:-\$PREFIX/tmp}/\${fileBasenameNoExtension}\" && \"\${TMPDIR:-\$PREFIX/tmp}/\${fileBasenameNoExtension}\"",
+        stringResource(R.string.ide_preset_typescript) to "npx tsx \"\${file}\"",
+        stringResource(R.string.ide_preset_php) to "php \"\${file}\"",
+        stringResource(R.string.ide_preset_bash_shell) to "bash \"\${file}\"",
+        stringResource(R.string.ide_preset_rust) to "mkdir -p \"\${TMPDIR:-\$PREFIX/tmp}\" && rustc \"\${file}\" -o \"\${TMPDIR:-\$PREFIX/tmp}/\${fileBasenameNoExtension}\" && \"\${TMPDIR:-\$PREFIX/tmp}/\${fileBasenameNoExtension}\"",
+        stringResource(R.string.ide_preset_go) to "go run \"\${file}\"",
+        stringResource(R.string.ide_preset_dev_server) to "npm run dev"
     )
 
     AlertDialog(
@@ -1822,7 +1856,7 @@ private fun AddRunProfileDialog(
             Icon(Icons.Default.Tune, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(28.dp))
         },
         title = {
-            Text("Add Run Configuration", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(stringResource(R.string.ide_add_run_configuration), fontWeight = FontWeight.Bold, fontSize = 17.sp)
         },
         text = {
             Column(
@@ -1832,13 +1866,13 @@ private fun AddRunProfileDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Saved into .ide/launch.json in your workspace root.",
+                    text = stringResource(R.string.ide_saved_into_launch_json),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 // Presets row
-                Text("Quick Presets:", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ide_quick_presets), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -1858,7 +1892,7 @@ private fun AddRunProfileDialog(
                 OutlinedTextField(
                     value = profileName,
                     onValueChange = { profileName = it },
-                    label = { Text("Profile Name") },
+                    label = { Text(stringResource(R.string.ide_profile_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1866,7 +1900,7 @@ private fun AddRunProfileDialog(
                 OutlinedTextField(
                     value = commandInput,
                     onValueChange = { commandInput = it },
-                    label = { Text("Command to Execute") },
+                    label = { Text(stringResource(R.string.ide_command_to_execute)) },
                     placeholder = { Text("python3 \"\${file}\"") },
                     minLines = 2,
                     maxLines = 4,
@@ -1876,7 +1910,7 @@ private fun AddRunProfileDialog(
                 OutlinedTextField(
                     value = cwdInput,
                     onValueChange = { cwdInput = it },
-                    label = { Text("Working Directory (CWD)") },
+                    label = { Text(stringResource(R.string.ide_working_directory)) },
                     placeholder = { Text("\${workspaceFolder}") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -1888,7 +1922,7 @@ private fun AddRunProfileDialog(
                 ) {
                     Checkbox(checked = isDefault, onCheckedChange = { isDefault = it })
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Set as default run profile", fontSize = 12.5.sp)
+                    Text(stringResource(R.string.ide_set_default_run_profile), fontSize = 12.5.sp)
                 }
 
                 Surface(
@@ -1897,7 +1931,7 @@ private fun AddRunProfileDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(8.dp)) {
-                        Text("Supported Variables:", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.ide_supported_variables), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                         Text("\${file} • \${fileBasename} • \${fileBasenameNoExtension} • \${fileDirname} • \${workspaceFolder}", fontSize = 9.5.sp, fontFamily = FontFamily.Monospace)
                     }
                 }
@@ -1907,7 +1941,7 @@ private fun AddRunProfileDialog(
             Button(
                 onClick = {
                     val config = RunConfiguration(
-                        name = profileName.trim().ifEmpty { "Run Profile" },
+                        name = profileName.trim().ifEmpty { context.getString(R.string.ide_run_profile_default_name) },
                         type = "terminal",
                         command = commandInput.trim(),
                         cwd = cwdInput.trim().ifEmpty { "\${workspaceFolder}" },
@@ -1917,12 +1951,12 @@ private fun AddRunProfileDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4CAF50))
             ) {
-                Text("Save Profile", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ide_save_profile), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.ide_cancel))
             }
         }
     )
