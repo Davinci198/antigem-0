@@ -1,6 +1,8 @@
 package com.example.gemini.ui.notes
+import com.example.gemini.R
 
 import android.text.format.DateUtils
+import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -27,6 +29,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +46,9 @@ import com.example.gemini.data.notes.TodoItem
 import com.example.gemini.theme.ClaudeTerracotta
 import kotlinx.coroutines.launch
 
-private enum class NotesFilter(val label: String) { ALL("All"), NOTES("Notes"), TODOS("To-dos") }
+private enum class NotesFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.notes_filter_all), NOTES(R.string.notes_filter_notes), TODOS(R.string.notes_filter_todos)
+}
 
 /**
  * Notes and to-do lists. Edits go straight to NotesRepository, so changes made by agents through notes_mcp show up here at once
@@ -70,8 +75,8 @@ fun NotesScreen(
         if (note.isEmpty) return
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            val label = if (note.kind == NoteKind.TODO) "To-do list deleted" else "Note deleted"
-            if (snackbar.showSnackbar(label, actionLabel = "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+            val label = if (note.kind == NoteKind.TODO) context.getString(R.string.notes_deleted_todo) else context.getString(R.string.notes_deleted_note)
+            if (snackbar.showSnackbar(label, actionLabel = context.getString(R.string.notes_undo), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
                 NotesRepository.restore(note)
             }
         }
@@ -177,14 +182,14 @@ private fun NotesList(
                         PlainField(
                             value = query,
                             onValueChange = { query = it },
-                            placeholder = "Search notes",
+                            placeholder = stringResource(R.string.notes_search),
                             textStyle = TextStyle(fontSize = 16.sp),
                             singleLine = true,
                             modifier = Modifier.weight(1f).focusRequester(searchFocus)
                         )
                         if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, contentDescription = "Clear search") }
                     } else {
-                        Text("Notes", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                        Text(stringResource(R.string.notes_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 4.dp))
                         IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, contentDescription = "Search") }
                     }
                 }
@@ -201,7 +206,7 @@ private fun NotesList(
                         FilterChip(
                             selected = filter == f,
                             onClick = { filter = f },
-                            label = { Text(if (count > 0) "${f.label} $count" else f.label) }
+                            label = { Text(if (count > 0) "${stringResource(f.labelRes)} $count" else stringResource(f.labelRes)) }
                         )
                     }
                 }
@@ -211,11 +216,11 @@ private fun NotesList(
         Box(Modifier.fillMaxSize()) {
             if (shown.isEmpty()) {
                 EmptyState(
-                    if (q.isNotEmpty()) "Nothing matches \"$query\""
+                    if (q.isNotEmpty()) stringResource(R.string.notes_no_match, query)
                     else when (filter) {
-                        NotesFilter.TODOS -> "No to-do lists yet"
-                        NotesFilter.NOTES -> "No notes yet"
-                        NotesFilter.ALL -> "No notes or to-do lists yet"
+                        NotesFilter.TODOS -> stringResource(R.string.notes_empty_todos)
+                        NotesFilter.NOTES -> stringResource(R.string.notes_empty_notes)
+                        NotesFilter.ALL -> stringResource(R.string.notes_empty_all)
                     }
                 )
             } else {
@@ -226,9 +231,9 @@ private fun NotesList(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (pinned.isNotEmpty()) {
-                        item(key = "h_pinned") { SectionHeader("Pinned") }
+                        item(key = "h_pinned") { SectionHeader(stringResource(R.string.notes_pinned)) }
                         items(pinned, key = { it.id }) { NoteCard(it, onClick = { onOpen(it) }) }
-                        if (others.isNotEmpty()) item(key = "h_others") { SectionHeader("Others") }
+                        if (others.isNotEmpty()) item(key = "h_others") { SectionHeader(stringResource(R.string.notes_others)) }
                     }
                     items(others, key = { it.id }) { NoteCard(it, onClick = { onOpen(it) }) }
                 }
@@ -240,12 +245,12 @@ private fun NotesList(
                 }
                 DropdownMenu(expanded = showNewMenu, onDismissRequest = { showNewMenu = false }) {
                     DropdownMenuItem(
-                        text = { Text("Note") },
+                        text = { Text(stringResource(R.string.notes_new_note)) },
                         leadingIcon = { Icon(Icons.Outlined.EditNote, null) },
                         onClick = { showNewMenu = false; onNew(NoteKind.NOTE) }
                     )
                     DropdownMenuItem(
-                        text = { Text("To-do list") },
+                        text = { Text(stringResource(R.string.notes_new_todo)) },
                         leadingIcon = { Icon(Icons.Outlined.Checklist, null) },
                         onClick = { showNewMenu = false; onNew(NoteKind.TODO) }
                     )
@@ -279,7 +284,7 @@ private fun EmptyState(message: String) {
         Text(message, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
         Spacer(Modifier.height(4.dp))
         Text(
-            "Tap + to add one, or ask an agent with the Notes MCP",
+            stringResource(R.string.notes_empty_hint),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
         )
@@ -302,7 +307,7 @@ private fun NoteCard(note: Note, onClick: () -> Unit) {
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(
-                    note.title.ifBlank { "Untitled" },
+                    note.title.ifBlank { stringResource(R.string.notes_untitled) },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (note.title.isBlank()) muted else MaterialTheme.colorScheme.onSurface,
@@ -338,7 +343,7 @@ private fun NoteCard(note: Note, onClick: () -> Unit) {
                 Text(note.text.trim(), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f), maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(relativeTime(note.updatedAt), fontSize = 11.sp, color = muted.copy(alpha = 0.5f), modifier = Modifier.weight(1f))
+                Text(relativeTime(note.updatedAt).ifEmpty { stringResource(R.string.notes_just_now) }, fontSize = 11.sp, color = muted.copy(alpha = 0.5f), modifier = Modifier.weight(1f))
                 if (note.kind == NoteKind.TODO && note.items.isNotEmpty()) {
                     Text(
                         "${note.doneCount}/${note.items.size} done",
@@ -377,7 +382,7 @@ private fun NoteEditor(note: Note, onBack: () -> Unit, onDelete: () -> Unit) {
                 IconButton(onClick = { NotesRepository.update(id) { it.copy(pinned = !it.pinned) } }) {
                     Icon(
                         Icons.Outlined.PushPin,
-                        contentDescription = if (note.pinned) "Unpin" else "Pin",
+                        contentDescription = if (note.pinned) stringResource(R.string.notes_unpin) else stringResource(R.string.notes_pin),
                         tint = if (note.pinned) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
                 }
@@ -386,17 +391,17 @@ private fun NoteEditor(note: Note, onBack: () -> Unit, onDelete: () -> Unit) {
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                         if (note.kind == NoteKind.TODO) {
                             DropdownMenuItem(
-                                text = { Text("Check all") },
+                                text = { Text(stringResource(R.string.notes_check_all)) },
                                 leadingIcon = { Icon(Icons.Outlined.DoneAll, null) },
                                 onClick = { showMenu = false; NotesRepository.update(id) { n -> n.copy(items = n.items.map { it.copy(done = true) }) } }
                             )
                             DropdownMenuItem(
-                                text = { Text("Uncheck all") },
+                                text = { Text(stringResource(R.string.notes_uncheck_all)) },
                                 leadingIcon = { Icon(Icons.Outlined.CheckBoxOutlineBlank, null) },
                                 onClick = { showMenu = false; NotesRepository.update(id) { n -> n.copy(items = n.items.map { it.copy(done = false) }) } }
                             )
                             DropdownMenuItem(
-                                text = { Text("Clear completed") },
+                                text = { Text(stringResource(R.string.notes_clear_completed)) },
                                 leadingIcon = { Icon(Icons.Outlined.ClearAll, null) },
                                 enabled = note.doneCount > 0,
                                 onClick = { showMenu = false; NotesRepository.update(id) { n -> n.copy(items = n.items.filterNot { it.done }) } }
@@ -404,7 +409,7 @@ private fun NoteEditor(note: Note, onBack: () -> Unit, onDelete: () -> Unit) {
                             HorizontalDivider()
                         }
                         DropdownMenuItem(
-                            text = { Text(if (note.kind == NoteKind.TODO) "Turn into note" else "Turn into to-do list") },
+                            text = { Text(if (note.kind == NoteKind.TODO) stringResource(R.string.notes_turn_note) else stringResource(R.string.notes_turn_todo)) },
                             leadingIcon = { Icon(if (note.kind == NoteKind.TODO) Icons.Outlined.EditNote else Icons.Outlined.Checklist, null) },
                             onClick = {
                                 showMenu = false
@@ -424,7 +429,7 @@ private fun NoteEditor(note: Note, onBack: () -> Unit, onDelete: () -> Unit) {
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            text = { Text(stringResource(R.string.notes_delete), color = MaterialTheme.colorScheme.error) },
                             leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
                             onClick = { showMenu = false; onDelete() }
                         )
@@ -447,7 +452,7 @@ private fun NoteEditor(note: Note, onBack: () -> Unit, onDelete: () -> Unit) {
                 remoteValue = note.title,
                 currentRemote = { NotesRepository.get(id)?.title },
                 onValueChange = { v -> NotesRepository.update(id) { it.copy(title = v) } },
-                placeholder = "Title",
+                placeholder = stringResource(R.string.notes_title_hint),
                 textStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
                 singleLine = true,
                 imeAction = ImeAction.Next,
@@ -460,7 +465,7 @@ private fun NoteEditor(note: Note, onBack: () -> Unit, onDelete: () -> Unit) {
                     remoteValue = note.text,
                     currentRemote = { NotesRepository.get(id)?.text },
                     onValueChange = { v -> NotesRepository.update(id) { it.copy(text = v) } },
-                    placeholder = if (note.kind == NoteKind.TODO) "Details" else "Note",
+                    placeholder = if (note.kind == NoteKind.TODO) stringResource(R.string.notes_details_hint) else stringResource(R.string.notes_note_hint),
                     textStyle = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
                 )
@@ -488,7 +493,7 @@ private fun NoteEditor(note: Note, onBack: () -> Unit, onDelete: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Outlined.Add, null, tint = muted, modifier = Modifier.padding(horizontal = 12.dp).size(20.dp))
-                    Text("Add item", fontSize = 15.sp, color = muted)
+                    Text(stringResource(R.string.notes_add_item), fontSize = 15.sp, color = muted)
                 }
                 if (note.items.isNotEmpty()) {
                     Text("${note.doneCount} of ${note.items.size} done", fontSize = 12.sp, color = muted.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
@@ -496,7 +501,7 @@ private fun NoteEditor(note: Note, onBack: () -> Unit, onDelete: () -> Unit) {
             }
 
             Spacer(Modifier.height(16.dp))
-            Text("Edited ${relativeTime(note.updatedAt)}", fontSize = 11.sp, color = muted.copy(alpha = 0.5f))
+            Text(stringResource(R.string.notes_edited, relativeTime(note.updatedAt).ifEmpty { stringResource(R.string.notes_just_now) }), fontSize = 11.sp, color = muted.copy(alpha = 0.5f))
         }
     }
 }
@@ -533,7 +538,7 @@ private fun TodoRow(
             onValueChange = { v ->
                 NotesRepository.update(noteId) { n -> n.copy(items = n.items.map { if (it.id == item.id) it.copy(text = v) else it }) }
             },
-            placeholder = "List item",
+            placeholder = stringResource(R.string.notes_list_item),
             textStyle = TextStyle(
                 fontSize = 16.sp,
                 textDecoration = if (item.done) TextDecoration.LineThrough else null
@@ -619,6 +624,6 @@ private fun PlainField(
 
 private fun relativeTime(millis: Long): String {
     val now = System.currentTimeMillis()
-    if (now - millis < DateUtils.MINUTE_IN_MILLIS) return "just now"
+    if (now - millis < DateUtils.MINUTE_IN_MILLIS) return ""
     return DateUtils.getRelativeTimeSpanString(millis, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
 }
