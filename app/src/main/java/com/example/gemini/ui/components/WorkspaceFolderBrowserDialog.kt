@@ -19,11 +19,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.gemini.R
 import com.example.gemini.data.daemon.IdeApiClient
 import com.example.gemini.data.daemon.ProjectItem
 import com.example.gemini.theme.ClaudeTerracotta
@@ -37,6 +40,7 @@ fun WorkspaceFolderBrowserDialog(
     onDismiss: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var currentPath by remember { mutableStateOf(initialPath?.takeIf { it.isNotBlank() } ?: "~") }
     var parentPath by remember { mutableStateOf("") }
     var directories by remember { mutableStateOf<List<ProjectItem>>(emptyList()) }
@@ -56,7 +60,7 @@ fun WorkspaceFolderBrowserDialog(
                 parentPath = res.parentPath
                 directories = res.directories
             } else {
-                errorMessage = "Cannot read directory. Make sure the IDE Bridge is running."
+                errorMessage = context.getString(R.string.wsbrowse_cannot_read)
             }
             isLoading = false
         }
@@ -94,7 +98,7 @@ fun WorkspaceFolderBrowserDialog(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Parent Directory",
+                            contentDescription = stringResource(R.string.wsbrowse_parent_dir),
                             tint = if (parentPath.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
                         )
                     }
@@ -105,7 +109,7 @@ fun WorkspaceFolderBrowserDialog(
                             .padding(horizontal = 4.dp)
                     ) {
                         Text(
-                            text = "Browse Folders",
+                            text = stringResource(R.string.wsbrowse_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -125,7 +129,7 @@ fun WorkspaceFolderBrowserDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
-                            contentDescription = "Refresh",
+                            contentDescription = stringResource(R.string.wsbrowse_refresh),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                         )
                     }
@@ -139,7 +143,7 @@ fun WorkspaceFolderBrowserDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CreateNewFolder,
-                            contentDescription = "New Folder",
+                            contentDescription = stringResource(R.string.wsbrowse_new_folder),
                             tint = ClaudeTerracotta
                         )
                     }
@@ -184,7 +188,7 @@ fun WorkspaceFolderBrowserDialog(
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Button(onClick = { loadDir(currentPath) }) {
-                                        Text("Retry")
+                                        Text(stringResource(R.string.wsbrowse_retry))
                                     }
                                 }
                             }
@@ -195,7 +199,7 @@ fun WorkspaceFolderBrowserDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "No subfolders found\n(You can select this folder)",
+                                    text = stringResource(R.string.wsbrowse_empty),
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -256,12 +260,12 @@ fun WorkspaceFolderBrowserDialog(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text("Cancel", fontSize = 13.sp)
+                        Text(stringResource(R.string.wsbrowse_cancel), fontSize = 13.sp)
                     }
 
                     Button(
                         onClick = {
-                            val folderName = File(currentPath).name.ifBlank { "Workspace" }
+                            val folderName = File(currentPath).name.ifBlank { context.getString(R.string.wsbrowse_workspace) }
                             onSelectFolder(ProjectItem(name = folderName, path = currentPath))
                         },
                         modifier = Modifier.weight(1.4f),
@@ -277,7 +281,7 @@ fun WorkspaceFolderBrowserDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Choose This Folder",
+                            text = stringResource(R.string.wsbrowse_choose),
                             color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
@@ -292,12 +296,12 @@ fun WorkspaceFolderBrowserDialog(
         AlertDialog(
             onDismissRequest = { showNewFolderDialog = false },
             title = {
-                Text("New Folder", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(stringResource(R.string.wsbrowse_new_folder), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             },
             text = {
                 Column {
                     Text(
-                        text = "Create folder inside: $currentPath",
+                        text = stringResource(R.string.wsbrowse_create_inside, currentPath),
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -305,7 +309,7 @@ fun WorkspaceFolderBrowserDialog(
                     OutlinedTextField(
                         value = newFolderName,
                         onValueChange = { newFolderName = it },
-                        placeholder = { Text("folder-name") },
+                        placeholder = { Text(stringResource(R.string.wsbrowse_folder_name_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(8.dp)
@@ -332,12 +336,12 @@ fun WorkspaceFolderBrowserDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta),
                     enabled = newFolderName.isNotBlank() && !isCreatingFolder
                 ) {
-                    Text("Create", fontSize = 13.sp)
+                    Text(stringResource(R.string.wsbrowse_create), fontSize = 13.sp)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showNewFolderDialog = false }) {
-                    Text("Cancel", fontSize = 13.sp)
+                    Text(stringResource(R.string.wsbrowse_cancel), fontSize = 13.sp)
                 }
             }
         )

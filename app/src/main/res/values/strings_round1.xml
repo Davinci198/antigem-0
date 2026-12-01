@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ThemeColorsScreen -->
+    <string name="theme_use_my_colours">Use my colours</string>
+    <string name="theme_intro">The app ships with Amber Night. Pick another theme below, or set the three colours yourself — every surface, border and container follows them.</string>
+    <string name="theme_themes_dark">Themes · dark</string>
+    <string name="theme_themes_light">Themes · light</string>
+    <string name="theme_accent">Accent</string>
+    <string name="theme_background">Background</string>
+    <string name="theme_second_colour">Second colour</string>
+    <string name="theme_second_colour_hint">Gradient ends and the second accent. Turn this off to give them a colour of their own.</string>
+    <string name="theme_fine_tuning">Fine tuning</string>
+    <string name="theme_fine_tuning_hint">Set one surface by hand when the derived colour is not what you want. Each one is stored on its own, so changing the theme later keeps it until you reset it.</string>
+    <string name="theme_preview">Preview</string>
+    <string name="theme_contrast_body">Body text reads at %1$s:1 · button text at %2$s:1</string>
+    <string name="theme_send">Send</string>
+    <string name="theme_stop">Stop</string>
+    <string name="theme_back_to_palette">Back to the app palette</string>
+    <string name="theme_reset">Reset</string>
+    <string name="theme_note_body_bg">Body text on the background is %1$s:1 — needs 4.5:1</string>
+    <string name="theme_note_secondary">Secondary text is %1$s:1 — needs 3:1</string>
+    <string name="theme_note_body_cards">Body text on cards is %1$s:1 — needs 4.5:1</string>
+    <string name="theme_readability_fine">Readability is fine: body %1$s:1, secondary %2$s:1.</string>
+
+    <!-- CascadeMcpCatalogDialog -->
+    <string name="cascade_title">Cascade MCP Catalog</string>
+    <string name="cascade_subtitle">1-Click Model Context Protocol integrations</string>
+    <string name="cascade_close">Close</string>
+    <string name="cascade_search_placeholder">Search MCP packages (e.g. Firebase, BigQuery, Firestore)...</string>
+    <string name="cascade_clear">Clear</string>
+    <string name="cascade_loading">Loading available MCP catalog...</string>
+    <string name="cascade_no_results">No MCP packages found matching \'%1$s\'</string>
+    <string name="cascade_installed">Installed</string>
+    <string name="cascade_install">Install</string>
+    <string name="cascade_readme">README</string>
+    <string name="cascade_doc_title">%1$s Documentation</string>
+    <string name="cascade_id">ID: %1$s</string>
+    <string name="cascade_stdio_prefix">⚡ Stdio: </string>
+    <string name="cascade_remote_prefix">🌐 Remote: </string>
+    <string name="cascade_error">Error</string>
+    <string name="cascade_readme_failed">Failed to load README: %1$s</string>
+
+    <!-- WorkspaceFolderBrowserDialog -->
+    <string name="wsbrowse_cannot_read">Cannot read directory. Make sure the IDE Bridge is running.</string>
+    <string name="wsbrowse_title">Browse Folders</string>
+    <string name="wsbrowse_parent_dir">Parent Directory</string>
+    <string name="wsbrowse_refresh">Refresh</string>
+    <string name="wsbrowse_new_folder">New Folder</string>
+    <string name="wsbrowse_retry">Retry</string>
+    <string name="wsbrowse_empty">No subfolders found\n(You can select this folder)</string>
+    <string name="wsbrowse_cancel">Cancel</string>
+    <string name="wsbrowse_workspace">Workspace</string>
+    <string name="wsbrowse_choose">Choose This Folder</string>
+    <string name="wsbrowse_create_inside">Create folder inside: %1$s</string>
+    <string name="wsbrowse_folder_name_placeholder">folder-name</string>
+    <string name="wsbrowse_create">Create</string>
+
+    <!-- GitCloneDialog -->
+    <string name="gitclone_init">⚡ Initializing git clone...</string>
+    <string name="gitclone_title">Clone Git Repository</string>
+    <string name="gitclone_subtitle_public">Public repositories only, cloned into your home folder</string>
+    <string name="gitclone_cloning">Cloning...</string>
+    <string name="gitclone_cloned">Cloned in %1$s s, opening project...</string>
+    <string name="gitclone_failed">Clone failed (Exit: %1$d)</string>
+    <string name="gitclone_close">Close</string>
+    <string name="gitclone_repo_url_label">Repository URL</string>
+    <string name="gitclone_paste_url">Paste a public https:// repository URL</string>
+    <string name="gitclone_project_name_label">Project name (optional)</string>
+    <string name="gitclone_same_as_repo">Same as the repository</string>
+    <string name="gitclone_name_rules">Use letters, numbers, \'.\', \'_\' or \'-\'</string>
+    <string name="gitclone_clone">Clone</string>
+    <string name="gitclone_cancelled">🛑 Clone cancelled by user.</string>
+    <string name="gitclone_stop">Stop</string>
+    <string name="gitclone_back">Back</string>
+
+    <!-- ChatInputBar -->
+    <string name="inputbar_could_not_start">Could not start audio recording</string>
+    <string name="inputbar_mic_permission">Microphone permission required for speech recognition</string>
+    <string name="inputbar_speech_unavailable">Speech service unavailable</string>
+    <string name="inputbar_dictation_err">Dictation: %1$s</string>
+    <string name="inputbar_transcribe_err">Transcribe: %1$s</string>
+    <string name="inputbar_sign_in">Please sign in first to send messages.</string>
+    <string name="inputbar_no_speech">No speech recognized</string>
+    <string name="inputbar_cannot_open">Cannot open: %1$s</string>
+    <string name="inputbar_open_file">Open %1$s</string>
+    <string name="inputbar_send">Send</string>
+    <string name="inputbar_attachment_preview">Attachment Preview</string>
+    <string name="inputbar_transcribe">Transcribe</string>
+    <string name="inputbar_resume">Resume</string>
+    <string name="inputbar_pause">Pause</string>
+    <string name="inputbar_cancel_recording">Cancel recording</string>
+    <string name="inputbar_stop_attach">Stop &amp; Attach</string>
+    <string name="inputbar_send_voice">Send voice note</string>
+    <string name="inputbar_dictation_paused">Dictation paused (tap resume to speak)</string>
+    <string name="inputbar_listening">Listening... Speak now</string>
+    <string name="inputbar_stop">Stop</string>
+    <string name="inputbar_transcribing">Transcribing audio via AGY Hub...</string>
+    <string name="inputbar_reply_to">Reply to %1$s...</string>
+    <string name="inputbar_uploading">Uploading attachment...</string>
+    <string name="inputbar_remove">Remove</string>
+    <string name="inputbar_add_attachments">Add attachments</string>
+    <string name="inputbar_switch_model">Switch Model</string>
+    <string name="inputbar_stop_dictation">Stop Dictation</string>
+    <string name="inputbar_live_dictation">Live Dictation</string>
+    <string name="inputbar_record_transcribe">Record and transcribe</string>
+    <string name="inputbar_record_voice">Record voice note</string>
+
+    <!-- NetworkInspectorDialog -->
+    <string name="netinsp_filter_all">All</string>
+    <string name="netinsp_filter_grpc">gRPC Daemon</string>
+    <string name="netinsp_filter_bridge">IDE Bridge</string>
+    <string name="netinsp_filter_streams">Streams</string>
+    <string name="netinsp_filter_errors">Errors</string>
+    <string name="netinsp_title">Network Inspector</string>
+    <string name="netinsp_stats">%1$d calls recorded · %2$d active streams</string>
+    <string name="netinsp_clear_logs">Clear logs</string>
+    <string name="netinsp_close">Close</string>
+    <string name="netinsp_filter_placeholder">Filter by endpoint, route, or status...</string>
+    <string name="netinsp_empty_all">No network calls captured yet</string>
+    <string name="netinsp_empty_matching">No matching calls found</string>
+    <string name="netinsp_streaming">STREAMING</string>
+    <string name="netinsp_stream">STREAM</string>
+    <string name="netinsp_live_stream">Live Stream</string>
+    <string name="netinsp_connected">Connected</string>
+    <string name="netinsp_err">Err</string>
+    <string name="netinsp_grpc_status">gRPC %1$s</string>
+    <string name="netinsp_ok">OK</string>
+    <string name="netinsp_copied">Copied %1$s to clipboard</string>
+    <string name="netinsp_tab_overview">Overview</string>
+    <string name="netinsp_tab_headers">Headers</string>
+    <string name="netinsp_full_url">Full URL</string>
+    <string name="netinsp_method">Method</string>
+    <string name="netinsp_service_target">Service Target</string>
+    <string name="netinsp_timestamp">Timestamp</string>
+    <string name="netinsp_duration">Duration</string>
+    <string name="netinsp_http_status">HTTP Status</string>
+    <string name="netinsp_connected_streaming">Connected / Streaming</string>
+    <string name="netinsp_pending">Pending</string>
+    <string name="netinsp_grpc_status_label">gRPC Status</string>
+    <string name="netinsp_error_message">Error Message</string>
+    <string name="netinsp_req_headers">Request Headers (%1$d)</string>
+    <string name="netinsp_no_req_headers">No request headers recorded.</string>
+    <string name="netinsp_resp_headers">Response Headers (%1$d)</string>
+    <string name="netinsp_no_resp_headers">No response headers recorded.</string>
+
+    <!-- LocalTerminalDialog -->
+    <string name="lterm_restoring">Restoring active terminal sessions...</string>
+    <string name="lterm_min_restore">Minimize / Restore</string>
+    <string name="lterm_maximize">Maximize</string>
+    <string name="lterm_retry">Retry</string>
+    <string name="lterm_close">Close</string>
+    <string name="lterm_switch_tab">Switch Tab</string>
+    <string name="lterm_close_tab">Close Tab</string>
+    <string name="lterm_created_bash">Created Bash session</string>
+    <string name="lterm_new_tab">New Tab</string>
+    <string name="lterm_new_session">New Session</string>
+    <string name="lterm_longpress_bash">Long-press to force Bash shell</string>
+    <string name="lterm_close_tab_title">Close Tab?</string>
+    <string name="lterm_close_tab_confirm">Are you sure you want to close \"%1$s\"?\nAny process running in this session will be terminated.</string>
+    <string name="lterm_cancel">Cancel</string>
+</resources>

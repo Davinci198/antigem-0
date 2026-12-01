@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ThemeColorsScreen -->
+    <string name="theme_use_my_colours">Folosește culorile mele</string>
+    <string name="theme_intro">Aplicația vine cu Amber Night. Alege altă temă mai jos sau setează tu cele trei culori — fiecare suprafață, bordură și container le urmează.</string>
+    <string name="theme_themes_dark">Teme · întunecat</string>
+    <string name="theme_themes_light">Teme · deschis</string>
+    <string name="theme_accent">Accent</string>
+    <string name="theme_background">Fundal</string>
+    <string name="theme_second_colour">A doua culoare</string>
+    <string name="theme_second_colour_hint">Capetele gradientului și al doilea accent. Dezactivează pentru a le da o culoare proprie.</string>
+    <string name="theme_fine_tuning">Reglaj fin</string>
+    <string name="theme_fine_tuning_hint">Setează manual o suprafață când culoarea derivată nu este ce îți dorești. Fiecare este stocată separat, așa că schimbarea temei o păstrează până o resetezi.</string>
+    <string name="theme_preview">Previzualizare</string>
+    <string name="theme_contrast_body">Textul de bază se citește la %1$s:1 · textul butoanelor la %2$s:1</string>
+    <string name="theme_send">Trimite</string>
+    <string name="theme_stop">Oprește</string>
+    <string name="theme_back_to_palette">Înapoi la paleta aplicației</string>
+    <string name="theme_reset">Resetează</string>
+    <string name="theme_note_body_bg">Textul de bază pe fundal este %1$s:1 — necesită 4.5:1</string>
+    <string name="theme_note_secondary">Textul secundar este %1$s:1 — necesită 3:1</string>
+    <string name="theme_note_body_cards">Textul de bază pe carduri este %1$s:1 — necesită 4.5:1</string>
+    <string name="theme_readability_fine">Lizibilitatea este bună: bază %1$s:1, secundar %2$s:1.</string>
+
+    <!-- CascadeMcpCatalogDialog -->
+    <string name="cascade_title">Catalog MCP Cascade</string>
+    <string name="cascade_subtitle">Integrări Model Context Protocol cu un singur clic</string>
+    <string name="cascade_close">Închide</string>
+    <string name="cascade_search_placeholder">Caută pachete MCP (ex. Firebase, BigQuery, Firestore)...</string>
+    <string name="cascade_clear">Șterge</string>
+    <string name="cascade_loading">Se încarcă catalogul MCP disponibil...</string>
+    <string name="cascade_no_results">Niciun pachet MCP găsit care să se potrivească cu \'%1$s\'</string>
+    <string name="cascade_installed">Instalat</string>
+    <string name="cascade_install">Instalează</string>
+    <string name="cascade_readme">README</string>
+    <string name="cascade_doc_title">Documentație %1$s</string>
+    <string name="cascade_id">ID: %1$s</string>
+    <string name="cascade_stdio_prefix">⚡ Stdio: </string>
+    <string name="cascade_remote_prefix">🌐 Remote: </string>
+    <string name="cascade_error">Eroare</string>
+    <string name="cascade_readme_failed">Nu s-a putut încărca README: %1$s</string>
+
+    <!-- WorkspaceFolderBrowserDialog -->
+    <string name="wsbrowse_cannot_read">Nu se poate citi directorul. Asigură-te că IDE Bridge rulează.</string>
+    <string name="wsbrowse_title">Examinează folderele</string>
+    <string name="wsbrowse_parent_dir">Director părinte</string>
+    <string name="wsbrowse_refresh">Reîmprospătează</string>
+    <string name="wsbrowse_new_folder">Folder nou</string>
+    <string name="wsbrowse_retry">Reîncearcă</string>
+    <string name="wsbrowse_empty">Nu s-au găsit subfoldere\n(Poți selecta acest folder)</string>
+    <string name="wsbrowse_cancel">Anulează</string>
+    <string name="wsbrowse_workspace">Workspace</string>
+    <string name="wsbrowse_choose">Alege acest folder</string>
+    <string name="wsbrowse_create_inside">Creează folder în: %1$s</string>
+    <string name="wsbrowse_folder_name_placeholder">nume-folder</string>
+    <string name="wsbrowse_create">Creează</string>
+
+    <!-- GitCloneDialog -->
+    <string name="gitclone_init">⚡ Se inițializează clonarea git...</string>
+    <string name="gitclone_title">Clonează depozitul Git</string>
+    <string name="gitclone_subtitle_public">Doar depozite publice, clonate în folderul tău principal</string>
+    <string name="gitclone_cloning">Se clonează...</string>
+    <string name="gitclone_cloned">Clonat în %1$s s, se deschide proiectul...</string>
+    <string name="gitclone_failed">Clonare eșuată (Ieșire: %1$d)</string>
+    <string name="gitclone_close">Închide</string>
+    <string name="gitclone_repo_url_label">URL depozit</string>
+    <string name="gitclone_paste_url">Lipește un URL public de depozit https://</string>
+    <string name="gitclone_project_name_label">Nume proiect (opțional)</string>
+    <string name="gitclone_same_as_repo">La fel ca depozitul</string>
+    <string name="gitclone_name_rules">Folosește litere, cifre, \'.\', \'_\' sau \'-\'</string>
+    <string name="gitclone_clone">Clonează</string>
+    <string name="gitclone_cancelled">🛑 Clonare anulată de utilizator.</string>
+    <string name="gitclone_stop">Oprește</string>
+    <string name="gitclone_back">Înapoi</string>
+
+    <!-- ChatInputBar -->
+    <string name="inputbar_could_not_start">Nu s-a putut începe înregistrarea audio</string>
+    <string name="inputbar_mic_permission">Permisiunea microfonului este necesară pentru recunoașterea vocii</string>
+    <string name="inputbar_speech_unavailable">Serviciul de vorbire nu este disponibil</string>
+    <string name="inputbar_dictation_err">Dictare: %1$s</string>
+    <string name="inputbar_transcribe_err">Transcriere: %1$s</string>
+    <string name="inputbar_sign_in">Te rugăm să te autentifici întâi pentru a trimite mesaje.</string>
+    <string name="inputbar_no_speech">Nicio vorbire recunoscută</string>
+    <string name="inputbar_cannot_open">Nu se poate deschide: %1$s</string>
+    <string name="inputbar_open_file">Deschide %1$s</string>
+    <string name="inputbar_send">Trimite</string>
+    <string name="inputbar_attachment_preview">Previzualizare atașament</string>
+    <string name="inputbar_transcribe">Transcrie</string>
+    <string name="inputbar_resume">Continuă</string>
+    <string name="inputbar_pause">Pauză</string>
+    <string name="inputbar_cancel_recording">Anulează înregistrarea</string>
+    <string name="inputbar_stop_attach">Oprește și atașează</string>
+    <string name="inputbar_send_voice">Trimite notă vocală</string>
+    <string name="inputbar_dictation_paused">Dictare în pauză (atinge continuă pentru a vorbi)</string>
+    <string name="inputbar_listening">Ascult... Vorbește acum</string>
+    <string name="inputbar_stop">Oprește</string>
+    <string name="inputbar_transcribing">Se transcrie audio prin AGY Hub...</string>
+    <string name="inputbar_reply_to">Răspunde la %1$s...</string>
+    <string name="inputbar_uploading">Se încarcă atașamentul...</string>
+    <string name="inputbar_remove">Elimină</string>
+    <string name="inputbar_add_attachments">Adaugă atașamente</string>
+    <string name="inputbar_switch_model">Schimbă modelul</string>
+    <string name="inputbar_stop_dictation">Oprește dictarea</string>
+    <string name="inputbar_live_dictation">Dictare live</string>
+    <string name="inputbar_record_transcribe">Înregistrează și transcrie</string>
+    <string name="inputbar_record_voice">Înregistrează notă vocală</string>
+
+    <!-- NetworkInspectorDialog -->
+    <string name="netinsp_filter_all">Toate</string>
+    <string name="netinsp_filter_grpc">Daemon gRPC</string>
+    <string name="netinsp_filter_bridge">IDE Bridge</string>
+    <string name="netinsp_filter_streams">Fluxuri</string>
+    <string name="netinsp_filter_errors">Erori</string>
+    <string name="netinsp_title">Inspector rețea</string>
+    <string name="netinsp_stats">%1$d apeluri înregistrate · %2$d fluxuri active</string>
+    <string name="netinsp_clear_logs">Șterge jurnalele</string>
+    <string name="netinsp_close">Închide</string>
+    <string name="netinsp_filter_placeholder">Filtrează după endpoint, rută sau status...</string>
+    <string name="netinsp_empty_all">Niciun apel de rețea capturat încă</string>
+    <string name="netinsp_empty_matching">Niciun apel corespunzător găsit</string>
+    <string name="netinsp_streaming">STREAMING</string>
+    <string name="netinsp_stream">STREAM</string>
+    <string name="netinsp_live_stream">Stream live</string>
+    <string name="netinsp_connected">Conectat</string>
+    <string name="netinsp_err">Eroare</string>
+    <string name="netinsp_grpc_status">gRPC %1$s</string>
+    <string name="netinsp_ok">OK</string>
+    <string name="netinsp_copied">Copiat %1$s în clipboard</string>
+    <string name="netinsp_tab_overview">Prezentare generală</string>
+    <string name="netinsp_tab_headers">Antete</string>
+    <string name="netinsp_full_url">URL complet</string>
+    <string name="netinsp_method">Metodă</string>
+    <string name="netinsp_service_target">Țintă serviciu</string>
+    <string name="netinsp_timestamp">Marcaj temporal</string>
+    <string name="netinsp_duration">Durată</string>
+    <string name="netinsp_http_status">Status HTTP</string>
+    <string name="netinsp_connected_streaming">Conectat / Streaming</string>
+    <string name="netinsp_pending">În așteptare</string>
+    <string name="netinsp_grpc_status_label">Status gRPC</string>
+    <string name="netinsp_error_message">Mesaj de eroare</string>
+    <string name="netinsp_req_headers">Antete cerere (%1$d)</string>
+    <string name="netinsp_no_req_headers">Nicio antet de cerere înregistrată.</string>
+    <string name="netinsp_resp_headers">Antete răspuns (%1$d)</string>
+    <string name="netinsp_no_resp_headers">Nicio antet de răspuns înregistrată.</string>
+
+    <!-- LocalTerminalDialog -->
+    <string name="lterm_restoring">Se refac sesiunile active de terminal...</string>
+    <string name="lterm_min_restore">Minimizează / Restaurează</string>
+    <string name="lterm_maximize">Maximizează</string>
+    <string name="lterm_retry">Reîncearcă</string>
+    <string name="lterm_close">Închide</string>
+    <string name="lterm_switch_tab">Schimbă tabul</string>
+    <string name="lterm_close_tab">Închide tabul</string>
+    <string name="lterm_created_bash">Sesiune Bash creată</string>
+    <string name="lterm_new_tab">Tab nou</string>
+    <string name="lterm_new_session">Sesiune nouă</string>
+    <string name="lterm_longpress_bash">Apăsare lungă pentru a forța shell-ul Bash</string>
+    <string name="lterm_close_tab_title">Închizi tabul?</string>
+    <string name="lterm_close_tab_confirm">Ești sigur că vrei să închizi \"%1$s\"?\nOrice proces care rulează în această sesiune va fi terminat.</string>
+    <string name="lterm_cancel">Anulează</string>
+</resources>
