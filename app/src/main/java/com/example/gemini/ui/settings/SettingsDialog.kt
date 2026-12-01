@@ -1,4 +1,7 @@
 package com.example.gemini.ui.settings
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 
 import com.example.gemini.ui.claude.SettingsGroupHeader
 import com.example.gemini.ui.components.ClaudeAccent
@@ -83,35 +86,35 @@ import com.example.gemini.data.daemon.ProjectItem
 import com.example.gemini.data.daemon.TermuxDaemonManager
 import com.example.gemini.data.daemon.IdeApiClient
 
-enum class SettingsSection(val title: String, val subtitle: String) {
-    MAIN("Settings & Preferences", "Configure your AntiGem experience"),
-    APPEARANCE("Appearance & Theme", "Theme, dark mode, and chat font scaling"),
-    THEME_COLORS("Accent & background", "The colour the whole app is painted with"),
-    SERVERS("Servers & Connectivity", "Configure AGY Hub and IDE Bridge endpoints"),
-    WEBVIEW_EXTENSIONS("Custom AntiGem Plugins", "Install and manage plugins: MCP tools and skills"),
-    SLASH_COMMANDS("Slash Commands", "Your own / commands and what they expand to"),
-    MCP("MCP Servers", "Model Context Protocol tools & integrations"),
-    SKILLS_PLUGINS("Skills & Plugins", "Agent capabilities, Google plugins, and extensions"),
-    TERMINAL("Terminal & Shell", "SSH configuration, local tools, and styling"),
-    BACKUPS("Backups & Restore", "Backup rootfs environment and AGY chat histories"),
-    DATA_PROTECTION("Data Loss Protection", "Uninstall shield & App Info clear data protection"),
-    COMMANDS("Commands & Permissions", "Auto-run policy, sandbox mode, and tool approvals"),
-    CLAUDE("Claude Code", "Account, models, permissions, MCP, plugins & memory"),
-    OPENCODE("OpenCode", "Server, providers, custom OpenAI-compatible endpoints & approvals"),
-    HERMES("Hermes Agent", "Binary path, account, model & custom providers"),
-    HERMES_PLUGINS("Hermes Marketplace", "Plugins and skills for the Hermes Agent"),
-    AGENTS("Agents", "Run Antigravity, Claude Code, Hermes or OpenCode"),
-    AGENT_TOOLS("Agent tools", "Install or update the agents inside the container"),
-    DSH("DeepSeek Harness", "Model route, sandbox, plugin and container"),
-    GLOBAL_CONTEXT("Global context", "What every chat is told about this app, and your own instructions"),
-    AGENT_MEMORY("Agent memory", "The files each agent reads between chats"),
-    GITHUB("GitHub", "Sign in with the GitHub CLI, your repositories and git credentials"),
-    ANDROID_DEV("Android Development", "Build Kotlin / Compose, Flutter and React Native apps on this phone"),
-    DIAGNOSTICS("Diagnostics & Performance", "Live network connections, active streams & thread HUD"),
-    UTILITIES("Utilities", "Handy device tools"),
-    ADB_CONNECT("ADB Connect", "Connect the terminal's adb to this phone over Wireless debugging"),
-    ANDROID_AUTOMATION("Android Automation", "Let AI agents see and control this phone"),
-    ABOUT("About & Info", "App version, package details, and bridge export");
+enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitleRes: Int) {
+    MAIN(R.string.settings_section_main_title, R.string.settings_section_main_subtitle),
+    APPEARANCE(R.string.settings_section_appearance_title, R.string.settings_section_appearance_subtitle),
+    THEME_COLORS(R.string.settings_section_theme_colors_title, R.string.settings_section_theme_colors_subtitle),
+    SERVERS(R.string.settings_section_servers_title, R.string.settings_section_servers_subtitle),
+    WEBVIEW_EXTENSIONS(R.string.settings_section_plugins_title, R.string.settings_section_plugins_subtitle),
+    SLASH_COMMANDS(R.string.settings_section_slash_title, R.string.settings_section_slash_subtitle),
+    MCP(R.string.settings_section_mcp_title, R.string.settings_section_mcp_subtitle),
+    SKILLS_PLUGINS(R.string.settings_section_skills_title, R.string.settings_section_skills_subtitle),
+    TERMINAL(R.string.settings_section_terminal_title, R.string.settings_section_terminal_subtitle),
+    BACKUPS(R.string.settings_section_backups_title, R.string.settings_section_backups_subtitle),
+    DATA_PROTECTION(R.string.settings_section_protection_title, R.string.settings_section_protection_subtitle),
+    COMMANDS(R.string.settings_section_commands_title, R.string.settings_section_commands_subtitle),
+    CLAUDE(R.string.settings_section_claude_title, R.string.settings_section_claude_subtitle),
+    OPENCODE(R.string.settings_section_opencode_title, R.string.settings_section_opencode_subtitle),
+    HERMES(R.string.settings_section_hermes_title, R.string.settings_section_hermes_subtitle),
+    HERMES_PLUGINS(R.string.settings_section_hermes_plugins_title, R.string.settings_section_hermes_plugins_subtitle),
+    AGENTS(R.string.settings_section_agents_title, R.string.settings_section_agents_subtitle),
+    AGENT_TOOLS(R.string.settings_section_agent_tools_title, R.string.settings_section_agent_tools_subtitle),
+    DSH(R.string.settings_section_dsh_title, R.string.settings_section_dsh_subtitle),
+    GLOBAL_CONTEXT(R.string.settings_section_global_context_title, R.string.settings_section_global_context_subtitle),
+    AGENT_MEMORY(R.string.settings_section_agent_memory_title, R.string.settings_section_agent_memory_subtitle),
+    GITHUB(R.string.settings_section_github_title, R.string.settings_section_github_subtitle),
+    ANDROID_DEV(R.string.settings_section_android_dev_title, R.string.settings_section_android_dev_subtitle),
+    DIAGNOSTICS(R.string.settings_section_diagnostics_title, R.string.settings_section_diagnostics_subtitle),
+    UTILITIES(R.string.settings_section_utilities_title, R.string.settings_section_utilities_subtitle),
+    ADB_CONNECT(R.string.settings_section_adb_title, R.string.settings_section_adb_subtitle),
+    ANDROID_AUTOMATION(R.string.settings_section_automation_title, R.string.settings_section_automation_subtitle),
+    ABOUT(R.string.settings_section_about_title, R.string.settings_section_about_subtitle);
 
     /** Where Back goes from this section. */
     val parent: SettingsSection
@@ -298,7 +301,7 @@ fun SettingsDialog(
                     val isOpenCodePage = currentSection == SettingsSection.OPENCODE && openCode != null
                     Column {
                         Text(
-                            text = if (isClaudePage) "Claude Code · ${claudePage.title}" else if (isOpenCodePage) "OpenCode · ${openCodePage.title}" else currentSection.title,
+                            text = if (isClaudePage) stringResource(R.string.settings_title_claude_page, claudePage.title) else if (isOpenCodePage) stringResource(R.string.settings_title_opencode_page, openCodePage.title) else stringResource(currentSection.titleRes),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -307,7 +310,7 @@ fun SettingsDialog(
                         )
                         if (currentSection != SettingsSection.MAIN) {
                             Text(
-                                text = if (isClaudePage) claudePage.subtitle else if (isOpenCodePage) openCodePage.subtitle else currentSection.subtitle,
+                                text = if (isClaudePage) claudePage.subtitle else if (isOpenCodePage) openCodePage.subtitle else stringResource(currentSection.subtitleRes),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                                 maxLines = 1,
@@ -326,7 +329,7 @@ fun SettingsDialog(
                     }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.settings_back),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -334,7 +337,7 @@ fun SettingsDialog(
                 actions = {
                     TextButton(onClick = onDismiss) {
                         Text(
-                            text = "Done",
+                            text = stringResource(R.string.settings_done),
                             color = ClaudeTerracotta,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
@@ -688,19 +691,19 @@ private fun MainSettingsMenu(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        SettingsGroupHeader("Agents", MaterialTheme.colorScheme.primary, "Which agents run, and the local server they share")
+        SettingsGroupHeader(stringResource(R.string.settings_agents_group_title), MaterialTheme.colorScheme.primary, stringResource(R.string.settings_agents_group_subtitle))
         SettingsCategoryCard(
             icon = Icons.Outlined.SmartToy,
             iconTint = MaterialTheme.colorScheme.primary,
-            title = "Agents",
+            title = stringResource(R.string.settings_agents_title),
             subtitle = when {
-                enabledAgents.size > 1 -> "${enabledAgents.size} agents active"
-                hermesOn -> "Hermes Agent only"
-                claudeOn -> "Claude Code only"
-                openCodeOn -> "OpenCode only"
-                else -> "Antigravity only"
+                enabledAgents.size > 1 -> stringResource(R.string.settings_agents_active, enabledAgents.size)
+                hermesOn -> stringResource(R.string.settings_agents_hermes_only)
+                claudeOn -> stringResource(R.string.settings_agents_claude_only)
+                openCodeOn -> stringResource(R.string.settings_agents_opencode_only)
+                else -> stringResource(R.string.settings_agents_antigravity_only)
             },
-            badgeText = "${enabledAgents.size} on",
+            badgeText = stringResource(R.string.settings_agents_on_count, enabledAgents.size),
             badgeColor = MaterialTheme.colorScheme.primary,
             cardBg = cardBg,
             cardBorder = cardBorder,
@@ -708,15 +711,15 @@ private fun MainSettingsMenu(
         )
         // Section 2: Servers & Network
         val (serverBadge, serverColor) = when {
-            isServerOnline && isBridgeOnline -> "Online" to QuotaGreen
-            isServerOnline || isBridgeOnline -> "Partial" to Color(0xFFFFA000)
-            else -> "Offline" to Color.Red
+            isServerOnline && isBridgeOnline -> stringResource(R.string.settings_status_online) to QuotaGreen
+            isServerOnline || isBridgeOnline -> stringResource(R.string.settings_status_partial) to Color(0xFFFFA000)
+            else -> stringResource(R.string.settings_status_offline) to Color.Red
         }
         SettingsCategoryCard(
             icon = Icons.Outlined.Dns,
             iconTint = serverColor,
-            title = "Servers & Connectivity",
-            subtitle = "AGY Hub & IDE Bridge endpoints",
+            title = stringResource(R.string.settings_servers_title),
+            subtitle = stringResource(R.string.settings_servers_subtitle),
             badgeText = serverBadge,
             badgeColor = serverColor,
             cardBg = cardBg,
@@ -727,8 +730,8 @@ private fun MainSettingsMenu(
         SettingsCategoryCard(
             icon = Icons.Outlined.Extension,
             iconTint = MaterialTheme.colorScheme.primary,
-            title = "Custom AntiGem Plugins",
-            subtitle = "Install ZIP, update, rename, enable or disable plugins with MCP tools and skills",
+            title = stringResource(R.string.settings_plugins_title),
+            subtitle = stringResource(R.string.settings_plugins_subtitle),
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.WEBVIEW_EXTENSIONS) }
@@ -737,22 +740,22 @@ private fun MainSettingsMenu(
         SettingsCategoryCard(
             icon = Icons.Outlined.Terminal,
             iconTint = MaterialTheme.colorScheme.primary,
-            title = "Slash Commands",
-            subtitle = "Create / commands that expand into longer prompts or attach a plugin skill",
+            title = stringResource(R.string.settings_slash_title),
+            subtitle = stringResource(R.string.settings_slash_subtitle),
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.SLASH_COMMANDS) }
         )
 
         if (agyOn) {
-        SettingsGroupHeader("Antigravity", GeminiBlue, "Google Antigravity agent (agy hub)")
+        SettingsGroupHeader("Antigravity", GeminiBlue, stringResource(R.string.settings_antigravity_group_subtitle))
         // Section 3: MCP Servers & Tools
         val activeMcpCount = mcpServers.count { it.isEnabled }
         val totalMcpCount = mcpServers.size
         val mcpBadge = when {
-            totalMcpCount == 0 -> "0 Configured"
-            activeMcpCount > 0 -> "$activeMcpCount Active"
-            else -> "Disabled"
+            totalMcpCount == 0 -> stringResource(R.string.settings_mcp_zero_configured)
+            activeMcpCount > 0 -> stringResource(R.string.settings_mcp_active_count, activeMcpCount)
+            else -> stringResource(R.string.settings_disabled)
         }
         val mcpColor = when {
             activeMcpCount > 0 -> QuotaGreen
@@ -762,8 +765,8 @@ private fun MainSettingsMenu(
         SettingsCategoryCard(
             icon = Icons.Outlined.Extension,
             iconTint = mcpColor,
-            title = "MCP Servers & Tools",
-            subtitle = if (totalMcpCount > 0) "$totalMcpCount server(s) • global mcp_config.json" else "Model Context Protocol tools & integrations",
+            title = stringResource(R.string.settings_mcp_tools_title),
+            subtitle = if (totalMcpCount > 0) stringResource(R.string.settings_mcp_servers_subtitle, totalMcpCount) else stringResource(R.string.settings_mcp_generic_subtitle),
             badgeText = mcpBadge,
             badgeColor = mcpColor,
             cardBg = cardBg,
@@ -774,12 +777,12 @@ private fun MainSettingsMenu(
         // Section 3.5: Skills & Plugins
         val totalSkillsCount = allSkills.size
         val totalPluginsCount = installedPlugins.size
-        val skillsBadge = "$totalSkillsCount Skills • $totalPluginsCount Plugins"
+        val skillsBadge = stringResource(R.string.settings_skills_badge, totalSkillsCount, totalPluginsCount)
         SettingsCategoryCard(
             icon = Icons.Outlined.AutoAwesome,
             iconTint = GeminiBlue,
-            title = "Skills & Plugins",
-            subtitle = "Installed skills, Google plugins catalog, and markdown guides",
+            title = stringResource(R.string.settings_skills_title),
+            subtitle = stringResource(R.string.settings_skills_subtitle),
             badgeText = skillsBadge,
             badgeColor = GeminiBlue,
             cardBg = cardBg,
@@ -789,16 +792,16 @@ private fun MainSettingsMenu(
 
         // Section 5: Commands & Permissions
         val (policyBadge, policyColor) = when {
-            commandAutoExecutionPolicy.contains("EAGER", ignoreCase = true) -> "⚡ Auto-Run" to QuotaGreen
-            commandAutoExecutionPolicy.contains("AUTO", ignoreCase = true) -> "🛡️ Smart Safety" to Color(0xFF00ACC1)
-            else -> "✋ Ask User" to Color(0xFFF59E0B)
+            commandAutoExecutionPolicy.contains("EAGER", ignoreCase = true) -> stringResource(R.string.settings_policy_auto_run) to QuotaGreen
+            commandAutoExecutionPolicy.contains("AUTO", ignoreCase = true) -> stringResource(R.string.settings_policy_smart_safety) to Color(0xFF00ACC1)
+            else -> stringResource(R.string.settings_policy_ask_user) to Color(0xFFF59E0B)
         }
-        val sandboxSummary = if (commandSandboxEnabled) "Sandbox ON" else "Sandbox OFF"
+        val sandboxSummary = if (commandSandboxEnabled) stringResource(R.string.settings_sandbox_on) else stringResource(R.string.settings_sandbox_off)
         SettingsCategoryCard(
             icon = Icons.Outlined.Security,
             iconTint = policyColor,
-            title = "Commands & Permissions",
-            subtitle = "Policy: $policyBadge • $sandboxSummary",
+            title = stringResource(R.string.settings_commands_title),
+            subtitle = stringResource(R.string.settings_commands_subtitle, policyBadge, sandboxSummary),
             badgeText = policyBadge,
             badgeColor = policyColor,
             cardBg = cardBg,
@@ -809,31 +812,31 @@ private fun MainSettingsMenu(
         }
 
         if (claudeGroup != null && claudeOn) {
-            SettingsGroupHeader("Claude Code", ClaudeAccent, "Anthropic Claude Code CLI")
+            SettingsGroupHeader("Claude Code", ClaudeAccent, stringResource(R.string.settings_claude_group_subtitle))
             claudeGroup()
         }
 
         if (openCodeGroup != null && openCodeOn) {
-            SettingsGroupHeader("OpenCode", com.example.gemini.ui.components.OpenCodeAccent, "Any provider, its own API keys")
+            SettingsGroupHeader("OpenCode", com.example.gemini.ui.components.OpenCodeAccent, stringResource(R.string.settings_opencode_group_subtitle))
             openCodeGroup()
         }
         if (hermesGroup != null && hermesOn) {
-            SettingsGroupHeader("Hermes Agent", MaterialTheme.colorScheme.primary, "Nous Research autonomous agent")
+            SettingsGroupHeader("Hermes Agent", MaterialTheme.colorScheme.primary, stringResource(R.string.settings_hermes_group_subtitle))
             hermesGroup()
         }
 
-        SettingsGroupHeader("App", MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), "Shared by both agents")
+        SettingsGroupHeader(stringResource(R.string.settings_app_group_title), MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), stringResource(R.string.settings_app_group_subtitle))
         // Section 1: Appearance & Display
         val themeLabel = when (themeMode) {
-            "DARK" -> "Dark Mode"
-            "LIGHT" -> "Light Mode"
-            else -> "Auto (System)"
+            "DARK" -> stringResource(R.string.settings_theme_dark_mode)
+            "LIGHT" -> stringResource(R.string.settings_theme_light_mode)
+            else -> stringResource(R.string.settings_theme_auto)
         }
         SettingsCategoryCard(
             icon = Icons.Outlined.Palette,
             iconTint = ClaudeTerracotta,
-            title = "Appearance & Theme",
-            subtitle = "$themeLabel • ${(chatFontScale * 100).toInt()}% text scale",
+            title = stringResource(R.string.settings_appearance_title),
+            subtitle = stringResource(R.string.settings_appearance_subtitle, themeLabel, (chatFontScale * 100).toInt()),
             badgeText = themeLabel,
             cardBg = cardBg,
             cardBorder = cardBorder,
@@ -845,9 +848,9 @@ private fun MainSettingsMenu(
         SettingsCategoryCard(
             icon = Icons.Outlined.Terminal,
             iconTint = Color(0xFF00ACC1),
-            title = "Terminal & Shell Execution",
-            subtitle = if (useSshTerminal) "SSH Mode (Termux sshd)" else "Local Linux Environment",
-            badgeText = if (useSshTerminal) "SSH" else "Local",
+            title = stringResource(R.string.settings_terminal_title),
+            subtitle = if (useSshTerminal) stringResource(R.string.settings_terminal_ssh_mode) else stringResource(R.string.settings_terminal_local_mode),
+            badgeText = if (useSshTerminal) stringResource(R.string.settings_ssh_badge) else stringResource(R.string.settings_local_badge),
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.TERMINAL) }
@@ -858,9 +861,9 @@ private fun MainSettingsMenu(
             SettingsCategoryCard(
                 icon = Icons.Outlined.Backup,
                 iconTint = GeminiBlue,
-                title = "Backups & Restore",
-                subtitle = "Backup rootfs environment and AGY chat histories",
-                badgeText = "Rootfs Active",
+                title = stringResource(R.string.settings_backups_title),
+                subtitle = stringResource(R.string.settings_backups_subtitle),
+                badgeText = stringResource(R.string.settings_rootfs_active),
                 badgeColor = GeminiBlue,
                 cardBg = cardBg,
                 cardBorder = cardBorder,
@@ -872,9 +875,9 @@ private fun MainSettingsMenu(
         SettingsCategoryCard(
             icon = Icons.Outlined.Security,
             iconTint = Color(0xFF10B981),
-            title = "Data Loss Protection",
-            subtitle = "Accidental uninstall shield & App Info clear data protection",
-            badgeText = "Shield",
+            title = stringResource(R.string.settings_protection_title),
+            subtitle = stringResource(R.string.settings_protection_subtitle),
+            badgeText = stringResource(R.string.settings_shield_badge),
             badgeColor = Color(0xFF10B981),
             cardBg = cardBg,
             cardBorder = cardBorder,
@@ -882,13 +885,13 @@ private fun MainSettingsMenu(
         )
 
         // Section 6: Diagnostics & Performance
-        val diagBadge = if (isFloatingDiagnosticsEnabled) "HUD ON" else "HUD OFF"
+        val diagBadge = if (isFloatingDiagnosticsEnabled) stringResource(R.string.settings_hud_on) else stringResource(R.string.settings_hud_off)
         val diagColor = if (isFloatingDiagnosticsEnabled) QuotaGreen else Color.Gray
         SettingsCategoryCard(
             icon = Icons.Outlined.Speed,
             iconTint = if (isFloatingDiagnosticsEnabled) QuotaGreen else Color(0xFF00ACC1),
-            title = "Diagnostics & Performance",
-            subtitle = if (isFloatingDiagnosticsEnabled) "Floating live metrics HUD enabled" else "Live network connections, active streams & thread HUD",
+            title = stringResource(R.string.settings_diagnostics_title),
+            subtitle = if (isFloatingDiagnosticsEnabled) stringResource(R.string.settings_diagnostics_hud_on) else stringResource(R.string.settings_diagnostics_hud_off),
             badgeText = diagBadge,
             badgeColor = diagColor,
             cardBg = cardBg,
@@ -896,23 +899,23 @@ private fun MainSettingsMenu(
             onClick = { onNavigate(SettingsSection.DIAGNOSTICS) }
         )
 
-        SettingsGroupHeader("Utilities", Color(0xFF00ACC1), "Handy device tools")
+        SettingsGroupHeader(stringResource(R.string.settings_utilities_title), Color(0xFF00ACC1), stringResource(R.string.settings_utilities_subtitle))
         SettingsCategoryCard(
             icon = Icons.Outlined.Handyman,
             iconTint = Color(0xFF00ACC1),
-            title = "Utilities",
-            subtitle = "ADB Connect, Android Automation",
+            title = stringResource(R.string.settings_utilities_card_title),
+            subtitle = stringResource(R.string.settings_utilities_card_subtitle),
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.UTILITIES) }
         )
 
-        SettingsGroupHeader("Developer tools", Color(0xFF8B5CF6), "GitHub and the projects on this phone")
+        SettingsGroupHeader(stringResource(R.string.settings_developer_group_title), Color(0xFF8B5CF6), stringResource(R.string.settings_developer_group_subtitle))
         SettingsCategoryCard(
             icon = Icons.Outlined.AccountTree,
             iconTint = Color(0xFFF59E0B),
-            title = SettingsSection.GITHUB.title,
-            subtitle = SettingsSection.GITHUB.subtitle,
+            title = stringResource(SettingsSection.GITHUB.titleRes),
+            subtitle = stringResource(SettingsSection.GITHUB.subtitleRes),
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.GITHUB) }
@@ -920,21 +923,21 @@ private fun MainSettingsMenu(
         SettingsCategoryCard(
             icon = Icons.Outlined.Android,
             iconTint = QuotaGreen,
-            title = SettingsSection.ANDROID_DEV.title,
-            subtitle = SettingsSection.ANDROID_DEV.subtitle,
+            title = stringResource(SettingsSection.ANDROID_DEV.titleRes),
+            subtitle = stringResource(SettingsSection.ANDROID_DEV.subtitleRes),
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.ANDROID_DEV) }
         )
 
         // Section 7: About & Info
-        val variantLabel = if (BuildConfig.IS_SHARED_USER_ID) "Shared UID" else "Standalone"
+        val variantLabel = if (BuildConfig.IS_SHARED_USER_ID) stringResource(R.string.settings_variant_shared) else stringResource(R.string.settings_variant_standalone)
         SettingsCategoryCard(
             icon = Icons.Outlined.Info,
             iconTint = Color(0xFF8B5CF6),
-            title = "About & Info",
-            subtitle = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • ${BuildConfig.APPLICATION_ID} [$variantLabel]",
-            badgeText = "v${BuildConfig.VERSION_NAME} ($variantLabel)",
+            title = stringResource(R.string.settings_about_title),
+            subtitle = stringResource(R.string.settings_about_subtitle, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.APPLICATION_ID, variantLabel),
+            badgeText = stringResource(R.string.settings_about_badge, BuildConfig.VERSION_NAME, variantLabel),
             badgeColor = if (BuildConfig.IS_SHARED_USER_ID) QuotaGreen else Color(0xFF8B5CF6),
             cardBg = cardBg,
             cardBorder = cardBorder,
@@ -966,11 +969,11 @@ private fun UtilitiesSubScreen(
         SettingsCategoryCard(
             icon = Icons.Outlined.PhonelinkSetup,
             iconTint = if (connected != null) QuotaGreen else Color(0xFF00ACC1),
-            title = "ADB Connect",
-            subtitle = connected?.serial ?: "Use adb in the terminal over Wireless debugging",
+            title = stringResource(R.string.settings_adb_title),
+            subtitle = connected?.serial ?: stringResource(R.string.settings_adb_subtitle),
             badgeText = when {
-                connected != null -> "Connected"
-                adb.adbInstalled == false -> "Not installed"
+                connected != null -> stringResource(R.string.settings_adb_connected)
+                adb.adbInstalled == false -> stringResource(R.string.settings_adb_not_installed)
                 else -> null
             },
             badgeColor = if (connected != null) QuotaGreen else Color(0xFFF59E0B),
@@ -988,9 +991,9 @@ private fun UtilitiesSubScreen(
         SettingsCategoryCard(
             icon = Icons.Outlined.TouchApp,
             iconTint = if (automationAllowed) QuotaGreen else Color(0xFF8B5CF6),
-            title = "Android Automation",
-            subtitle = "Let AI agents read the screen, tap, type and open apps (MCP)",
-            badgeText = if (automationAllowed) "Allowed" else "Off",
+            title = stringResource(R.string.settings_automation_title),
+            subtitle = stringResource(R.string.settings_automation_subtitle),
+            badgeText = if (automationAllowed) stringResource(R.string.settings_automation_allowed) else stringResource(R.string.settings_off),
             badgeColor = if (automationAllowed) QuotaGreen else Color.Gray,
             cardBg = cardBg,
             cardBorder = cardBorder,
@@ -1120,7 +1123,7 @@ private fun AppearanceSubScreen(
     ) {
         // Theme Selector Header
         Text(
-            text = "Color Theme",
+            text = stringResource(R.string.settings_color_theme_title),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
@@ -1132,9 +1135,9 @@ private fun AppearanceSubScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val themes = listOf(
-                Triple("SYSTEM", "Auto (System)", Icons.Outlined.BrightnessAuto),
-                Triple("LIGHT", "Light", Icons.Outlined.LightMode),
-                Triple("DARK", "Dark", Icons.Outlined.DarkMode)
+                Triple("SYSTEM", stringResource(R.string.settings_theme_auto), Icons.Outlined.BrightnessAuto),
+                Triple("LIGHT", stringResource(R.string.settings_theme_light), Icons.Outlined.LightMode),
+                Triple("DARK", stringResource(R.string.settings_theme_dark), Icons.Outlined.DarkMode)
             )
 
             themes.forEach { (mode, label, icon) ->
@@ -1197,16 +1200,16 @@ private fun AppearanceSubScreen(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Accent & background",
+                        text = stringResource(R.string.settings_accent_title),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = if (com.example.gemini.theme.ThemePrefs.enabled) {
-                            "Your colours are in use — tap to adjust or go back to the app palette"
+                            stringResource(R.string.settings_accent_custom_note)
                         } else {
-                            "Pick the colour the app is painted with"
+                            stringResource(R.string.settings_accent_default_note)
                         },
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
@@ -1228,13 +1231,13 @@ private fun AppearanceSubScreen(
         ) {
             Column {
                 Text(
-                    text = "Chat Text Scaling (${(chatFontScale * 100).toInt()}%)",
+                    text = stringResource(R.string.settings_chat_scale_title, (chatFontScale * 100).toInt()),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Scales messages, markdown, and code blocks",
+                    text = stringResource(R.string.settings_chat_scale_desc),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
@@ -1244,7 +1247,7 @@ private fun AppearanceSubScreen(
                     onClick = { onSetChatFontScale(1.0f) },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Text("Reset (1.0x)", fontSize = 12.sp, color = ClaudeTerracotta)
+                    Text(stringResource(R.string.settings_chat_scale_reset), fontSize = 12.sp, color = ClaudeTerracotta)
                 }
             }
         }
@@ -1279,7 +1282,7 @@ private fun AppearanceSubScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                val presets = listOf(0.85f to "Small", 1.00f to "Normal", 1.15f to "Medium", 1.30f to "Large", 1.50f to "Huge")
+                val presets = listOf(0.85f to stringResource(R.string.settings_scale_small), 1.00f to stringResource(R.string.settings_scale_normal), 1.15f to stringResource(R.string.settings_scale_medium), 1.30f to stringResource(R.string.settings_scale_large), 1.50f to stringResource(R.string.settings_scale_huge))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1314,7 +1317,7 @@ private fun AppearanceSubScreen(
 
         // Live Chat Message Preview Box (Directly under Chat Text Scaling)
         Text(
-            text = "Live Preview",
+            text = stringResource(R.string.settings_live_preview),
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
@@ -1342,7 +1345,7 @@ private fun AppearanceSubScreen(
                         color = ClaudeTerracotta.copy(alpha = 0.15f)
                     ) {
                         Text(
-                            text = "How does AntiGem connect to AGY Hub?",
+                            text = stringResource(R.string.settings_hub_explain_q),
                             fontSize = (13 * chatFontScale).sp,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -1362,7 +1365,7 @@ private fun AppearanceSubScreen(
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
-                                text = "AntiGem connects via gRPC-Web to stream live agent steps and tool executions.",
+                                text = stringResource(R.string.settings_hub_explain_a),
                                 fontSize = (13 * chatFontScale).sp,
                                 lineHeight = (18 * chatFontScale).sp,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -1389,14 +1392,14 @@ private fun AppearanceSubScreen(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = "Group Chats by Workspace",
+                        text = stringResource(R.string.settings_group_chats_title),
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Categorize chat history in drawer under workspace folders matching repository paths",
+                        text = stringResource(R.string.settings_group_chats_desc),
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -1432,14 +1435,14 @@ private fun AppearanceSubScreen(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = "Working Animation",
+                        text = stringResource(R.string.settings_working_animation_title),
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Claude Code-style animated star and status word under the reply for as long as the agent works. Off: only the \"…\" indicator before the first output.",
+                        text = stringResource(R.string.settings_working_animation_desc),
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -1472,14 +1475,14 @@ private fun AppearanceSubScreen(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = "Date & Model Dividers",
+                        text = stringResource(R.string.settings_dividers_title),
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "A wavy-line divider in chats when a new day starts (e.g. \"Sat, Oct 10\") and when the model changes (\"Switched to …\").",
+                        text = stringResource(R.string.settings_dividers_desc),
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -1510,14 +1513,14 @@ private fun AppearanceSubScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
-                            text = "Floating App Switcher",
+                            text = stringResource(R.string.settings_switcher_title),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "A glassy floating pill across the whole app for instant switching between Chat, IDE, Terminal, and Browser",
+                            text = stringResource(R.string.settings_switcher_desc),
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
@@ -1539,7 +1542,7 @@ private fun AppearanceSubScreen(
 
                     // Layout Orientation Selector
                     Text(
-                        text = "Layout Orientation",
+                        text = stringResource(R.string.settings_switcher_orientation_title),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -1566,7 +1569,7 @@ private fun AppearanceSubScreen(
                             ) {
                                 Icon(Icons.Outlined.ExpandLess, contentDescription = null, tint = if (isVert) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Vertical", fontSize = 12.sp, fontWeight = if (isVert) FontWeight.Bold else FontWeight.Normal, color = if (isVert) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface)
+                                Text(stringResource(R.string.settings_orientation_vertical), fontSize = 12.sp, fontWeight = if (isVert) FontWeight.Bold else FontWeight.Normal, color = if (isVert) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface)
                             }
                         }
 
@@ -1586,7 +1589,7 @@ private fun AppearanceSubScreen(
                             ) {
                                 Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = if (!isVert) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Horizontal", fontSize = 12.sp, fontWeight = if (!isVert) FontWeight.Bold else FontWeight.Normal, color = if (!isVert) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface)
+                                Text(stringResource(R.string.settings_orientation_horizontal), fontSize = 12.sp, fontWeight = if (!isVert) FontWeight.Bold else FontWeight.Normal, color = if (!isVert) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
@@ -1595,19 +1598,19 @@ private fun AppearanceSubScreen(
 
                     // Auto-Collapse Timeout Selector
                     Text(
-                        text = "Auto-Collapse Timeout",
+                        text = stringResource(R.string.settings_autocollapse_title),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Automatically collapses into a small arrow handle after inactivity",
+                        text = stringResource(R.string.settings_autocollapse_desc),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    val timeouts = listOf(0 to "Never", 3 to "3s", 5 to "5s", 10 to "10s", 15 to "15s")
+                    val timeouts = listOf(0 to stringResource(R.string.settings_timeout_never), 3 to stringResource(R.string.settings_timeout_3s), 5 to stringResource(R.string.settings_timeout_5s), 10 to stringResource(R.string.settings_timeout_10s), 15 to stringResource(R.string.settings_timeout_15s))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1642,7 +1645,7 @@ private fun AppearanceSubScreen(
 
                     // Customize Items Order & Visibility
                     Text(
-                        text = "Customize Icons & Order",
+                        text = stringResource(R.string.settings_switcher_customize_title),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -1656,12 +1659,12 @@ private fun AppearanceSubScreen(
                     displayedList.forEach { itemId ->
                         val isEnabled = currentItems.contains(itemId)
                         val itemLabel = when (itemId) {
-                            "chat" -> "Chat"
-                            "ide" -> "IDE (Code Editor)"
-                            "terminal" -> "Terminal"
-                            "browser" -> "Web Browser"
-                            "notes" -> "Notes & To-dos"
-                            "private" -> "Private Space (encrypted vault)"
+                            "chat" -> stringResource(R.string.settings_switcher_chat)
+                            "ide" -> stringResource(R.string.settings_switcher_ide)
+                            "terminal" -> stringResource(R.string.settings_switcher_terminal)
+                            "browser" -> stringResource(R.string.settings_switcher_browser)
+                            "notes" -> stringResource(R.string.settings_switcher_notes)
+                            "private" -> stringResource(R.string.settings_switcher_private)
                             else -> itemId
                         }
                         val itemIcon = when (itemId) {
@@ -1728,7 +1731,7 @@ private fun AppearanceSubScreen(
                                             enabled = itemOrderIndex > 0,
                                             modifier = Modifier.size(26.dp)
                                         ) {
-                                            Icon(Icons.Outlined.ExpandLess, contentDescription = "Move Up", modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Outlined.ExpandLess, contentDescription = stringResource(R.string.settings_move_up), modifier = Modifier.size(16.dp))
                                         }
                                         IconButton(
                                             onClick = {
@@ -1743,7 +1746,7 @@ private fun AppearanceSubScreen(
                                             enabled = itemOrderIndex < currentItems.size - 1,
                                             modifier = Modifier.size(26.dp)
                                         ) {
-                                            Icon(Icons.Outlined.ExpandMore, contentDescription = "Move Down", modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Outlined.ExpandMore, contentDescription = stringResource(R.string.settings_move_down), modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
@@ -1762,7 +1765,7 @@ private fun AppearanceSubScreen(
                     ) {
                         Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Reset Screen Position to Right-Center", fontSize = 12.sp)
+                        Text(stringResource(R.string.settings_reset_position), fontSize = 12.sp)
                     }
                 }
             }
@@ -1797,14 +1800,14 @@ private fun AppearanceSubScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
-                            text = "Separate Terminal App Icon",
+                            text = stringResource(R.string.settings_separate_terminal_icon_title),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Show a dedicated terminal icon on your Android home screen and app drawer",
+                            text = stringResource(R.string.settings_separate_terminal_icon_desc),
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
@@ -1845,7 +1848,7 @@ private fun AppearanceSubScreen(
                         )
 
                         Text(
-                            text = "Launcher Icon & Name Style",
+                            text = stringResource(R.string.settings_launcher_style_title),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
@@ -1906,7 +1909,7 @@ private fun AppearanceSubScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Modern AntiGem styled icon & name",
+                                        text = stringResource(R.string.settings_launcher_modern),
                                         fontSize = 10.5.sp,
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                     )
@@ -1986,7 +1989,7 @@ private fun AppearanceSubScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Classic >_ prompt icon & name",
+                                        text = stringResource(R.string.settings_launcher_classic),
                                         fontSize = 10.5.sp,
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                     )
@@ -2020,8 +2023,8 @@ private fun AppearanceSubScreen(
 // SUB-SCREEN 3: MCP SERVERS & TOOLS SETTINGS
 // ==========================================
 private data class McpPreset(
-    val name: String,
-    val subtitle: String,
+    @StringRes val nameRes: Int,
+    @StringRes val subtitleRes: Int,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
     val accent: Color,
     val spec: com.example.gemini.domain.model.McpServerSpec?
@@ -2037,7 +2040,7 @@ internal fun McpPresetTile(
     added: Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    addedLabel: String = "Added · tap to edit",
+    addedLabel: String? = null,
     onClick: () -> Unit
 ) {
     Surface(
@@ -2067,11 +2070,11 @@ internal fun McpPresetTile(
                     )
                     if (added) {
                         Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Filled.CheckCircle, contentDescription = "Added", tint = QuotaGreen, modifier = Modifier.size(13.dp))
+                        Icon(Icons.Filled.CheckCircle, contentDescription = stringResource(R.string.settings_added), tint = QuotaGreen, modifier = Modifier.size(13.dp))
                     }
                 }
                 Text(
-                    if (added) addedLabel else subtitle,
+                    if (added) (addedLabel ?: stringResource(R.string.settings_added_hint)) else subtitle,
                     fontSize = 10.5.sp,
                     lineHeight = 13.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
@@ -2169,7 +2172,7 @@ private fun McpSubScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Dismiss",
+                                contentDescription = stringResource(R.string.settings_dismiss),
                                 tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f),
                                 modifier = Modifier.size(16.dp)
                             )
@@ -2211,7 +2214,7 @@ private fun McpSubScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Model Context Protocol (MCP)",
+                            text = stringResource(R.string.settings_mcp_section_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -2228,7 +2231,7 @@ private fun McpSubScreen(
                 }
 
                 Text(
-                    text = "Configure local process (Stdio) or remote (SSE) MCP servers. Discovered tools are dynamically available to all models during chat turns.",
+                    text = stringResource(R.string.settings_mcp_intro),
                     fontSize = 12.5.sp,
                     lineHeight = 17.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
@@ -2261,7 +2264,7 @@ private fun McpSubScreen(
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (isRefreshingAll) "Testing All..." else "Test & Refresh", fontSize = 13.sp)
+                        Text(if (isRefreshingAll) stringResource(R.string.settings_mcp_testing_all) else stringResource(R.string.settings_mcp_test_refresh), fontSize = 13.sp)
                     }
 
                     Button(
@@ -2280,7 +2283,7 @@ private fun McpSubScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Add Server", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.settings_mcp_add_server), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -2300,14 +2303,14 @@ private fun McpSubScreen(
                         tint = ClaudeTerracotta
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Browse MCP Catalog / Marketplace (1-Click)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ClaudeTerracotta)
+                    Text(stringResource(R.string.settings_mcp_browse_catalog), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ClaudeTerracotta)
                 }
             }
         }
 
         // Quick presets: a two-column grid of tiles, all visible without scrolling sideways
         Text(
-            text = "Quick Presets & Templates",
+            text = stringResource(R.string.settings_mcp_presets_title),
             fontSize = 12.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -2341,16 +2344,16 @@ private fun McpSubScreen(
             }
             val presets = listOf(
                 // No spec: opens the picker for an installed plugin's own MCP
-                McpPreset("Custom Plugin MCP", "Pick an installed plugin", Icons.Outlined.Extension, ClaudeTerracotta, null),
-                McpPreset("Plugin Developer", "Build & test AntiGem plugins", Icons.Outlined.DeveloperMode, GeminiPurple,
+                McpPreset(R.string.settings_preset_custom_plugin_name, R.string.settings_preset_custom_plugin_desc, Icons.Outlined.Extension, ClaudeTerracotta, null),
+                McpPreset(R.string.settings_preset_developer_name, R.string.settings_preset_developer_desc, Icons.Outlined.DeveloperMode, GeminiPurple,
                     localSpec(bridge.DEVELOPER_MCP_NAME, "/extension_developer")),
-                McpPreset("Browser", "Control the in-app browser", Icons.Outlined.Language, GeminiBlue, localSpec("browser_mcp", "/browser")),
-                McpPreset("Terminal", "Run commands in the terminal", Icons.Outlined.Terminal, QuotaGreen, localSpec("terminal_mcp", "/terminal")),
-                McpPreset("Android", "Tap, type & read this phone", Icons.Outlined.PhoneAndroid, Color(0xFF14B8A6),
+                McpPreset(R.string.settings_preset_browser_name, R.string.settings_preset_browser_desc, Icons.Outlined.Language, GeminiBlue, localSpec("browser_mcp", "/browser")),
+                McpPreset(R.string.settings_preset_terminal_name, R.string.settings_preset_terminal_desc, Icons.Outlined.Terminal, QuotaGreen, localSpec("terminal_mcp", "/terminal")),
+                McpPreset(R.string.settings_preset_android_name, R.string.settings_preset_android_desc, Icons.Outlined.PhoneAndroid, Color(0xFF14B8A6),
                     localSpec(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
-                McpPreset("Notes & To-dos", "Read & edit your notes", Icons.Outlined.EditNote, Color(0xFFF59E0B), localSpec(bridge.NOTES_MCP_NAME, "/notes")),
-                McpPreset("Themes", "Change the app\u0027s colours", Icons.Outlined.Palette, Color(0xFF7C3AED), localSpec(bridge.THEME_MCP_NAME, "/theme")),
-                McpPreset("Stitch", "Google Stitch UI design · API key", Icons.Outlined.Palette, Color(0xFFEC4899),
+                McpPreset(R.string.settings_preset_notes_name, R.string.settings_preset_notes_desc, Icons.Outlined.EditNote, Color(0xFFF59E0B), localSpec(bridge.NOTES_MCP_NAME, "/notes")),
+                McpPreset(R.string.settings_preset_themes_name, R.string.settings_preset_themes_desc, Icons.Outlined.Palette, Color(0xFF7C3AED), localSpec(bridge.THEME_MCP_NAME, "/theme")),
+                McpPreset(R.string.settings_preset_stitch_name, R.string.settings_preset_stitch_desc, Icons.Outlined.Palette, Color(0xFFEC4899),
                     com.example.gemini.domain.model.McpServerSpec(serverName = "stitch", serverUrl = "https://stitch.googleapis.com/mcp", headers = mapOf("X-Goog-Api-Key" to "")))
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2358,7 +2361,7 @@ private fun McpSubScreen(
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { p ->
                             val found = p.spec?.let { existing(it) }
-                            McpPresetTile(p.name, p.subtitle, p.icon, p.accent, added = found != null, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            McpPresetTile(stringResource(p.nameRes), stringResource(p.subtitleRes), p.icon, p.accent, added = found != null, modifier = Modifier.weight(1f).fillMaxHeight()) {
                                 if (p.spec == null) {
                                     chooseWebViewExtension = true
                                 } else {
@@ -2380,7 +2383,7 @@ private fun McpSubScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Configured Servers (${mcpServers.size})",
+                text = stringResource(R.string.settings_mcp_configured_servers, mcpServers.size),
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -2388,7 +2391,7 @@ private fun McpSubScreen(
             if (mcpServers.isNotEmpty()) {
                 val totalTools = mcpServers.sumOf { it.tools.size }
                 Text(
-                    text = "$totalTools tools available",
+                    text = stringResource(R.string.settings_mcp_tools_available, totalTools),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
@@ -2417,7 +2420,7 @@ private fun McpSubScreen(
                             color = ClaudeTerracotta
                         )
                         Text(
-                            text = "Loading MCP Servers...",
+                            text = stringResource(R.string.settings_mcp_loading),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface
@@ -2445,7 +2448,7 @@ private fun McpSubScreen(
                             modifier = Modifier.size(42.dp)
                         )
                         Text(
-                            text = "Unable to Load MCP Servers",
+                            text = stringResource(R.string.settings_mcp_load_error_title),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.error
@@ -2458,7 +2461,7 @@ private fun McpSubScreen(
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "Could not retrieve MCP server states. Ensure the Antigravity daemon is running on this device or accessible at the configured Hub URL.",
+                            text = stringResource(R.string.settings_mcp_load_error_desc),
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             textAlign = TextAlign.Center
@@ -2476,7 +2479,7 @@ private fun McpSubScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Retry Connection", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.settings_retry_connection), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -2501,13 +2504,13 @@ private fun McpSubScreen(
                             modifier = Modifier.size(44.dp)
                         )
                         Text(
-                            text = "No MCP Servers Configured",
+                            text = stringResource(R.string.settings_mcp_empty_title),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Add an MCP server to connect SQLite, filesystem, browser automation, or custom local tools to the assistant.",
+                            text = stringResource(R.string.settings_mcp_empty_desc),
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -2531,9 +2534,9 @@ private fun McpSubScreen(
                 else -> Color(0xFFFFA000)
             }
             val statusLabel = when {
-                !server.isEnabled -> "Disabled"
-                server.status.contains("RUNNING", ignoreCase = true) || server.status.contains("OK", ignoreCase = true) || server.tools.isNotEmpty() -> "Ready"
-                server.status.contains("ERROR", ignoreCase = true) || !server.error.isNullOrBlank() -> "Error"
+                !server.isEnabled -> stringResource(R.string.settings_mcp_disabled)
+                server.status.contains("RUNNING", ignoreCase = true) || server.status.contains("OK", ignoreCase = true) || server.tools.isNotEmpty() -> stringResource(R.string.settings_mcp_ready)
+                server.status.contains("ERROR", ignoreCase = true) || !server.error.isNullOrBlank() -> stringResource(R.string.settings_mcp_error)
                 else -> server.status.removePrefix("MCP_SERVER_STATUS_").lowercase().replaceFirstChar { it.uppercase() }
             }
 
@@ -2663,7 +2666,7 @@ private fun McpSubScreen(
                                     tint = Color(0xFF1976D2)
                                 )
                                 Text(
-                                    text = "Headers: ${server.spec!!.headers.keys.joinToString(", ")}",
+                                    text = stringResource(R.string.settings_mcp_headers, server.spec!!.headers.keys.joinToString(", ")),
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = Color(0xFF1976D2)
@@ -2718,7 +2721,7 @@ private fun McpSubScreen(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = Color.Red, modifier = Modifier.size(14.dp))
-                                        Text("Connection Issue", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Red)
+                                        Text(stringResource(R.string.settings_mcp_connection_issue), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.Red)
                                     }
                                     Icon(
                                         imageVector = if (isErrorExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -2762,7 +2765,7 @@ private fun McpSubScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Icon(imageVector = Icons.Default.Build, contentDescription = null, tint = ClaudeTerracotta, modifier = Modifier.size(14.dp))
                                         Text(
-                                            text = "${server.tools.size} Discovered Tool${if (server.tools.size > 1) "s" else ""}",
+                                            text = if (server.tools.size > 1) stringResource(R.string.settings_tools_discovered, server.tools.size) else stringResource(R.string.settings_tool_discovered, server.tools.size),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface
@@ -2825,7 +2828,7 @@ private fun McpSubScreen(
                                 Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
                             }
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(if (isThisRefreshing) "Testing..." else "Refresh", fontSize = 12.sp)
+                            Text(if (isThisRefreshing) stringResource(R.string.settings_mcp_testing) else stringResource(R.string.settings_refresh), fontSize = 12.sp)
                         }
 
                         Spacer(modifier = Modifier.width(4.dp))
@@ -2839,7 +2842,7 @@ private fun McpSubScreen(
                         ) {
                             Icon(imageVector = Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Edit", fontSize = 12.sp)
+                            Text(stringResource(R.string.settings_edit), fontSize = 12.sp)
                         }
 
                         Spacer(modifier = Modifier.width(4.dp))
@@ -2851,7 +2854,7 @@ private fun McpSubScreen(
                         ) {
                             Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Remove", fontSize = 12.sp)
+                            Text(stringResource(R.string.settings_remove), fontSize = 12.sp)
                         }
                     }
                 }
@@ -2901,7 +2904,7 @@ private fun McpSubScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Dismiss",
+                        contentDescription = stringResource(R.string.settings_dismiss),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                         modifier = Modifier.size(14.dp)
                     )
@@ -2916,9 +2919,9 @@ private fun McpSubScreen(
         val targetName = serverToDelete ?: ""
         AlertDialog(
             onDismissRequest = { serverToDelete = null },
-            title = { Text("Remove MCP Server?") },
+            title = { Text(stringResource(R.string.settings_mcp_remove_title)) },
             text = {
-                Text("Are you sure you want to remove \"$targetName\" from global mcp_config.json? The server and its tools will be disconnected.")
+                Text(stringResource(R.string.settings_mcp_remove_message, targetName))
             },
             confirmButton = {
                 Button(
@@ -2928,12 +2931,12 @@ private fun McpSubScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
                 ) {
-                    Text("Remove", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_remove_confirm), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { serverToDelete = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.settings_cancel))
                 }
             }
         )
@@ -2981,6 +2984,7 @@ private fun AddEditMcpServerDialog(
     onDismiss: () -> Unit,
     onSave: (com.example.gemini.domain.model.McpServerSpec, String?) -> Unit
 ) {
+    val context = LocalContext.current
     var mode by remember {
         mutableStateOf(
             if (initialSpec?.serverUrl?.isNotBlank() == true) McpEditMode.SSE
@@ -3155,7 +3159,7 @@ private fun AddEditMcpServerDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (initialSpec != null && initialSpec.serverName.isNotBlank()) "Edit MCP Server" else "Add MCP Server",
+                text = if (initialSpec != null && initialSpec.serverName.isNotBlank()) stringResource(R.string.settings_mcp_edit_title) else stringResource(R.string.settings_mcp_add_title),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -3216,8 +3220,8 @@ private fun AddEditMcpServerDialog(
                         name = it
                         validationError = null
                     },
-                    label = { Text("Server Name *") },
-                    placeholder = { Text("e.g. stitch, filesystem, github") },
+                    label = { Text(stringResource(R.string.settings_mcp_name_label)) },
+                    placeholder = { Text(stringResource(R.string.settings_mcp_name_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3230,7 +3234,7 @@ private fun AddEditMcpServerDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Server Configuration JSON",
+                                text = stringResource(R.string.settings_mcp_json_title),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -3242,12 +3246,12 @@ private fun AddEditMcpServerDialog(
                                         rawJsonText = parsed.toString(2)
                                         validationError = null
                                     } catch (e: Exception) {
-                                        validationError = "Invalid JSON: ${e.message}"
+                                        validationError = context.getString(R.string.settings_invalid_json, e.message)
                                     }
                                 },
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                             ) {
-                                Text("Format", fontSize = 11.sp, color = ClaudeTerracotta)
+                                Text(stringResource(R.string.settings_mcp_format), fontSize = 11.sp, color = ClaudeTerracotta)
                             }
                         }
 
@@ -3278,8 +3282,8 @@ private fun AddEditMcpServerDialog(
                             command = it
                             validationError = null
                         },
-                        label = { Text("Command *") },
-                        placeholder = { Text("e.g. npx, python3, node, uvx") },
+                        label = { Text(stringResource(R.string.settings_mcp_command_label)) },
+                        placeholder = { Text(stringResource(R.string.settings_mcp_command_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -3288,7 +3292,7 @@ private fun AddEditMcpServerDialog(
                     OutlinedTextField(
                         value = argsText,
                         onValueChange = { argsText = it },
-                        label = { Text("Arguments (space separated)") },
+                        label = { Text(stringResource(R.string.settings_mcp_args_label)) },
                         placeholder = { Text("e.g. -y @modelcontextprotocol/server-filesystem .") },
                         minLines = 2,
                         maxLines = 4,
@@ -3299,7 +3303,7 @@ private fun AddEditMcpServerDialog(
                     OutlinedTextField(
                         value = cwdText,
                         onValueChange = { cwdText = it },
-                        label = { Text("Working Directory (optional)") },
+                        label = { Text(stringResource(R.string.settings_mcp_cwd_label)) },
                         placeholder = { Text("e.g. ~/projects/my-app") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -3309,7 +3313,7 @@ private fun AddEditMcpServerDialog(
                     OutlinedTextField(
                         value = envText,
                         onValueChange = { envText = it },
-                        label = { Text("Environment Variables (KEY=VALUE per line)") },
+                        label = { Text(stringResource(R.string.settings_mcp_env_label)) },
                         placeholder = { Text("API_KEY=xyz\nDEBUG=true") },
                         minLines = 2,
                         maxLines = 4,
@@ -3323,7 +3327,7 @@ private fun AddEditMcpServerDialog(
                             serverUrl = it
                             validationError = null
                         },
-                        label = { Text("SSE Endpoint URL *") },
+                        label = { Text(stringResource(R.string.settings_mcp_sse_url_label)) },
                         placeholder = { Text("e.g. https://stitch.googleapis.com/mcp or http://127.0.0.1:8000/sse") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -3333,13 +3337,13 @@ private fun AddEditMcpServerDialog(
                     OutlinedTextField(
                         value = headersText,
                         onValueChange = { headersText = it },
-                        label = { Text("HTTP Headers (Header: Value per line)") },
+                        label = { Text(stringResource(R.string.settings_mcp_headers_label)) },
                         placeholder = { Text("X-Goog-Api-Key: AQ.Ab8RN6...\nAuthorization: Bearer token") },
                         minLines = 3,
                         maxLines = 6,
                         supportingText = {
                             Text(
-                                text = "Set custom headers like API keys or tokens required by the remote endpoint.",
+                                text = stringResource(R.string.settings_mcp_headers_desc),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
@@ -3363,7 +3367,7 @@ private fun AddEditMcpServerDialog(
                 onClick = {
                     val cleanName = name.trim()
                     if (cleanName.isBlank()) {
-                        validationError = "Server name is required"
+                        validationError = context.getString(R.string.settings_mcp_name_required)
                         return@Button
                     }
 
@@ -3373,7 +3377,7 @@ private fun AddEditMcpServerDialog(
                             val sUrl = sObj.optString("serverUrl", "").trim()
                             val sCmd = sObj.optString("command", "").trim()
                             if (sUrl.isBlank() && sCmd.isBlank()) {
-                                validationError = "JSON must specify either 'command' or 'serverUrl'"
+                                validationError = context.getString(R.string.settings_mcp_json_requirement)
                                 return@Button
                             }
                             val isDis = sObj.optBoolean("disabled", initialSpec?.disabled ?: false)
@@ -3385,13 +3389,13 @@ private fun AddEditMcpServerDialog(
                             )
                             onSave(spec, rawJsonText.trim())
                         } catch (e: Exception) {
-                            validationError = "Invalid JSON: ${e.message}"
+                            validationError = context.getString(R.string.settings_invalid_json, e.message)
                             return@Button
                         }
                     } else if (mode == McpEditMode.STDIO) {
                         val cleanCmd = command.trim()
                         if (cleanCmd.isBlank()) {
-                            validationError = "Command is required"
+                            validationError = context.getString(R.string.settings_mcp_command_required)
                             return@Button
                         }
                         // Parse arguments, supporting quoted strings
@@ -3422,7 +3426,7 @@ private fun AddEditMcpServerDialog(
                     } else {
                         val cleanUrl = serverUrl.trim()
                         if (cleanUrl.isBlank()) {
-                            validationError = "Server URL is required"
+                            validationError = context.getString(R.string.settings_mcp_url_required)
                             return@Button
                         }
 
@@ -3453,12 +3457,12 @@ private fun AddEditMcpServerDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
             ) {
-                Text("Save", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.settings_save), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.settings_cancel))
             }
         }
     )
@@ -3545,14 +3549,14 @@ private fun TerminalSubScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = "Use Terminal via SSH", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text(text = stringResource(R.string.settings_terminal_ssh_title), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                             Spacer(modifier = Modifier.width(6.dp))
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
                                 color = if (useSshTerminal) QuotaGreen.copy(alpha = 0.15f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
                             ) {
                                 Text(
-                                    text = if (useSshTerminal) "SSH Mode" else "Local Mode",
+                                    text = if (useSshTerminal) stringResource(R.string.settings_terminal_ssh_mode_short) else stringResource(R.string.settings_terminal_local_mode_short),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (useSshTerminal) QuotaGreen else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
@@ -3561,7 +3565,7 @@ private fun TerminalSubScreen(
                             }
                         }
                         Text(
-                            text = if (useSshTerminal) "Direct SSH to Termux sshd without local rootfs" else "Built-in chroot rootfs environment",
+                            text = if (useSshTerminal) stringResource(R.string.settings_terminal_ssh_desc) else stringResource(R.string.settings_terminal_local_desc),
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
@@ -3589,7 +3593,7 @@ private fun TerminalSubScreen(
                                 sshTestStatus = null
                                 sshSaveFeedback = null
                             },
-                            label = { Text("SSH Host") },
+                            label = { Text(stringResource(R.string.settings_ssh_host)) },
                             modifier = Modifier.weight(2f),
                             singleLine = true,
                             shape = RoundedCornerShape(8.dp)
@@ -3601,7 +3605,7 @@ private fun TerminalSubScreen(
                                 sshTestStatus = null
                                 sshSaveFeedback = null
                             },
-                            label = { Text("Port") },
+                            label = { Text(stringResource(R.string.settings_port)) },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
                             shape = RoundedCornerShape(8.dp)
@@ -3618,7 +3622,7 @@ private fun TerminalSubScreen(
                                 sshTestStatus = null
                                 sshSaveFeedback = null
                             },
-                            label = { Text("User") },
+                            label = { Text(stringResource(R.string.settings_user)) },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
                             shape = RoundedCornerShape(8.dp)
@@ -3630,7 +3634,7 @@ private fun TerminalSubScreen(
                                 sshTestStatus = null
                                 sshSaveFeedback = null
                             },
-                            label = { Text("Password") },
+                            label = { Text(stringResource(R.string.settings_password)) },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
                             shape = RoundedCornerShape(8.dp)
@@ -3652,7 +3656,7 @@ private fun TerminalSubScreen(
                     OutlinedButton(
                         onClick = {
                             isTestingSsh = true
-                            sshTestStatus = "Testing SSH connection to $hostState..."
+                            sshTestStatus = context.getString(R.string.settings_ssh_testing, hostState)
                             coroutineScope.launch {
                                 val res = com.example.gemini.data.ssh.TermuxSshManager.testConnection(
                                     host = hostState.trim(),
@@ -3661,7 +3665,7 @@ private fun TerminalSubScreen(
                                     pass = passState
                                 )
                                 isTestingSsh = false
-                                sshTestStatus = if (res.isSuccess) "✓ SSH connection successful!" else "✗ Failed: ${res.exceptionOrNull()?.localizedMessage ?: "Connection refused"}"
+                                sshTestStatus = if (res.isSuccess) context.getString(R.string.settings_ssh_success) else context.getString(R.string.settings_ssh_failed, res.exceptionOrNull()?.localizedMessage ?: context.getString(R.string.settings_connection_refused))
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -3672,7 +3676,7 @@ private fun TerminalSubScreen(
                             CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                             Spacer(modifier = Modifier.width(8.dp))
                         }
-                        Text("Test SSH Connection", fontSize = 12.sp)
+                        Text(stringResource(R.string.settings_ssh_test_button), fontSize = 12.sp)
                     }
 
                     if (sshSaveFeedback != null) {
@@ -3698,7 +3702,7 @@ private fun TerminalSubScreen(
                         onClick = {
                             val p = portState.toIntOrNull() ?: sshPort
                             onSaveSshSettings(hostState.trim(), p, userState.trim(), passState)
-                            sshSaveFeedback = "✓ SSH settings saved successfully!"
+                            sshSaveFeedback = context.getString(R.string.settings_ssh_saved)
                         },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(8.dp),
@@ -3706,7 +3710,7 @@ private fun TerminalSubScreen(
                     ) {
                         Icon(imageVector = Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Save SSH Settings", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(stringResource(R.string.settings_ssh_save_button), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 } else {
                     // Local tools mode details
@@ -3716,15 +3720,15 @@ private fun TerminalSubScreen(
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("Embedded Linux Rootfs", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                            Text(text = if (isLocalToolsInstalled) "Installed and ready" else "Not installed (>30MB download)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                            Text(stringResource(R.string.settings_rootfs_title), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(text = if (isLocalToolsInstalled) stringResource(R.string.settings_rootfs_installed) else stringResource(R.string.settings_rootfs_not_installed), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                         }
                         Surface(
                             shape = RoundedCornerShape(4.dp),
                             color = if (isLocalToolsInstalled) QuotaGreen.copy(alpha = 0.15f) else ClaudeTerracotta.copy(alpha = 0.15f)
                         ) {
                             Text(
-                                text = if (isLocalToolsInstalled) "Installed ✓" else "Not Installed",
+                                text = if (isLocalToolsInstalled) stringResource(R.string.settings_installed) else stringResource(R.string.settings_not_installed),
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isLocalToolsInstalled) QuotaGreen else ClaudeTerracotta,
@@ -3746,7 +3750,7 @@ private fun TerminalSubScreen(
                             ) {
                                 Icon(imageVector = Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.Red)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Delete All & Factory Reset", fontSize = 12.5.sp, color = Color.Red, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.settings_factory_reset), fontSize = 12.5.sp, color = Color.Red, fontWeight = FontWeight.SemiBold)
                             }
                         } else {
                             Button(
@@ -3755,7 +3759,7 @@ private fun TerminalSubScreen(
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                             ) {
-                                Text("Download & Install Local Tools", fontSize = 12.5.sp)
+                                Text(stringResource(R.string.settings_download_local_tools), fontSize = 12.5.sp)
                             }
                         }
                     }
@@ -3765,7 +3769,7 @@ private fun TerminalSubScreen(
 
         // Terminal Appearance Customization Card
         Text(
-            text = "Terminal Customization",
+            text = stringResource(R.string.settings_terminal_customization),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
@@ -3784,8 +3788,8 @@ private fun TerminalSubScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Font Size", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                    Text("${fontSizeState}pt", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ClaudeTerracotta)
+                    Text(stringResource(R.string.settings_font_size), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(stringResource(R.string.settings_font_size_value, fontSizeState), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ClaudeTerracotta)
                 }
                 Slider(
                     value = fontSizeState.toFloat(),
@@ -3799,9 +3803,9 @@ private fun TerminalSubScreen(
                 )
 
                 // Cursor Style
-                Text("Cursor Style", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.settings_cursor_style), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val cursorOptions = listOf("BLOCK" to "Block █", "UNDERLINE" to "Underline  ", "BAR" to "Bar |")
+                    val cursorOptions = listOf("BLOCK" to stringResource(R.string.settings_cursor_block), "UNDERLINE" to stringResource(R.string.settings_cursor_underline), "BAR" to stringResource(R.string.settings_cursor_bar))
                     cursorOptions.forEach { (style, label) ->
                         val isSel = cursorStyleState == style
                         Surface(
@@ -3824,7 +3828,7 @@ private fun TerminalSubScreen(
                 }
 
                 // Buffer Size
-                Text("Scrollback Buffer", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.settings_scrollback), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -3837,7 +3841,7 @@ private fun TerminalSubScreen(
                         10000 to "10k",
                         20000 to "20k",
                         50000 to "50k",
-                        100000 to "Unlimited"
+                        100000 to stringResource(R.string.settings_unlimited)
                     )
                     buffers.forEach { (buf, label) ->
                         val isSel = bufferSizeState == buf || (buf == 100000 && bufferSizeState >= 100000)
@@ -3863,7 +3867,7 @@ private fun TerminalSubScreen(
 
         // Termux:API Mode Card
         Text(
-            text = "Termux:API Integration",
+            text = stringResource(R.string.settings_termux_api_title),
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
@@ -3877,7 +3881,7 @@ private fun TerminalSubScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Select how Termux API commands (termux-toast, termux-clipboard, termux-location, etc.) are handled.",
+                    text = stringResource(R.string.settings_termux_api_desc),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -3895,7 +3899,7 @@ private fun TerminalSubScreen(
                                     context,
                                     com.example.gemini.data.local.LocalEnvironmentManager.TERMUX_API_PROVIDER_BUILTIN
                                 )
-                                android.widget.Toast.makeText(context, "Built-in Termux API restored", android.widget.Toast.LENGTH_SHORT).show()
+                                android.widget.Toast.makeText(context, context.getString(R.string.settings_termux_api_restored), android.widget.Toast.LENGTH_SHORT).show()
                             }
                         },
                     shape = RoundedCornerShape(10.dp),
@@ -3915,7 +3919,7 @@ private fun TerminalSubScreen(
                                         context,
                                         com.example.gemini.data.local.LocalEnvironmentManager.TERMUX_API_PROVIDER_BUILTIN
                                     )
-                                    android.widget.Toast.makeText(context, "Built-in Termux API restored", android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, context.getString(R.string.settings_termux_api_restored), android.widget.Toast.LENGTH_SHORT).show()
                                 }
                             },
                             colors = RadioButtonDefaults.colors(selectedColor = ClaudeTerracotta)
@@ -3923,13 +3927,13 @@ private fun TerminalSubScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "Built-in (Zero-setup)",
+                                text = stringResource(R.string.settings_termux_api_builtin),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Lightweight native handlers for clipboard, toast, torch, vibration, TTS, battery, volume, and notifications.",
+                                text = stringResource(R.string.settings_termux_api_builtin_desc),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -3978,13 +3982,13 @@ private fun TerminalSubScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = "External Termux:API App",
+                                text = stringResource(R.string.settings_termux_api_external),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Uses your signed Termux:API companion APK for all hardware APIs (Location, Camera, Sensors, SMS, etc.).",
+                                text = stringResource(R.string.settings_termux_api_external_desc),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -3994,7 +3998,7 @@ private fun TerminalSubScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
                                         onClick = {
-                                            activeCommandExecution = "Reinstall Termux:API Package" to "pkg reinstall -y termux-api"
+                                            activeCommandExecution = context.getString(R.string.settings_termux_api_reinstall) to "pkg reinstall -y termux-api"
                                         },
                                         shape = RoundedCornerShape(8.dp),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -4002,7 +4006,7 @@ private fun TerminalSubScreen(
                                     ) {
                                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(13.dp), tint = ClaudeTerracotta)
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Reinstall Package", fontSize = 11.sp, color = ClaudeTerracotta, fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.settings_reinstall_package), fontSize = 11.sp, color = ClaudeTerracotta, fontWeight = FontWeight.SemiBold)
                                     }
 
                                     OutlinedButton(
@@ -4018,7 +4022,7 @@ private fun TerminalSubScreen(
                                     ) {
                                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(13.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Get APK", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.settings_get_apk), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -4037,7 +4041,7 @@ private fun TerminalSubScreen(
         ) {
             Icon(imageVector = Icons.Default.Terminal, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Launch Terminal Now", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.settings_launch_terminal), fontWeight = FontWeight.Bold)
         }
     }
 
@@ -4054,7 +4058,7 @@ private fun TerminalSubScreen(
             },
             title = {
                 Text(
-                    text = "Setup External Termux:API",
+                    text = stringResource(R.string.settings_termux_api_setup_title),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -4063,7 +4067,7 @@ private fun TerminalSubScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "To use the external companion app, the official Termux API binary must be reinstalled so that UNIX domain socket communication is restored.",
+                        text = stringResource(R.string.settings_termux_api_setup_desc),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -4074,13 +4078,13 @@ private fun TerminalSubScreen(
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "1. Reinstall official package: pkg reinstall termux-api",
+                                text = stringResource(R.string.settings_termux_api_step1),
                                 fontSize = 11.5.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "2. Install your signed Termux:API companion APK.",
+                                text = stringResource(R.string.settings_termux_api_step2),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -4092,14 +4096,14 @@ private fun TerminalSubScreen(
                 Button(
                     onClick = {
                         showExternalApiInstructionDialog = false
-                        activeCommandExecution = "Reinstall Termux:API Package" to "pkg reinstall -y termux-api"
+                        activeCommandExecution = context.getString(R.string.settings_termux_api_reinstall) to "pkg reinstall -y termux-api"
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Icon(Icons.Default.Terminal, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Reinstall Now", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_reinstall_now), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -4113,12 +4117,12 @@ private fun TerminalSubScreen(
                         },
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text("Get APK")
+                        Text(stringResource(R.string.settings_get_apk))
                     }
                     TextButton(
                         onClick = { showExternalApiInstructionDialog = false }
                     ) {
-                        Text("Close")
+                        Text(stringResource(R.string.settings_close))
                     }
                 }
             },
@@ -4148,7 +4152,7 @@ private fun TerminalSubScreen(
             },
             title = {
                 Text(
-                    text = "Delete All & Factory Reset?",
+                    text = stringResource(R.string.settings_factory_reset_title),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -4156,7 +4160,7 @@ private fun TerminalSubScreen(
             },
             text = {
                 Text(
-                    text = "Warning: This will perform an Android OS-level data wipe. All installed packages, rootfs, dotfiles, app settings, and history will be completely cleared.\n\nThe app will close and start completely fresh on next launch. Are you sure you want to proceed?",
+                    text = stringResource(R.string.settings_factory_reset_warning),
                     fontSize = 13.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -4171,7 +4175,7 @@ private fun TerminalSubScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Red),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Yes, Continue", fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(R.string.settings_yes_continue), fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
@@ -4179,7 +4183,7 @@ private fun TerminalSubScreen(
                     onClick = { showResetWarningDialog = false },
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.settings_cancel))
                 }
             },
             shape = RoundedCornerShape(16.dp),
@@ -4201,7 +4205,7 @@ private fun TerminalSubScreen(
             },
             title = {
                 Text(
-                    text = "Confirm Full App Wipe",
+                    text = stringResource(R.string.settings_confirm_wipe),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -4210,7 +4214,7 @@ private fun TerminalSubScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "To confirm and permanently wipe all app data and local rootfs, type the confirmation phrase exactly as shown below:",
+                        text = stringResource(R.string.settings_confirm_wipe_desc),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -4253,7 +4257,7 @@ private fun TerminalSubScreen(
                     ),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Delete All Data", fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(R.string.settings_delete_all_data), fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
@@ -4261,7 +4265,7 @@ private fun TerminalSubScreen(
                     onClick = { showResetPasswordDialog = false },
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.settings_cancel))
                 }
             },
             shape = RoundedCornerShape(16.dp),
@@ -4304,7 +4308,7 @@ private fun TerminalSubScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "${countdownSeconds}s",
+                            text = stringResource(R.string.settings_countdown, countdownSeconds),
                             fontSize = 24.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.Red,
@@ -4313,14 +4317,14 @@ private fun TerminalSubScreen(
                     }
 
                     Text(
-                        text = "Factory Reset in Progress",
+                        text = stringResource(R.string.settings_reset_in_progress),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
                     Text(
-                        text = "AntiGem is wiping all local app data, rootfs, and settings.\n\nThe app will automatically close in $countdownSeconds seconds. Simply re-open AntiGem to start fresh.",
+                        text = stringResource(R.string.settings_reset_progress_desc, countdownSeconds),
                         fontSize = 13.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -4417,7 +4421,7 @@ private fun BackupsSubScreen(
         } else {
             val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE)
             if (permission != PackageManager.PERMISSION_GRANTED) {
-                Toast.makeText(context, "Storage permission needed to save to /sdcard/Download", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.settings_storage_permission), Toast.LENGTH_SHORT).show()
             }
             onGranted()
         }
@@ -4451,14 +4455,14 @@ private fun BackupsSubScreen(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "AGY Server Is Running",
+                            text = stringResource(R.string.settings_server_running_title),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "The daemon is actively accessing databases and processes. Please stop the server before performing backups or restores to prevent corrupted archives.",
+                            text = stringResource(R.string.settings_server_running_desc),
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                             lineHeight = 16.sp
@@ -4473,7 +4477,7 @@ private fun BackupsSubScreen(
                         ) {
                             Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Stop Server Now", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.settings_stop_server_now), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -4508,13 +4512,13 @@ private fun BackupsSubScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Rootfs Environment Backup",
+                            text = stringResource(R.string.settings_rootfs_backup_title),
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Package entire Linux /usr system and \$HOME into a bootable zip",
+                            text = stringResource(R.string.settings_rootfs_backup_subtitle),
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
@@ -4523,7 +4527,7 @@ private fun BackupsSubScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Creates a full, portable backup of all installed packages, libraries, binaries, shell configurations, and user home dotfiles. Excludes active sockets, volatile caches, and auth tokens. The archive is checked before it is saved: every .zip in the backups folder is complete and restorable.",
+                    text = stringResource(R.string.settings_rootfs_backup_desc),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                     lineHeight = 17.sp
@@ -4536,13 +4540,13 @@ private fun BackupsSubScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Include SSH keys and sign-ins",
+                            text = stringResource(R.string.settings_include_ssh_keys),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Adds ~/.ssh, agent and GitHub logins, shell history and saved AGY accounts. Whoever has the archive can sign in as you.",
+                            text = stringResource(R.string.settings_include_ssh_desc),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             lineHeight = 15.sp
@@ -4569,7 +4573,7 @@ private fun BackupsSubScreen(
                         ) {
                             Icon(Icons.Default.Security, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
                             Text(
-                                text = "⚠️ This backup will contain your SSH keys and login tokens. Never share it with anyone.",
+                                text = stringResource(R.string.settings_include_ssh_warning),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 lineHeight = 15.sp
@@ -4604,11 +4608,11 @@ private fun BackupsSubScreen(
                 Button(
                     onClick = {
                         if (isAnyServerRunning) {
-                            showServerRunningAlert = "Backup Rootfs"
+                            showServerRunningAlert = context.getString(R.string.settings_action_backup_rootfs)
                         } else {
                             requestStoragePermission {
                                 activeScriptExecution = ScriptExecutionInfo(
-                                    title = "Rootfs System Packager",
+                                    title = context.getString(R.string.settings_script_rootfs_packager),
                                     scriptName = "backup_bootstrap",
                                     args = if (includeSecretsInRootfsBackup) listOf("--include-secrets") else emptyList()
                                 )
@@ -4621,7 +4625,7 @@ private fun BackupsSubScreen(
                 ) {
                     Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Run Rootfs Backup (backup_bootstrap)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.settings_run_rootfs_backup), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }
@@ -4654,13 +4658,13 @@ private fun BackupsSubScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "AGY Chats & Credentials Backup",
+                            text = stringResource(R.string.settings_chats_backup_title),
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Archive conversations, transcripts, auth tokens & configs",
+                            text = stringResource(R.string.settings_chats_backup_subtitle),
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
@@ -4669,7 +4673,7 @@ private fun BackupsSubScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Safely packages your entire ~/.gemini folder (SQLite chat history databases, brain transcripts, summaries index, custom skills, and authentication token). Supports optional zip encryption.",
+                    text = stringResource(R.string.settings_chats_backup_desc),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                     lineHeight = 17.sp
@@ -4689,7 +4693,7 @@ private fun BackupsSubScreen(
                     ) {
                         Icon(Icons.Default.Security, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
                         Text(
-                            text = "⚠️ Security Warning: This backup includes your authentication credentials and login tokens. Never share this archive with anyone, as anyone with this file can log in to your account.",
+                            text = stringResource(R.string.settings_chats_backup_warning),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                             lineHeight = 15.sp
@@ -4723,7 +4727,7 @@ private fun BackupsSubScreen(
                 Button(
                     onClick = {
                         if (isAnyServerRunning) {
-                            showServerRunningAlert = "Backup Chats"
+                            showServerRunningAlert = context.getString(R.string.settings_action_backup_chats)
                         } else {
                             showBackupChatsPasswordDialog = true
                         }
@@ -4734,7 +4738,7 @@ private fun BackupsSubScreen(
                 ) {
                     Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Backup AGY Chats (backup_chats)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.settings_run_backup_chats), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }
@@ -4767,13 +4771,13 @@ private fun BackupsSubScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Restore AGY Chats & Credentials",
+                            text = stringResource(R.string.settings_restore_chats_title),
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Restore previous chats and login from a backup zip archive",
+                            text = stringResource(R.string.settings_restore_chats_subtitle),
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
@@ -4782,7 +4786,7 @@ private fun BackupsSubScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Restores your chats, conversations index, and credentials. To prevent any accidental data loss, the restore script automatically creates a safety backup of your existing ~/.gemini directory to ~/.gemini.bak first.",
+                    text = stringResource(R.string.settings_restore_chats_desc),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                     lineHeight = 17.sp
@@ -4792,7 +4796,7 @@ private fun BackupsSubScreen(
                 OutlinedButton(
                     onClick = {
                         if (isAnyServerRunning) {
-                            showServerRunningAlert = "Restore Chats"
+                            showServerRunningAlert = context.getString(R.string.settings_action_restore_chats)
                         } else {
                             showRestoreChatsDialog = true
                         }
@@ -4804,7 +4808,7 @@ private fun BackupsSubScreen(
                 ) {
                     Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Restore AGY Chats (restore_chats)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.settings_run_restore_chats), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }
@@ -4837,13 +4841,13 @@ private fun BackupsSubScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "IDE & AGY Projects Backup & Restore",
+                            text = stringResource(R.string.settings_projects_backup_title),
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Archive selected projects, workspaces & restore from zip",
+                            text = stringResource(R.string.settings_projects_backup_subtitle),
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
@@ -4852,7 +4856,7 @@ private fun BackupsSubScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Export and backup projects open in the IDE and AGY conversation workspaces. Choose clean git-aware packaging (excluding node_modules and build caches) or full raw folder archives. Restore with automatic location mapping and safety backup protection.",
+                    text = stringResource(R.string.settings_projects_backup_desc),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                     lineHeight = 17.sp
@@ -4867,7 +4871,7 @@ private fun BackupsSubScreen(
                 ) {
                     Icon(Icons.Outlined.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Manage Projects Backup & Restore", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(stringResource(R.string.settings_manage_projects_backup), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }
@@ -4878,10 +4882,10 @@ private fun BackupsSubScreen(
         AlertDialog(
             onDismissRequest = { showServerRunningAlert = null },
             icon = { Icon(Icons.Default.WarningAmber, contentDescription = null, tint = Color(0xFFF59E0B)) },
-            title = { Text("Server Must Be Stopped", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.settings_server_stopped_title), fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "The AGY IDE Bridge and Hub server must be offline before running '$actionName'. Would you like to stop the server now?",
+                    stringResource(R.string.settings_server_stopped_desc, actionName),
                     fontSize = 13.sp
                 )
             },
@@ -4890,16 +4894,16 @@ private fun BackupsSubScreen(
                     onClick = {
                         onStopServer()
                         showServerRunningAlert = null
-                        Toast.makeText(context, "Stopping server... Please re-run $actionName once stopped.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.settings_server_stopping, actionName), Toast.LENGTH_SHORT).show()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48))
                 ) {
-                    Text("Stop Server", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_stop_server), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showServerRunningAlert = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.settings_cancel))
                 }
             }
         )
@@ -4910,11 +4914,11 @@ private fun BackupsSubScreen(
         AlertDialog(
             onDismissRequest = { showBackupChatsPasswordDialog = false },
             icon = { Icon(Icons.Outlined.CloudUpload, contentDescription = null, tint = ClaudeTerracotta) },
-            title = { Text("Backup AGY Chats", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.settings_dialog_backup_chats), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Optionally enter a password to encrypt your backup zip archive. Leave empty for an unencrypted standard zip.",
+                        text = stringResource(R.string.settings_backup_password_desc),
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                     )
@@ -4931,7 +4935,7 @@ private fun BackupsSubScreen(
                         ) {
                             Icon(Icons.Default.Security, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
                             Text(
-                                text = "Do not share this file. Anyone with it can log into your account.",
+                                text = stringResource(R.string.settings_backup_share_warning),
                                 fontSize = 10.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -4940,7 +4944,7 @@ private fun BackupsSubScreen(
                     OutlinedTextField(
                         value = backupChatsPassword,
                         onValueChange = { backupChatsPassword = it },
-                        label = { Text("Encryption Password (Optional)") },
+                        label = { Text(stringResource(R.string.settings_encryption_password)) },
                         singleLine = true,
                         visualTransformation = if (showBackupPasswordText) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
@@ -4964,7 +4968,7 @@ private fun BackupsSubScreen(
                         backupChatsPassword = ""
                         requestStoragePermission {
                             activeScriptExecution = ScriptExecutionInfo(
-                                title = "AGY Chats & Credentials Backup",
+                                title = context.getString(R.string.settings_chats_backup_title),
                                 scriptName = "backup_chats",
                                 args = if (pass.isNotEmpty()) listOf("", pass) else emptyList()
                             )
@@ -4972,7 +4976,7 @@ private fun BackupsSubScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                 ) {
-                    Text("Start Backup", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_start_backup), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -4980,7 +4984,7 @@ private fun BackupsSubScreen(
                     showBackupChatsPasswordDialog = false
                     backupChatsPassword = ""
                 }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.settings_cancel))
                 }
             }
         )
@@ -4991,11 +4995,11 @@ private fun BackupsSubScreen(
         AlertDialog(
             onDismissRequest = { showRestoreChatsDialog = false },
             icon = { Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null, tint = QuotaGreen) },
-            title = { Text("Restore AGY Chats", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.settings_dialog_restore_chats), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Select your backup zip archive to restore. Note: your existing ~/.gemini directory will be safely renamed to ~/.gemini.bak first.",
+                        text = stringResource(R.string.settings_restore_select_desc),
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                     )
@@ -5003,12 +5007,12 @@ private fun BackupsSubScreen(
                     OutlinedTextField(
                         value = restoreFilePath,
                         onValueChange = { restoreFilePath = it },
-                        label = { Text("Backup Archive Path") },
+                        label = { Text(stringResource(R.string.settings_backup_path_label)) },
                         placeholder = { Text("/sdcard/Download/agy_chats_backup_....zip") },
                         singleLine = true,
                         trailingIcon = {
                             IconButton(onClick = { filePickerLauncher.launch("*/*") }) {
-                                Icon(Icons.Outlined.FolderOpen, contentDescription = "Choose File", tint = QuotaGreen)
+                                Icon(Icons.Outlined.FolderOpen, contentDescription = stringResource(R.string.settings_choose_file), tint = QuotaGreen)
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -5017,7 +5021,7 @@ private fun BackupsSubScreen(
                     OutlinedTextField(
                         value = restorePassword,
                         onValueChange = { restorePassword = it },
-                        label = { Text("Archive Password (if encrypted)") },
+                        label = { Text(stringResource(R.string.settings_archive_password)) },
                         singleLine = true,
                         visualTransformation = if (showRestorePasswordText) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
@@ -5042,7 +5046,7 @@ private fun BackupsSubScreen(
                         restoreFilePath = ""
                         restorePassword = ""
                         activeScriptExecution = ScriptExecutionInfo(
-                            title = "Restore AGY Chats & Credentials",
+                            title = context.getString(R.string.settings_restore_chats_title),
                             scriptName = "restore_chats",
                             args = if (pass.isNotEmpty()) listOf(path, pass) else listOf(path)
                         )
@@ -5050,7 +5054,7 @@ private fun BackupsSubScreen(
                     enabled = restoreFilePath.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = QuotaGreen)
                 ) {
-                    Text("Start Restore", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_start_restore), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -5059,7 +5063,7 @@ private fun BackupsSubScreen(
                     restoreFilePath = ""
                     restorePassword = ""
                 }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.settings_cancel))
                 }
             }
         )
@@ -5227,7 +5231,7 @@ private fun ProjectsBackupRestoreDialog(
                     val file = File(path)
                     if (!file.exists()) {
                         withContext(Dispatchers.Main) {
-                            archiveError = "Archive file not found at: $path"
+                            archiveError = context.getString(R.string.settings_archive_not_found, path)
                             manifestProjects = emptyList()
                             isInspectingArchive = false
                         }
@@ -5272,7 +5276,7 @@ private fun ProjectsBackupRestoreDialog(
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        archiveError = "Error reading archive: ${e.message}"
+                        archiveError = context.getString(R.string.settings_archive_error, e.message)
                         manifestProjects = emptyList()
                         isInspectingArchive = false
                     }
@@ -5347,20 +5351,20 @@ private fun ProjectsBackupRestoreDialog(
                         }
                         Column {
                             Text(
-                                text = "Projects Backup & Restore",
+                                text = stringResource(R.string.settings_projects_dialog_title),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Backup IDE & AGY workspaces or restore from zip",
+                                text = stringResource(R.string.settings_projects_dialog_subtitle),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_close), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -5378,13 +5382,13 @@ private fun ProjectsBackupRestoreDialog(
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        text = { Text("Backup Projects", fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal) },
+                        text = { Text(stringResource(R.string.settings_tab_backup_projects), fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal) },
                         icon = { Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(16.dp)) }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        text = { Text("Restore Projects", fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal) },
+                        text = { Text(stringResource(R.string.settings_tab_restore_projects), fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal) },
                         icon = { Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null, modifier = Modifier.size(16.dp)) }
                     )
                 }
@@ -5410,7 +5414,7 @@ private fun ProjectsBackupRestoreDialog(
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    text = "Backup Format & Packaging Mode:",
+                                    text = stringResource(R.string.settings_backup_format_title),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -5440,8 +5444,8 @@ private fun ProjectsBackupRestoreDialog(
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Column {
-                                                Text("Git-Aware (Clean)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (backupMode == "git") Color(0xFF6366F1) else MaterialTheme.colorScheme.onSurface)
-                                                Text("Excludes node_modules & build caches", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(stringResource(R.string.settings_git_aware), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (backupMode == "git") Color(0xFF6366F1) else MaterialTheme.colorScheme.onSurface)
+                                                Text(stringResource(R.string.settings_git_aware_desc), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }
                                     }
@@ -5467,8 +5471,8 @@ private fun ProjectsBackupRestoreDialog(
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Column {
-                                                Text("Full Raw Archive", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (backupMode == "full") Color(0xFF6366F1) else MaterialTheme.colorScheme.onSurface)
-                                                Text("All files, symlinks & permissions as-is", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(stringResource(R.string.settings_full_archive), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (backupMode == "full") Color(0xFF6366F1) else MaterialTheme.colorScheme.onSurface)
+                                                Text(stringResource(R.string.settings_full_archive_desc), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }
                                     }
@@ -5483,7 +5487,7 @@ private fun ProjectsBackupRestoreDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Select Projects ($selectedCount/${validProjects.size}):",
+                                text = stringResource(R.string.settings_select_projects, selectedCount, validProjects.size),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -5496,13 +5500,13 @@ private fun ProjectsBackupRestoreDialog(
                                     },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
-                                    Text("Select All", fontSize = 11.5.sp, color = Color(0xFF6366F1))
+                                    Text(stringResource(R.string.settings_select_all), fontSize = 11.5.sp, color = Color(0xFF6366F1))
                                 }
                                 TextButton(
                                     onClick = { selectedProjectPaths.clear() },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
-                                    Text("Deselect All", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(R.string.settings_deselect_all), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -5516,7 +5520,7 @@ private fun ProjectsBackupRestoreDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "No open projects or workspaces detected in the IDE.",
+                                    text = stringResource(R.string.settings_no_projects),
                                     fontSize = 12.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -5624,7 +5628,7 @@ private fun ProjectsBackupRestoreDialog(
                                                                 color = Color(0xFF6366F1).copy(alpha = 0.15f)
                                                             ) {
                                                                 Text(
-                                                                    text = "$childProjectsCount ${if (childProjectsCount == 1) "sub-project" else "sub-projects"}",
+                                                                    text = stringResource(R.string.settings_subprojects, childProjectsCount, if (childProjectsCount == 1) stringResource(R.string.settings_subproject_one) else stringResource(R.string.settings_subproject_other)),
                                                                     fontSize = 9.5.sp,
                                                                     fontWeight = FontWeight.Bold,
                                                                     color = Color(0xFF6366F1),
@@ -5638,7 +5642,7 @@ private fun ProjectsBackupRestoreDialog(
                                                                 color = Color(0xFF10B981).copy(alpha = 0.15f)
                                                             ) {
                                                                 Text(
-                                                                    text = "Included with ${parentProj.name}",
+                                                                    text = stringResource(R.string.settings_included_with, parentProj.name),
                                                                     fontSize = 9.5.sp,
                                                                     fontWeight = FontWeight.Medium,
                                                                     color = Color(0xFF10B981),
@@ -5651,7 +5655,7 @@ private fun ProjectsBackupRestoreDialog(
                                                                 color = Color(0xFF6366F1).copy(alpha = 0.12f)
                                                             ) {
                                                                 Text(
-                                                                    text = "Inside ${parentProj.name}",
+                                                                    text = stringResource(R.string.settings_inside_project, parentProj.name),
                                                                     fontSize = 9.5.sp,
                                                                     fontWeight = FontWeight.Medium,
                                                                     color = Color(0xFF6366F1),
@@ -5680,7 +5684,7 @@ private fun ProjectsBackupRestoreDialog(
                         Button(
                             onClick = {
                                 if (effectiveBackupPaths.isEmpty()) {
-                                    Toast.makeText(context, "Please select at least one project to backup", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.settings_select_one_project), Toast.LENGTH_SHORT).show()
                                     return@Button
                                 }
                                 onRequestStoragePermission {
@@ -5689,7 +5693,7 @@ private fun ProjectsBackupRestoreDialog(
                                     onDismiss()
                                     onExecuteScript(
                                         ScriptExecutionInfo(
-                                            title = "Projects Backup Packager",
+                                            title = context.getString(R.string.settings_script_projects_packager),
                                             scriptName = "backup_projects",
                                             args = listOf("", backupMode, "--paths-file", targetsFile.absolutePath)
                                         )
@@ -5704,8 +5708,8 @@ private fun ProjectsBackupRestoreDialog(
                             Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (effectiveBackupPaths.size == selectedCount) "Backup $selectedCount Selected Projects"
-                                       else "Backup $selectedCount Selected Projects (${effectiveBackupPaths.size} workspace roots)",
+                                text = if (effectiveBackupPaths.size == selectedCount) stringResource(R.string.settings_backup_selected, selectedCount)
+                                       else stringResource(R.string.settings_backup_selected_roots, selectedCount, effectiveBackupPaths.size),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             )
@@ -5723,7 +5727,7 @@ private fun ProjectsBackupRestoreDialog(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Select a projects backup archive (.zip) to restore projects to their workspace locations.",
+                            text = stringResource(R.string.settings_projects_restore_desc),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                         )
@@ -5735,12 +5739,12 @@ private fun ProjectsBackupRestoreDialog(
                                 restoreZipPath = it
                                 inspectArchive(it.trim())
                             },
-                            label = { Text("Projects Archive File Path") },
+                            label = { Text(stringResource(R.string.settings_projects_archive_path)) },
                             placeholder = { Text("/sdcard/Download/Antigem/backups/projects_backup_....zip") },
                             singleLine = true,
                             trailingIcon = {
                                 IconButton(onClick = { filePickerLauncher.launch("*/*") }) {
-                                    Icon(Icons.Outlined.FolderOpen, contentDescription = "Choose File", tint = Color(0xFF6366F1))
+                                    Icon(Icons.Outlined.FolderOpen, contentDescription = stringResource(R.string.settings_choose_file), tint = Color(0xFF6366F1))
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -5754,7 +5758,7 @@ private fun ProjectsBackupRestoreDialog(
                                 modifier = Modifier.padding(vertical = 4.dp)
                             ) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF6366F1))
-                                Text("Inspecting archive contents & manifest...", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.settings_inspecting_archive), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
 
@@ -5776,13 +5780,13 @@ private fun ProjectsBackupRestoreDialog(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "Projects in Archive (${manifestProjects.size}):",
+                                            text = stringResource(R.string.settings_projects_in_archive, manifestProjects.size),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         manifestBackupMode?.let { mode ->
-                                            Text("Mode: $mode", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(stringResource(R.string.settings_archive_mode, mode), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
 
@@ -5819,7 +5823,7 @@ private fun ProjectsBackupRestoreDialog(
                         ) {
                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = "If Target Project Folder Already Exists:",
+                                    text = stringResource(R.string.settings_conflict_title),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -5842,8 +5846,8 @@ private fun ProjectsBackupRestoreDialog(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Column {
-                                        Text("Move existing to .bak.<timestamp> (Safe & Recommended)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                                        Text("Preserves existing code in a backup folder before extracting", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(R.string.settings_conflict_bak), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.settings_conflict_bak_desc), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
 
@@ -5864,8 +5868,8 @@ private fun ProjectsBackupRestoreDialog(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Column {
-                                        Text("Overwrite files in-place", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                                        Text("Overwrites matching files directly inside target directory", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(R.string.settings_conflict_overwrite), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.settings_conflict_overwrite_desc), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -5882,14 +5886,14 @@ private fun ProjectsBackupRestoreDialog(
                                 colors = CheckboxDefaults.colors(checkedColor = Color(0xFF6366F1)),
                                 modifier = Modifier.size(20.dp)
                             )
-                            Text("Restore to custom parent directory", fontSize = 12.sp)
+                            Text(stringResource(R.string.settings_custom_restore_dir), fontSize = 12.sp)
                         }
 
                         if (useCustomRestoreDir) {
                             OutlinedTextField(
                                 value = customRestoreDir,
                                 onValueChange = { customRestoreDir = it },
-                                label = { Text("Custom Restore Directory") },
+                                label = { Text(stringResource(R.string.settings_custom_restore_label)) },
                                 placeholder = { Text("/data/data/com.termux/files/home/restored_projects") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -5903,13 +5907,13 @@ private fun ProjectsBackupRestoreDialog(
                             onClick = {
                                 val zipPath = restoreZipPath.trim()
                                 if (zipPath.isBlank()) {
-                                    Toast.makeText(context, "Please enter or pick a backup zip file", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.settings_pick_archive), Toast.LENGTH_SHORT).show()
                                     return@Button
                                 }
                                 onDismiss()
                                 onExecuteScript(
                                     ScriptExecutionInfo(
-                                        title = "Projects Archive Restorer",
+                                        title = context.getString(R.string.settings_script_projects_restorer),
                                         scriptName = "restore_projects",
                                         args = listOf(zipPath, conflictStrategy, if (useCustomRestoreDir) customRestoreDir.trim() else "")
                                     )
@@ -5926,7 +5930,7 @@ private fun ProjectsBackupRestoreDialog(
                         ) {
                             Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Start Restore (restore_projects)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(stringResource(R.string.settings_start_projects_restore), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 }
@@ -5967,7 +5971,7 @@ private fun ScriptExecutionDialog(
         executionJob = scope.launch {
             isRunning = true
             logs.clear()
-            logs.add("⚡ Initializing ${info.scriptName}...")
+            logs.add(context.getString(R.string.settings_script_initializing, info.scriptName))
             val result = LocalEnvironmentManager.executeScriptLive(
                 context = context,
                 scriptName = info.scriptName,
@@ -6048,7 +6052,7 @@ private fun ScriptExecutionDialog(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (isRunning) "Executing in rootfs environment..." else if (exitCode == 0) "Completed in ${(durationMs / 1000.0)}s (Exit: 0)" else "Finished with error (Exit: $exitCode)",
+                                text = if (isRunning) stringResource(R.string.settings_script_executing_rootfs) else if (exitCode == 0) stringResource(R.string.settings_script_completed_rootfs, (durationMs / 1000.0)) else stringResource(R.string.settings_script_failed, exitCode),
                                 fontSize = 11.5.sp,
                                 color = if (isRunning) GeminiBlue else if (exitCode == 0) QuotaGreen else Color.Red
                             )
@@ -6057,7 +6061,7 @@ private fun ScriptExecutionDialog(
 
                     if (!isRunning) {
                         IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_close), modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -6112,14 +6116,14 @@ private fun ScriptExecutionDialog(
                                 executionJob?.cancel()
                                 isRunning = false
                                 exitCode = 130
-                                logs.add("🛑 Execution cancelled by user.")
+                                logs.add(context.getString(R.string.settings_execution_cancelled))
                             },
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48))
                         ) {
                             Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Stop Execution", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(stringResource(R.string.settings_stop_execution), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     } else {
                         Button(
@@ -6129,7 +6133,7 @@ private fun ScriptExecutionDialog(
                                 containerColor = if (exitCode == 0) QuotaGreen else MaterialTheme.colorScheme.primary
                             )
                         ) {
-                            Text("Done", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(stringResource(R.string.settings_done), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 }
@@ -6171,7 +6175,7 @@ private fun CommandExecutionDialog(
         executionJob = scope.launch {
             isRunning = true
             logs.clear()
-            logs.add("⚡ Running: $command...")
+            logs.add(context.getString(R.string.settings_script_running, command))
             val result = com.example.gemini.data.local.LocalEnvironmentManager.executeCommandLive(
                 context = context,
                 command = command
@@ -6251,7 +6255,7 @@ private fun CommandExecutionDialog(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (isRunning) "Executing in terminal environment..." else if (exitCode == 0) "Completed successfully in ${(durationMs / 1000.0)}s" else "Finished with exit code $exitCode",
+                                text = if (isRunning) stringResource(R.string.settings_script_executing_terminal) else if (exitCode == 0) stringResource(R.string.settings_script_completed_terminal, (durationMs / 1000.0)) else stringResource(R.string.settings_script_exit_code, exitCode),
                                 fontSize = 11.5.sp,
                                 color = if (isRunning) GeminiBlue else if (exitCode == 0) QuotaGreen else Color.Red
                             )
@@ -6260,7 +6264,7 @@ private fun CommandExecutionDialog(
 
                     if (!isRunning) {
                         IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_close), modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -6314,14 +6318,14 @@ private fun CommandExecutionDialog(
                                 executionJob?.cancel()
                                 isRunning = false
                                 exitCode = 130
-                                logs.add("🛑 Execution cancelled by user.")
+                                logs.add(context.getString(R.string.settings_execution_cancelled))
                             },
                             shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48))
                         ) {
                             Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Stop Execution", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(stringResource(R.string.settings_stop_execution), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     } else {
                         Button(
@@ -6331,7 +6335,7 @@ private fun CommandExecutionDialog(
                                 containerColor = if (exitCode == 0) QuotaGreen else MaterialTheme.colorScheme.primary
                             )
                         ) {
-                            Text("Done", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(stringResource(R.string.settings_done), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                 }
@@ -6401,13 +6405,13 @@ private fun DataProtectionSubScreen(
                 )
                 Column {
                     Text(
-                        text = "Data Loss Prevention",
+                        text = stringResource(R.string.settings_dlp_title),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Protect your local Linux environment, CLI tools, databases, and AI coding workspaces from accidental wipe or uninstall.",
+                        text = stringResource(R.string.settings_dlp_desc),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                         lineHeight = 16.sp
@@ -6444,13 +6448,13 @@ private fun DataProtectionSubScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Accidental Uninstall Protection",
+                            text = stringResource(R.string.settings_uninstall_protection_title),
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (isAdminActive) "Status: Protected (Device Admin Active)" else "Status: Inactive (Optional)",
+                            text = if (isAdminActive) stringResource(R.string.settings_admin_active) else stringResource(R.string.settings_admin_inactive),
                             fontSize = 12.sp,
                             color = if (isAdminActive) QuotaGreen else Color.Gray,
                             fontWeight = FontWeight.SemiBold
@@ -6460,7 +6464,7 @@ private fun DataProtectionSubScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Why enable this? AntiGem hosts a full local Linux environment with your Node/Python packages, Git repos, and active coding projects. An accidental drag-to-uninstall from the home screen wipes all of it permanently.\n\nActivating Android Device Administrator greys out the 'Uninstall' button at the OS level across phone launchers. You can safely disable this anytime if you wish to uninstall.",
+                    text = stringResource(R.string.settings_admin_why),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     lineHeight = 16.sp
@@ -6476,7 +6480,7 @@ private fun DataProtectionSubScreen(
                     ) {
                         Icon(Icons.Outlined.LockOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Deactivate Uninstall Protection", fontSize = 13.sp)
+                        Text(stringResource(R.string.settings_deactivate_protection), fontSize = 13.sp)
                     }
                 } else {
                     Button(
@@ -6489,7 +6493,7 @@ private fun DataProtectionSubScreen(
                                 try {
                                     context.startActivity(AntiGemDeviceAdminReceiver.createDeviceAdminSettingsIntent())
                                 } catch (e2: Exception) {
-                                    Toast.makeText(context, "Could not open Device Admin: ${e2.message}", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.settings_admin_open_failed, e2.message), Toast.LENGTH_SHORT).show()
                                 }
                             }
                         },
@@ -6499,7 +6503,7 @@ private fun DataProtectionSubScreen(
                     ) {
                         Icon(Icons.Outlined.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Activate Uninstall Protection", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(stringResource(R.string.settings_activate_protection), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -6508,7 +6512,7 @@ private fun DataProtectionSubScreen(
                             try {
                                 context.startActivity(AntiGemDeviceAdminReceiver.createDeviceAdminSettingsIntent())
                             } catch (e: Exception) {
-                                Toast.makeText(context, "Could not open settings: ${e.message}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.settings_open_settings_failed, e.message), Toast.LENGTH_SHORT).show()
                             }
                         },
                         shape = RoundedCornerShape(10.dp),
@@ -6516,7 +6520,7 @@ private fun DataProtectionSubScreen(
                     ) {
                         Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Open System Device Admin Apps List", fontSize = 12.5.sp)
+                        Text(stringResource(R.string.settings_open_admin_list), fontSize = 12.5.sp)
                     }
 
                     if (Build.VERSION.SDK_INT >= 33) {
@@ -6528,7 +6532,7 @@ private fun DataProtectionSubScreen(
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
                                 Text(
-                                    text = "💡 Sideloaded App Tip (Android 13+): If your phone shows 'Restricted setting', open App Info > tap the 3 dots in the top right > select 'Allow restricted settings'.",
+                                    text = stringResource(R.string.settings_sideload_tip),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                     lineHeight = 15.sp
@@ -6546,7 +6550,7 @@ private fun DataProtectionSubScreen(
                                     },
                                     modifier = Modifier.align(Alignment.End)
                                 ) {
-                                    Text("Open App Info", fontSize = 11.5.sp)
+                                    Text(stringResource(R.string.settings_open_app_info), fontSize = 11.5.sp)
                                 }
                             }
                         }
@@ -6583,13 +6587,13 @@ private fun DataProtectionSubScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "App Info Clear Data Shield",
+                            text = stringResource(R.string.settings_clear_data_shield_title),
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (isShieldEnabled) "Enabled (Replaces Clear Data with Space Manager)" else "Disabled (Standard OS Clear Data)",
+                            text = if (isShieldEnabled) stringResource(R.string.settings_shield_enabled) else stringResource(R.string.settings_shield_disabled),
                             fontSize = 12.sp,
                             color = if (isShieldEnabled) GeminiBlue else Color.Gray
                         )
@@ -6605,7 +6609,7 @@ private fun DataProtectionSubScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "When enabled (default), tapping 'Clear Data' in Android's phone Settings > App Info opens AntiGem's Safe Space Manager instead of wiping everything instantly with one click. This prevents accidental wipes and allows safe cache-only cleanup.\n\nYou can toggle this off anytime if you prefer the standard raw Android 'Clear Data' button.",
+                    text = stringResource(R.string.settings_clear_data_shield_desc),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     lineHeight = 16.sp
@@ -6617,7 +6621,7 @@ private fun DataProtectionSubScreen(
                         try {
                             context.startActivity(Intent(context, ManageSpaceActivity::class.java))
                         } catch (e: Exception) {
-                            Toast.makeText(context, "Could not open Space Manager: ${e.message}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.settings_space_manager_failed, e.message), Toast.LENGTH_SHORT).show()
                         }
                     },
                     shape = RoundedCornerShape(10.dp),
@@ -6625,7 +6629,7 @@ private fun DataProtectionSubScreen(
                 ) {
                     Icon(Icons.Outlined.Storage, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Open Space Manager Preview", fontSize = 13.sp)
+                    Text(stringResource(R.string.settings_open_space_manager), fontSize = 13.sp)
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -6634,7 +6638,7 @@ private fun DataProtectionSubScreen(
                         try {
                             context.startActivity(Intent(context, com.example.gemini.ui.settings.SchedulesActivity::class.java))
                         } catch (e: Exception) {
-                            Toast.makeText(context, "Could not open Scheduled prompts: ${e.message}", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.settings_scheduled_failed, e.message), Toast.LENGTH_SHORT).show()
                         }
                     },
                     shape = RoundedCornerShape(10.dp),
@@ -6642,7 +6646,7 @@ private fun DataProtectionSubScreen(
                 ) {
                     Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Scheduled prompts", fontSize = 13.sp)
+                    Text(stringResource(R.string.settings_scheduled_prompts), fontSize = 13.sp)
                 }
             }
         }
@@ -6652,10 +6656,10 @@ private fun DataProtectionSubScreen(
         AlertDialog(
             onDismissRequest = { showDeactivateAdminDialog = false },
             icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text("Disable Uninstall Protection?") },
+            title = { Text(stringResource(R.string.settings_disable_protection_title)) },
             text = {
                 Text(
-                    "This will remove AntiGem's Device Admin status. The app will become vulnerable to accidental home-screen uninstallation.",
+                    stringResource(R.string.settings_disable_protection_desc),
                     fontSize = 13.sp
                 )
             },
@@ -6672,12 +6676,12 @@ private fun DataProtectionSubScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Deactivate")
+                    Text(stringResource(R.string.settings_deactivate))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeactivateAdminDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.settings_cancel))
                 }
             }
         )
@@ -6730,14 +6734,14 @@ private fun CommandsSubScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Global Security & Policies",
+                        text = stringResource(R.string.settings_global_security_title),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Live daemon settings applied across all workspaces via Jetbox",
+                        text = stringResource(R.string.settings_global_security_desc),
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -6755,7 +6759,7 @@ private fun CommandsSubScreen(
                     } else {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh",
+                            contentDescription = stringResource(R.string.settings_refresh),
                             tint = ClaudeTerracotta,
                             modifier = Modifier.size(20.dp)
                         )
@@ -6780,7 +6784,7 @@ private fun CommandsSubScreen(
                             color = ClaudeTerracotta
                         )
                         Text(
-                            text = "Connecting to AGY Hub & loading permissions...",
+                            text = stringResource(R.string.settings_global_loading),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -6805,14 +6809,14 @@ private fun CommandsSubScreen(
                             modifier = Modifier.size(48.dp)
                         )
                         Text(
-                            text = "Unable to Load Permissions from AGY Hub",
+                            text = stringResource(R.string.settings_global_load_error_title),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Text(
-                            text = "Could not retrieve daemon permissions and security state:\n${globalSettingsError ?: "RPC connection failed"}\n\nMake sure AGY is running (e.g. agy --hub) and check your Server settings.",
+                            text = stringResource(R.string.settings_global_load_error_desc, globalSettingsError ?: context.getString(R.string.settings_rpc_failed)),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -6826,7 +6830,7 @@ private fun CommandsSubScreen(
                         ) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Retry Connection", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.settings_retry_connection), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -6860,14 +6864,14 @@ private fun CommandsSubScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Global Security & Policies",
+                    text = stringResource(R.string.settings_global_security_title),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Live daemon settings applied across all workspaces via Jetbox",
+                    text = stringResource(R.string.settings_global_security_desc),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -6885,7 +6889,7 @@ private fun CommandsSubScreen(
                 } else {
                     Icon(
                         imageVector = Icons.Default.Refresh,
-                        contentDescription = "Refresh",
+                        contentDescription = stringResource(R.string.settings_refresh),
                         tint = ClaudeTerracotta,
                         modifier = Modifier.size(20.dp)
                     )
@@ -6898,14 +6902,14 @@ private fun CommandsSubScreen(
         // ==========================================
         Column {
             Text(
-                text = "Artifact Review Policy",
+                text = stringResource(R.string.settings_artifact_review_title),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "Controls whether the assistant asks you to review and approve documents it creates.",
+                text = stringResource(R.string.settings_artifact_review_desc),
                 fontSize = 11.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -6940,7 +6944,7 @@ private fun CommandsSubScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "⚡ Auto (Turbo)",
+                            text = stringResource(R.string.settings_artifact_auto),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isAutoReview) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface
@@ -6954,7 +6958,7 @@ private fun CommandsSubScreen(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Edits and creates documents immediately without asking.",
+                        text = stringResource(R.string.settings_artifact_auto_desc),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 15.sp
@@ -6984,7 +6988,7 @@ private fun CommandsSubScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "✋ Always Ask",
+                            text = stringResource(R.string.settings_artifact_always),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isAlwaysReview) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface
@@ -6998,7 +7002,7 @@ private fun CommandsSubScreen(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Suspends and requests your approval before saving document edits.",
+                        text = stringResource(R.string.settings_artifact_always_desc),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 15.sp
@@ -7014,14 +7018,14 @@ private fun CommandsSubScreen(
         // ==========================================
         Column {
             Text(
-                text = "Security Presets",
+                text = stringResource(R.string.settings_security_presets_title),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "Controls terminal command execution and file access outside working directory.",
+                text = stringResource(R.string.settings_security_presets_desc),
                 fontSize = 11.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -7030,24 +7034,24 @@ private fun CommandsSubScreen(
         val presets = listOf(
             Triple(
                 "DEFAULT",
-                "🛡️ Default Mode",
-                "Terminal commands require confirmation. Files outside workspace require confirmation."
-            ) to ("Recommended" to Color(0xFF00ACC1)),
+                stringResource(R.string.settings_preset_default),
+                stringResource(R.string.settings_preset_default_desc)
+            ) to (stringResource(R.string.settings_badge_recommended) to Color(0xFF00ACC1)),
             Triple(
                 "FULL_MACHINE",
-                "💻 Full Machine Mode",
-                "Terminal commands require confirmation. Full read/write access to all files on device."
-            ) to ("Open Files" to Color(0xFFF59E0B)),
+                stringResource(R.string.settings_preset_machine),
+                stringResource(R.string.settings_preset_machine_desc)
+            ) to (stringResource(R.string.settings_badge_open_files) to Color(0xFFF59E0B)),
             Triple(
                 "TURBO",
-                "⚡ Turbo Mode",
-                "Full auto-run: terminal commands execute immediately and all files can be accessed."
-            ) to ("Full Auto" to QuotaGreen),
+                stringResource(R.string.settings_preset_turbo),
+                stringResource(R.string.settings_preset_turbo_desc)
+            ) to (stringResource(R.string.settings_badge_full_auto) to QuotaGreen),
             Triple(
                 "CUSTOM",
-                "⚙️ Custom Granular Mode",
-                "Configure terminal command execution and external filesystem permissions separately."
-            ) to ("Custom" to Color(0xFF8B5CF6))
+                stringResource(R.string.settings_preset_custom),
+                stringResource(R.string.settings_preset_custom_desc)
+            ) to (stringResource(R.string.settings_badge_custom) to Color(0xFF8B5CF6))
         )
 
         presets.forEach { (presetInfo, badgeInfo) ->
@@ -7161,7 +7165,7 @@ private fun CommandsSubScreen(
 
                         // Granular: Terminal Execution
                         Text(
-                            text = "Terminal Command Execution:",
+                            text = stringResource(R.string.settings_terminal_exec_label),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -7177,13 +7181,13 @@ private fun CommandsSubScreen(
                             FilterChip(
                                 selected = isTermOff,
                                 onClick = { onSetGlobalCustomTerminalPolicy("CASCADE_COMMANDS_AUTO_EXECUTION_OFF") },
-                                label = { Text("✋ Ask Every Time", fontSize = 11.sp) },
+                                label = { Text(stringResource(R.string.settings_terminal_ask_every), fontSize = 11.sp) },
                                 modifier = Modifier.weight(1f)
                             )
                             FilterChip(
                                 selected = isTermEager,
                                 onClick = { onSetGlobalCustomTerminalPolicy("CASCADE_COMMANDS_AUTO_EXECUTION_EAGER") },
-                                label = { Text("⚡ Auto-Run (Eager)", fontSize = 11.sp) },
+                                label = { Text(stringResource(R.string.settings_terminal_auto_eager), fontSize = 11.sp) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -7192,7 +7196,7 @@ private fun CommandsSubScreen(
 
                         // Granular: Files Outside Workspace
                         Text(
-                            text = "Files Outside Workspace:",
+                            text = stringResource(R.string.settings_files_outside_label),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -7209,19 +7213,19 @@ private fun CommandsSubScreen(
                             FilterChip(
                                 selected = isFileAsk,
                                 onClick = { onSetGlobalCustomFileAccessPolicy("AGENT_SETTING_POLICY_ASK") },
-                                label = { Text("✋ Ask", fontSize = 11.sp) },
+                                label = { Text(stringResource(R.string.settings_ask), fontSize = 11.sp) },
                                 modifier = Modifier.weight(1f)
                             )
                             FilterChip(
                                 selected = isFileAllow,
                                 onClick = { onSetGlobalCustomFileAccessPolicy("AGENT_SETTING_POLICY_ALLOW") },
-                                label = { Text("✅ Allow", fontSize = 11.sp) },
+                                label = { Text(stringResource(R.string.settings_allow), fontSize = 11.sp) },
                                 modifier = Modifier.weight(1f)
                             )
                             FilterChip(
                                 selected = isFileDeny,
                                 onClick = { onSetGlobalCustomFileAccessPolicy("AGENT_SETTING_POLICY_DENY") },
-                                label = { Text("🚫 Deny", fontSize = 11.sp) },
+                                label = { Text(stringResource(R.string.settings_deny), fontSize = 11.sp) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -7254,15 +7258,15 @@ private fun CommandsSubScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
-                            text = "Terminal Sandbox Isolation",
+                            text = stringResource(R.string.settings_terminal_sandbox_title),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = if (activeSandbox) "Enabled: Isolates commands in sandbox without host network access."
-                            else "Disabled (Recommended for Hub): Commands execute directly in your Termux / Linux environment.",
+                            text = if (activeSandbox) stringResource(R.string.settings_terminal_sandbox_on)
+                            else stringResource(R.string.settings_terminal_sandbox_off),
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 15.sp
@@ -7287,14 +7291,14 @@ private fun CommandsSubScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
-                            text = "Review File Edits & Writes",
+                            text = stringResource(R.string.settings_review_edits_title),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Prompt for confirmation before assistant applies file edits or writes code to disk.",
+                            text = stringResource(R.string.settings_review_edits_desc),
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 15.sp
@@ -7342,14 +7346,14 @@ private fun CommandsSubScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Granular Permission Grants",
+                        text = stringResource(R.string.settings_grants_title),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Explicit Allow, Deny, and Ask rules for commands, MCP tools, and file paths (globalPermissionGrants).",
+                        text = stringResource(R.string.settings_grants_desc),
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -7363,7 +7367,7 @@ private fun CommandsSubScreen(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add Rule", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_add_rule), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -7377,11 +7381,11 @@ private fun CommandsSubScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val filters = listOf(
-                    "ALL" to "All (${allRules.size})",
-                    "command" to "⌨️ Command (${allRules.count { it.action.equals("command", ignoreCase = true) }})",
-                    "mcp" to "🔌 MCP (${allRules.count { it.action.equals("mcp", ignoreCase = true) }})",
-                    "read_file" to "📖 Read (${allRules.count { it.action.equals("read_file", ignoreCase = true) }})",
-                    "write_file" to "✏️ Write (${allRules.count { it.action.equals("write_file", ignoreCase = true) }})"
+                    "ALL" to stringResource(R.string.settings_filter_all, allRules.size),
+                    "command" to stringResource(R.string.settings_filter_command, allRules.count { it.action.equals("command", ignoreCase = true) }),
+                    "mcp" to stringResource(R.string.settings_filter_mcp, allRules.count { it.action.equals("mcp", ignoreCase = true) }),
+                    "read_file" to stringResource(R.string.settings_filter_read, allRules.count { it.action.equals("read_file", ignoreCase = true) }),
+                    "write_file" to stringResource(R.string.settings_filter_write, allRules.count { it.action.equals("write_file", ignoreCase = true) })
                 )
 
                 filters.forEach { (key, label) ->
@@ -7408,13 +7412,13 @@ private fun CommandsSubScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = if (allRules.isEmpty()) "No custom permission rules configured." else "No rules match the selected filter.",
+                        text = if (allRules.isEmpty()) stringResource(R.string.settings_no_rules) else stringResource(R.string.settings_no_rules_filter),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Tools and file accesses will use your global presets above. Click \"Add Rule\" to whitelist, blacklist, or prompt for specific commands, MCP tools, or file paths.",
+                        text = stringResource(R.string.settings_rules_hint),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -7446,7 +7450,7 @@ private fun CommandsSubScreen(
                                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                                     ) {
                                         Text(
-                                            text = "${rule.actionIcon} ${rule.actionLabel}",
+                                            text = stringResource(R.string.settings_rule_label, rule.actionIcon, rule.actionLabel),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface,
@@ -7472,7 +7476,7 @@ private fun CommandsSubScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.DeleteOutline,
-                                        contentDescription = "Delete Rule",
+                                        contentDescription = stringResource(R.string.settings_delete_rule),
                                         tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -7487,9 +7491,9 @@ private fun CommandsSubScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 val decisions = listOf(
-                                    Triple("ALLOW", "✅ Allow", QuotaGreen),
-                                    Triple("DENY", "🚫 Deny", MaterialTheme.colorScheme.error),
-                                    Triple("ASK", "❓ Ask", Color(0xFFF59E0B))
+                                    Triple("ALLOW", stringResource(R.string.settings_decision_allow), QuotaGreen),
+                                    Triple("DENY", stringResource(R.string.settings_decision_deny), MaterialTheme.colorScheme.error),
+                                    Triple("ASK", stringResource(R.string.settings_decision_ask), Color(0xFFF59E0B))
                                 )
 
                                 decisions.forEach { (decKey, decLabel, decColor) ->
@@ -7552,14 +7556,14 @@ private fun CommandsSubScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Project Overrides & Inheritance",
+                    text = stringResource(R.string.settings_project_overrides_title),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 if (projectsList.isNotEmpty()) {
                     Text(
-                        text = "${projectsList.count { it.isInheritingGlobal }}/${projectsList.size} Inheriting",
+                        text = stringResource(R.string.settings_projects_inheriting, projectsList.count { it.isInheritingGlobal }, projectsList.size),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -7568,7 +7572,7 @@ private fun CommandsSubScreen(
             }
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "Projects can inherit the global policy above or maintain specific overrides.",
+                text = stringResource(R.string.settings_project_overrides_desc),
                 fontSize = 11.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -7590,7 +7594,7 @@ private fun CommandsSubScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "No workspace projects registered yet on AGY Hub.",
+                    text = stringResource(R.string.settings_no_workspace_projects),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp)
@@ -7635,7 +7639,7 @@ private fun CommandsSubScreen(
                                     color = if (project.isInheritingGlobal) QuotaGreen.copy(alpha = 0.15f) else Color(0xFFF59E0B).copy(alpha = 0.15f)
                                 ) {
                                     Text(
-                                        text = if (project.isInheritingGlobal) "🌐 Inherits Global" else "⚠️ Custom Override",
+                                        text = if (project.isInheritingGlobal) stringResource(R.string.settings_inherits_global) else stringResource(R.string.settings_custom_override),
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (project.isInheritingGlobal) QuotaGreen else Color(0xFFF59E0B),
@@ -7660,13 +7664,13 @@ private fun CommandsSubScreen(
                                         shape = RoundedCornerShape(8.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = QuotaGreen)
                                     ) {
-                                        Text("🌐 Set to Inherit Global Settings", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.settings_set_inherit_global), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(modifier = Modifier.height(8.dp))
                                 }
 
                                 Text(
-                                    text = "Set Project Override:",
+                                    text = stringResource(R.string.settings_set_project_override),
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -7686,7 +7690,7 @@ private fun CommandsSubScreen(
                                         shape = RoundedCornerShape(8.dp),
                                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                                     ) {
-                                        Text("🛡️ Default", fontSize = 10.5.sp)
+                                        Text(stringResource(R.string.settings_project_default), fontSize = 10.5.sp)
                                     }
                                     OutlinedButton(
                                         onClick = {
@@ -7697,7 +7701,7 @@ private fun CommandsSubScreen(
                                         shape = RoundedCornerShape(8.dp),
                                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                                     ) {
-                                        Text("💻 Machine", fontSize = 10.5.sp)
+                                        Text(stringResource(R.string.settings_project_machine), fontSize = 10.5.sp)
                                     }
                                     OutlinedButton(
                                         onClick = {
@@ -7708,7 +7712,7 @@ private fun CommandsSubScreen(
                                         shape = RoundedCornerShape(8.dp),
                                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
                                     ) {
-                                        Text("⚡ Turbo", fontSize = 10.5.sp)
+                                        Text(stringResource(R.string.settings_project_turbo), fontSize = 10.5.sp)
                                     }
                                 }
                             }
@@ -7725,14 +7729,14 @@ private fun CommandsSubScreen(
         // ==========================================
         Column {
             Text(
-                text = "Default Approval Scope",
+                text = stringResource(R.string.settings_approval_scope_title),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "When you click approve on a tool prompt, how long should permission remain granted?",
+                text = stringResource(R.string.settings_approval_scope_desc),
                 fontSize = 11.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -7743,9 +7747,9 @@ private fun CommandsSubScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val scopes = listOf(
-                Triple("PERMISSION_SCOPE_ONCE", "Run Once", "Single call"),
-                Triple("PERMISSION_SCOPE_CONVERSATION", "This Chat", "Current session"),
-                Triple("PERMISSION_SCOPE_WORKSPACE", "Workspace", "Always")
+                Triple("PERMISSION_SCOPE_ONCE", stringResource(R.string.settings_scope_once), stringResource(R.string.settings_scope_once_desc)),
+                Triple("PERMISSION_SCOPE_CONVERSATION", stringResource(R.string.settings_scope_chat), stringResource(R.string.settings_scope_chat_desc)),
+                Triple("PERMISSION_SCOPE_WORKSPACE", stringResource(R.string.settings_scope_workspace), stringResource(R.string.settings_scope_always))
             )
 
             scopes.forEach { (scopeKey, title, subtitle) ->
@@ -7801,7 +7805,7 @@ private fun CommandsSubScreen(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Live synced with AGY Hub via Jetbox & Project APIs with zero local-storage desync.",
+                    text = stringResource(R.string.settings_live_sync),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     lineHeight = 16.sp
@@ -7819,10 +7823,10 @@ private data class PermissionGrantRule(
 ) {
     val actionLabel: String
         get() = when (action.lowercase()) {
-            "command" -> "Command"
-            "mcp" -> "MCP Tool"
-            "read_file" -> "Read File"
-            "write_file" -> "Write File"
+            "command" -> stringResource(R.string.settings_action_command)
+            "mcp" -> stringResource(R.string.settings_action_mcp_tool)
+            "read_file" -> stringResource(R.string.settings_action_read_file)
+            "write_file" -> stringResource(R.string.settings_action_write_file)
             else -> action
         }
 
@@ -7870,16 +7874,16 @@ private fun AddPermissionRuleDialog(
     }
 
     val actionOptions = listOf(
-        Triple("command", "⌨️ Command", "Terminal bash command pattern"),
-        Triple("mcp", "🔌 MCP Tool", "MCP server or tool pattern"),
-        Triple("read_file", "📖 Read File", "Filesystem directory or file read path"),
-        Triple("write_file", "✏️ Write File", "Filesystem directory or file write path")
+        Triple("command", stringResource(R.string.settings_add_rule_command), stringResource(R.string.settings_pattern_command_desc)),
+        Triple("mcp", stringResource(R.string.settings_add_rule_mcp), stringResource(R.string.settings_pattern_mcp_desc)),
+        Triple("read_file", stringResource(R.string.settings_add_rule_read), stringResource(R.string.settings_pattern_read_desc)),
+        Triple("write_file", stringResource(R.string.settings_add_rule_write), stringResource(R.string.settings_pattern_write_desc))
     )
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(text = "Add Permission Grant Rule", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(text = stringResource(R.string.settings_add_grant_title), fontWeight = FontWeight.Bold, fontSize = 16.sp)
         },
         text = {
             Column(
@@ -7889,7 +7893,7 @@ private fun AddPermissionRuleDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Step 1: Select Action
-                Text("1. Operation Type", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                Text(stringResource(R.string.settings_add_rule_step1), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     actionOptions.forEach { (key, label, desc) ->
                         val isSel = selectedAction == key
@@ -7931,7 +7935,7 @@ private fun AddPermissionRuleDialog(
                 }
 
                 // Step 2: Target Pattern
-                Text("2. Target Pattern", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                Text(stringResource(R.string.settings_add_rule_step2), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
                 OutlinedTextField(
                     value = patternText,
                     onValueChange = { patternText = it },
@@ -7969,15 +7973,15 @@ private fun AddPermissionRuleDialog(
                 }
 
                 // Step 3: Decision
-                Text("3. Policy Decision", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                Text(stringResource(R.string.settings_add_rule_step3), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     val decs = listOf(
-                        Triple("ALLOW", "✅ Allow", QuotaGreen),
-                        Triple("DENY", "🚫 Deny", MaterialTheme.colorScheme.error),
-                        Triple("ASK", "❓ Ask", Color(0xFFF59E0B))
+                        Triple("ALLOW", stringResource(R.string.settings_decision_allow), QuotaGreen),
+                        Triple("DENY", stringResource(R.string.settings_decision_deny), MaterialTheme.colorScheme.error),
+                        Triple("ASK", stringResource(R.string.settings_decision_ask), Color(0xFFF59E0B))
                     )
                     decs.forEach { (key, label, col) ->
                         val isSel = selectedDecision == key
@@ -8008,7 +8012,7 @@ private fun AddPermissionRuleDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Rule: ${selectedAction}(${patternText.trim()}) → $selectedDecision",
+                            text = stringResource(R.string.settings_rule_preview, selectedAction, patternText.trim(), selectedDecision),
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.SemiBold,
@@ -8025,12 +8029,12 @@ private fun AddPermissionRuleDialog(
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
             ) {
-                Text("Save Rule", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.settings_save_rule), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.settings_cancel))
             }
         }
     )
@@ -8072,7 +8076,7 @@ private fun DiagnosticsSubScreen(
             onDismissRequest = { pendingInspectorRestart = null },
             title = {
                 Text(
-                    text = "Restart Required",
+                    text = stringResource(R.string.settings_restart_title),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -8080,9 +8084,9 @@ private fun DiagnosticsSubScreen(
             text = {
                 Text(
                     text = if (targetState) {
-                        "Enabling Network Inspector requires restarting the app so OkHttp can attach live routing interceptors. Restart now?"
+                        stringResource(R.string.settings_restart_enable)
                     } else {
-                        "Disabling Network Inspector requires restarting the app to restore 100% native network performance with zero debug interceptors. Restart now?"
+                        stringResource(R.string.settings_restart_disable)
                     },
                     fontSize = 13.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -8105,14 +8109,14 @@ private fun DiagnosticsSubScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Restart App", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_restart_app), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { pendingInspectorRestart = null }
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.settings_cancel))
                 }
             },
             containerColor = MaterialTheme.colorScheme.surface,
@@ -8162,7 +8166,7 @@ private fun DiagnosticsSubScreen(
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = "Network Inspector (Live Logs)",
+                                    text = stringResource(R.string.settings_network_inspector_title),
                                     fontSize = 14.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -8172,7 +8176,7 @@ private fun DiagnosticsSubScreen(
                                     color = if (isNetworkInspectorEnabled) Color(0xFF0284C7).copy(alpha = 0.15f) else Color.Gray.copy(alpha = 0.15f)
                                 ) {
                                     Text(
-                                        text = if (isNetworkInspectorEnabled) "ACTIVE" else "OFF",
+                                        text = if (isNetworkInspectorEnabled) stringResource(R.string.settings_active) else stringResource(R.string.settings_off_upper),
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isNetworkInspectorEnabled) Color(0xFF0284C7) else Color.Gray,
@@ -8181,7 +8185,7 @@ private fun DiagnosticsSubScreen(
                                 }
                             }
                             Text(
-                                text = "Inspect IDE Bridge HTTP & AGY Daemon gRPC calls in real-time",
+                                text = stringResource(R.string.settings_network_inspector_desc),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
@@ -8201,7 +8205,7 @@ private fun DiagnosticsSubScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Zero-overhead architecture: When disabled, OkHttp calls execute at 100% native speed with zero allocations or buffering.",
+                    text = stringResource(R.string.settings_network_inspector_perf),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                     lineHeight = 16.sp
@@ -8220,13 +8224,13 @@ private fun DiagnosticsSubScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Floating Network Bubble",
+                                text = stringResource(R.string.settings_floating_bubble_title),
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Show on-screen draggable pill with live call count & streams",
+                                text = stringResource(R.string.settings_floating_bubble_desc),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
@@ -8260,7 +8264,7 @@ private fun DiagnosticsSubScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Open Network Inspector (${logs.size} calls recorded)",
+                            text = stringResource(R.string.settings_open_inspector, logs.size),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
@@ -8304,7 +8308,7 @@ private fun DiagnosticsSubScreen(
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = "Floating Diagnostics HUD",
+                                    text = stringResource(R.string.settings_diag_hud_title),
                                     fontSize = 14.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -8314,7 +8318,7 @@ private fun DiagnosticsSubScreen(
                                     color = if (isFloatingDiagnosticsEnabled) QuotaGreen.copy(alpha = 0.15f) else Color.Gray.copy(alpha = 0.15f)
                                 ) {
                                     Text(
-                                        text = if (isFloatingDiagnosticsEnabled) "VISIBLE" else "DISABLED",
+                                        text = if (isFloatingDiagnosticsEnabled) stringResource(R.string.settings_visible) else stringResource(R.string.settings_disabled_upper),
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isFloatingDiagnosticsEnabled) QuotaGreen else Color.Gray,
@@ -8323,7 +8327,7 @@ private fun DiagnosticsSubScreen(
                                 }
                             }
                             Text(
-                                text = "Live on-screen thread, queue & connection monitor",
+                                text = stringResource(R.string.settings_diag_hud_desc),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
@@ -8341,7 +8345,7 @@ private fun DiagnosticsSubScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Displays a draggable, real-time floating status pill showing active JVM threads, running and queued gRPC/HTTP calls, connection pool socket counts, and main-thread IO latency. Tap the floating pill anytime to expand detailed metrics.",
+                    text = stringResource(R.string.settings_diag_hud_desc_long),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                     lineHeight = 17.sp
@@ -8361,7 +8365,7 @@ private fun DiagnosticsSubScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Current Telemetry Snapshot",
+                    text = stringResource(R.string.settings_telemetry_title),
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -8374,12 +8378,12 @@ private fun DiagnosticsSubScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Active JVM Threads:",
+                        text = stringResource(R.string.settings_telemetry_threads),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
                     Text(
-                        text = "${snapshot.activeJvmThreads} threads",
+                        text = stringResource(R.string.settings_threads_count, snapshot.activeJvmThreads),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = FontFamily.Monospace,
@@ -8392,7 +8396,7 @@ private fun DiagnosticsSubScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "AgyHub Stream / RPCs:",
+                        text = stringResource(R.string.settings_telemetry_streams),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
@@ -8410,12 +8414,12 @@ private fun DiagnosticsSubScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "AgyHub Connection Pool:",
+                        text = stringResource(R.string.settings_telemetry_pool),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
                     Text(
-                        text = "${snapshot.agyConns} sockets (${snapshot.agyIdleConns} idle)",
+                        text = stringResource(R.string.settings_socket_stats, snapshot.agyConns, snapshot.agyIdleConns),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = FontFamily.Monospace,
@@ -8428,12 +8432,12 @@ private fun DiagnosticsSubScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "IDE Bridge Sockets:",
+                        text = stringResource(R.string.settings_telemetry_bridge),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
                     Text(
-                        text = "${snapshot.ideConns} sockets (${snapshot.ideIdleConns} idle)",
+                        text = stringResource(R.string.settings_bridge_socket_stats, snapshot.ideConns, snapshot.ideIdleConns),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = FontFamily.Monospace,
@@ -8446,7 +8450,7 @@ private fun DiagnosticsSubScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Event Loop IO Latency:",
+                        text = stringResource(R.string.settings_telemetry_latency),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
@@ -8462,7 +8466,7 @@ private fun DiagnosticsSubScreen(
                 if (snapshot.threadGroupSummary.isNotBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Thread Breakdown:",
+                        text = stringResource(R.string.settings_telemetry_breakdown),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
@@ -8563,14 +8567,14 @@ private fun AboutSubScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Antigravity Mobile Hub & AI Pair Programmer",
+                    text = stringResource(R.string.settings_about_tagline),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 val isSharedBuild = BuildConfig.IS_SHARED_USER_ID
-                val variantBadgeText = if (isSharedBuild) "Shared UID" else "Standalone"
+                val variantBadgeText = if (isSharedBuild) stringResource(R.string.settings_variant_shared) else stringResource(R.string.settings_variant_standalone)
                 val variantColor = if (isSharedBuild) QuotaGreen else Color(0xFF8B5CF6)
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -8578,7 +8582,7 @@ private fun AboutSubScreen(
                     border = BorderStroke(1.dp, variantColor.copy(alpha = 0.3f))
                 ) {
                     Text(
-                        text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • $variantBadgeText",
+                        text = stringResource(R.string.settings_about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, variantBadgeText),
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = FontFamily.Monospace,
@@ -8598,7 +8602,7 @@ private fun AboutSubScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Build & Package Information",
+                    text = stringResource(R.string.settings_build_info_title),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -8610,7 +8614,7 @@ private fun AboutSubScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Application ID",
+                        text = stringResource(R.string.settings_application_id),
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -8631,7 +8635,7 @@ private fun AboutSubScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Build Type",
+                        text = stringResource(R.string.settings_build_type),
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -8652,12 +8656,12 @@ private fun AboutSubScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Variant",
+                        text = stringResource(R.string.settings_variant),
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = if (BuildConfig.IS_SHARED_USER_ID) "Termux (Shared UID)" else "Termux (Standalone)",
+                        text = if (BuildConfig.IS_SHARED_USER_ID) stringResource(R.string.settings_variant_termux_shared) else stringResource(R.string.settings_variant_termux_standalone),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (BuildConfig.IS_SHARED_USER_ID) QuotaGreen else MaterialTheme.colorScheme.onSurface
@@ -8672,7 +8676,7 @@ private fun AboutSubScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Native Architecture",
+                        text = stringResource(R.string.settings_native_arch),
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -8711,7 +8715,7 @@ private fun AboutSubScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Software Updates",
+                            text = stringResource(R.string.settings_software_updates_title),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -8720,7 +8724,7 @@ private fun AboutSubScreen(
                 }
 
                 Text(
-                    text = "Checks GitHub releases for new versions and downloads the matching APK directly.",
+                    text = stringResource(R.string.settings_software_updates_desc),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 16.sp
@@ -8769,14 +8773,14 @@ private fun AboutSubScreen(
                                         updateCheckResultText = null
                                     } else {
                                         isUpdateCheckError = false
-                                        updateCheckResultText = "AntiGem is up to date (v${BuildConfig.VERSION_NAME})."
-                                        Toast.makeText(context, "AntiGem is up to date!", Toast.LENGTH_SHORT).show()
+                                        updateCheckResultText = context.getString(R.string.settings_update_current, BuildConfig.VERSION_NAME)
+                                        Toast.makeText(context, context.getString(R.string.settings_update_current_toast), Toast.LENGTH_SHORT).show()
                                     }
                                 }.onFailure { err ->
                                     isUpdateCheckError = true
-                                    val msg = err.localizedMessage ?: "Could not connect to GitHub"
+                                    val msg = err.localizedMessage ?: context.getString(R.string.settings_github_connect_failed)
                                     updateCheckResultText = msg
-                                    Toast.makeText(context, "Update check failed: $msg", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, context.getString(R.string.settings_update_failed, msg), Toast.LENGTH_LONG).show()
                                 }
                             }
                         }
@@ -8793,7 +8797,7 @@ private fun AboutSubScreen(
                             strokeWidth = 2.dp
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Checking GitHub...")
+                        Text(stringResource(R.string.settings_checking_updates))
                     } else {
                         Icon(
                             imageVector = Icons.Default.Refresh,
@@ -8801,7 +8805,7 @@ private fun AboutSubScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Check for Updates")
+                        Text(stringResource(R.string.settings_check_updates))
                     }
                 }
             }
@@ -8831,7 +8835,7 @@ private fun AboutSubScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "AGY IDE Bridge Binary",
+                            text = stringResource(R.string.settings_bridge_title),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -8842,7 +8846,7 @@ private fun AboutSubScreen(
                         color = if (bridgeExists) QuotaGreen.copy(alpha = 0.15f) else Color.Gray.copy(alpha = 0.15f)
                     ) {
                         Text(
-                            text = if (bridgeExists) "IN DOWNLOADS" else "NOT EXPORTED",
+                            text = if (bridgeExists) stringResource(R.string.settings_bridge_in_downloads) else stringResource(R.string.settings_bridge_not_exported),
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (bridgeExists) QuotaGreen else Color.Gray,
@@ -8852,7 +8856,7 @@ private fun AboutSubScreen(
                 }
 
                 Text(
-                    text = "Export the compiled agy_ide_bridge daemon binary to your device's public Download folder to execute in custom chroots, Termux environments, or external terminals.",
+                    text = stringResource(R.string.settings_bridge_desc),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 16.sp
@@ -8874,7 +8878,7 @@ private fun AboutSubScreen(
                             val sizeKb = bridgeSize / 1024
                             val dateStr = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(bridgeLastModified))
                             Text(
-                                text = "Size: $sizeKb KB • Modified: $dateStr",
+                                text = stringResource(R.string.settings_bridge_size, sizeKb, dateStr),
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = QuotaGreen
@@ -8896,9 +8900,9 @@ private fun AboutSubScreen(
                                     isExportingBridge = false
                                     refreshBridgeStatus()
                                     if (exported != null && exported.exists()) {
-                                        Toast.makeText(context, "Saved agy_ide_bridge to Downloads!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, context.getString(R.string.settings_bridge_saved), Toast.LENGTH_SHORT).show()
                                     } else {
-                                        Toast.makeText(context, "Failed to export bridge binary", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(context, context.getString(R.string.settings_bridge_export_failed), Toast.LENGTH_LONG).show()
                                     }
                                 }
                             }
@@ -8921,7 +8925,7 @@ private fun AboutSubScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Export to Downloads", fontSize = 12.5.sp)
+                            Text(stringResource(R.string.settings_export_downloads), fontSize = 12.5.sp)
                         }
                     }
 
@@ -8948,7 +8952,7 @@ private fun AboutSubScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("View File", fontSize = 12.5.sp, color = Color(0xFF00ACC1))
+                            Text(stringResource(R.string.settings_view_file), fontSize = 12.5.sp, color = Color(0xFF00ACC1))
                         }
                     }
                 }
@@ -8964,7 +8968,7 @@ private fun AboutSubScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Resources & Repository",
+                    text = stringResource(R.string.settings_resources_title),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -9045,13 +9049,13 @@ private fun AboutSubScreen(
                             )
                             Column {
                                 Text(
-                                    text = "Release Changelogs",
+                                    text = stringResource(R.string.settings_release_changelogs),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "View tag notes & APK downloads",
+                                    text = stringResource(R.string.settings_release_desc),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
