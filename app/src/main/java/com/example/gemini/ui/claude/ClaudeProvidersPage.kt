@@ -1,6 +1,7 @@
 package com.example.gemini.ui.claude
 
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,6 +82,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -91,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.gemini.R
 import com.example.gemini.data.agent.claude.ClaudeChatBackend
 import com.example.gemini.data.agent.claude.ClaudeFetchRaw
 import com.example.gemini.data.agent.claude.ClaudeModelsMapping
@@ -116,22 +119,22 @@ private const val MODEL_FILTER_WORKING = "working"
 private const val MODEL_FILTER_BROKEN = "broken"
 
 /** A starting point for a popular Anthropic-compatible provider; everything stays editable (and testable) in the editor. */
-private class Preset(val label: String, val note: String, val provider: ClaudeProvider)
+private class Preset(val label: String, @StringRes val noteRes: Int, val provider: ClaudeProvider)
 
 private val PRESETS = listOf(
     Preset(
-        "OpenRouter", "Model list is fetched automatically (free tool-capable models by default).",
+        "OpenRouter", R.string.providers_preset_openrouter_note,
         ClaudeProvider(name = "OpenRouter", base_url = OPENROUTER_BASE_URL)
     ),
     Preset(
-        "Kimi", "Moonshot AI's Anthropic-compatible endpoint.",
+        "Kimi", R.string.providers_preset_kimi_note,
         ClaudeProvider(
             name = "Kimi", base_url = "https://api.moonshot.ai/anthropic", models_url = "https://api.moonshot.ai/v1/models",
             models = listOf(ClaudeProviderModel("kimi-k2-0905-preview", "Kimi K2", context_length = 262_144))
         )
     ),
     Preset(
-        "DeepSeek", "DeepSeek's Anthropic-compatible endpoint.",
+        "DeepSeek", R.string.providers_preset_deepseek_note,
         ClaudeProvider(
             name = "DeepSeek", base_url = "https://api.deepseek.com/anthropic", models_url = "https://api.deepseek.com/models",
             models = listOf(
@@ -141,14 +144,14 @@ private val PRESETS = listOf(
         )
     ),
     Preset(
-        "Z.ai", "Z.ai (GLM) Anthropic-compatible endpoint.",
+        "Z.ai", R.string.providers_preset_zai_note,
         ClaudeProvider(
             name = "Z.ai", base_url = "https://api.z.ai/api/anthropic", models_url = "https://api.z.ai/api/paas/v4/models",
             models = listOf(ClaudeProviderModel("glm-4.6", "GLM 4.6", context_length = 200_000))
         )
     ),
     Preset(
-        "Kilo Free", "Kilo's keyless free gateway (x-api-key; any non-empty Bearer is rejected).",
+        "Kilo Free", R.string.providers_preset_kilo_note,
         ClaudeProvider(
             name = "Kilo Free", base_url = "https://api.kilo.ai/api/gateway",
             api_key = "no-key-required", auth_mode = "x-api-key",
@@ -173,7 +176,7 @@ private val PRESETS = listOf(
             )
         )
     ),
-    Preset("Custom", "Any endpoint that speaks the Anthropic Messages API.", ClaudeProvider())
+    Preset("Custom", R.string.providers_preset_custom_note, ClaudeProvider())
 )
 
 /**
@@ -202,57 +205,60 @@ fun ProvidersPage(deps: ClaudeSettingsDeps) {
     val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     LaunchedEffect(Unit) { backend.refreshProviders() }
 
-    Text("Other Anthropic-compatible APIs", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-    Text(
-        "OpenRouter, Kimi, DeepSeek, Z.ai… Their models are listed in the chat's model picker under Claude's own. " +
-            "A chat on one of them uses its key, headers and limits; your Claude login and other chats stay as they are.",
-        fontSize = 11.5.sp, color = muted
-    )
+    Text(stringResource(R.string.providers_other_title), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    Text(stringResource(R.string.providers_other_intro), fontSize = 11.5.sp, color = muted)
 
     settingsEndpoint?.let { endpoint ->
         Surface(shape = RoundedCornerShape(12.dp), color = QuotaAmber.copy(alpha = 0.1f), border = BorderStroke(1.dp, QuotaAmber.copy(alpha = 0.4f))) {
             Column(Modifier.padding(12.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("settings.json sends every chat to $endpoint", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(
-                    "Then even chats on Claude's models go there. Move it into a provider so only the chats you choose use it.",
-                    fontSize = 11.5.sp, color = muted
-                )
+                Text(stringResource(R.string.providers_settings_endpoint, endpoint), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(stringResource(R.string.providers_settings_endpoint_hint), fontSize = 11.5.sp, color = muted)
                 TextButton(enabled = !importing, onClick = {
                     importing = true
                     backend.importSettingsProvider { err ->
                         importing = false
-                        Toast.makeText(context, err ?: "Moved into a provider", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, err ?: context.getString(R.string.providers_moved_into_provider), Toast.LENGTH_SHORT).show()
                     }
-                }) { Text(if (importing) "Moving…" else "Move into a provider", color = ClaudeAccent) }
+                }) {
+                    Text(
+                        if (importing) stringResource(R.string.providers_moving) else stringResource(R.string.providers_move_into_provider),
+                        color = ClaudeAccent
+                    )
+                }
             }
         }
     }
     if (conflicts.isNotEmpty() && providers.isNotEmpty()) {
         Text(
-            "settings.json sets ${conflicts.joinToString(", ")}. Provider chats override these, so they cannot change a provider's model or key.",
+            stringResource(R.string.providers_conflicts, conflicts.joinToString(", ")),
             fontSize = 11.sp, color = muted
         )
     }
 
     // quick start
-    Text("Add a provider", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+    Text(stringResource(R.string.providers_add_title), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
     OutlinedButton(onClick = { quickAdd = true }, modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Outlined.Add, null, Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text("Custom endpoint · detect its models")
+        Text(stringResource(R.string.providers_add_custom))
     }
-    Text("or start from a known one", fontSize = 11.sp, color = muted)
+    Text(stringResource(R.string.providers_or_preset), fontSize = 11.sp, color = muted)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PRESETS.filter { it.label != "OpenRouter" || providers.none { p -> p.openrouter } }.forEach { preset ->
-            OutlinedButton(onClick = { editing = preset.provider }) { Text(if (preset.label == "Custom") "+ Custom (full form)" else "+ ${preset.label}") }
+            OutlinedButton(onClick = { editing = preset.provider }) {
+                Text(
+                    if (preset.label == "Custom") stringResource(R.string.providers_add_custom_full)
+                    else stringResource(R.string.providers_add_preset, preset.label)
+                )
+            }
         }
     }
 
     if (providers.isEmpty()) {
         ClaudeCard {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("No custom providers yet", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text("Pick a preset or add your own with its base URL and API key, test the connection, then add or fetch its models.", fontSize = 11.5.sp, color = muted)
+                Text(stringResource(R.string.providers_empty_title), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(stringResource(R.string.providers_empty_hint), fontSize = 11.5.sp, color = muted)
             }
         }
     }
@@ -278,7 +284,7 @@ fun ProvidersPage(deps: ClaudeSettingsDeps) {
             },
             onScan = {
                 if (p.models.isEmpty()) {
-                    Toast.makeText(context, "No models yet: open Edit to add model ids or fetch the provider's list.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, context.getString(R.string.providers_no_models_toast), Toast.LENGTH_LONG).show()
                 } else {
                     store.beginScan(p)
                     backend.scanProviderLatency(
@@ -287,9 +293,10 @@ fun ProvidersPage(deps: ClaudeSettingsDeps) {
                         onFinished = { answered, fastest ->
                             store.finishScan(p, fastest?.model)
                             val msg = if (answered == 0) {
-                                "No model answered (check the API key)"
+                                context.getString(R.string.providers_scan_no_answer)
                             } else {
-                                "$answered of ${p.models.size} answered" + (fastest?.let { " · fastest ${it.latency_ms} ms" } ?: "")
+                                context.getString(R.string.providers_scan_answered, answered, p.models.size) +
+                                    (fastest?.let { context.getString(R.string.providers_scan_fastest, it.latency_ms) } ?: "")
                             }
                             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                         }
@@ -301,7 +308,7 @@ fun ProvidersPage(deps: ClaudeSettingsDeps) {
 
     editing?.let { p ->
         val preset = PRESETS.firstOrNull { it.provider === p }
-        ProviderEditor(p, backend, note = preset?.note, onDismiss = { editing = null }) { saved, done ->
+        ProviderEditor(p, backend, noteRes = preset?.noteRes, onDismiss = { editing = null }) { saved, done ->
             backend.saveProvider(saved) { err ->
                 done(err)
                 if (err == null) {
@@ -330,13 +337,9 @@ fun ProvidersPage(deps: ClaudeSettingsDeps) {
     savedProvider?.let { p ->
         AlertDialog(
             onDismissRequest = { savedProvider = null },
-            title = { Text("Saved ${p.name}", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.providers_saved_title, p.name), fontWeight = FontWeight.Bold) },
             text = {
-                Text(
-                    "New chats and chats you reopen use these settings right away. Chats that are already running on ${p.name} keep the " +
-                        "settings they started with until they restart (the conversation is kept). You can also use \"Restart chat\" in a chat's menu.",
-                    fontSize = 13.5.sp
-                )
+                Text(stringResource(R.string.providers_saved_body, p.name), fontSize = 13.5.sp)
             },
             confirmButton = {
                 TextButton(enabled = !restarting, onClick = {
@@ -344,25 +347,48 @@ fun ProvidersPage(deps: ClaudeSettingsDeps) {
                     backend.restartProviderChats(p.id) { restarted, busy, err ->
                         restarting = false
                         savedProvider = null
-                        val msg = err?.let { "Could not restart: $it" } ?: buildString {
-                            append(if (restarted == 0) "No running chat needed a restart" else "Restarted $restarted chat${if (restarted == 1) "" else "s"}")
-                            if (busy > 0) append("; $busy still replying: restart ${if (busy == 1) "it" else "them"} when done")
+                        val msg = err?.let { context.getString(R.string.providers_restart_error, it) } ?: buildString {
+                            append(
+                                if (restarted == 0) context.getString(R.string.providers_restart_none)
+                                else context.getString(
+                                    if (restarted == 1) R.string.providers_restarted_one else R.string.providers_restarted_many,
+                                    restarted
+                                )
+                            )
+                            if (busy > 0) {
+                                append(
+                                    context.getString(
+                                        if (busy == 1) R.string.providers_restart_busy_one else R.string.providers_restart_busy_many,
+                                        busy
+                                    )
+                                )
+                            }
                         }
                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                     }
-                }) { Text(if (restarting) "Restarting…" else "Restart idle chats now", color = ClaudeAccent) }
+                }) {
+                    Text(
+                        if (restarting) stringResource(R.string.providers_restarting)
+                        else stringResource(R.string.providers_restart_now),
+                        color = ClaudeAccent
+                    )
+                }
             },
-            dismissButton = { TextButton(onClick = { savedProvider = null }) { Text("Later") } }
+            dismissButton = { TextButton(onClick = { savedProvider = null }) { Text(stringResource(R.string.providers_later)) } }
         )
     }
 
     toDelete?.let { p ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Remove ${p.name}?", fontWeight = FontWeight.Bold) },
-            text = { Text("Its key, headers and models are removed. Chats on it have to pick another model.", fontSize = 13.5.sp) },
-            confirmButton = { TextButton(onClick = { backend.deleteProvider(p.id); toDelete = null }) { Text("Remove", color = QuotaRed) } },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancel") } }
+            title = { Text(stringResource(R.string.providers_remove_title, p.name), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.providers_remove_body), fontSize = 13.5.sp) },
+            confirmButton = {
+                TextButton(onClick = { backend.deleteProvider(p.id); toDelete = null }) {
+                    Text(stringResource(R.string.providers_remove), color = QuotaRed)
+                }
+            },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(stringResource(R.string.providers_cancel)) } }
         )
     }
 }
@@ -406,7 +432,7 @@ private fun ProviderCard(
         ) {
             Icon(
                 if (collapsed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
-                if (collapsed) "Expand" else "Collapse",
+                stringResource(if (collapsed) R.string.providers_expand else R.string.providers_collapse),
                 tint = muted, modifier = Modifier.size(22.dp)
             )
             Spacer(Modifier.width(6.dp))
@@ -415,14 +441,16 @@ private fun ProviderCard(
                 Text(p.base_url, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (probes.isNotEmpty()) {
                     Text(
-                        "${workingIds.size} of ${p.models.size} answered" +
-                            (avgLatencyMs?.let { " · %.1fs avg".format(it / 1000.0) } ?: ""),
+                        stringResource(R.string.providers_scan_answered, workingIds.size, p.models.size) +
+                            (avgLatencyMs?.let { stringResource(R.string.providers_card_avg, it / 1000.0) } ?: ""),
                         fontSize = 10.5.sp, color = muted
                     )
                 }
             }
-            IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, "Edit") }
-            IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, "Remove", tint = QuotaRed.copy(alpha = 0.8f)) }
+            IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, stringResource(R.string.providers_edit)) }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Outlined.Delete, stringResource(R.string.providers_remove), tint = QuotaRed.copy(alpha = 0.8f))
+            }
         }
         if (collapsed) return@ClaudeCard
 
@@ -430,33 +458,50 @@ private fun ProviderCard(
             TextButton(onClick = onAddKey) {
                 Icon(Icons.Outlined.Key, null, Modifier.size(16.dp), tint = ClaudeAccent)
                 Spacer(Modifier.width(6.dp))
-                Text(if (p.api_key_hint == null) "Add key" else "Replace key", color = ClaudeAccent)
+                Text(
+                    stringResource(if (p.api_key_hint == null) R.string.providers_add_key else R.string.providers_replace_key),
+                    color = ClaudeAccent
+                )
             }
-            if (p.api_key_hint != null) Badge("Key ${p.api_key_hint}")
+            if (p.api_key_hint != null) Badge(stringResource(R.string.providers_key_hint_label, p.api_key_hint))
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Badge(if (p.auth_mode == "x-api-key") "x-api-key" else "Bearer token")
-            Badge(if (p.thinking_budget > 0) "Thinking ${tokenLabel(p.thinking_budget.toLong())}" else "No thinking budget")
-            if (p.headers.isNotEmpty()) Badge("${p.headers.size} header${if (p.headers.size == 1) "" else "s"}")
-            if (p.extra_env.isNotEmpty()) Badge("${p.extra_env.size} env")
-            if (p.timeout_sec > 0) Badge("${p.timeout_sec}s timeout")
-            if (p.disable_betas) Badge("no betas")
+            Badge(if (p.auth_mode == "x-api-key") "x-api-key" else stringResource(R.string.providers_bearer_token))
+            Badge(
+                if (p.thinking_budget > 0) stringResource(R.string.providers_thinking_budget, tokenLabel(p.thinking_budget.toLong()))
+                else stringResource(R.string.providers_no_thinking_budget)
+            )
+            if (p.headers.isNotEmpty()) {
+                Badge(
+                    stringResource(
+                        if (p.headers.size == 1) R.string.providers_headers_one else R.string.providers_headers_many,
+                        p.headers.size
+                    )
+                )
+            }
+            if (p.extra_env.isNotEmpty()) Badge(stringResource(R.string.providers_env_count, p.extra_env.size))
+            if (p.timeout_sec > 0) Badge(stringResource(R.string.providers_timeout_count, p.timeout_sec))
+            if (p.disable_betas) Badge(stringResource(R.string.providers_no_betas))
             if (p.openai_style) Badge("OpenAI")
         }
         Spacer(Modifier.size(8.dp))
 
         if (probes.isNotEmpty() || scanning) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatCard("Working", workingIds.size.toString(), QuotaGreen, Modifier.weight(1f))
-                StatCard("Broken", brokenIds.size.toString(), QuotaRed, Modifier.weight(1f))
-                StatCard("Avg time", avgLatencyMs?.let { "%.1fs".format(it / 1000.0) } ?: "–", muted, Modifier.weight(1f))
+                StatCard(stringResource(R.string.providers_working), workingIds.size.toString(), QuotaGreen, Modifier.weight(1f))
+                StatCard(stringResource(R.string.providers_broken), brokenIds.size.toString(), QuotaRed, Modifier.weight(1f))
+                StatCard(
+                    stringResource(R.string.providers_avg_time),
+                    avgLatencyMs?.let { stringResource(R.string.providers_seconds, it / 1000.0) } ?: "–",
+                    muted, Modifier.weight(1f)
+                )
             }
             Spacer(Modifier.size(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 mapOf(
-                    MODEL_FILTER_ALL to "All",
-                    MODEL_FILTER_WORKING to "Working",
-                    MODEL_FILTER_BROKEN to "Broken"
+                    MODEL_FILTER_ALL to stringResource(R.string.providers_filter_all),
+                    MODEL_FILTER_WORKING to stringResource(R.string.providers_working),
+                    MODEL_FILTER_BROKEN to stringResource(R.string.providers_broken)
                 ).forEach { (key, label) ->
                     FilterChip(
                         selected = filter == key,
@@ -468,13 +513,14 @@ private fun ProviderCard(
             Spacer(Modifier.size(6.dp))
         }
 
-        Text("MODELS · ${visibleModels.size}", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = muted)
+        Text(stringResource(R.string.providers_models_count, visibleModels.size), fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = muted)
         if (p.models.isEmpty()) {
-            Text("None yet: open Edit to add model ids or fetch the provider's list.", fontSize = 11.5.sp, color = muted)
+            Text(stringResource(R.string.providers_models_none), fontSize = 11.5.sp, color = muted)
         } else if (visibleModels.isEmpty()) {
             Text(
-                if (filter == MODEL_FILTER_WORKING) "No model answered the last check. Use the Broken filter or run Check latency again."
-                else "Nothing matches this filter.",
+                stringResource(
+                    if (filter == MODEL_FILTER_WORKING) R.string.providers_models_no_answer else R.string.providers_models_no_match
+                ),
                 fontSize = 11.5.sp, color = muted
             )
         }
@@ -491,11 +537,15 @@ private fun ProviderCard(
                         Text(m.name?.takeIf { it.isNotBlank() } ?: m.id, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (m.id == fastestModel && probe?.ok == true) {
                             Spacer(Modifier.width(6.dp))
-                            Text("fastest", fontSize = 10.sp, color = QuotaGreen)
+                            Text(stringResource(R.string.providers_fastest), fontSize = 10.sp, color = QuotaGreen)
                         }
                     }
                     Text(
-                        listOfNotNull(m.id.takeIf { !m.name.isNullOrBlank() }, m.contextLabel(p) ?: "context unknown", m.thinkingLabel(p)).joinToString(" · "),
+                        listOfNotNull(
+                            m.id.takeIf { !m.name.isNullOrBlank() },
+                            m.contextLabel(p) ?: stringResource(R.string.providers_context_unknown),
+                            m.thinkingLabel(p)
+                        ).joinToString(" · "),
                         fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -519,13 +569,16 @@ private fun ProviderCard(
             TextButton(enabled = !testing, onClick = onTest) {
                 Icon(Icons.Outlined.NetworkCheck, null, Modifier.size(16.dp), tint = ClaudeAccent)
                 Spacer(Modifier.width(6.dp))
-                Text("Test connection", color = ClaudeAccent)
+                Text(stringResource(R.string.providers_test_connection), color = ClaudeAccent)
             }
             if (testing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = ClaudeAccent)
             TextButton(enabled = !scanning, onClick = onScan) {
                 Icon(Icons.Outlined.Speed, null, Modifier.size(16.dp), tint = ClaudeAccent)
                 Spacer(Modifier.width(6.dp))
-                Text(if (scanning) "Measuring…" else "Check latency", color = ClaudeAccent)
+                Text(
+                    stringResource(if (scanning) R.string.providers_measuring else R.string.providers_check_latency),
+                    color = ClaudeAccent
+                )
             }
             if (scanning) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = ClaudeAccent)
         }
@@ -559,10 +612,10 @@ private fun StatCard(label: String, value: String, dot: Color, modifier: Modifie
 private fun LatencyPill(r: ClaudeProviderTestResult?) {
     val (color, label) = when {
         r == null -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f) to "–"
-        r.ok -> QuotaGreen to "%.1fs".format(r.latency_ms / 1000.0)
-        r.status in 400..599 -> QuotaRed to "HTTP ${r.status}"
-        r.error.contains("timeout", ignoreCase = true) -> QuotaAmber to "timeout"
-        else -> QuotaRed to "failed"
+        r.ok -> QuotaGreen to stringResource(R.string.providers_seconds, r.latency_ms / 1000.0)
+        r.status in 400..599 -> QuotaRed to stringResource(R.string.providers_http_status, r.status)
+        r.error.contains("timeout", ignoreCase = true) -> QuotaAmber to stringResource(R.string.providers_timeout_label)
+        else -> QuotaRed to stringResource(R.string.providers_failed)
     }
     Box(
         contentAlignment = Alignment.Center,
@@ -593,10 +646,14 @@ private fun TestResultView(r: ClaudeProviderTestResult) {
             Spacer(Modifier.width(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (r.ok) {
-                    Text("Connected · ${r.latency_ms} ms", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
-                    Text("${r.model} answered${if (r.reply.isNotBlank()) ": \"${r.reply.take(60)}\"" else ""}", fontSize = 11.5.sp)
+                    Text(stringResource(R.string.providers_connected, r.latency_ms), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                    Text(
+                        stringResource(R.string.providers_answered, r.model) +
+                            (if (r.reply.isNotBlank()) stringResource(R.string.providers_answered_reply, r.reply.take(60)) else ""),
+                        fontSize = 11.5.sp
+                    )
                 } else {
-                    Text("Connection failed", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                    Text(stringResource(R.string.providers_connection_failed), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
                     Text(r.error, fontSize = 11.5.sp)
                     if (r.hint.isNotBlank()) Text(r.hint, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                 }
@@ -624,11 +681,12 @@ private fun parseTokens(text: String): Long? {
 private fun headersText(h: Map<String, String>) = h.entries.joinToString("\n") { "${it.key}: ${it.value}" }
 private fun envText(e: Map<String, String>) = e.entries.joinToString("\n") { "${it.key}=${it.value}" }
 
-private fun parsePairs(text: String, separator: Char, what: String): Pair<Map<String, String>, String?> {
+/** Returns the parsed pairs, or the first malformed line (the caller turns it into a localized message). */
+private fun parsePairs(text: String, separator: Char): Pair<Map<String, String>, String?> {
     val out = linkedMapOf<String, String>()
     text.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
         val i = line.indexOf(separator)
-        if (i <= 0) return emptyMap<String, String>() to "$what: \"$line\" must look like NAME$separator${if (separator == ':') " value" else "value"}"
+        if (i <= 0) return emptyMap<String, String>() to line
         out[line.substring(0, i).trim()] = line.substring(i + 1).trim()
     }
     return out to null
@@ -639,7 +697,7 @@ private fun parsePairs(text: String, separator: Char, what: String): Pair<Map<St
 private fun ProviderEditor(
     initial: ClaudeProvider,
     backend: ClaudeChatBackend,
-    note: String?,
+    @StringRes noteRes: Int?,
     onDismiss: () -> Unit,
     onSave: (ClaudeProvider, (String?) -> Unit) -> Unit
 ) {
@@ -689,23 +747,33 @@ private fun ProviderEditor(
 
     /** The provider as the form shows it, or the first problem with it. */
     fun build(map: ClaudeModelsMapping? = mapping): Pair<ClaudeProvider?, String?> {
-        val (h, hErr) = parsePairs(headers, ':', "Headers")
-        if (hErr != null) return null to hErr
-        val (e, eErr) = parsePairs(env, '=', "Environment")
-        if (eErr != null) return null to eErr
+        val (h, badHeader) = parsePairs(headers, ':')
+        if (badHeader != null) {
+            return null to context.getString(
+                R.string.providers_pair_error,
+                context.getString(R.string.providers_headers), badHeader, ":", context.getString(R.string.providers_pair_hint_colon)
+            )
+        }
+        val (e, badEnv) = parsePairs(env, '=')
+        if (badEnv != null) {
+            return null to context.getString(
+                R.string.providers_pair_error,
+                context.getString(R.string.providers_environment), badEnv, "=", context.getString(R.string.providers_pair_hint_equal)
+            )
+        }
         val budget = if (sendThinking) budgetText.trim().toIntOrNull() else 0
-        if (budget == null || (budget != 0 && budget < 1024)) return null to "The thinking budget must be a number of at least 1024"
-        val timeout = if (timeoutText.isBlank()) 0 else timeoutText.trim().toIntOrNull() ?: return null to "The timeout must be a number of seconds"
+        if (budget == null || (budget != 0 && budget < 1024)) return null to context.getString(R.string.providers_err_thinking_budget)
+        val timeout = if (timeoutText.isBlank()) 0 else timeoutText.trim().toIntOrNull() ?: return null to context.getString(R.string.providers_err_timeout)
         val retriesRaw = retriesText.trim().toIntOrNull()
-        if (retriesText.isNotBlank() && (retriesRaw == null || retriesRaw !in 0..10)) return null to "Retries must be a number from 0 to 10"
+        if (retriesText.isNotBlank() && (retriesRaw == null || retriesRaw !in 0..10)) return null to context.getString(R.string.providers_err_retries)
         // 0 (blank) = the default, -1 = never retry
         val retries: Int = when {
             retriesText.isBlank() -> 0
             retriesRaw == 0 -> -1
             else -> retriesRaw ?: 0
         }
-        val defCtx = parseTokens(defaultCtxText) ?: return null to "The default context window must be a number like 128k"
-        val defOut = parseTokens(defaultOutText) ?: return null to "The default max output must be a number like 8k"
+        val defCtx = parseTokens(defaultCtxText) ?: return null to context.getString(R.string.providers_err_default_context)
+        val defOut = parseTokens(defaultOutText) ?: return null to context.getString(R.string.providers_err_default_output)
         return initial.copy(
             name = name, base_url = normaliseBaseUrl(baseUrl), api_key = key.ifBlank { null }, auth_mode = authMode,
             models_url = if (openRouter) "" else modelsUrl, small_model = smallModel, models = models,
@@ -735,19 +803,21 @@ private fun ProviderEditor(
                 out.models.isNotEmpty() -> {
                     fetched = out.models
                     out.raw?.paging_error?.takeIf { it.isNotBlank() }?.let {
-                        Toast.makeText(context, "Only part of the list was read ($it)", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, context.getString(R.string.providers_partial_list, it), Toast.LENGTH_LONG).show()
                     }
                 }
                 else -> {
                     val raw = out.raw
                     fetchNote = if (raw != null && raw.entries > 0) {
-                        "The server listed ${raw.entries} entries but none could be used (no usable id" +
-                            (if (openRouter && freeOnly) ", or filtered out by \"only free models\"" else "") +
-                            "). Open Field mapping and pick the id field."
+                        context.getString(
+                            R.string.providers_fetch_no_usable,
+                            raw.entries,
+                            if (openRouter && freeOnly) context.getString(R.string.providers_fetch_free_filter) else ""
+                        )
                     } else {
-                        "The server answered${raw?.status?.takeIf { it > 0 }?.let { " (HTTP $it)" }.orEmpty()} but no models could be read. " +
-                            "If the raw response does contain models, open Field mapping and point at them; otherwise it comes from the provider " +
-                            "(empty account, permissions or headers)."
+                        val status = raw?.status?.takeIf { it > 0 }
+                            ?.let { context.getString(R.string.providers_fetch_http_suffix, it) }.orEmpty()
+                        context.getString(R.string.providers_fetch_no_models, status)
                     }
                 }
             }
@@ -772,8 +842,11 @@ private fun ProviderEditor(
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close") }
-                    Text(if (isNew) "Add provider" else "Edit ${initial.name}", fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, stringResource(R.string.providers_close)) }
+                    Text(
+                        if (isNew) stringResource(R.string.providers_add_provider) else stringResource(R.string.providers_edit_provider, initial.name),
+                        fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f)
+                    )
                     TextButton(
                         enabled = !saving && name.isNotBlank() && baseUrl.isNotBlank() && (!isNew || key.isNotBlank()),
                         onClick = {
@@ -789,42 +862,68 @@ private fun ProviderEditor(
                                 error = e
                             }
                         }
-                    ) { Text(if (saving) "Saving…" else "Save", color = ClaudeAccent, fontWeight = FontWeight.Bold) }
+                    ) {
+                        Text(
+                            stringResource(if (saving) R.string.providers_saving else R.string.providers_save),
+                            color = ClaudeAccent, fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    note?.let { Text(it, fontSize = 12.sp, color = muted) }
+                    noteRes?.let { Text(stringResource(it), fontSize = 12.sp, color = muted) }
                     error?.let { Text(it, fontSize = 12.5.sp, color = QuotaRed, fontWeight = FontWeight.SemiBold) }
 
                     // ---- connection
-                    EditorSection("Connection", "Where the chat sends its requests and how it signs them.") {
-                        OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    EditorSection(
+                        stringResource(R.string.providers_section_connection),
+                        stringResource(R.string.providers_section_connection_hint)
+                    ) {
                         OutlinedTextField(
-                            baseUrl, { baseUrl = it }, label = { Text("Base URL") }, singleLine = true,
+                            name, { name = it }, label = { Text(stringResource(R.string.providers_field_name)) },
+                            singleLine = true, modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            baseUrl, { baseUrl = it }, label = { Text(stringResource(R.string.providers_base_url)) }, singleLine = true,
                             placeholder = { Text("https://api.example.com/anthropic") }, modifier = Modifier.fillMaxWidth(),
                             supportingText = {
                                 Text(
-                                    if (openaiStyle) "Claude Code calls the bridge's loopback port; every turn is forwarded to <base URL>/v1/chat/completions"
-                                    else "Claude Code calls <base URL>/v1/messages"
+                                    stringResource(
+                                        if (openaiStyle) R.string.providers_base_url_hint_openai else R.string.providers_base_url_hint
+                                    )
                                 )
                             }
                         )
                         OutlinedTextField(
-                            key, { key = it }, label = { Text("API key") }, singleLine = true,
-                            placeholder = { Text(if (isNew) "sk-…" else "unchanged (${initial.api_key_hint ?: "saved"})") },
+                            key, { key = it }, label = { Text(stringResource(R.string.providers_api_key)) }, singleLine = true,
+                            placeholder = {
+                                Text(
+                                    if (isNew) stringResource(R.string.providers_key_placeholder_new)
+                                    else stringResource(
+                                        R.string.providers_key_placeholder_existing,
+                                        initial.api_key_hint ?: stringResource(R.string.providers_saved_key_placeholder)
+                                    )
+                                )
+                            },
                             supportingText = {
                                 if (!isNew && initial.api_key_hint != null && key.isBlank()) {
-                                    Text("A key ending in ${initial.api_key_hint} is already saved. Type here only to replace it.", fontSize = 10.5.sp, color = muted)
+                                    Text(
+                                        stringResource(R.string.providers_key_saved_hint, initial.api_key_hint),
+                                        fontSize = 10.5.sp, color = muted
+                                    )
                                 }
                             },
                             visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
                         )
-                        Text("How the key is sent", fontSize = 12.sp, color = muted)
+                        Text(stringResource(R.string.providers_key_how_sent), fontSize = 12.sp, color = muted)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("bearer" to "Bearer token", "x-api-key" to "x-api-key header").forEach { (mode, label) ->
+                            listOf(
+                                "bearer" to stringResource(R.string.providers_bearer_token),
+                                "x-api-key" to stringResource(R.string.providers_x_api_key_header)
+                            ).forEach { (mode, label) ->
                                 FilterChip(
                                     selected = authMode == mode, onClick = { authMode = mode }, label = { Text(label) },
                                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ClaudeAccent.copy(alpha = 0.2f))
@@ -832,14 +931,15 @@ private fun ProviderEditor(
                             }
                         }
                         Text(
-                            if (authMode == "bearer") "Authorization: Bearer <key> (ANTHROPIC_AUTH_TOKEN). Used by most providers."
-                            else "x-api-key: <key> (ANTHROPIC_API_KEY). Used by providers that copy Anthropic's own scheme.",
+                            stringResource(
+                                if (authMode == "bearer") R.string.providers_auth_bearer_hint else R.string.providers_auth_x_api_key_hint
+                            ),
                             fontSize = 11.sp, color = muted
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("OpenAI-compatible endpoint", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Text("For servers that only speak OpenAI's chat/completions (NVIDIA, most local ones): the bridge translates Claude Code's requests on a loopback port, so their models work here too. Turning it on switches the key to a Bearer token.", fontSize = 11.sp, color = muted)
+                                Text(stringResource(R.string.providers_openai_compatible), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(stringResource(R.string.providers_openai_compatible_hint), fontSize = 11.sp, color = muted)
                             }
                             Switch(
                                 checked = openaiStyle,
@@ -857,30 +957,36 @@ private fun ProviderEditor(
                             OutlinedButton(enabled = !testing && baseUrl.isNotBlank(), onClick = { runTest(models.firstOrNull()?.id ?: newModel.trim()) }) {
                                 Icon(Icons.Outlined.NetworkCheck, null, Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Test connection")
+                                Text(stringResource(R.string.providers_test_connection))
                             }
                             Spacer(Modifier.width(10.dp))
                             if (testing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = ClaudeAccent)
                         }
                         Text(
-                            "Sends one short message to ${models.firstOrNull()?.id ?: "the model id typed below"} with these exact settings.",
+                            stringResource(
+                                R.string.providers_test_explain,
+                                models.firstOrNull()?.id ?: stringResource(R.string.providers_model_id_typed)
+                            ),
                             fontSize = 11.sp, color = muted
                         )
                         testResult?.let { TestResultView(it) }
                     }
 
                     // ---- models
-                    EditorSection("Models (${models.size})", "These appear in the chat's model picker. Set the context window so the Context chip and auto-compact are right.") {
+                    EditorSection(
+                        stringResource(R.string.providers_section_models, models.size),
+                        stringResource(R.string.providers_section_models_hint)
+                    ) {
                         if (!openRouter) {
                             OutlinedTextField(
-                                modelsUrl, { modelsUrl = it }, label = { Text("Models URL (optional)") }, singleLine = true,
+                                modelsUrl, { modelsUrl = it }, label = { Text(stringResource(R.string.providers_models_url)) }, singleLine = true,
                                 placeholder = { Text("https://api.example.com/v1/models") }, modifier = Modifier.fillMaxWidth()
                             )
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Switch(checked = freeOnly, onCheckedChange = { freeOnly = it }, colors = SwitchDefaults.colors(checkedTrackColor = ClaudeAccent))
                                 Spacer(Modifier.width(10.dp))
-                                Text("Only free models that can call tools", fontSize = 12.5.sp)
+                                Text(stringResource(R.string.providers_only_free), fontSize = 12.5.sp)
                             }
                         }
                         val canFetch = openRouter || modelsUrl.isNotBlank()
@@ -888,26 +994,31 @@ private fun ProviderEditor(
                             OutlinedButton(enabled = canFetch && !fetching && baseUrl.isNotBlank(), onClick = { runFetch() }) {
                                 Icon(Icons.Outlined.CloudDownload, null, Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Fetch the provider's list")
+                                Text(stringResource(R.string.providers_fetch_list))
                             }
                             Spacer(Modifier.width(4.dp))
                             if (fetching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = ClaudeAccent)
                             fetchRaw?.let { raw ->
                                 IconButton(onClick = { showRaw = true }) {
-                                    Icon(Icons.Outlined.Code, "Show the raw response", tint = if (raw.status in 200..299) ClaudeAccent else QuotaAmber)
+                                    Icon(
+                                        Icons.Outlined.Code, stringResource(R.string.providers_show_raw),
+                                        tint = if (raw.status in 200..299) ClaudeAccent else QuotaAmber
+                                    )
                                 }
                             }
                         }
                         TextButton(enabled = canFetch, onClick = { showMapping = true }) {
                             Text(
-                                if (mapping == null) "Field mapping & pagination…" else "Field mapping & pagination (customised)…",
+                                stringResource(
+                                    if (mapping == null) R.string.providers_field_mapping else R.string.providers_field_mapping_custom
+                                ),
                                 color = ClaudeAccent, fontSize = 12.sp
                             )
                         }
                         fetchError?.let { msg ->
                             Surface(shape = RoundedCornerShape(10.dp), color = QuotaRed.copy(alpha = 0.1f), border = BorderStroke(1.dp, QuotaRed.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Could not fetch the models", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                                    Text(stringResource(R.string.providers_fetch_failed), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
                                     Text(msg, fontSize = 11.5.sp)
                                 }
                             }
@@ -915,13 +1026,13 @@ private fun ProviderEditor(
                         fetchNote?.let { msg ->
                             Surface(shape = RoundedCornerShape(10.dp), color = QuotaAmber.copy(alpha = 0.1f), border = BorderStroke(1.dp, QuotaAmber.copy(alpha = 0.4f)), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("No models to add", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                                    Text(stringResource(R.string.providers_no_models_add), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
                                     Text(msg, fontSize = 11.5.sp)
                                 }
                             }
                         }
-                        if (!canFetch) Text("Set a models URL to fetch the list; otherwise type model ids below.", fontSize = 11.sp, color = muted)
-                        if (isNew && key.isBlank() && canFetch) Text("Enter the API key first.", fontSize = 11.sp, color = muted)
+                        if (!canFetch) Text(stringResource(R.string.providers_set_models_url), fontSize = 11.sp, color = muted)
+                        if (isNew && key.isBlank() && canFetch) Text(stringResource(R.string.providers_enter_key_first), fontSize = 11.sp, color = muted)
 
                         models.forEach { m ->
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -930,25 +1041,29 @@ private fun ProviderEditor(
                                     Text(
                                         listOfNotNull(
                                             m.id.takeIf { !m.name.isNullOrBlank() },
-                                            m.contextLabel(draft) ?: "context unknown (tap to set)",
+                                            m.contextLabel(draft) ?: stringResource(R.string.providers_context_unknown_tap),
                                             m.thinkingLabel(draft),
-                                            "can reason".takeIf { m.can_think }
+                                            stringResource(R.string.providers_can_reason).takeIf { m.can_think }
                                         ).joinToString(" · "),
                                         fontSize = 10.5.sp, fontFamily = FontFamily.Monospace,
                                         color = if (m.contextLabel(draft) != null) muted else QuotaAmber, maxLines = 1, overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 TextButton(enabled = !testing, onClick = { runTest(m.id) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                                    Text("Test", color = ClaudeAccent, fontSize = 12.sp)
+                                    Text(stringResource(R.string.providers_test), color = ClaudeAccent, fontSize = 12.sp)
                                 }
-                                IconButton(onClick = { editingModel = m }, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.Edit, "Edit model", Modifier.size(16.dp)) }
-                                IconButton(onClick = { models = models - m }, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.Close, "Remove model", Modifier.size(16.dp)) }
+                                IconButton(onClick = { editingModel = m }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Outlined.Edit, stringResource(R.string.providers_edit_model), Modifier.size(16.dp))
+                                }
+                                IconButton(onClick = { models = models - m }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Outlined.Close, stringResource(R.string.providers_remove_model), Modifier.size(16.dp))
+                                }
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
                                 value = newModel, onValueChange = { newModel = it }, singleLine = true, modifier = Modifier.weight(1f),
-                                placeholder = { Text("model id, e.g. kimi-k2-0905-preview", fontSize = 12.sp) },
+                                placeholder = { Text(stringResource(R.string.providers_model_id_placeholder), fontSize = 12.sp) },
                                 textStyle = MaterialTheme.typography.bodySmall
                             )
                             IconButton(
@@ -957,83 +1072,81 @@ private fun ProviderEditor(
                                     models = models + ClaudeProviderModel(newModel.trim())
                                     newModel = ""
                                 }
-                            ) { Icon(Icons.Outlined.Add, "Add model", tint = ClaudeAccent) }
+                            ) { Icon(Icons.Outlined.Add, stringResource(R.string.providers_add_model), tint = ClaudeAccent) }
                         }
                     }
 
                     // ---- behaviour
-                    EditorSection("Behavior", "How chats on this provider run.") {
+                    EditorSection(stringResource(R.string.providers_section_behavior), stringResource(R.string.providers_section_behavior_hint)) {
                         ModelIdField(
                             value = smallModel, onValueChange = { smallModel = it }, models = models,
-                            label = "Background model (optional)", placeholder = "titles & summaries; default: the chat's model"
+                            label = stringResource(R.string.providers_background_model),
+                            placeholder = stringResource(R.string.providers_background_model_hint)
                         )
-                        Text(
-                            "Sonnet, Opus and subagent requests are always mapped to the chat's own model, so the provider never receives a Claude model name.",
-                            fontSize = 11.sp, color = muted
-                        )
+                        Text(stringResource(R.string.providers_model_mapping_hint), fontSize = 11.sp, color = muted)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Send a thinking budget", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Text(
-                                    "Off: Thinking in the chat never sends a token budget (safest; many providers reject it). On: it sends the budget below.",
-                                    fontSize = 11.sp, color = muted
-                                )
+                                Text(stringResource(R.string.providers_send_thinking), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(stringResource(R.string.providers_send_thinking_hint), fontSize = 11.sp, color = muted)
                             }
                             Switch(checked = sendThinking, onCheckedChange = { sendThinking = it }, colors = SwitchDefaults.colors(checkedTrackColor = ClaudeAccent))
                         }
                         if (sendThinking) {
                             OutlinedTextField(
-                                budgetText, { budgetText = it.filter(Char::isDigit) }, label = { Text("Thinking budget (tokens)") }, singleLine = true,
+                                budgetText, { budgetText = it.filter(Char::isDigit) },
+                                label = { Text(stringResource(R.string.providers_thinking_budget_field)) }, singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
                             )
                         }
-                        Text(
-                            "This is the provider's default. Any model can override it: tap it in the list above.",
-                            fontSize = 11.sp, color = muted
-                        )
-                        Text("Defaults for models without their own size", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(stringResource(R.string.providers_default_budget_hint), fontSize = 11.sp, color = muted)
+                        Text(stringResource(R.string.providers_model_defaults), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         OutlinedTextField(
-                            defaultCtxText, { defaultCtxText = it }, label = { Text("Default context window") }, singleLine = true,
-                            isError = parseTokens(defaultCtxText) == null, placeholder = { Text("e.g. 128k (blank = unknown)") }, modifier = Modifier.fillMaxWidth()
+                            defaultCtxText, { defaultCtxText = it }, label = { Text(stringResource(R.string.providers_default_context)) }, singleLine = true,
+                            isError = parseTokens(defaultCtxText) == null,
+                            placeholder = { Text(stringResource(R.string.providers_default_context_placeholder)) }, modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
-                            defaultOutText, { defaultOutText = it }, label = { Text("Default max output") }, singleLine = true,
-                            isError = parseTokens(defaultOutText) == null, placeholder = { Text("e.g. 8k (blank = unknown)") }, modifier = Modifier.fillMaxWidth()
+                            defaultOutText, { defaultOutText = it }, label = { Text(stringResource(R.string.providers_default_output)) }, singleLine = true,
+                            isError = parseTokens(defaultOutText) == null,
+                            placeholder = { Text(stringResource(R.string.providers_default_output_placeholder)) }, modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
-                            timeoutText, { timeoutText = it.filter(Char::isDigit) }, label = { Text("Request timeout, seconds (optional)") }, singleLine = true,
-                            placeholder = { Text("default") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
+                            timeoutText, { timeoutText = it.filter(Char::isDigit) },
+                            label = { Text(stringResource(R.string.providers_request_timeout)) }, singleLine = true,
+                            placeholder = { Text(stringResource(R.string.providers_default)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
-                            retriesText, { retriesText = it.filter(Char::isDigit) }, label = { Text("Retries when a request fails (0-10)") }, singleLine = true,
-                            placeholder = { Text("default: 3") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            retriesText, { retriesText = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.providers_retries)) }, singleLine = true,
+                            placeholder = { Text(stringResource(R.string.providers_retries_default)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth(),
-                            supportingText = { Text("Rate limits, rejected keys and network errors are retried with growing waits. 0 = fail at once.") }
+                            supportingText = { Text(stringResource(R.string.providers_retries_hint)) }
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Disable experimental betas", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Text("Turn on if the provider answers 400 about unknown fields or beta headers.", fontSize = 11.sp, color = muted)
+                                Text(stringResource(R.string.providers_disable_betas), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(stringResource(R.string.providers_disable_betas_hint), fontSize = 11.sp, color = muted)
                             }
                             Switch(checked = disableBetas, onCheckedChange = { disableBetas = it }, colors = SwitchDefaults.colors(checkedTrackColor = ClaudeAccent))
                         }
                     }
 
                     // ---- advanced
-                    EditorSection("Advanced", "Extra request headers and environment variables for this provider's chats.") {
+                    EditorSection(stringResource(R.string.providers_section_advanced), stringResource(R.string.providers_section_advanced_hint)) {
                         OutlinedTextField(
-                            headers, { headers = it }, label = { Text("Headers (one per line)") }, minLines = 2, maxLines = 6,
+                            headers, { headers = it }, label = { Text(stringResource(R.string.providers_headers_field)) }, minLines = 2, maxLines = 6,
                             placeholder = { Text("X-Title: AntiGem\nHTTP-Referer: https://example.com") },
                             textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
-                            env, { env = it }, label = { Text("Environment (NAME=value, one per line)") }, minLines = 2, maxLines = 6,
+                            env, { env = it }, label = { Text(stringResource(R.string.providers_environment_field)) }, minLines = 2, maxLines = 6,
                             placeholder = { Text("CLAUDE_CODE_MAX_OUTPUT_TOKENS=8192") },
                             textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), modifier = Modifier.fillMaxWidth()
                         )
-                        Text("These win over everything above, so they can fix a provider's quirks.", fontSize = 11.sp, color = muted)
+                        Text(stringResource(R.string.providers_advanced_hint), fontSize = 11.sp, color = muted)
                     }
-                    Text("Changes apply the next time a chat's process starts (switch its model or reopen the chat).", fontSize = 11.sp, color = muted)
+                    Text(stringResource(R.string.providers_changes_hint), fontSize = 11.sp, color = muted)
                 }
             }
         }
@@ -1101,41 +1214,65 @@ private fun ModelEditDialog(model: ClaudeProviderModel, provider: ClaudeProvider
     val outValue = parseTokens(out)
     val budget = budgetText.trim().toIntOrNull()
     val budgetOk = thinkMode != "budget" || (budget != null && budget >= 1024)
-    val inherited = if (provider.thinking_budget > 0) "thinking ${tokenLabel(provider.thinking_budget.toLong())}" else "no thinking budget"
+    val inherited = if (provider.thinking_budget > 0) {
+        stringResource(R.string.providers_thinking_inherited, tokenLabel(provider.thinking_budget.toLong()))
+    } else stringResource(R.string.providers_no_thinking_budget)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(model.id, fontWeight = FontWeight.Bold, fontSize = 15.sp, fontFamily = FontFamily.Monospace) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Display name (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
-                    ctx, { ctx = it }, label = { Text("Context window (tokens)") }, singleLine = true, isError = ctxValue == null,
-                    placeholder = { Text(if (provider.default_context > 0) "default: ${tokenLabel(provider.default_context)}" else "e.g. 128k, 200000, 1m") },
-                    modifier = Modifier.fillMaxWidth(),
-                    supportingText = { Text("Used by the Context chip and for auto-compact. Blank = the provider's default.") }
+                    name, { name = it }, label = { Text(stringResource(R.string.providers_display_name)) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
-                    out, { out = it }, label = { Text("Max output (tokens, optional)") }, singleLine = true, isError = outValue == null,
-                    placeholder = { Text(if (provider.default_max_output > 0) "default: ${tokenLabel(provider.default_max_output)}" else "e.g. 8k") },
+                    ctx, { ctx = it }, label = { Text(stringResource(R.string.providers_context_window_field)) },
+                    singleLine = true, isError = ctxValue == null,
+                    placeholder = {
+                        Text(
+                            if (provider.default_context > 0) {
+                                stringResource(R.string.providers_default_value, tokenLabel(provider.default_context))
+                            } else stringResource(R.string.providers_context_placeholder)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    supportingText = { Text(stringResource(R.string.providers_context_hint)) }
+                )
+                OutlinedTextField(
+                    out, { out = it }, label = { Text(stringResource(R.string.providers_max_output_field)) },
+                    singleLine = true, isError = outValue == null,
+                    placeholder = {
+                        Text(
+                            if (provider.default_max_output > 0) {
+                                stringResource(R.string.providers_default_value, tokenLabel(provider.default_max_output))
+                            } else stringResource(R.string.providers_output_placeholder)
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Thinking", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                if (model.can_think) Text("The provider's model list says this model can reason.", fontSize = 11.sp, color = muted)
+                Text(stringResource(R.string.providers_thinking_title), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                if (model.can_think) Text(stringResource(R.string.providers_model_can_reason), fontSize = 11.sp, color = muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("" to "Inherit", "off" to "Never send", "budget" to "Custom budget").forEach { (mode, label) ->
+                    listOf(
+                        "" to stringResource(R.string.providers_think_inherit),
+                        "off" to stringResource(R.string.providers_think_never),
+                        "budget" to stringResource(R.string.providers_think_custom)
+                    ).forEach { (mode, label) ->
                         FilterChip(
                             selected = thinkMode == mode, onClick = { thinkMode = mode }, label = { Text(label) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ClaudeAccent.copy(alpha = 0.2f))
                         )
                     }
                 }
-                if (thinkMode == "") Text("Inherits the provider: $inherited.", fontSize = 11.sp, color = muted)
-                if (thinkMode == "off") Text("Thinking in the chat never sends a token budget to this model.", fontSize = 11.sp, color = muted)
+                if (thinkMode == "") Text(stringResource(R.string.providers_think_inherits, inherited), fontSize = 11.sp, color = muted)
+                if (thinkMode == "off") Text(stringResource(R.string.providers_think_never_hint), fontSize = 11.sp, color = muted)
                 if (thinkMode == "budget") {
                     OutlinedTextField(
-                        budgetText, { budgetText = it.filter(Char::isDigit) }, label = { Text("Thinking budget (tokens)") }, singleLine = true,
+                        budgetText, { budgetText = it.filter(Char::isDigit) },
+                        label = { Text(stringResource(R.string.providers_thinking_budget_field)) }, singleLine = true,
                         isError = !budgetOk, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
-                        supportingText = { Text("At least 1024. Sent when Thinking is on in the chat.") }
+                        supportingText = { Text(stringResource(R.string.providers_think_budget_hint)) }
                     )
                 }
             }
@@ -1148,9 +1285,9 @@ private fun ModelEditDialog(model: ClaudeProviderModel, provider: ClaudeProvider
                         thinking_mode = thinkMode, thinking_budget = if (thinkMode == "budget") budget ?: 0 else 0
                     )
                 )
-            }) { Text("OK", color = ClaudeAccent) }
+            }) { Text(stringResource(R.string.providers_ok), color = ClaudeAccent) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.providers_cancel)) } }
     )
 }
 
@@ -1168,15 +1305,22 @@ private fun FetchedModelsDialog(
     val shown = models.filter { query.isBlank() || it.id.contains(query, true) || it.name.orEmpty().contains(query, true) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("$providerName: ${models.size} models", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.providers_fetched_title, providerName, models.size), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (models.size > 8) {
-                    OutlinedTextField(query, { query = it }, placeholder = { Text("Search") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        query, { query = it }, placeholder = { Text(stringResource(R.string.providers_search)) },
+                        singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
                 }
                 Row {
-                    TextButton(onClick = { picked = picked + shown.map { it.id }.filter { it !in existing } }) { Text("Select all") }
-                    TextButton(onClick = { picked = picked - shown.map { it.id }.toSet() }) { Text("None") }
+                    TextButton(onClick = { picked = picked + shown.map { it.id }.filter { it !in existing } }) {
+                        Text(stringResource(R.string.providers_select_all))
+                    }
+                    TextButton(onClick = { picked = picked - shown.map { it.id }.toSet() }) {
+                        Text(stringResource(R.string.providers_none))
+                    }
                 }
                 LazyColumn(Modifier.heightIn(max = 380.dp)) {
                     items(shown, key = { it.id }) { m ->
@@ -1194,7 +1338,11 @@ private fun FetchedModelsDialog(
                             Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                                 Text(m.name?.takeIf { it.isNotBlank() } ?: m.id, fontSize = 13.sp)
                                 Text(
-                                    listOfNotNull(m.id, m.contextLabel(), "can reason".takeIf { m.can_think }, "added".takeIf { added }).joinToString(" · "),
+                                    listOfNotNull(
+                                        m.id, m.contextLabel(),
+                                        stringResource(R.string.providers_can_reason).takeIf { m.can_think },
+                                        stringResource(R.string.providers_added).takeIf { added }
+                                    ).joinToString(" · "),
                                     fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                                 )
                             }
@@ -1205,10 +1353,14 @@ private fun FetchedModelsDialog(
         },
         confirmButton = {
             TextButton(onClick = { onAdd(models.filter { it.id in picked }) }) {
-                Text(if (picked.isEmpty()) "Update sizes" else "Add ${picked.size}", color = ClaudeAccent)
+                Text(
+                    if (picked.isEmpty()) stringResource(R.string.providers_update_sizes)
+                    else stringResource(R.string.providers_add_count, picked.size),
+                    color = ClaudeAccent
+                )
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.providers_cancel)) } }
     )
 }
 
@@ -1228,13 +1380,15 @@ private fun ModelIdField(
             modifier = Modifier.fillMaxWidth(),
             trailingIcon = {
                 if (models.isNotEmpty()) {
-                    IconButton(onClick = { open = !open }) { Icon(Icons.Filled.ArrowDropDown, "Choose from the provider's models") }
+                    IconButton(onClick = { open = !open }) {
+                        Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.providers_choose_model))
+                    }
                 }
             }
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 320.dp)) {
             DropdownMenuItem(
-                text = { Text("Same as the chat's model", fontSize = 13.sp) },
+                text = { Text(stringResource(R.string.providers_same_as_chat), fontSize = 13.sp) },
                 onClick = { onValueChange(""); open = false }
             )
             models.forEach { m ->
@@ -1259,11 +1413,11 @@ private fun RawResponseDialog(raw: ClaudeFetchRaw, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     val verdict = when {
-        raw.status == 0 -> "No answer from the server (network or URL problem)."
-        raw.status !in 200..299 -> "The server refused the request (HTTP ${raw.status}): not an app problem."
-        raw.entries == 0 -> "The server answered HTTP ${raw.status} and listed no models: the app has nothing to show."
-        raw.kept < raw.entries -> "The server listed ${raw.entries} entries; the app kept ${raw.kept} (the others have no \"id\" or were filtered out)."
-        else -> "The server listed ${raw.entries} models and the app kept all of them."
+        raw.status == 0 -> stringResource(R.string.providers_raw_no_answer)
+        raw.status !in 200..299 -> stringResource(R.string.providers_raw_refused, raw.status)
+        raw.entries == 0 -> stringResource(R.string.providers_raw_empty, raw.status)
+        raw.kept < raw.entries -> stringResource(R.string.providers_raw_kept, raw.entries, raw.kept)
+        else -> stringResource(R.string.providers_raw_all, raw.entries)
     }
     val text = buildString {
         appendLine("GET ${raw.url}")
@@ -1275,25 +1429,37 @@ private fun RawResponseDialog(raw: ClaudeFetchRaw, onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Raw response", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.providers_raw_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(verdict, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                Text("GET ${raw.url}", fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Text(stringResource(R.string.providers_raw_get, raw.url), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                 raw.request_headers.forEach { Text(it, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = muted) }
                 HorizontalDivider()
-                Text("HTTP ${raw.status}  ·  ${raw.entries} listed  ·  ${raw.kept} kept", fontSize = 11.sp, color = muted)
+                Text(
+                    stringResource(R.string.providers_raw_counts, raw.status, raw.entries, raw.kept),
+                    fontSize = 11.sp, color = muted
+                )
                 if (raw.pages > 0) {
                     Text(
-                        "${raw.pages} page${if (raw.pages == 1) "" else "s"} read · pagination: ${raw.pagination.ifBlank { "none" }}",
+                        stringResource(
+                            if (raw.pages == 1) R.string.providers_pages_one else R.string.providers_pages_many,
+                            raw.pages, raw.pagination.ifBlank { stringResource(R.string.providers_pagination_none) }
+                        ),
                         fontSize = 11.sp, color = muted
                     )
                 }
-                if (raw.paging_error.isNotBlank()) Text("Stopped early: ${raw.paging_error}", fontSize = 11.sp, color = QuotaAmber)
-                Text("The body below is the first page only.", fontSize = 10.5.sp, color = muted)
+                if (raw.paging_error.isNotBlank()) {
+                    Text(stringResource(R.string.providers_raw_stopped, raw.paging_error), fontSize = 11.sp, color = QuotaAmber)
+                }
+                Text(stringResource(R.string.providers_raw_first_page), fontSize = 10.5.sp, color = muted)
                 Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
                     Column(Modifier.verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(8.dp)) {
-                        Text(raw.body.ifBlank { "(empty body)" } + if (raw.truncated) "\n… (cut)" else "", fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
+                        Text(
+                            raw.body.ifBlank { stringResource(R.string.providers_empty_body) } +
+                                if (raw.truncated) stringResource(R.string.providers_raw_cut) else "",
+                            fontSize = 10.5.sp, fontFamily = FontFamily.Monospace
+                        )
                     }
                 }
             }
@@ -1301,10 +1467,14 @@ private fun RawResponseDialog(raw: ClaudeFetchRaw, onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 clipboard.setText(AnnotatedString(text))
-                Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
-            }) { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(14.dp), tint = ClaudeAccent); Spacer(Modifier.width(6.dp)); Text("Copy", color = ClaudeAccent) }
+                Toast.makeText(context, context.getString(R.string.providers_copied), Toast.LENGTH_SHORT).show()
+            }) {
+                Icon(Icons.Outlined.ContentCopy, null, Modifier.size(14.dp), tint = ClaudeAccent)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.providers_copy), color = ClaudeAccent)
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.providers_close)) } }
     )
 }
 
@@ -1315,23 +1485,34 @@ private fun SuggestField(
     onValueChange: (String) -> Unit,
     label: String,
     options: List<ClaudeRawKey>,
-    placeholder: String = "detect automatically",
-    autoLabel: String = "Detect automatically"
+    placeholder: String? = null,
+    autoLabel: String? = null
 ) {
     var open by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth()) {
         OutlinedTextField(
-            value, onValueChange, label = { Text(label) }, singleLine = true, placeholder = { Text(placeholder) },
+            value, onValueChange, label = { Text(label) }, singleLine = true,
+            placeholder = { Text(placeholder ?: stringResource(R.string.providers_detect_placeholder)) },
             modifier = Modifier.fillMaxWidth(),
-            trailingIcon = { IconButton(onClick = { open = !open }) { Icon(Icons.Filled.ArrowDropDown, "Choose") } }
+            trailingIcon = {
+                IconButton(onClick = { open = !open }) {
+                    Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.providers_choose))
+                }
+            }
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 320.dp)) {
-            DropdownMenuItem(text = { Text(autoLabel, fontSize = 13.sp) }, onClick = { onValueChange(""); open = false })
+            DropdownMenuItem(
+                text = { Text(autoLabel ?: stringResource(R.string.providers_detect_auto), fontSize = 13.sp) },
+                onClick = { onValueChange(""); open = false }
+            )
             options.forEach { o ->
                 DropdownMenuItem(
                     text = {
                         Column {
-                            Text(o.path.ifBlank { "(top level)" }, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                            Text(
+                                o.path.ifBlank { stringResource(R.string.providers_top_level) },
+                                fontSize = 13.sp, fontFamily = FontFamily.Monospace
+                            )
                             if (o.sample.isNotBlank()) Text(o.sample, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
@@ -1364,32 +1545,55 @@ private fun ModelsMappingDialog(
     var sizeText by remember { mutableStateOf(if (initial.page_size > 0) initial.page_size.toString() else "") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Field mapping & pagination", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.providers_mapping_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    if (raw == null || lists.isEmpty()) "Fetch once to get suggestions from the provider's answer, or type the paths by hand. Leave a field empty to detect it."
-                    else "Suggestions come from the last answer. Leave a field empty to detect it. Paths use dots, e.g. top_provider.context_length.",
+                    stringResource(
+                        if (raw == null || lists.isEmpty()) R.string.providers_mapping_hint_empty else R.string.providers_mapping_hint
+                    ),
                     fontSize = 11.5.sp, color = muted
                 )
-                Text("Where the models are", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(stringResource(R.string.providers_mapping_where), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 SuggestField(
-                    m.list_path, { m = m.copy(list_path = it) }, "List path",
-                    lists.map { ClaudeRawKey(it.path, "${it.count} items" + if (it.strings) " (ids as plain text)" else "") }
+                    m.list_path, { m = m.copy(list_path = it) }, stringResource(R.string.providers_list_path),
+                    lists.map {
+                        ClaudeRawKey(
+                            it.path,
+                            stringResource(R.string.providers_items_count, it.count) +
+                                if (it.strings) stringResource(R.string.providers_ids_as_text) else ""
+                        )
+                    }
                 )
-                Text("Fields of one model", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                SuggestField(m.id_field, { m = m.copy(id_field = it) }, "Id", itemKeys)
-                SuggestField(m.name_field, { m = m.copy(name_field = it) }, "Display name", itemKeys, "none")
-                SuggestField(m.context_field, { m = m.copy(context_field = it) }, "Context window", itemKeys, "none")
-                SuggestField(m.max_output_field, { m = m.copy(max_output_field = it) }, "Max output", itemKeys, "none")
+                Text(stringResource(R.string.providers_mapping_fields), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                SuggestField(m.id_field, { m = m.copy(id_field = it) }, stringResource(R.string.providers_field_id), itemKeys)
+                SuggestField(
+                    m.name_field, { m = m.copy(name_field = it) }, stringResource(R.string.providers_display_name),
+                    itemKeys, stringResource(R.string.providers_pagination_none)
+                )
+                SuggestField(
+                    m.context_field, { m = m.copy(context_field = it) }, stringResource(R.string.providers_context_window_field),
+                    itemKeys, stringResource(R.string.providers_pagination_none)
+                )
+                SuggestField(
+                    m.max_output_field, { m = m.copy(max_output_field = it) }, stringResource(R.string.providers_mapping_max_output),
+                    itemKeys, stringResource(R.string.providers_pagination_none)
+                )
                 OutlinedTextField(
-                    m.strip_prefix, { m = m.copy(strip_prefix = it) }, label = { Text("Remove from the start of every id") },
+                    m.strip_prefix, { m = m.copy(strip_prefix = it) },
+                    label = { Text(stringResource(R.string.providers_strip_prefix)) },
                     singleLine = true, placeholder = { Text("e.g. models/") }, modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Pagination", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(stringResource(R.string.providers_pagination), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("" to "Detect", "none" to "None", "cursor" to "Cursor", "token" to "Page token", "next_url" to "Next URL").forEach { (mode, label) ->
+                    listOf(
+                        "" to stringResource(R.string.providers_page_detect),
+                        "none" to stringResource(R.string.providers_page_none),
+                        "cursor" to stringResource(R.string.providers_page_cursor),
+                        "token" to stringResource(R.string.providers_page_token),
+                        "next_url" to stringResource(R.string.providers_page_next_url)
+                    ).forEach { (mode, label) ->
                         FilterChip(
                             selected = m.pagination == mode, onClick = { m = m.copy(pagination = mode) }, label = { Text(label) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ClaudeAccent.copy(alpha = 0.2f))
@@ -1398,52 +1602,68 @@ private fun ModelsMappingDialog(
                 }
                 Text(
                     when (m.pagination) {
-                        "" -> "Detected from the first answer: has_more + last_id (Anthropic), nextPageToken / next_page_token (Google), or a next URL." +
-                            (raw?.takeIf { it.pages > 0 }?.let { " Last fetch: ${it.pages} page(s), ${it.pagination.ifBlank { "none" }}." } ?: "")
-                        "none" -> "Only the first page is read."
-                        "cursor" -> "While the flag is true, the next request sends the cursor (default: has_more / last_id → after_id)."
-                        "token" -> "The next request sends the token from the answer (default: next_page_token / nextPageToken → page_token / pageToken)."
-                        else -> "The next request goes to the URL the answer carries (default field: next)."
+                        "" -> stringResource(R.string.providers_page_detect_hint) +
+                            (raw?.takeIf { it.pages > 0 }?.let {
+                                stringResource(
+                                    R.string.providers_page_last_fetch, it.pages,
+                                    it.pagination.ifBlank { stringResource(R.string.providers_pagination_none) }
+                                )
+                            } ?: "")
+                        "none" -> stringResource(R.string.providers_page_none_hint)
+                        "cursor" -> stringResource(R.string.providers_page_cursor_hint)
+                        "token" -> stringResource(R.string.providers_page_token_hint)
+                        else -> stringResource(R.string.providers_page_next_url_hint)
                     },
                     fontSize = 11.sp, color = muted
                 )
                 if (m.pagination == "cursor") {
-                    SuggestField(m.more_field, { m = m.copy(more_field = it) }, "Field that says more pages exist", topKeys, "has_more")
+                    SuggestField(
+                        m.more_field, { m = m.copy(more_field = it) },
+                        stringResource(R.string.providers_more_field), topKeys, "has_more"
+                    )
                 }
                 if (m.pagination == "cursor" || m.pagination == "token" || m.pagination == "next_url") {
                     SuggestField(
                         m.next_field, { m = m.copy(next_field = it) },
-                        when (m.pagination) { "cursor" -> "Field with the last id"; "token" -> "Field with the next token"; else -> "Field with the next URL" },
-                        topKeys, "default"
+                        when (m.pagination) {
+                            "cursor" -> stringResource(R.string.providers_next_field_cursor)
+                            "token" -> stringResource(R.string.providers_next_field_token)
+                            else -> stringResource(R.string.providers_next_field_url)
+                        },
+                        topKeys, stringResource(R.string.providers_default)
                     )
                 }
                 if (m.pagination == "cursor" || m.pagination == "token") {
                     OutlinedTextField(
-                        m.page_param, { m = m.copy(page_param = it) }, label = { Text("Query parameter to send it in") },
-                        singleLine = true, placeholder = { Text(if (m.pagination == "cursor") "after_id" else "page_token") }, modifier = Modifier.fillMaxWidth()
+                        m.page_param, { m = m.copy(page_param = it) },
+                        label = { Text(stringResource(R.string.providers_page_param)) },
+                        singleLine = true, placeholder = { Text(if (m.pagination == "cursor") "after_id" else "page_token") },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 if (m.pagination != "none") {
                     OutlinedTextField(
                         sizeText, { sizeText = it.filter(Char::isDigit); m = m.copy(page_size = sizeText.toIntOrNull() ?: 0) },
-                        label = { Text("Page size (optional)") }, singleLine = true, placeholder = { Text("provider's default") },
+                        label = { Text(stringResource(R.string.providers_page_size)) },
+                        singleLine = true, placeholder = { Text(stringResource(R.string.providers_provider_default)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth()
                     )
                     if (m.page_size > 0) {
                         OutlinedTextField(
-                            m.limit_param, { m = m.copy(limit_param = it) }, label = { Text("Parameter name for the page size") },
+                            m.limit_param, { m = m.copy(limit_param = it) },
+                            label = { Text(stringResource(R.string.providers_limit_param)) },
                             singleLine = true, placeholder = { Text("limit") }, modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
-                Text("At most 100 pages / 20,000 models are read; reading stops early if a page adds nothing new.", fontSize = 10.5.sp, color = muted)
+                Text(stringResource(R.string.providers_mapping_limit), fontSize = 10.5.sp, color = muted)
             }
         },
-        confirmButton = { TextButton(onClick = { onApply(m) }) { Text("Apply & fetch", color = ClaudeAccent) } },
+        confirmButton = { TextButton(onClick = { onApply(m) }) { Text(stringResource(R.string.providers_apply_fetch), color = ClaudeAccent) } },
         dismissButton = {
             Row {
-                TextButton(onClick = { m = ClaudeModelsMapping(); sizeText = "" }) { Text("Reset") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = { m = ClaudeModelsMapping(); sizeText = "" }) { Text(stringResource(R.string.providers_reset)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.providers_cancel)) }
             }
         }
     )
@@ -1461,16 +1681,26 @@ private fun ProviderKeyDialog(p: ClaudeProvider, backend: ClaudeChatBackend, onD
     var error by remember(p.id) { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text(if (p.api_key_hint == null) "Add the API key" else "Replace the API key") },
+        title = {
+            Text(
+                stringResource(if (p.api_key_hint == null) R.string.providers_key_add_title else R.string.providers_key_replace_title)
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("For ${p.name} (${p.base_url}).", fontSize = 12.sp)
-                if (p.api_key_hint != null) Text("A key ending in ${p.api_key_hint} is saved and will be used until you replace it.", fontSize = 11.5.sp, color = QuotaAmber)
+                Text(stringResource(R.string.providers_key_for, p.name, p.base_url), fontSize = 12.sp)
+                if (p.api_key_hint != null) {
+                    Text(stringResource(R.string.providers_key_saved, p.api_key_hint), fontSize = 11.5.sp, color = QuotaAmber)
+                }
                 OutlinedTextField(
-                    key, { key = it }, label = { Text("API key") }, singleLine = true,
-                    placeholder = { Text("sk-…") }, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation()
+                    key, { key = it }, label = { Text(stringResource(R.string.providers_api_key)) }, singleLine = true,
+                    placeholder = { Text(stringResource(R.string.providers_sk_placeholder)) },
+                    modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation()
                 )
-                Text("The key is sent to the bridge, never to a chat. Providers without a key are allowed (local gateways).", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                Text(
+                    stringResource(R.string.providers_key_hint),
+                    fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                )
                 error?.let { Text(it, fontSize = 11.5.sp, color = QuotaRed) }
             }
         },
@@ -1481,7 +1711,7 @@ private fun ProviderKeyDialog(p: ClaudeProvider, backend: ClaudeChatBackend, onD
                 backend.saveProvider(p.copy(api_key = key.trim())) { err ->
                     saving = false
                     if (err == null) {
-                        Toast.makeText(context, "Key saved", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.providers_key_saved_toast), Toast.LENGTH_SHORT).show()
                         onDismiss()
                         // running chats keep the key they started with
                         onSaved(p)
@@ -1489,9 +1719,13 @@ private fun ProviderKeyDialog(p: ClaudeProvider, backend: ClaudeChatBackend, onD
                         error = err
                     }
                 }
-            }) { Text(if (saving) "Saving…" else "Save key", color = ClaudeAccent) }
+            }) {
+                Text(stringResource(if (saving) R.string.providers_saving else R.string.providers_save_key), color = ClaudeAccent)
+            }
         },
-        dismissButton = { TextButton(enabled = !saving, onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = {
+            TextButton(enabled = !saving, onClick = onDismiss) { Text(stringResource(R.string.providers_cancel)) }
+        }
     )
 }
 
@@ -1562,16 +1796,13 @@ private fun QuickAddProviderDialog(backend: ClaudeChatBackend, onDismiss: () -> 
 
     AlertDialog(
         onDismissRequest = { if (!saving && !detecting) onDismiss() },
-        title = { Text("Add a custom provider") },
+        title = { Text(stringResource(R.string.providers_quick_title)) },
         text = {
             Column(
                 Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    "Any endpoint that speaks the Anthropic Messages API. Paste its base URL and let the app list its models.",
-                    fontSize = 12.sp
-                )
+                Text(stringResource(R.string.providers_quick_intro), fontSize = 12.sp)
                 OutlinedTextField(
                     baseUrl, {
                         baseUrl = it
@@ -1582,34 +1813,40 @@ private fun QuickAddProviderDialog(backend: ClaudeChatBackend, onDismiss: () -> 
                         probes.clear()
                         if (!nameTouched) name = providerNameOf(it)
                     },
-                    label = { Text("Base URL") }, singleLine = true,
+                    label = { Text(stringResource(R.string.providers_base_url)) }, singleLine = true,
                     placeholder = { Text("https://api.example.com/anthropic") },
                     isError = badScheme, modifier = Modifier.fillMaxWidth(),
                     supportingText = {
                         Text(
                             when {
-                                badScheme -> "The scheme must be http or https"
-                                trimmed.isNotBlank() && !hasScheme -> "http:// will be added"
-                                preview.isNotBlank() -> "Chats will POST $preview"
-                                else -> "Claude Code calls <base URL>/v1/messages"
+                                badScheme -> stringResource(R.string.providers_scheme_error)
+                                trimmed.isNotBlank() && !hasScheme -> stringResource(R.string.providers_scheme_added)
+                                preview.isNotBlank() -> stringResource(R.string.providers_chats_post, preview)
+                                else -> stringResource(R.string.providers_base_url_hint)
                             },
                             fontSize = 10.5.sp
                         )
                     }
                 )
                 OutlinedTextField(
-                    key, { key = it; error = null }, label = { Text(if (needsKey) "API key" else "API key (not needed here)") },
-                    singleLine = true, placeholder = { Text("sk-…") },
+                    key, { key = it; error = null },
+                    label = {
+                        Text(stringResource(if (needsKey) R.string.providers_api_key else R.string.providers_api_key_optional))
+                    },
+                    singleLine = true, placeholder = { Text(stringResource(R.string.providers_sk_placeholder)) },
                     visualTransformation = if (keyVisible) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { keyVisible = !keyVisible }) {
-                            Icon(if (keyVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, "Show the key", Modifier.size(18.dp))
+                            Icon(
+                                if (keyVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                stringResource(R.string.providers_show_key), Modifier.size(18.dp)
+                            )
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    listOf("bearer" to "Bearer", "x-api-key" to "x-api-key").forEach { (mode, label) ->
+                    listOf("bearer" to stringResource(R.string.providers_bearer_short), "x-api-key" to "x-api-key").forEach { (mode, label) ->
                         FilterChip(
                             selected = authMode == mode, onClick = { authMode = mode; error = null },
                             label = { Text(label, fontSize = 11.sp) },
@@ -1632,27 +1869,30 @@ private fun QuickAddProviderDialog(backend: ClaudeChatBackend, onDismiss: () -> 
                                 picked = found.first().id
                                 if (!nameTouched && name.isBlank()) name = providerNameOf(usableUrl)
                             } else {
-                                error = err ?: "no models found"
+                                error = err ?: context.getString(R.string.providers_no_models_found)
                             }
                         }
                     }) {
                         if (detecting) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = ClaudeAccent)
                         else Icon(Icons.Outlined.CloudDownload, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (detecting) "Detecting…" else "Detect models")
+                        Text(stringResource(if (detecting) R.string.providers_detecting else R.string.providers_detect_models))
                     }
                     if (models.isNotEmpty()) {
                         Spacer(Modifier.width(8.dp))
                         TextButton(enabled = !probing, onClick = { probe(*models.map { it.id }.toTypedArray()) }) {
                             Icon(Icons.Outlined.Speed, null, Modifier.size(16.dp), tint = ClaudeAccent)
                             Spacer(Modifier.width(6.dp))
-                            Text(if (probing) "Measuring…" else "Check latency", color = ClaudeAccent)
+                            Text(
+                                stringResource(if (probing) R.string.providers_measuring else R.string.providers_check_latency),
+                                color = ClaudeAccent
+                            )
                         }
                     }
                 }
                 error?.let { Text(it, fontSize = 11.5.sp, color = QuotaRed) }
                 if (models.isNotEmpty()) {
-                    Text("Pick the model this provider should default to. Tap one, or check the latency first.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                    Text(stringResource(R.string.providers_pick_model), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
                     models.take(40).forEach { m ->
                         val probe = probes[m.id]
                         Row(
@@ -1665,10 +1905,15 @@ private fun QuickAddProviderDialog(backend: ClaudeChatBackend, onDismiss: () -> 
                             RadioButton(selected = picked == m.id, onClick = { picked = m.id })
                         }
                     }
-                    if (models.size > 40) Text("…and ${models.size - 40} more (the full list is kept)", fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                    if (models.size > 40) {
+                        Text(
+                            stringResource(R.string.providers_more_models, models.size - 40),
+                            fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                        )
+                    }
                 }
                 OutlinedTextField(
-                    name, { name = it; nameTouched = true }, label = { Text("Name") }, singleLine = true,
+                    name, { name = it; nameTouched = true }, label = { Text(stringResource(R.string.providers_field_name)) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -1693,15 +1938,22 @@ private fun QuickAddProviderDialog(backend: ClaudeChatBackend, onDismiss: () -> 
                     backend.addProvider(provider) { saved, err ->
                         saving = false
                         if (saved != null) {
-                            Toast.makeText(context, "Provider added", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.providers_provider_added), Toast.LENGTH_SHORT).show()
                             onSaved(saved, picked)
                         } else {
-                            error = err ?: "the provider could not be saved"
+                            error = err ?: context.getString(R.string.providers_provider_not_saved)
                         }
                     }
                 }
-            ) { Text(if (saving) "Adding…" else "Add", color = ClaudeAccent, fontWeight = FontWeight.Bold) }
+            ) {
+                Text(
+                    stringResource(if (saving) R.string.providers_adding else R.string.providers_add),
+                    color = ClaudeAccent, fontWeight = FontWeight.Bold
+                )
+            }
         },
-        dismissButton = { TextButton(enabled = !saving && !detecting, onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = {
+            TextButton(enabled = !saving && !detecting, onClick = onDismiss) { Text(stringResource(R.string.providers_cancel)) }
+        }
     )
 }

@@ -2,6 +2,7 @@ package com.example.gemini.ui.claude
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.BorderStroke
@@ -78,12 +79,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.data.agent.claude.ClaudeAccountManager
 import com.example.gemini.data.agent.claude.ClaudeStatus
 import com.example.gemini.data.agent.claude.ClaudeChatBackend
@@ -104,15 +107,15 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** Pages of the Claude Code settings. */
-enum class ClaudeSettingsPage(val title: String, val subtitle: String) {
-    ACCOUNT("Account & CLI", "Sign-in, plan usage, install and update Claude Code"),
-    DEFAULTS("Chat defaults", "Model, effort, thinking, permission mode, output style"),
-    PROVIDERS("Custom providers", "OpenRouter, Kimi and other Anthropic-compatible APIs"),
-    PERMISSIONS("Permission rules", "What Claude may do without asking"),
-    MCP("MCP servers", "Tools Claude can call"),
-    PLUGINS("Plugins", "Installed plugins, catalog and marketplaces"),
-    MEMORY("Memory", "Instructions (CLAUDE.md) and the notes Claude saved"),
-    ADVANCED("Advanced", "Edit ~/.claude/settings.json directly")
+enum class ClaudeSettingsPage(@StringRes val titleRes: Int, @StringRes val subtitleRes: Int) {
+    ACCOUNT(R.string.providers_page_account_title, R.string.providers_page_account_subtitle),
+    DEFAULTS(R.string.providers_page_defaults_title, R.string.providers_page_defaults_subtitle),
+    PROVIDERS(R.string.providers_page_providers_title, R.string.providers_page_providers_subtitle),
+    PERMISSIONS(R.string.providers_page_permissions_title, R.string.providers_page_permissions_subtitle),
+    MCP(R.string.providers_page_mcp_title, R.string.providers_page_mcp_subtitle),
+    PLUGINS(R.string.providers_page_plugins_title, R.string.providers_page_plugins_subtitle),
+    MEMORY(R.string.providers_page_memory_title, R.string.providers_page_memory_subtitle),
+    ADVANCED(R.string.providers_page_advanced_title, R.string.providers_page_advanced_subtitle)
 }
 
 /** Holder passed from the ViewModel into settings. */
@@ -138,31 +141,61 @@ fun ClaudeSettingsGroup(deps: ClaudeSettingsDeps, onOpen: (ClaudeSettingsPage) -
     val state by deps.account.state.collectAsState()
     val auth = status?.auth
     val accountBadge = when (state) {
-        ClaudeStatus.READY -> auth?.subscriptionType?.let { com.example.gemini.ui.agents.claudePlanLabel(it) } ?: "Signed in"
-        ClaudeStatus.SIGNED_OUT -> "Signed out"
+        ClaudeStatus.READY -> auth?.subscriptionType?.let { com.example.gemini.ui.agents.claudePlanLabel(it) }
+            ?: stringResource(R.string.providers_signed_in)
+        ClaudeStatus.SIGNED_OUT -> stringResource(R.string.providers_signed_out)
         else -> state.label
     }
     val accountColor = state.dotColor
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ClaudeNavCard(
             Icons.Outlined.AccountCircle,
-            ClaudeSettingsPage.ACCOUNT.title,
-            listOfNotNull(auth?.email, status?.version).joinToString(" · ").ifBlank { ClaudeSettingsPage.ACCOUNT.subtitle },
+            stringResource(ClaudeSettingsPage.ACCOUNT.titleRes),
+            listOfNotNull(auth?.email, status?.version).joinToString(" · ")
+                .ifBlank { stringResource(ClaudeSettingsPage.ACCOUNT.subtitleRes) },
             badge = accountBadge,
             badgeColor = accountColor
         ) { onOpen(ClaudeSettingsPage.ACCOUNT) }
-        ClaudeNavCard(Icons.Outlined.Tune, ClaudeSettingsPage.DEFAULTS.title, ClaudeSettingsPage.DEFAULTS.subtitle) { onOpen(ClaudeSettingsPage.DEFAULTS) }
+        ClaudeNavCard(
+            Icons.Outlined.Tune,
+            stringResource(ClaudeSettingsPage.DEFAULTS.titleRes),
+            stringResource(ClaudeSettingsPage.DEFAULTS.subtitleRes)
+        ) { onOpen(ClaudeSettingsPage.DEFAULTS) }
         val providers by deps.backend.providers.collectAsState()
-        ClaudeNavCard(Icons.Outlined.Cloud, ClaudeSettingsPage.PROVIDERS.title, ClaudeSettingsPage.PROVIDERS.subtitle,
-            badge = providers.size.takeIf { it > 0 }?.let { "$it added" }) { onOpen(ClaudeSettingsPage.PROVIDERS) }
+        ClaudeNavCard(
+            Icons.Outlined.Cloud,
+            stringResource(ClaudeSettingsPage.PROVIDERS.titleRes),
+            stringResource(ClaudeSettingsPage.PROVIDERS.subtitleRes),
+            badge = providers.size.takeIf { it > 0 }?.let { stringResource(R.string.providers_added_badge, it) }
+        ) { onOpen(ClaudeSettingsPage.PROVIDERS) }
         val allowCount = settings?.let { deps.config.rules("allow").size } ?: 0
-        ClaudeNavCard(Icons.Outlined.Security, ClaudeSettingsPage.PERMISSIONS.title, ClaudeSettingsPage.PERMISSIONS.subtitle,
-            badge = allowCount.takeIf { it > 0 }?.let { "$it allowed" }) { onOpen(ClaudeSettingsPage.PERMISSIONS) }
-        ClaudeNavCard(Icons.Outlined.Hub, ClaudeSettingsPage.MCP.title, ClaudeSettingsPage.MCP.subtitle,
-            badge = mcp.size.takeIf { it > 0 }?.let { "$it servers" }) { onOpen(ClaudeSettingsPage.MCP) }
-        ClaudeNavCard(Icons.Outlined.Extension, ClaudeSettingsPage.PLUGINS.title, ClaudeSettingsPage.PLUGINS.subtitle) { onOpen(ClaudeSettingsPage.PLUGINS) }
-        ClaudeNavCard(Icons.Outlined.Description, ClaudeSettingsPage.MEMORY.title, ClaudeSettingsPage.MEMORY.subtitle) { onOpen(ClaudeSettingsPage.MEMORY) }
-        ClaudeNavCard(Icons.Outlined.Code, ClaudeSettingsPage.ADVANCED.title, ClaudeSettingsPage.ADVANCED.subtitle) { onOpen(ClaudeSettingsPage.ADVANCED) }
+        ClaudeNavCard(
+            Icons.Outlined.Security,
+            stringResource(ClaudeSettingsPage.PERMISSIONS.titleRes),
+            stringResource(ClaudeSettingsPage.PERMISSIONS.subtitleRes),
+            badge = allowCount.takeIf { it > 0 }?.let { stringResource(R.string.providers_allowed_badge, it) }
+        ) { onOpen(ClaudeSettingsPage.PERMISSIONS) }
+        ClaudeNavCard(
+            Icons.Outlined.Hub,
+            stringResource(ClaudeSettingsPage.MCP.titleRes),
+            stringResource(ClaudeSettingsPage.MCP.subtitleRes),
+            badge = mcp.size.takeIf { it > 0 }?.let { stringResource(R.string.providers_servers_badge, it) }
+        ) { onOpen(ClaudeSettingsPage.MCP) }
+        ClaudeNavCard(
+            Icons.Outlined.Extension,
+            stringResource(ClaudeSettingsPage.PLUGINS.titleRes),
+            stringResource(ClaudeSettingsPage.PLUGINS.subtitleRes)
+        ) { onOpen(ClaudeSettingsPage.PLUGINS) }
+        ClaudeNavCard(
+            Icons.Outlined.Description,
+            stringResource(ClaudeSettingsPage.MEMORY.titleRes),
+            stringResource(ClaudeSettingsPage.MEMORY.subtitleRes)
+        ) { onOpen(ClaudeSettingsPage.MEMORY) }
+        ClaudeNavCard(
+            Icons.Outlined.Code,
+            stringResource(ClaudeSettingsPage.ADVANCED.titleRes),
+            stringResource(ClaudeSettingsPage.ADVANCED.subtitleRes)
+        ) { onOpen(ClaudeSettingsPage.ADVANCED) }
     }
 }
 
@@ -232,17 +265,19 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
     ClaudeCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Claude Code CLI", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { deps.account.refreshStatus() }) { Icon(Icons.Outlined.Refresh, "Refresh") }
+            IconButton(onClick = { deps.account.refreshStatus() }) {
+                Icon(Icons.Outlined.Refresh, stringResource(R.string.providers_refresh))
+            }
         }
         when (state) {
-            ClaudeStatus.CHECKING -> Text("Checking…", fontSize = 12.5.sp)
+            ClaudeStatus.CHECKING -> Text(stringResource(R.string.providers_checking), fontSize = 12.5.sp)
             ClaudeStatus.BRIDGE_OFFLINE, ClaudeStatus.BRIDGE_OUTDATED, ClaudeStatus.ERROR -> {
                 Text(state.label, color = state.dotColor, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
                 statusError?.let { Hint(it) }
             }
-            ClaudeStatus.NOT_INSTALLED -> Text("Claude Code not found on this device.", fontSize = 12.5.sp, color = state.dotColor)
+            ClaudeStatus.NOT_INSTALLED -> Text(stringResource(R.string.providers_not_installed), fontSize = 12.5.sp, color = state.dotColor)
             else -> {
-                Text(status?.version ?: "Installed", fontSize = 13.sp)
+                Text(status?.version ?: stringResource(R.string.providers_installed), fontSize = 13.sp)
                 status?.bin_path?.let { Hint(it) }
             }
         }
@@ -251,16 +286,21 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
             val running = job?.running == true
             if (state == ClaudeStatus.NOT_INSTALLED) {
                 Button(onClick = { deps.config.startCliJob("install") }, enabled = !running,
-                    colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) { Text("Install Claude Code") }
+                    colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) {
+                    Text(stringResource(R.string.providers_install_claude))
+                }
             } else if (status?.installed == true) {
-                OutlinedButton(onClick = { deps.config.startCliJob("update") }, enabled = !running) { Text("Check for updates") }
+                OutlinedButton(onClick = { deps.config.startCliJob("update") }, enabled = !running) {
+                    Text(stringResource(R.string.providers_check_updates))
+                }
             }
             if (running) CircularProgressIndicator(Modifier.size(20.dp).align(Alignment.CenterVertically), strokeWidth = 2.dp)
         }
         job?.let { j ->
             Spacer(Modifier.height(8.dp))
             Text(
-                "${j.kind}: " + if (j.running) "running…" else "finished (exit ${j.exit_code})",
+                stringResource(if (j.kind == "update") R.string.providers_oc_job_update else R.string.providers_oc_job_install) +
+                    ": " + stringResource(if (j.running) R.string.providers_job_running else R.string.providers_job_finished, j.exit_code),
                 fontSize = 12.sp,
                 color = if (!j.running && j.exit_code != 0) QuotaRed else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
             )
@@ -275,7 +315,7 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
     }
 
     ClaudeCard {
-        Text("Account", fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.providers_account), fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         val auth = status?.auth
         if (auth?.loggedIn == true) {
@@ -285,18 +325,32 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(auth.email ?: "Signed in", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                    Hint(listOfNotNull(auth.subscriptionType?.let { "Plan: ${it.replaceFirstChar { c -> c.uppercase() }}" },
-                        auth.authMethod?.let { "via $it" }).joinToString(" · "))
+                    Text(
+                        auth.email ?: stringResource(R.string.providers_signed_in),
+                        fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp
+                    )
+                    Hint(
+                        listOfNotNull(
+                            auth.subscriptionType?.let {
+                                stringResource(
+                                    R.string.providers_plan,
+                                    it.replaceFirstChar { c -> c.uppercase() }
+                                )
+                            },
+                            auth.authMethod?.let { stringResource(R.string.providers_via, it) }
+                        ).joinToString(" · ")
+                    )
                 }
-                OutlinedButton(onClick = { deps.account.logout() }, enabled = !busy) { Text("Sign out", color = QuotaRed) }
+                OutlinedButton(onClick = { deps.account.logout() }, enabled = !busy) {
+                    Text(stringResource(R.string.providers_sign_out), color = QuotaRed)
+                }
             }
         } else {
-            Hint("Sign in with your Claude subscription or an Anthropic Console account.")
+            Hint(stringResource(R.string.providers_sign_in_hint))
             Spacer(Modifier.height(8.dp))
             Button(onClick = { showLogin = true }, enabled = !state.isBlocking && state != ClaudeStatus.CHECKING && (!busy || state == ClaudeStatus.SIGNING_IN),
                 colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) {
-                Text(if (state == ClaudeStatus.SIGNING_IN) "Signing in…" else "Sign in")
+                Text(stringResource(if (state == ClaudeStatus.SIGNING_IN) R.string.providers_signing_in else R.string.providers_sign_in))
             }
         }
     }
@@ -308,34 +362,43 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
         ClaudeCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Plan usage", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.providers_plan_usage), fontWeight = FontWeight.Bold)
                     Hint(
                         when {
-                            usageRefreshing -> "Updating…"
-                            usageUpdatedAt > 0 -> "Updated " + java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(usageUpdatedAt))
+                            usageRefreshing -> stringResource(R.string.providers_updating)
+                            usageUpdatedAt > 0 -> stringResource(
+                                R.string.providers_updated_at,
+                                java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(usageUpdatedAt))
+                            )
                             else -> ""
                         }
                     )
                 }
                 if (usageRefreshing) CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp, color = ClaudeAccent)
-                else IconButton(onClick = { deps.account.refreshUsage(force = true) }) { Icon(Icons.Outlined.Refresh, "Refresh usage") }
+                else IconButton(onClick = { deps.account.refreshUsage(force = true) }) {
+                    Icon(Icons.Outlined.Refresh, stringResource(R.string.providers_refresh_usage))
+                }
             }
-            usageError?.let { Text("Could not update: $it", fontSize = 12.sp, color = QuotaRed) }
+            usageError?.let { Text(stringResource(R.string.providers_usage_error, it), fontSize = 12.sp, color = QuotaRed) }
             val u = usage ?: return@ClaudeCard
             val rl = u.rate_limits
             if (rl == null || !u.rate_limits_available) {
-                Hint("Plan limits are not available for this account (API billing has no 5-hour / weekly limits).")
+                Hint(stringResource(R.string.providers_plan_limits_unavailable))
             } else {
-                rl.five_hour?.let { UsageBar("5-hour limit", (it.utilization ?: 0.0) / 100.0, formatReset(it.resets_at)) }
+                rl.five_hour?.let {
+                    UsageBar(stringResource(R.string.providers_five_hour_limit), (it.utilization ?: 0.0) / 100.0, formatReset(it.resets_at))
+                }
                 Spacer(Modifier.height(8.dp))
-                rl.seven_day?.let { UsageBar("Weekly limit (all models)", (it.utilization ?: 0.0) / 100.0, formatReset(it.resets_at)) }
+                rl.seven_day?.let {
+                    UsageBar(stringResource(R.string.providers_weekly_limit), (it.utilization ?: 0.0) / 100.0, formatReset(it.resets_at))
+                }
                 rl.seven_day_opus?.let {
                     Spacer(Modifier.height(8.dp))
-                    UsageBar("Weekly limit (Opus)", (it.utilization ?: 0.0) / 100.0, formatReset(it.resets_at))
+                    UsageBar(stringResource(R.string.providers_weekly_opus_limit), (it.utilization ?: 0.0) / 100.0, formatReset(it.resets_at))
                 }
                 rl.seven_day_sonnet?.let {
                     Spacer(Modifier.height(8.dp))
-                    UsageBar("Weekly limit (Sonnet)", (it.utilization ?: 0.0) / 100.0, formatReset(it.resets_at))
+                    UsageBar(stringResource(R.string.providers_weekly_sonnet_limit), (it.utilization ?: 0.0) / 100.0, formatReset(it.resets_at))
                 }
             }
         }
@@ -366,13 +429,14 @@ private fun DefaultsPage(deps: ClaudeSettingsDeps) {
     // no default in settings.json: new chats start in Auto
     val mode = deps.config.defaultMode()?.takeIf { it != "bypassPermissions" } ?: "auto"
 
-    Hint("These apply to new Claude chats (saved in ~/.claude/settings.json, shared with the terminal CLI).")
+    Hint(stringResource(R.string.providers_defaults_hint))
 
     ClaudeCard {
-        SectionTitle("Default model")
+        SectionTitle(stringResource(R.string.providers_default_model))
         Spacer(Modifier.height(6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val options = models.map { it.value to it.displayName.ifBlank { it.value } }.ifEmpty { listOf("default" to "Default") }
+            val options = models.map { it.value to it.displayName.ifBlank { it.value } }
+                .ifEmpty { listOf("default" to stringResource(R.string.providers_default_cap)) }
             options.forEach { (value, label) ->
                 ControlChip(label, highlighted = value == model, color = if (value == model) ClaudeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                     onClick = { deps.config.setValue("model", if (value == "default") null else JsonPrimitive(value)) })
@@ -381,7 +445,7 @@ private fun DefaultsPage(deps: ClaudeSettingsDeps) {
         val levels = models.find { it.value == model }?.supportedEffortLevels ?: models.firstOrNull()?.supportedEffortLevels.orEmpty()
         if (levels.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            SectionTitle("Default effort")
+            SectionTitle(stringResource(R.string.providers_default_effort))
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 (listOf<String?>(null) + levels).forEach { level ->
@@ -394,8 +458,8 @@ private fun DefaultsPage(deps: ClaudeSettingsDeps) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                SectionTitle("Thinking")
-                Hint("Reason before answering")
+                SectionTitle(stringResource(R.string.providers_thinking_title))
+                Hint(stringResource(R.string.providers_reason_before))
             }
             Switch(checked = thinking, onCheckedChange = { deps.config.setValue("alwaysThinkingEnabled", JsonPrimitive(it)) },
                 colors = SwitchDefaults.colors(checkedTrackColor = ClaudeAccent))
@@ -403,7 +467,7 @@ private fun DefaultsPage(deps: ClaudeSettingsDeps) {
     }
 
     ClaudeCard {
-        SectionTitle("Default permission mode")
+        SectionTitle(stringResource(R.string.providers_default_permission_mode))
         Spacer(Modifier.height(6.dp))
         ClaudeChatBackend.PERMISSION_MODES.forEach { (value, label) ->
             Row(
@@ -422,8 +486,8 @@ private fun DefaultsPage(deps: ClaudeSettingsDeps) {
 
     if (styles.isNotEmpty()) {
         ClaudeCard {
-            SectionTitle("Output style")
-            Hint("How Claude writes its replies")
+            SectionTitle(stringResource(R.string.providers_output_style))
+            Hint(stringResource(R.string.providers_output_style_hint))
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 styles.forEach { st ->
@@ -436,14 +500,16 @@ private fun DefaultsPage(deps: ClaudeSettingsDeps) {
     }
 
     ClaudeCard {
-        SectionTitle("Dictation language")
-        Hint("Language code for voice input in Claude chats (e.g. en, es, de, ja)")
+        SectionTitle(stringResource(R.string.providers_dictation_language))
+        Hint(stringResource(R.string.providers_dictation_hint))
         Spacer(Modifier.height(6.dp))
         var lang by remember(voiceLang) { mutableStateOf(voiceLang) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(lang, { lang = it.trim() }, singleLine = true, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            Button(onClick = { deps.prefs.setVoiceLanguage(lang.ifBlank { "en" }) }, colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) { Text("Save") }
+            Button(onClick = { deps.prefs.setVoiceLanguage(lang.ifBlank { "en" }) }, colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) {
+                Text(stringResource(R.string.providers_save))
+            }
         }
     }
 }
@@ -456,7 +522,7 @@ private fun PermissionsPage(deps: ClaudeSettingsDeps) {
     LaunchedEffect(Unit) { deps.config.loadSettings() }
     var newRule by remember { mutableStateOf("") }
     var behavior by remember { mutableStateOf("allow") }
-    if (settings == null) Hint("Loading settings…")
+    if (settings == null) Hint(stringResource(R.string.providers_loading))
 
     // Claude Code's command sandbox: the safe way to have fewer prompts (Bypass is never used by this app)
     val sandbox by deps.config.sandbox.collectAsState()
@@ -464,12 +530,15 @@ private fun PermissionsPage(deps: ClaudeSettingsDeps) {
     ClaudeCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                SectionTitle("Sandbox commands")
+                SectionTitle(stringResource(R.string.providers_sandbox_commands))
                 Hint(
                     when {
-                        sandbox == null -> "Checking whether the sandbox can run on this device…"
-                        sandbox?.available == true -> "Run Claude's shell commands in an isolated container (no network, limited files). Commands that stay inside it run without asking."
-                        else -> "Not available here: ${sandbox?.reason ?: "unknown reason"}. Auto mode already asks rarely."
+                        sandbox == null -> stringResource(R.string.providers_sandbox_checking)
+                        sandbox?.available == true -> stringResource(R.string.providers_sandbox_available)
+                        else -> stringResource(
+                            R.string.providers_sandbox_unavailable,
+                            sandbox?.reason ?: stringResource(R.string.providers_sandbox_unknown_reason)
+                        )
                     }
                 )
             }
@@ -482,32 +551,45 @@ private fun PermissionsPage(deps: ClaudeSettingsDeps) {
         }
     }
 
-    Hint("Rules use the CLI syntax: Bash(npm test), Bash(git log *), Read(./src/**), Edit(docs/**), WebFetch(domain:github.com), mcp__server__tool. Deny wins over ask, ask wins over allow.")
+    Hint(stringResource(R.string.providers_rules_hint))
     ClaudeCard {
-        SectionTitle("Add a rule")
+        SectionTitle(stringResource(R.string.providers_add_rule))
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(newRule, { newRule = it }, singleLine = true, placeholder = { Text("Bash(npm run test *)") }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf("allow" to QuotaGreen, "ask" to QuotaAmber, "deny" to QuotaRed).forEach { (b, c) ->
-                ControlChip(b.replaceFirstChar { it.uppercase() }, highlighted = behavior == b, color = if (behavior == b) c else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), onClick = { behavior = b })
+            listOf(
+                "allow" to QuotaGreen to stringResource(R.string.providers_rule_allow),
+                "ask" to QuotaAmber to stringResource(R.string.providers_rule_ask),
+                "deny" to QuotaRed to stringResource(R.string.providers_rule_deny)
+            ).forEach { (pair, label) ->
+                val (b, c) = pair
+                ControlChip(label, highlighted = behavior == b, color = if (behavior == b) c else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), onClick = { behavior = b })
             }
             Spacer(Modifier.weight(1f))
             Button(onClick = {
                 deps.config.addRule(behavior, newRule)
                 newRule = ""
-            }, enabled = newRule.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) { Text("Add") }
+            }, enabled = newRule.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) {
+                Text(stringResource(R.string.providers_add))
+            }
         }
     }
-    listOf("allow" to "Allowed without asking", "ask" to "Always ask", "deny" to "Never allowed").forEach { (b, title) ->
+    listOf(
+        "allow" to stringResource(R.string.providers_rule_allowed),
+        "ask" to stringResource(R.string.providers_rule_always_ask),
+        "deny" to stringResource(R.string.providers_rule_never)
+    ).forEach { (b, title) ->
         val rules = deps.config.rules(b)
         ClaudeCard {
-            SectionTitle("$title (${rules.size})")
-            if (rules.isEmpty()) Hint("No rules")
+            SectionTitle(stringResource(R.string.providers_rule_count_title, title, rules.size))
+            if (rules.isEmpty()) Hint(stringResource(R.string.providers_no_rules))
             rules.forEach { rule ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(rule, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    IconButton(onClick = { deps.config.removeRule(b, rule) }) { Icon(Icons.Outlined.Delete, "Remove", tint = QuotaRed.copy(alpha = 0.8f)) }
+                    IconButton(onClick = { deps.config.removeRule(b, rule) }) {
+                        Icon(Icons.Outlined.Delete, stringResource(R.string.providers_remove), tint = QuotaRed.copy(alpha = 0.8f))
+                    }
                 }
             }
         }
@@ -532,11 +614,16 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Tools Claude can call", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Hint(if (cwd != null) "Includes servers of the open project ($cwd)." else "Open a project to also see its project-scoped servers.")
+            Text(stringResource(R.string.providers_page_mcp_subtitle), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Hint(
+                if (cwd != null) stringResource(R.string.providers_mcp_project_hint, cwd)
+                else stringResource(R.string.providers_mcp_open_project)
+            )
         }
         if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = ClaudeAccent)
-        else IconButton(onClick = { deps.config.loadMcp(cwd) }) { Icon(Icons.Outlined.Refresh, "Refresh") }
+        else IconButton(onClick = { deps.config.loadMcp(cwd) }) {
+            Icon(Icons.Outlined.Refresh, stringResource(R.string.providers_refresh))
+        }
     }
 
     // quick presets, like the Antigravity MCP screen
@@ -549,14 +636,35 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
     fun local(name: String, path: String) =
         ClaudeMcpAddRequest(name = name, transport = "http", url = "http://127.0.0.1:${bridge.DEFAULT_PORT}$path", headers = deviceHeaders)
     val presets = listOf(
-        ClaudeMcpPreset("Plugin Developer", "Build & test AntiGem plugins", Icons.Outlined.DeveloperMode, GeminiPurple, local(bridge.DEVELOPER_MCP_NAME, "/extension_developer")),
-        ClaudeMcpPreset("Browser", "Control the in-app browser", Icons.Outlined.Language, GeminiBlue, local("browser_mcp", "/browser")),
-        ClaudeMcpPreset("Terminal", "Run commands in the terminal", Icons.Outlined.Terminal, QuotaGreen, local("terminal_mcp", "/terminal")),
-        ClaudeMcpPreset("Android", "Tap, type & read this phone", Icons.Outlined.PhoneAndroid, Color(0xFF14B8A6), local(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
-        ClaudeMcpPreset("Notes & To-dos", "Read & edit your notes", Icons.Outlined.EditNote, Color(0xFFF59E0B), local(bridge.NOTES_MCP_NAME, "/notes")),
-        ClaudeMcpPreset("Themes", "Change the app's colours", Icons.Outlined.Palette, Color(0xFF7C3AED), local(bridge.THEME_MCP_NAME, "/theme")),
-        ClaudeMcpPreset("Stitch", "Google Stitch UI design · API key", Icons.Outlined.Palette, Color(0xFFEC4899),
-            ClaudeMcpAddRequest(name = "stitch", transport = "http", url = "https://stitch.googleapis.com/mcp", headers = mapOf("X-Goog-Api-Key" to "")))
+        ClaudeMcpPreset(
+            stringResource(R.string.providers_preset_plugin_dev), stringResource(R.string.providers_preset_plugin_dev_hint),
+            Icons.Outlined.DeveloperMode, GeminiPurple, local(bridge.DEVELOPER_MCP_NAME, "/extension_developer")
+        ),
+        ClaudeMcpPreset(
+            stringResource(R.string.providers_preset_browser), stringResource(R.string.providers_preset_browser_hint),
+            Icons.Outlined.Language, GeminiBlue, local("browser_mcp", "/browser")
+        ),
+        ClaudeMcpPreset(
+            stringResource(R.string.providers_preset_terminal), stringResource(R.string.providers_preset_terminal_hint),
+            Icons.Outlined.Terminal, QuotaGreen, local("terminal_mcp", "/terminal")
+        ),
+        ClaudeMcpPreset(
+            "Android", stringResource(R.string.providers_preset_android_hint),
+            Icons.Outlined.PhoneAndroid, Color(0xFF14B8A6), local(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")
+        ),
+        ClaudeMcpPreset(
+            stringResource(R.string.providers_preset_notes), stringResource(R.string.providers_preset_notes_hint),
+            Icons.Outlined.EditNote, Color(0xFFF59E0B), local(bridge.NOTES_MCP_NAME, "/notes")
+        ),
+        ClaudeMcpPreset(
+            stringResource(R.string.providers_preset_themes), stringResource(R.string.providers_preset_themes_hint),
+            Icons.Outlined.Palette, Color(0xFF7C3AED), local(bridge.THEME_MCP_NAME, "/theme")
+        ),
+        ClaudeMcpPreset(
+            "Stitch", stringResource(R.string.providers_preset_stitch_hint),
+            Icons.Outlined.Palette, Color(0xFFEC4899),
+            ClaudeMcpAddRequest(name = "stitch", transport = "http", url = "https://stitch.googleapis.com/mcp", headers = mapOf("X-Goog-Api-Key" to ""))
+        )
     )
     var chooseWebViewExtension by remember { mutableStateOf(false) }
     val extensionManager = remember { com.example.gemini.ui.browser.BrowserExtensionManager.instance }
@@ -567,10 +675,19 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
         )
         chooseWebViewExtension = false
     }
-    Text("Quick presets", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+    Text(
+        stringResource(R.string.providers_quick_presets), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    )
     val tiles = listOf(
-        ClaudeMcpPreset("Custom Plugin MCP", "Pick an installed plugin", Icons.Outlined.Extension, ClaudeTerracotta, null),
-    ) + presets + ClaudeMcpPreset("Custom server", "Any stdio, HTTP or SSE server", Icons.Outlined.Add, ClaudeAccent, null)
+        ClaudeMcpPreset(
+            stringResource(R.string.providers_preset_custom_plugin), stringResource(R.string.providers_preset_custom_plugin_hint),
+            Icons.Outlined.Extension, ClaudeTerracotta, null
+        ),
+    ) + presets + ClaudeMcpPreset(
+        stringResource(R.string.providers_preset_custom_server), stringResource(R.string.providers_preset_custom_server_hint),
+        Icons.Outlined.Add, ClaudeAccent, null
+    )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         tiles.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -581,17 +698,17 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
                     val busy = req != null && req.name in ops
                     com.example.gemini.ui.settings.McpPresetTile(
                         name = p.name,
-                        subtitle = if (busy) "Adding…" else p.subtitle,
+                        subtitle = if (busy) stringResource(R.string.providers_adding_dots) else p.subtitle,
                         icon = p.icon,
                         accent = p.accent,
                         added = added,
-                        addedLabel = "Added",
+                        addedLabel = stringResource(R.string.providers_added_label),
                         enabled = !added && !busy,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     ) {
                         when {
                             req != null -> addDraft = req
-                            p.name == "Custom server" -> addDraft = ClaudeMcpAddRequest(name = "")
+                            p.name == stringResource(R.string.providers_preset_custom_server) -> addDraft = ClaudeMcpAddRequest(name = "")
                             else -> chooseWebViewExtension = true
                         }
                     }
@@ -602,8 +719,11 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
     }
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Configured servers (${servers.size})", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        if (servers.isNotEmpty()) Hint("${servers.sumOf { it.tools.size }} tools")
+        Text(
+            stringResource(R.string.providers_configured_servers, servers.size),
+            fontSize = 13.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)
+        )
+        if (servers.isNotEmpty()) Hint(stringResource(R.string.providers_tools_count, servers.sumOf { it.tools.size }))
     }
 
     // servers being added show up right away with their progress
@@ -614,7 +734,9 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Hint(if (op.startsWith("Connecting")) "Added · checking that it starts and listing its tools…" else op)
+                    Hint(
+                        if (op.startsWith("Connecting")) stringResource(R.string.providers_connecting_hint) else op
+                    )
                 }
             }
         }
@@ -626,8 +748,8 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = ClaudeAccent)
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text("Checking MCP servers…", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                    Hint("Claude Code starts each server to list its tools; this can take a few seconds.")
+                    Text(stringResource(R.string.providers_checking_mcp), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                    Hint(stringResource(R.string.providers_checking_mcp_hint))
                 }
             }
         }
@@ -635,8 +757,8 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Outlined.Hub, null, tint = ClaudeAccent.copy(alpha = 0.7f), modifier = Modifier.size(28.dp))
                 Spacer(Modifier.height(6.dp))
-                Text("No MCP servers yet", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Hint("Add one from the presets above or a custom server to give Claude more tools.")
+                Text(stringResource(R.string.providers_no_mcp), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Hint(stringResource(R.string.providers_no_mcp_hint))
             }
         }
     }
@@ -645,12 +767,13 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
         val op = ops[srv.name]
         val (statusColor, statusLabel) = when {
             op != null -> ClaudeAccent to op
-            srv.status == "connected" -> QuotaGreen to "Connected"
-            srv.status == "pending" -> QuotaAmber to "Starting"
-            srv.status == "failed" -> QuotaRed to "Failed"
-            srv.status == "needs-auth" -> QuotaAmber to "Needs sign-in"
-            srv.status == "disabled" -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f) to "Disabled"
-            else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f) to srv.status.ifBlank { "Unknown" }.replaceFirstChar { it.uppercase() }
+            srv.status == "connected" -> QuotaGreen to stringResource(R.string.providers_status_connected)
+            srv.status == "pending" -> QuotaAmber to stringResource(R.string.providers_status_starting)
+            srv.status == "failed" -> QuotaRed to stringResource(R.string.providers_status_failed)
+            srv.status == "needs-auth" -> QuotaAmber to stringResource(R.string.providers_status_needs_auth)
+            srv.status == "disabled" -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f) to stringResource(R.string.providers_status_disabled)
+            else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f) to
+                srv.status.ifBlank { stringResource(R.string.providers_status_unknown) }.replaceFirstChar { it.uppercase() }
         }
         val cfg = srv.config
         fun cfgStr(key: String) = (cfg?.get(key) as? JsonPrimitive)?.content
@@ -668,20 +791,25 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         TransportBadge(transport)
                         Badge(statusLabel, statusColor)
-                        (srv.scope ?: srv.source)?.let { Hint(scopeLabel(it)) }
+                        (srv.scope ?: srv.source)?.let { scope ->
+                            Hint(scopeLabelRes(scope)?.let { stringResource(it) } ?: scope)
+                        }
                     }
                 }
                 when {
                     op != null -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = ClaudeAccent)
                     srv.scope in setOf("user", "project", "local") -> IconButton(onClick = { toDelete = srv }) {
-                        Icon(Icons.Outlined.Delete, "Remove", tint = QuotaRed.copy(alpha = 0.8f))
+                        Icon(Icons.Outlined.Delete, stringResource(R.string.providers_remove), tint = QuotaRed.copy(alpha = 0.8f))
                     }
                 }
             }
             if (target.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)) {
-                    Text(if (transport == "stdio") "> $target" else "URL: $target", fontSize = 11.5.sp, fontFamily = FontFamily.Monospace,
+                    Text(
+                        if (transport == "stdio") stringResource(R.string.providers_target_command, target)
+                        else stringResource(R.string.providers_target_url, target),
+                        fontSize = 11.5.sp, fontFamily = FontFamily.Monospace,
                         maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                 }
@@ -704,8 +832,14 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { expandedTools = if (open) expandedTools - srv.name else expandedTools + srv.name }.padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("${srv.tools.size} tools", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ClaudeAccent, modifier = Modifier.weight(1f))
-                    Text(if (open) "Hide" else "Show", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                    Text(
+                        stringResource(R.string.providers_tools_count, srv.tools.size),
+                        fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ClaudeAccent, modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        stringResource(if (open) R.string.providers_hide else R.string.providers_show),
+                        fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                    )
                 }
                 if (open) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -734,15 +868,15 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
     toDelete?.let { srv ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Remove ${srv.name}?", fontWeight = FontWeight.Bold) },
-            text = { Text("Claude will no longer be able to use its tools.", fontSize = 13.5.sp) },
+            title = { Text(stringResource(R.string.providers_remove_mcp_title, srv.name), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.providers_remove_mcp_body), fontSize = 13.5.sp) },
             confirmButton = {
                 TextButton(onClick = {
                     deps.config.removeMcp(srv.name, srv.scope, cwd)
                     toDelete = null
-                }) { Text("Remove", color = QuotaRed) }
+                }) { Text(stringResource(R.string.providers_remove), color = QuotaRed) }
             },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(stringResource(R.string.providers_cancel)) } }
         )
     }
 }
@@ -759,11 +893,12 @@ private fun Badge(text: String, color: Color) {
     }
 }
 
-private fun scopeLabel(scope: String) = when (scope) {
-    "user" -> "all projects"
-    "local" -> "this project (you)"
-    "project" -> "this project (.mcp.json)"
-    else -> scope
+@StringRes
+private fun scopeLabelRes(scope: String): Int? = when (scope) {
+    "user" -> R.string.providers_scope_user
+    "local" -> R.string.providers_scope_local
+    "project" -> R.string.providers_scope_project
+    else -> null
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -788,7 +923,13 @@ private fun AddMcpDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial.name.isBlank()) "Add MCP server" else "Add ${initial.name}", fontWeight = FontWeight.Bold) },
+        title = {
+            Text(
+                if (initial.name.isBlank()) stringResource(R.string.providers_add_mcp_title)
+                else stringResource(R.string.providers_add_mcp_title_named, initial.name),
+                fontWeight = FontWeight.Bold
+            )
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 error?.let {
@@ -796,28 +937,44 @@ private fun AddMcpDialog(
                         Text(it, fontSize = 12.sp, color = QuotaRed, modifier = Modifier.padding(8.dp))
                     }
                 }
-                OutlinedTextField(name, { name = it.trim() }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Transport", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    name, { name = it.trim() }, label = { Text(stringResource(R.string.providers_field_name)) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                Text(stringResource(R.string.providers_transport_label), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("stdio", "http", "sse").forEach { t ->
                         ControlChip(t, highlighted = transport == t, color = if (transport == t) ClaudeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), onClick = { transport = t })
                     }
                 }
-                Text("Available in", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.providers_available_in), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("user" to "All projects", "local" to "This project (me)", "project" to "This project (.mcp.json)").forEach { (sc, label) ->
+                    listOf(
+                        "user" to stringResource(R.string.providers_scope_all),
+                        "local" to stringResource(R.string.providers_scope_me),
+                        "project" to stringResource(R.string.providers_scope_project_label)
+                    ).forEach { (sc, label) ->
                         val enabled = sc == "user" || cwd != null
                         ControlChip(label, highlighted = scope == sc, color = if (scope == sc) ClaudeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.7f else 0.3f),
                             onClick = { if (enabled) scope = sc })
                     }
                 }
                 if (transport == "stdio") {
-                    OutlinedTextField(command, { command = it }, label = { Text("Command and arguments") }, placeholder = { Text("npx -y @modelcontextprotocol/server-filesystem /sdcard") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(pairs, { pairs = it }, label = { Text("Environment (KEY=value per line)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        command, { command = it }, label = { Text(stringResource(R.string.providers_command_args)) },
+                        placeholder = { Text("npx -y @modelcontextprotocol/server-filesystem /sdcard") }, modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        pairs, { pairs = it }, label = { Text(stringResource(R.string.providers_env_per_line)) },
+                        minLines = 2, modifier = Modifier.fillMaxWidth()
+                    )
                 } else {
-                    OutlinedTextField(url, { url = it.trim() }, label = { Text("URL") }, singleLine = true,
+                    OutlinedTextField(url, { url = it.trim() }, label = { Text(stringResource(R.string.providers_url_field)) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(pairs, { pairs = it }, label = { Text("Headers (Name: value per line)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        pairs, { pairs = it }, label = { Text(stringResource(R.string.providers_headers_per_line)) },
+                        minLines = 2, modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         },
@@ -839,9 +996,11 @@ private fun AddMcpDialog(
                     )
                 )
             }, enabled = name.isNotBlank() && (if (transport == "stdio") command.isNotBlank() else url.isNotBlank()),
-                colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) { Text("Add") }
+                colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) {
+                Text(stringResource(R.string.providers_add))
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.providers_cancel)) } }
     )
 }
 
@@ -878,7 +1037,11 @@ private fun PluginsPage(deps: ClaudeSettingsDeps) {
 
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
-            listOf("Installed", "Discover", "Marketplaces").forEachIndexed { i, t ->
+            listOf(
+                stringResource(R.string.providers_tab_installed),
+                stringResource(R.string.providers_tab_discover),
+                stringResource(R.string.providers_tab_marketplaces)
+            ).forEachIndexed { i, t ->
                 Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t, fontSize = 13.sp) })
             }
         }
@@ -887,7 +1050,7 @@ private fun PluginsPage(deps: ClaudeSettingsDeps) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = ClaudeAccent)
                 Spacer(Modifier.width(8.dp))
-                Hint("Loading plugins… (the catalog can take a few seconds)")
+                Hint(stringResource(R.string.providers_loading_plugins))
             }
             return@Column
         }
@@ -899,7 +1062,7 @@ private fun PluginsPage(deps: ClaudeSettingsDeps) {
         ) {
             when (tab) {
                 0 -> {
-                    if (d.plugins.installed.isEmpty()) item { Hint("No plugins installed. Find some in Discover.") }
+                    if (d.plugins.installed.isEmpty()) item { Hint(stringResource(R.string.providers_no_plugins)) }
                     items(d.plugins.installed.size, key = { "i_" + d.plugins.installed[it].key }) { i ->
                         val p = d.plugins.installed[i]
                         val op = ops[p.key]
@@ -919,9 +1082,11 @@ private fun PluginsPage(deps: ClaudeSettingsDeps) {
                             if (p.description.isNotBlank()) Text(p.description, fontSize = 11.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
-                                OutlinedButton(onClick = { deps.config.pluginAction("update", ClaudePluginAction(plugin = p.key)) }, enabled = op == null) { Text("Update", fontSize = 12.sp) }
+                                OutlinedButton(onClick = { deps.config.pluginAction("update", ClaudePluginAction(plugin = p.key)) }, enabled = op == null) {
+                                    Text(stringResource(R.string.providers_plugin_update), fontSize = 12.sp)
+                                }
                                 OutlinedButton(onClick = { deps.config.pluginAction("uninstall", ClaudePluginAction(plugin = p.key, scope = p.scope)) }, enabled = op == null) {
-                                    Text("Uninstall", fontSize = 12.sp, color = QuotaRed)
+                                    Text(stringResource(R.string.providers_uninstall), fontSize = 12.sp, color = QuotaRed)
                                 }
                             }
                         }
@@ -931,12 +1096,17 @@ private fun PluginsPage(deps: ClaudeSettingsDeps) {
                     item(key = "search") {
                         OutlinedTextField(
                             query, { query = it }, singleLine = true,
-                            placeholder = { Text("Search ${available.size} plugins") },
+                            placeholder = { Text(stringResource(R.string.providers_search_plugins, available.size)) },
                             trailingIcon = { if (searching) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = ClaudeAccent) },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    item(key = "count") { Hint(if (searching) "Searching…" else "${results.size} plugin(s)") }
+                    item(key = "count") {
+                        Hint(
+                            if (searching) stringResource(R.string.providers_searching)
+                            else stringResource(R.string.providers_plugin_count, results.size)
+                        )
+                    }
                     items(results.size, key = { "a_" + results[it].key }) { i ->
                         val p = results[i]
                         val op = ops[p.key]
@@ -948,9 +1118,14 @@ private fun PluginsPage(deps: ClaudeSettingsDeps) {
                                 }
                                 when {
                                     op != null -> PluginProgress(op)
-                                    p.key in installedIds -> Text("Installed", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = QuotaGreen)
+                                    p.key in installedIds -> Text(
+                                        stringResource(R.string.providers_tab_installed),
+                                        fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = QuotaGreen
+                                    )
                                     else -> Button(onClick = { deps.config.pluginAction("install", ClaudePluginAction(plugin = p.key, scope = "user")) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) { Text("Install", fontSize = 12.sp) }
+                                        colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) {
+                                        Text(stringResource(R.string.providers_install), fontSize = 12.sp)
+                                    }
                                 }
                             }
                             if (p.description.isNotBlank()) Text(p.description, fontSize = 11.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -960,12 +1135,12 @@ private fun PluginsPage(deps: ClaudeSettingsDeps) {
                 }
                 else -> {
                     item(key = "about") {
-                        Hint("A marketplace is a catalog of plugins (a git repo with a marketplace.json). Discover lists the plugins of every marketplace added here; refresh one to get its newest plugins.")
+                        Hint(stringResource(R.string.providers_marketplace_hint))
                     }
                     item(key = "add") {
                         ClaudeCard {
-                            SectionTitle("Add a marketplace")
-                            Hint("GitHub owner/repo, a git URL, or a URL to marketplace.json")
+                            SectionTitle(stringResource(R.string.providers_add_marketplace))
+                            Hint(stringResource(R.string.providers_marketplace_source_hint))
                             Spacer(Modifier.height(6.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(marketSource, { marketSource = it.trim() }, singleLine = true, placeholder = { Text("owner/repo") }, modifier = Modifier.weight(1f))
@@ -975,7 +1150,8 @@ private fun PluginsPage(deps: ClaudeSettingsDeps) {
                                     addingMarket = marketSource
                                     deps.config.pluginAction("marketplace-add", ClaudePluginAction(source = marketSource))
                                 }, enabled = marketSource.isNotBlank() && !adding, colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) {
-                                    if (adding) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White) else Text("Add")
+                                    if (adding) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                                    else Text(stringResource(R.string.providers_add))
                                 }
                             }
                         }
@@ -992,10 +1168,10 @@ private fun PluginsPage(deps: ClaudeSettingsDeps) {
                                 if (op != null) PluginProgress(op)
                                 else {
                                     IconButton(onClick = { deps.config.pluginAction("marketplace-update", ClaudePluginAction(name = m.name)) }) {
-                                        Icon(Icons.Outlined.Refresh, "Refresh catalog")
+                                        Icon(Icons.Outlined.Refresh, stringResource(R.string.providers_refresh_catalog))
                                     }
                                     IconButton(onClick = { deps.config.pluginAction("marketplace-remove", ClaudePluginAction(name = m.name)) }) {
-                                        Icon(Icons.Outlined.Delete, "Remove", tint = QuotaRed.copy(alpha = 0.8f))
+                                        Icon(Icons.Outlined.Delete, stringResource(R.string.providers_remove), tint = QuotaRed.copy(alpha = 0.8f))
                                     }
                                 }
                             }
@@ -1015,13 +1191,12 @@ private fun PluginProgress(action: String) {
         Spacer(Modifier.width(6.dp))
         Text(
             when (action) {
-                "install" -> "Installing…"
-                "uninstall" -> "Removing…"
-                "enable" -> "Enabling…"
-                "disable" -> "Disabling…"
-                "update", "marketplace-update" -> "Updating…"
-                "marketplace-remove" -> "Removing…"
-                else -> "Working…"
+                "install" -> stringResource(R.string.providers_plugin_installing)
+                "uninstall", "marketplace-remove" -> stringResource(R.string.providers_plugin_removing)
+                "enable" -> stringResource(R.string.providers_plugin_enabling)
+                "disable" -> stringResource(R.string.providers_plugin_disabling)
+                "update", "marketplace-update" -> stringResource(R.string.providers_updating)
+                else -> stringResource(R.string.providers_plugin_working)
             },
             fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = ClaudeAccent
         )
@@ -1036,7 +1211,8 @@ private fun MemoryPage(deps: ClaudeSettingsDeps) {
     val auto by deps.config.autoMemory.collectAsState()
     // the project Claude chats run in: the open project, otherwise the bridge's default workspace
     val cwd = activeProjectPath()
-    val projectName = cwd?.trimEnd('/')?.substringAfterLast('/')?.ifBlank { null } ?: "Default workspace"
+    val projectName = cwd?.trimEnd('/')?.substringAfterLast('/')?.ifBlank { null }
+        ?: stringResource(R.string.providers_default_workspace)
     var scope by remember { mutableStateOf("user") }
     var text by remember { mutableStateOf("") }
     var openNote by remember { mutableStateOf<String?>(null) }
@@ -1047,11 +1223,15 @@ private fun MemoryPage(deps: ClaudeSettingsDeps) {
 
     // ---- CLAUDE.md
     ClaudeCard {
-        SectionTitle("Instructions (CLAUDE.md)")
-        Hint("Rules Claude follows in every chat. New chats read them right away; a chat that is already running reads them the next time its Claude process starts.")
+        SectionTitle(stringResource(R.string.providers_instructions_title))
+        Hint(stringResource(R.string.providers_instructions_hint))
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ControlChip("All projects", highlighted = scope == "user", color = if (scope == "user") ClaudeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), onClick = { scope = "user" })
+            ControlChip(
+                stringResource(R.string.providers_all_projects), highlighted = scope == "user",
+                color = if (scope == "user") ClaudeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                onClick = { scope = "user" }
+            )
             ControlChip(projectName, highlighted = scope == "project", color = if (scope == "project") ClaudeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), onClick = { scope = "project" })
         }
         Spacer(Modifier.height(8.dp))
@@ -1060,15 +1240,16 @@ private fun MemoryPage(deps: ClaudeSettingsDeps) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = ClaudeAccent)
         } else {
             Hint(
-                (if (scope == "user") "Used in every project · " else "Used only in $projectName · ") +
-                    m.path + if (!m.exists) " (created when you save)" else ""
+                (if (scope == "user") stringResource(R.string.providers_used_everywhere)
+                else stringResource(R.string.providers_used_in, projectName)) +
+                    m.path + if (!m.exists) stringResource(R.string.providers_created_on_save) else ""
             )
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
                 textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                placeholder = { Text("# Instructions Claude follows in every chat\n- Prefer Kotlin coroutines\n- Run ./gradlew test before committing") },
+                placeholder = { Text(stringResource(R.string.providers_instructions_placeholder)) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp)
             )
             Spacer(Modifier.height(8.dp))
@@ -1076,7 +1257,7 @@ private fun MemoryPage(deps: ClaudeSettingsDeps) {
                 onClick = { deps.config.saveMemory(scope, if (scope == "project") cwd else null, text) },
                 enabled = text != m.content,
                 colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.providers_save)) }
         }
     }
 
@@ -1084,16 +1265,18 @@ private fun MemoryPage(deps: ClaudeSettingsDeps) {
     ClaudeCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                SectionTitle("Claude's memory · $projectName")
-                Hint("Notes Claude saved by itself while working in this project. This is what Claude checks when you ask what it remembers.")
+                SectionTitle(stringResource(R.string.providers_claude_memory_title, projectName))
+                Hint(stringResource(R.string.providers_claude_memory_hint))
             }
-            IconButton(onClick = { deps.config.loadAutoMemory(cwd) }) { Icon(Icons.Outlined.Refresh, "Refresh") }
+            IconButton(onClick = { deps.config.loadAutoMemory(cwd) }) {
+                Icon(Icons.Outlined.Refresh, stringResource(R.string.providers_refresh))
+            }
         }
         val a = auto
         when {
             a == null -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = ClaudeAccent)
             a.error != null -> Text(a.error, fontSize = 12.sp, color = QuotaRed)
-            a.files.isEmpty() -> Hint("No notes yet. Ask Claude to remember something and it saves it here.")
+            a.files.isEmpty() -> Hint(stringResource(R.string.providers_no_notes))
             else -> {
                 Hint(a.dir)
                 a.files.forEach { f ->
@@ -1107,7 +1290,9 @@ private fun MemoryPage(deps: ClaudeSettingsDeps) {
                             Text(f.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
                             Hint(java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(f.modified)))
                         }
-                        IconButton(onClick = { noteToDelete = f.name }) { Icon(Icons.Outlined.Delete, "Delete", tint = QuotaRed.copy(alpha = 0.8f)) }
+                        IconButton(onClick = { noteToDelete = f.name }) {
+                            Icon(Icons.Outlined.Delete, stringResource(R.string.providers_delete), tint = QuotaRed.copy(alpha = 0.8f))
+                        }
                     }
                     if (open) {
                         Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f), modifier = Modifier.fillMaxWidth()) {
@@ -1122,15 +1307,15 @@ private fun MemoryPage(deps: ClaudeSettingsDeps) {
     noteToDelete?.let { name ->
         AlertDialog(
             onDismissRequest = { noteToDelete = null },
-            title = { Text("Delete $name?", fontWeight = FontWeight.Bold) },
-            text = { Text("Claude forgets what this note says.", fontSize = 13.5.sp) },
+            title = { Text(stringResource(R.string.providers_delete_note_title, name), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.providers_delete_note_body), fontSize = 13.5.sp) },
             confirmButton = {
                 TextButton(onClick = {
                     deps.config.deleteAutoMemory(cwd, name)
                     noteToDelete = null
-                }) { Text("Delete", color = QuotaRed) }
+                }) { Text(stringResource(R.string.providers_delete), color = QuotaRed) }
             },
-            dismissButton = { TextButton(onClick = { noteToDelete = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { noteToDelete = null }) { Text(stringResource(R.string.providers_cancel)) } }
         )
     }
 }
@@ -1139,6 +1324,7 @@ private fun MemoryPage(deps: ClaudeSettingsDeps) {
 
 @Composable
 private fun AdvancedPage(deps: ClaudeSettingsDeps) {
+    val context = LocalContext.current
     val settings by deps.config.settings.collectAsState()
     val path by deps.config.settingsPath.collectAsState()
     val error by deps.config.settingsError.collectAsState()
@@ -1147,7 +1333,7 @@ private fun AdvancedPage(deps: ClaudeSettingsDeps) {
     LaunchedEffect(Unit) { deps.config.loadSettings() }
     LaunchedEffect(settings) { settings?.let { text = prettyJson.encodeToString(JsonObject.serializer(), it) } }
 
-    Hint("Every Claude Code setting lives here: permissions, hooks, env, model, statusLine… Changes apply to new Claude chats.")
+    Hint(stringResource(R.string.providers_advanced_page_hint))
     if (path.isNotBlank()) Hint(path)
     error?.let { Text(it, color = QuotaRed, fontSize = 12.sp) }
     OutlinedTextField(
@@ -1162,18 +1348,20 @@ private fun AdvancedPage(deps: ClaudeSettingsDeps) {
     )
     parseError?.let { Text(it, color = QuotaRed, fontSize = 12.sp) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { deps.config.loadSettings() }) { Text("Reload") }
+        OutlinedButton(onClick = { deps.config.loadSettings() }) { Text(stringResource(R.string.providers_reload)) }
         Button(onClick = {
             val parsed: JsonElement? = runCatching { Json.parseToJsonElement(text) }.getOrElse {
-                parseError = "Invalid JSON: ${it.message}"
+                parseError = context.getString(R.string.providers_invalid_json, it.message)
                 null
             }
             when (parsed) {
                 null -> Unit
-                is JsonObject -> deps.config.saveSettings(parsed, "settings.json saved")
-                else -> parseError = "settings.json must be a JSON object"
+                is JsonObject -> deps.config.saveSettings(parsed, context.getString(R.string.providers_settings_saved))
+                else -> parseError = context.getString(R.string.providers_not_object)
             }
-        }, colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) { Text("Validate & save") }
+        }, colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) {
+            Text(stringResource(R.string.providers_validate_save))
+        }
     }
 }
 
