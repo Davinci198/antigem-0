@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -36,6 +37,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.gemini.R
 import com.example.gemini.data.daemon.FsItemNode
 import com.example.gemini.data.daemon.IdeApiClient
 import com.example.gemini.data.daemon.ProjectItem
@@ -193,9 +195,9 @@ fun FileManagerDialog(
                 if (FsRoots.isDevicePath(requested)) {
                     currentPath = requested
                     errorMessage = if (deviceAccess) {
-                        "Cannot read \"$requested\". The folder may have been removed or be unreadable."
+                        context.getString(R.string.files_err_cannot_read, requested)
                     } else {
-                        "All-files access is required to browse device storage."
+                        context.getString(R.string.files_err_all_files_required)
                     }
                 } else if (target != "~" && target != "") {
                     // If specific path failed, try to fallback to home "~" if not already at "~"
@@ -206,12 +208,12 @@ fun FileManagerDialog(
                         homePath = homeRes.homePath
                         items = homeRes.items
                         FileManagerStateHolder.currentPath = homeRes.currentPath
-                        errorMessage = "Directory \"$target\" not found. Returned to Home folder."
+                        errorMessage = context.getString(R.string.files_err_dir_not_found, target)
                     } else {
-                        errorMessage = "Directory \"$target\" does not exist or cannot be accessed."
+                        errorMessage = context.getString(R.string.files_err_dir_missing, target)
                     }
                 } else {
-                    errorMessage = "Cannot browse directory. Ensure Go daemon / IDE bridge is running."
+                    errorMessage = context.getString(R.string.files_err_cannot_browse)
                 }
             }
             isLoading = false
@@ -283,7 +285,7 @@ fun FileManagerDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
+                                contentDescription = stringResource(R.string.files_back),
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -353,7 +355,7 @@ fun FileManagerDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
-                                contentDescription = "Refresh",
+                                contentDescription = stringResource(R.string.files_refresh),
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -366,7 +368,7 @@ fun FileManagerDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Close",
+                                contentDescription = stringResource(R.string.files_close),
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -405,7 +407,7 @@ fun FileManagerDialog(
                                 tint = ClaudeTerracotta
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("+ Folder", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(stringResource(R.string.files_new_folder_button), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
 
                         // + New File
@@ -427,7 +429,7 @@ fun FileManagerDialog(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("+ File", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(stringResource(R.string.files_new_file_button), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
 
                         // + New Project (Template)
@@ -446,7 +448,7 @@ fun FileManagerDialog(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("+ Project", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(stringResource(R.string.files_new_project_button), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
@@ -467,11 +469,11 @@ fun FileManagerDialog(
                             selected = activeRoot?.id == root.id,
                             onClick = {
                                 if (locked) {
-                                    errorMessage = "Allow all-files access to browse ${root.label}."
+                                    errorMessage = context.getString(R.string.files_allow_access_hint, root.label)
                                     try {
                                         context.startActivity(FsRoots.accessSettingsIntent(context))
                                     } catch (e: Exception) {
-                                        errorMessage = "All-files access settings are unavailable on this device."
+                                        errorMessage = context.getString(R.string.files_access_settings_unavailable)
                                     }
                                 } else {
                                     jumpTo(root.path)
@@ -506,7 +508,7 @@ fun FileManagerDialog(
                     if (context.packageName != "com.termux") {
                         AssistChip(
                             onClick = { showTermuxNote = true },
-                            label = { Text("Termux app ?", fontSize = 12.sp, maxLines = 1) },
+                            label = { Text(stringResource(R.string.files_termux_chip), fontSize = 12.sp, maxLines = 1) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.Info,
@@ -523,7 +525,7 @@ fun FileManagerDialog(
                 if (showTermuxNote) {
                     AlertDialog(
                         onDismissRequest = { showTermuxNote = false },
-                        title = { Text("Termux files", fontWeight = FontWeight.Bold) },
+                        title = { Text(stringResource(R.string.files_termux_dialog_title), fontWeight = FontWeight.Bold) },
                         text = {
                             Text(
                                 text = FsRoots.termuxAccessNote(),
@@ -533,7 +535,7 @@ fun FileManagerDialog(
                         },
                         confirmButton = {
                             TextButton(onClick = { showTermuxNote = false }) {
-                                Text("Got it")
+                                Text(stringResource(R.string.files_got_it))
                             }
                         }
                     )
@@ -562,14 +564,14 @@ fun FileManagerDialog(
                             Icon(Icons.Default.FolderOff, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(52.dp))
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "Directory Not Accessible",
+                                text = stringResource(R.string.files_dir_not_accessible),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = errorMessage ?: "The specified directory does not exist or is not accessible.",
+                                text = errorMessage ?: stringResource(R.string.files_dir_missing),
                                 fontSize = 13.sp,
                                 textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -583,13 +585,13 @@ fun FileManagerDialog(
                                 ) {
                                     Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Go to Home (~)")
+                                    Text(stringResource(R.string.files_go_home))
                                 }
                                 OutlinedButton(
                                     onClick = { refreshDir() },
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
-                                    Text("Retry")
+                                    Text(stringResource(R.string.files_retry))
                                 }
                                 if (FsRoots.isDevicePath(currentPath) && !deviceAccess) {
                                     OutlinedButton(
@@ -597,12 +599,12 @@ fun FileManagerDialog(
                                             try {
                                                 context.startActivity(FsRoots.accessSettingsIntent(context))
                                             } catch (e: Exception) {
-                                                errorMessage = "All-files access settings are unavailable on this device."
+                                                errorMessage = context.getString(R.string.files_access_settings_unavailable)
                                             }
                                         },
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
-                                        Text("Allow access")
+                                        Text(stringResource(R.string.files_allow_access))
                                     }
                                 }
                             }
@@ -618,7 +620,7 @@ fun FileManagerDialog(
                             Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), modifier = Modifier.size(56.dp))
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "Folder is empty",
+                                text = stringResource(R.string.files_empty_folder),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -639,7 +641,7 @@ fun FileManagerDialog(
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(text = errorMessage ?: "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f))
                                         IconButton(onClick = { errorMessage = null }, modifier = Modifier.size(20.dp)) {
-                                            Icon(Icons.Default.Close, contentDescription = "Dismiss", modifier = Modifier.size(12.dp))
+                                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.files_dismiss), modifier = Modifier.size(12.dp))
                                         }
                                     }
                                 }
@@ -716,7 +718,7 @@ fun FileManagerDialog(
                                             },
                                             modifier = Modifier.size(28.dp)
                                         ) {
-                                            Icon(Icons.Default.MoreVert, contentDescription = "Options", modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.files_options), modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
@@ -764,7 +766,7 @@ fun FileManagerDialog(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "${if (FileManagerStateHolder.clipboardIsCut) "Moving" else "Copied"}: $clipName",
+                                        text = stringResource(if (FileManagerStateHolder.clipboardIsCut) R.string.files_clipboard_moving else R.string.files_clipboard_copied, clipName),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium,
                                         modifier = Modifier.weight(1f),
@@ -791,13 +793,13 @@ fun FileManagerDialog(
                                         },
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                     ) {
-                                        Text("Paste Here", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.files_paste_here), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                     IconButton(
                                         onClick = { FileManagerStateHolder.clipboardPath = null },
                                         modifier = Modifier.size(24.dp)
                                     ) {
-                                        Icon(Icons.Default.Close, contentDescription = "Cancel", modifier = Modifier.size(14.dp))
+                                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.files_cancel), modifier = Modifier.size(14.dp))
                                     }
                                 }
                             }
@@ -821,7 +823,7 @@ fun FileManagerDialog(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Folder: ${currentPath.ifBlank { "~" }}",
+                                        text = stringResource(R.string.files_current_folder, currentPath.ifBlank { "~" }),
                                         fontSize = 11.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -831,7 +833,7 @@ fun FileManagerDialog(
                                 OutlinedTextField(
                                     value = saveFileNameInput,
                                     onValueChange = { saveFileNameInput = it },
-                                    label = { Text("File Name to Save", fontSize = 12.sp) },
+                                    label = { Text(stringResource(R.string.files_save_name_label), fontSize = 12.sp) },
                                     singleLine = true,
                                     leadingIcon = {
                                         Icon(
@@ -859,7 +861,7 @@ fun FileManagerDialog(
                                 ) {
                                     Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Save to this Folder", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.files_save_here), fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         } else if (onOpenAsProject != null) {
@@ -878,7 +880,7 @@ fun FileManagerDialog(
                             ) {
                                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Open this folder as Project", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.files_open_as_project), fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -893,12 +895,12 @@ fun FileManagerDialog(
     if (showNewFolderDialog) {
         AlertDialog(
             onDismissRequest = { showNewFolderDialog = false },
-            title = { Text("New Folder", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.files_new_folder_title), fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = inputName,
                     onValueChange = { inputName = it },
-                    label = { Text("Folder Name") },
+                    label = { Text(stringResource(R.string.files_folder_name_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -923,12 +925,12 @@ fun FileManagerDialog(
                     enabled = inputName.isNotBlank() && !isOperating,
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                 ) {
-                    Text("Create")
+                    Text(stringResource(R.string.files_create))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showNewFolderDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.files_cancel))
                 }
             }
         )
@@ -938,12 +940,12 @@ fun FileManagerDialog(
     if (showNewFileDialog) {
         AlertDialog(
             onDismissRequest = { showNewFileDialog = false },
-            title = { Text("New File", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.files_new_file_title), fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = inputName,
                     onValueChange = { inputName = it },
-                    label = { Text("File Name (e.g. main.kt, script.py)") },
+                    label = { Text(stringResource(R.string.files_file_name_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -968,12 +970,12 @@ fun FileManagerDialog(
                     enabled = inputName.isNotBlank() && !isOperating,
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                 ) {
-                    Text("Create")
+                    Text(stringResource(R.string.files_create))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showNewFileDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.files_cancel))
                 }
             }
         )
@@ -983,25 +985,25 @@ fun FileManagerDialog(
     if (showNewProjectDialog) {
         AlertDialog(
             onDismissRequest = { showNewProjectDialog = false },
-            title = { Text("Create Project", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.files_new_project_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = inputName,
                         onValueChange = { inputName = it },
-                        label = { Text("Project Name") },
+                        label = { Text(stringResource(R.string.files_project_name_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Text("Project Template:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.files_project_template), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     val templates = listOf(
                         "python" to "Python",
                         "node" to "Node.js",
-                        "web" to "Web (HTML/JS)",
+                        "web" to stringResource(R.string.files_template_web),
                         "kotlin" to "Kotlin",
                         "cpp" to "C++",
-                        "blank" to "Blank"
+                        "blank" to stringResource(R.string.files_template_blank)
                     )
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1053,12 +1055,12 @@ fun FileManagerDialog(
                     enabled = inputName.isNotBlank() && !isOperating,
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                 ) {
-                    Text("Create & Open")
+                    Text(stringResource(R.string.files_create_and_open))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showNewProjectDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.files_cancel))
                 }
             }
         )
@@ -1068,12 +1070,12 @@ fun FileManagerDialog(
     showRenameDialog?.let { item ->
         AlertDialog(
             onDismissRequest = { showRenameDialog = null },
-            title = { Text("Rename ${if (item.isDir) "Folder" else "File"}", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.files_rename_title, stringResource(if (item.isDir) R.string.files_kind_folder else R.string.files_kind_file)), fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = inputName,
                     onValueChange = { inputName = it },
-                    label = { Text("New Name") },
+                    label = { Text(stringResource(R.string.files_new_name_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1097,12 +1099,12 @@ fun FileManagerDialog(
                     },
                     enabled = inputName.isNotBlank() && inputName.trim() != item.name && !isOperating
                 ) {
-                    Text("Rename")
+                    Text(stringResource(R.string.files_rename))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRenameDialog = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.files_cancel))
                 }
             }
         )
@@ -1112,9 +1114,9 @@ fun FileManagerDialog(
     showDeleteConfirmDialog?.let { item ->
         AlertDialog(
             onDismissRequest = { showDeleteConfirmDialog = null },
-            title = { Text("Delete ${if (item.isDir) "Folder" else "File"}?") },
+            title = { Text(stringResource(R.string.files_delete_title, stringResource(if (item.isDir) R.string.files_kind_folder else R.string.files_kind_file))) },
             text = {
-                Text("Are you sure you want to permanently delete \"${item.name}\"? This action cannot be undone.")
+                Text(stringResource(R.string.files_delete_text, item.name))
             },
             confirmButton = {
                 Button(
@@ -1131,12 +1133,12 @@ fun FileManagerDialog(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Delete")
+                    Text(stringResource(R.string.files_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmDialog = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.files_cancel))
                 }
             }
         )
@@ -1168,7 +1170,7 @@ fun FileManagerDialog(
 
                 if (item.isDir && onOpenAsProject != null) {
                     ListItem(
-                        headlineContent = { Text("Open as Project in IDE", fontWeight = FontWeight.SemiBold) },
+                        headlineContent = { Text(stringResource(R.string.files_open_project_menu), fontWeight = FontWeight.SemiBold) },
                         leadingContent = { Icon(Icons.Default.FolderSpecial, contentDescription = null, tint = ClaudeTerracotta) },
                         modifier = Modifier.clickable {
                             showItemOptionsSheet = null
@@ -1178,7 +1180,7 @@ fun FileManagerDialog(
                     )
                 } else if (onOpenFileInEditor != null) {
                     ListItem(
-                        headlineContent = { Text("Open in Editor", fontWeight = FontWeight.SemiBold) },
+                        headlineContent = { Text(stringResource(R.string.files_open_editor_menu), fontWeight = FontWeight.SemiBold) },
                         leadingContent = { Icon(Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                         modifier = Modifier.clickable {
                             showItemOptionsSheet = null
@@ -1189,7 +1191,7 @@ fun FileManagerDialog(
                 }
 
                 ListItem(
-                    headlineContent = { Text("Copy") },
+                    headlineContent = { Text(stringResource(R.string.files_copy)) },
                     leadingContent = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
                     modifier = Modifier.clickable {
                         FileManagerStateHolder.clipboardPath = item.path
@@ -1199,7 +1201,7 @@ fun FileManagerDialog(
                 )
 
                 ListItem(
-                    headlineContent = { Text("Cut / Move") },
+                    headlineContent = { Text(stringResource(R.string.files_cut_move)) },
                     leadingContent = { Icon(Icons.Default.ContentCut, contentDescription = null) },
                     modifier = Modifier.clickable {
                         FileManagerStateHolder.clipboardPath = item.path
@@ -1209,7 +1211,7 @@ fun FileManagerDialog(
                 )
 
                 ListItem(
-                    headlineContent = { Text("Rename") },
+                    headlineContent = { Text(stringResource(R.string.files_rename)) },
                     leadingContent = { Icon(Icons.Default.DriveFileRenameOutline, contentDescription = null) },
                     modifier = Modifier.clickable {
                         inputName = item.name
@@ -1219,7 +1221,7 @@ fun FileManagerDialog(
                 )
 
                 ListItem(
-                    headlineContent = { Text("Details") },
+                    headlineContent = { Text(stringResource(R.string.files_details)) },
                     leadingContent = { Icon(Icons.Default.Info, contentDescription = null) },
                     modifier = Modifier.clickable {
                         showDetailsDialog = item
@@ -1228,7 +1230,7 @@ fun FileManagerDialog(
                 )
 
                 ListItem(
-                    headlineContent = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                    headlineContent = { Text(stringResource(R.string.files_delete), color = MaterialTheme.colorScheme.error) },
                     leadingContent = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                     modifier = Modifier.clickable {
                         showDeleteConfirmDialog = item

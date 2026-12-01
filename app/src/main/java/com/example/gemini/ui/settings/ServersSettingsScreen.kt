@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -67,6 +68,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gemini.BuildConfig
+import com.example.gemini.R
 import com.example.gemini.data.local.LocalServerManager
 import com.example.gemini.data.local.LocalServerStatus
 import com.example.gemini.data.preferences.AuthPreferences
@@ -91,40 +93,40 @@ import java.util.concurrent.TimeUnit
 // Local (the phone runs the bridge) or Remote (a VPS runs it and the app manages it over SSH)
 // ==========================================
 
-private fun describeNetworkError(e: Throwable): String = when (e) {
-    is java.net.UnknownHostException -> "unknown host name"
-    is java.net.SocketTimeoutException -> "timed out (firewall or wrong port?)"
-    is java.net.ConnectException -> "connection refused (is the service running and the port open?)"
-    is javax.net.ssl.SSLException -> "TLS problem: ${e.message?.take(80)}"
+private fun describeNetworkError(context: Context, e: Throwable): String = when (e) {
+    is java.net.UnknownHostException -> context.getString(R.string.servers_err_unknown_host)
+    is java.net.SocketTimeoutException -> context.getString(R.string.servers_err_timeout)
+    is java.net.ConnectException -> context.getString(R.string.servers_err_connection_refused)
+    is javax.net.ssl.SSLException -> context.getString(R.string.servers_err_tls, e.message?.take(80).orEmpty())
     else -> e.message?.take(100) ?: e.javaClass.simpleName
 }
 
 /** HTTP reachability of the hub address (any answer below 500 means something answers; 502-504 is a proxy that cannot reach the hub). */
-private suspend fun probeHub(url: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+private suspend fun probeHub(context: Context, url: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
     try {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 10_000
         conn.readTimeout = 10_000
         val code = try { conn.responseCode } finally { conn.disconnect() }
         when {
-            code in 502..504 -> false to "the proxy answered $code: it cannot reach the hub (is agy --hub running on that port?)"
-            code in 200..499 -> true to "answered HTTP $code"
-            else -> false to "answered HTTP $code"
+            code in 502..504 -> false to context.getString(R.string.servers_probe_proxy_unreachable, code)
+            code in 200..499 -> true to context.getString(R.string.servers_probe_answered_http, code)
+            else -> false to context.getString(R.string.servers_probe_answered_http, code)
         }
     } catch (e: Exception) {
-        false to describeNetworkError(e)
+        false to describeNetworkError(context, e)
     }
 }
 
 /** Health + token check of the bridge, using the token typed in the field (even before it is saved). */
-private suspend fun probeBridge(base: String, token: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+private suspend fun probeBridge(context: Context, base: String, token: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
     val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS)
         .build()
     try {
         val health = client.newCall(Request.Builder().url("${base.trimEnd('/')}/api/health").build()).execute()
         health.use {
-            if (!it.isSuccessful) return@withContext false to "health check answered HTTP ${it.code}"
+            if (!it.isSuccessful) return@withContext false to context.getString(R.string.servers_probe_health_http, it.code)
         }
         val header = AuthPreferences.buildFramedHeader(token)
         val info = client.newCall(
@@ -137,16 +139,17 @@ private suspend fun probeBridge(base: String, token: String): Pair<Boolean, Stri
                     val os = json?.optString("os").orEmpty()
                     val arch = json?.optString("arch").orEmpty()
                     val home = json?.optString("home").orEmpty()
-                    true to "$os/$arch" + if (home.isNotBlank()) ", home $home" else ""
+                    val detail = if (home.isNotBlank()) context.getString(R.string.servers_probe_home_suffix, home) else ""
+                    true to "$os/$arch" + detail
                 }
-                401 -> false to "reachable, but the token was rejected: either it differs from the one the server was started with, or the proxy drops headers with an underscore (nginx needs underscores_in_headers on;)"
-                404 -> true to "reachable (older bridge without server info)"
-                429 -> false to "blocked for a while after too many wrong tokens, try again later"
-                else -> false to "info answered HTTP ${it.code}"
+                401 -> false to context.getString(R.string.servers_probe_token_rejected)
+                404 -> true to context.getString(R.string.servers_probe_old_bridge)
+                429 -> false to context.getString(R.string.servers_probe_too_many_tokens)
+                else -> false to context.getString(R.string.servers_probe_info_http, it.code)
             }
         }
     } catch (e: Exception) {
-        false to describeNetworkError(e)
+        false to describeNetworkError(context, e)
     }
 }
 
@@ -242,7 +245,7 @@ internal fun ServersSubScreen(
                 sshKey = text.trim()
                 saveFeedback = null
             } else {
-                Toast.makeText(context, "That file is not a private key (expected -----BEGIN … PRIVATE KEY-----)", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.servers_toast_not_private_key), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -251,10 +254,10 @@ internal fun ServersSubScreen(
         AlertDialog(
             onDismissRequest = { showUnsavedDialog = false },
             icon = { Icon(Icons.Outlined.Info, null, tint = ClaudeTerracotta, modifier = Modifier.size(28.dp)) },
-            title = { Text("Unsaved Server Settings", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            title = { Text(stringResource(R.string.servers_unsaved_title), fontWeight = FontWeight.Bold, fontSize = 17.sp) },
             text = {
                 Text(
-                    "You have unsaved changes in the server settings. Save them with the button at the bottom or discard them.",
+                    stringResource(R.string.servers_unsaved_text),
                     fontSize = 13.5.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                 )
             },
@@ -263,7 +266,7 @@ internal fun ServersSubScreen(
                     onClick = { showUnsavedDialog = false },
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta),
                     shape = RoundedCornerShape(8.dp)
-                ) { Text("Keep Editing", fontWeight = FontWeight.Bold) }
+                ) { Text(stringResource(R.string.servers_keep_editing), fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = {
@@ -290,7 +293,7 @@ internal fun ServersSubScreen(
                         sshUser = authPrefs.termuxSshUser.first().takeIf { AuthPreferences.currentRemoteMode } ?: ""
                         sshPass = authPrefs.termuxSshPass.first().takeIf { AuthPreferences.currentRemoteMode } ?: ""
                     }
-                }) { Text("Discard Changes", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.servers_discard_changes), color = MaterialTheme.colorScheme.error) }
             },
             shape = RoundedCornerShape(16.dp),
             containerColor = MaterialTheme.colorScheme.surface
@@ -301,11 +304,11 @@ internal fun ServersSubScreen(
         AlertDialog(
             onDismissRequest = { showRestartDialog = false },
             icon = { Icon(Icons.Outlined.RestartAlt, null, tint = ClaudeTerracotta, modifier = Modifier.size(28.dp)) },
-            title = { Text("Reopen AntiGem?", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            title = { Text(stringResource(R.string.servers_restart_title), fontWeight = FontWeight.Bold, fontSize = 17.sp) },
             text = {
                 Text(
-                    if (remote) "Settings saved. Reopening the app connects over SSH, installs or updates the bridge on the server if needed, starts it and opens the connections with the new settings."
-                    else "Settings saved. Reopening the app restarts the local bridge and daemon so every connection uses the new settings.",
+                    if (remote) stringResource(R.string.servers_restart_text_remote)
+                    else stringResource(R.string.servers_restart_text_local),
                     fontSize = 13.5.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                 )
             },
@@ -321,11 +324,11 @@ internal fun ServersSubScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta),
                     shape = RoundedCornerShape(8.dp)
-                ) { Text("Reopen Now", fontWeight = FontWeight.Bold) }
+                ) { Text(stringResource(R.string.servers_reopen_now), fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { showRestartDialog = false }, shape = RoundedCornerShape(8.dp)) {
-                    Text("Later", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.servers_later), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             shape = RoundedCornerShape(16.dp),
@@ -348,10 +351,10 @@ internal fun ServersSubScreen(
                     Icon(Icons.Outlined.Dns, null, tint = QuotaGreen, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Remote server (SSH)", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(R.string.servers_remote_title), fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Text(
-                            if (remote) "The bridge and the agents run on your server. The app manages them over SSH."
-                            else "The bridge and the agents run on this phone.",
+                            if (remote) stringResource(R.string.servers_remote_subtitle_remote)
+                            else stringResource(R.string.servers_remote_subtitle_local),
                             fontSize = 11.5.sp, color = subtle
                         )
                     }
@@ -378,10 +381,10 @@ internal fun ServersSubScreen(
         // ----- The two addresses -----
         Card(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), CardDefaults.cardColors(containerColor = cardBg), border = cardBorder) {
             Column(Modifier.padding(16.dp)) {
-                Text("Server addresses", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.servers_addresses_title), fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Text(
-                    if (remote) "Two addresses, e.g. https://bridge.example.com and https://hub.example.com behind nginx/Apache, or http://203.0.113.5:1234 and http://203.0.113.5:1235 straight to the ports."
-                    else "Where this phone's bridge and hub listen.",
+                    if (remote) stringResource(R.string.servers_addresses_subtitle_remote)
+                    else stringResource(R.string.servers_addresses_subtitle_local),
                     fontSize = 11.5.sp, color = subtle
                 )
                 Spacer(Modifier.height(12.dp))
@@ -389,7 +392,7 @@ internal fun ServersSubScreen(
                 OutlinedTextField(
                     value = bridgeText,
                     onValueChange = { bridgeText = it; saveFeedback = null; bridgeTestStatus = null },
-                    label = { Text("IDE Bridge address") },
+                    label = { Text(stringResource(R.string.servers_bridge_address_label)) },
                     placeholder = { Text(if (remote) "https://bridge.example.com" else AuthPreferences.DEFAULT_BRIDGE_HTTP_URL) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
@@ -398,45 +401,43 @@ internal fun ServersSubScreen(
                 OutlinedTextField(
                     value = hubText,
                     onValueChange = { hubText = it; saveFeedback = null; hubTestStatus = null },
-                    label = { Text("AGY Hub address") },
+                    label = { Text(stringResource(R.string.servers_hub_address_label)) },
                     placeholder = { Text(if (remote) "https://hub.example.com" else AuthPreferences.DEFAULT_HUB_URL) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "https:// needs no port. Without https://, a missing port becomes ${BuildConfig.BRIDGE_PORT} (bridge) / ${BuildConfig.HUB_PORT} (hub).",
+                    stringResource(R.string.servers_ports_hint, BuildConfig.BRIDGE_PORT, BuildConfig.HUB_PORT),
                     fontSize = 11.sp, color = subtle
                 )
 
                 if (remote) {
                     Spacer(Modifier.height(14.dp))
-                    Text("Ports on the server", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(stringResource(R.string.servers_server_ports_title), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     Text(
-                        "The addresses above are what the phone connects to (the reverse proxy). These are the ports the bridge and the hub " +
-                            "really listen on, on the server. Behind nginx or Apache use ${BuildConfig.BRIDGE_PORT} and ${BuildConfig.HUB_PORT} " +
-                            "(blank = automatic).",
+                        stringResource(R.string.servers_server_ports_text, BuildConfig.BRIDGE_PORT, BuildConfig.HUB_PORT),
                         fontSize = 11.sp, color = subtle
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(listenBridge, { listenBridge = it.filter(Char::isDigit); saveFeedback = null }, label = { Text("Bridge listens on") },
+                        OutlinedTextField(listenBridge, { listenBridge = it.filter(Char::isDigit); saveFeedback = null }, label = { Text(stringResource(R.string.servers_listen_bridge_label)) },
                             placeholder = { Text(BuildConfig.BRIDGE_PORT.toString()) }, modifier = Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(10.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                        OutlinedTextField(listenHub, { listenHub = it.filter(Char::isDigit); saveFeedback = null }, label = { Text("Hub listens on") },
+                        OutlinedTextField(listenHub, { listenHub = it.filter(Char::isDigit); saveFeedback = null }, label = { Text(stringResource(R.string.servers_listen_hub_label)) },
                             placeholder = { Text(BuildConfig.HUB_PORT.toString()) }, modifier = Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(10.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     }
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(listenBind, { listenBind = it; saveFeedback = null }, label = { Text("Bridge bind address") },
-                        placeholder = { Text("127.0.0.1 behind a proxy, 0.0.0.0 for a direct address") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
+                    OutlinedTextField(listenBind, { listenBind = it; saveFeedback = null }, label = { Text(stringResource(R.string.servers_bind_label)) },
+                        placeholder = { Text(stringResource(R.string.servers_bind_placeholder)) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
                 }
 
                 Spacer(Modifier.height(12.dp))
-                StatusLine(isServerOnline || hubTestStatus?.startsWith("✓") == true, "Hub", AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT) ?: "invalid address")
+                StatusLine(isServerOnline || hubTestStatus?.startsWith("✓") == true, "Hub", AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT) ?: stringResource(R.string.servers_invalid_address))
                 hubTestStatus?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (it.startsWith("✓")) QuotaGreen else Color.Red, modifier = Modifier.padding(top = 4.dp)) }
                 Spacer(Modifier.height(6.dp))
-                StatusLine(isBridgeOnline || bridgeTestStatus?.startsWith("✓") == true, "Bridge", AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT) ?: "invalid address")
+                StatusLine(isBridgeOnline || bridgeTestStatus?.startsWith("✓") == true, "Bridge", AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT) ?: stringResource(R.string.servers_invalid_address))
                 bridgeTestStatus?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (it.startsWith("✓")) QuotaGreen else Color.Red, modifier = Modifier.padding(top = 4.dp)) }
 
                 Spacer(Modifier.height(14.dp))
@@ -444,36 +445,36 @@ internal fun ServersSubScreen(
                     OutlinedButton(
                         onClick = {
                             val url = AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT)
-                            if (url == null) { hubTestStatus = "✗ Not a valid address"; return@OutlinedButton }
+                            if (url == null) { hubTestStatus = context.getString(R.string.servers_not_valid_address); return@OutlinedButton }
                             isTestingHub = true
-                            hubTestStatus = "Contacting $url…"
+                            hubTestStatus = context.getString(R.string.servers_contacting, url)
                             coroutineScope.launch {
-                                val (ok, msg) = probeHub(url)
+                                val (ok, msg) = probeHub(context, url)
                                 isTestingHub = false
-                                hubTestStatus = if (ok) "✓ Hub reachable ($msg)" else "✗ Hub: $msg"
+                                hubTestStatus = if (ok) context.getString(R.string.servers_hub_reachable, msg) else context.getString(R.string.servers_hub_failed, msg)
                             }
                         },
                         modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), enabled = !isTestingHub
                     ) {
                         if (isTestingHub) { CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 2.dp); Spacer(Modifier.width(6.dp)) }
-                        Text("Test Hub", fontSize = 12.sp)
+                        Text(stringResource(R.string.servers_test_hub), fontSize = 12.sp)
                     }
                     OutlinedButton(
                         onClick = {
                             val url = AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT)
-                            if (url == null) { bridgeTestStatus = "✗ Not a valid address"; return@OutlinedButton }
+                            if (url == null) { bridgeTestStatus = context.getString(R.string.servers_not_valid_address); return@OutlinedButton }
                             isTestingBridge = true
-                            bridgeTestStatus = "Contacting $url…"
+                            bridgeTestStatus = context.getString(R.string.servers_contacting, url)
                             coroutineScope.launch {
-                                val (ok, msg) = probeBridge(url, securityToken)
+                                val (ok, msg) = probeBridge(context, url, securityToken)
                                 isTestingBridge = false
-                                bridgeTestStatus = if (ok) "✓ Bridge reachable ($msg)" else "✗ Bridge: $msg"
+                                bridgeTestStatus = if (ok) context.getString(R.string.servers_bridge_reachable, msg) else context.getString(R.string.servers_bridge_failed, msg)
                             }
                         },
                         modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), enabled = !isTestingBridge
                     ) {
                         if (isTestingBridge) { CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 2.dp); Spacer(Modifier.width(6.dp)) }
-                        Text("Test Bridge", fontSize = 12.sp)
+                        Text(stringResource(R.string.servers_test_bridge), fontSize = 12.sp)
                     }
                 }
             }
@@ -487,9 +488,9 @@ internal fun ServersSubScreen(
                         Icon(Icons.Outlined.Terminal, null, tint = ClaudeTerracotta, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("SSH access", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(stringResource(R.string.servers_ssh_title), fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                             Text(
-                                "Used to install, start and stop the bridge, for the terminal and to let the server's agents use this phone's MCP tools.",
+                                stringResource(R.string.servers_ssh_subtitle),
                                 fontSize = 11.5.sp, color = subtle
                             )
                         }
@@ -498,56 +499,56 @@ internal fun ServersSubScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = sshHost, onValueChange = { sshHost = it; sshTestStatus = null; saveFeedback = null },
-                            label = { Text("SSH host") }, placeholder = { Text("server host or IP") },
+                            label = { Text(stringResource(R.string.servers_ssh_host_label)) }, placeholder = { Text(stringResource(R.string.servers_ssh_host_placeholder)) },
                             modifier = Modifier.weight(2f), singleLine = true, shape = RoundedCornerShape(10.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                         )
                         OutlinedTextField(
                             value = sshPort, onValueChange = { sshPort = it.filter(Char::isDigit); sshTestStatus = null; saveFeedback = null },
-                            label = { Text("Port") }, modifier = Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(10.dp),
+                            label = { Text(stringResource(R.string.servers_port_label)) }, modifier = Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(10.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = sshUser, onValueChange = { sshUser = it; sshTestStatus = null; saveFeedback = null },
-                        label = { Text("User") }, placeholder = { Text("not root if you can avoid it") },
+                        label = { Text(stringResource(R.string.servers_user_label)) }, placeholder = { Text(stringResource(R.string.servers_user_placeholder)) },
                         modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp)
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = sshPass, onValueChange = { sshPass = it; sshTestStatus = null; saveFeedback = null },
-                        label = { Text("Password (optional when a key is set)") },
+                        label = { Text(stringResource(R.string.servers_password_label)) },
                         modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp),
                         visualTransformation = PasswordVisualTransformation()
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = sshKey, onValueChange = { sshKey = it; sshTestStatus = null; saveFeedback = null },
-                        label = { Text("Private key (recommended)") },
+                        label = { Text(stringResource(R.string.servers_private_key_label)) },
                         placeholder = { Text("-----BEGIN OPENSSH PRIVATE KEY-----") },
                         modifier = Modifier.fillMaxWidth().height(110.dp), minLines = 3, maxLines = 4, shape = RoundedCornerShape(10.dp),
                         textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Monospace, fontSize = 10.sp)
                     )
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { keyPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)) {
-                            Text("Choose key file", fontSize = 12.sp)
+                            Text(stringResource(R.string.servers_choose_key_file), fontSize = 12.sp)
                         }
                         OutlinedButton(
                             onClick = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                                 val text = cm?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
                                 if (SshSessionFactory.looksLikePrivateKey(text)) { sshKey = text.trim(); saveFeedback = null }
-                                else Toast.makeText(context, "The clipboard does not hold a private key", Toast.LENGTH_SHORT).show()
+                                else Toast.makeText(context, context.getString(R.string.servers_toast_clipboard_no_key), Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)
-                        ) { Text("Paste key", fontSize = 12.sp) }
+                        ) { Text(stringResource(R.string.servers_paste_key), fontSize = 12.sp) }
                     }
                     if (sshKey.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             value = sshPassphrase, onValueChange = { sshPassphrase = it; saveFeedback = null },
-                            label = { Text("Key passphrase (if it has one)") },
+                            label = { Text(stringResource(R.string.servers_passphrase_label)) },
                             modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp),
                             visualTransformation = PasswordVisualTransformation()
                         )
@@ -561,9 +562,9 @@ internal fun ServersSubScreen(
                         OutlinedButton(
                             onClick = {
                                 val host = sshHost.trim()
-                                if (host.isBlank() || sshUser.isBlank()) { sshTestStatus = "✗ Enter the host and the user first"; return@OutlinedButton }
+                                if (host.isBlank() || sshUser.isBlank()) { sshTestStatus = context.getString(R.string.servers_ssh_enter_host_user); return@OutlinedButton }
                                 isTestingSsh = true
-                                sshTestStatus = "Connecting to $host…"
+                                sshTestStatus = context.getString(R.string.servers_ssh_connecting, host)
                                 val prevKey = AuthPreferences.currentSshPrivateKey
                                 val prevPass = AuthPreferences.currentSshKeyPassphrase
                                 AuthPreferences.currentSshPrivateKey = sshKey.trim()
@@ -574,27 +575,27 @@ internal fun ServersSubScreen(
                                     AuthPreferences.currentSshKeyPassphrase = prevPass
                                     isTestingSsh = false
                                     sshTestStatus = res.fold(
-                                        { "✓ SSH works: " + it.replace('\n', ' ') },
-                                        { "✗ ${it.message}" }
+                                        { context.getString(R.string.servers_ssh_ok, it.replace('\n', ' ')) },
+                                        { context.getString(R.string.servers_ssh_failed, it.message.orEmpty()) }
                                     )
                                 }
                             },
                             modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), enabled = !isTestingSsh
                         ) {
                             if (isTestingSsh) { CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 2.dp); Spacer(Modifier.width(6.dp)) }
-                            Text("Test SSH", fontSize = 12.sp)
+                            Text(stringResource(R.string.servers_test_ssh), fontSize = 12.sp)
                         }
                         OutlinedButton(
                             onClick = {
                                 SshSessionFactory.forgetHostKey(sshHost.trim(), sshPort.toIntOrNull() ?: 22)
-                                Toast.makeText(context, "Saved host key forgotten. The next connection trusts the server's current key.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, context.getString(R.string.servers_toast_host_key_forgotten), Toast.LENGTH_LONG).show()
                             },
                             modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)
-                        ) { Text("Forget host key", fontSize = 12.sp) }
+                        ) { Text(stringResource(R.string.servers_forget_host_key), fontSize = 12.sp) }
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "The server's SSH key is pinned the first time you connect; a different key later is refused.",
+                        stringResource(R.string.servers_host_key_note),
                         fontSize = 11.sp, color = subtle
                     )
 
@@ -605,22 +606,22 @@ internal fun ServersSubScreen(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).let { it },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Advanced (server paths and ports)", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { showAdvanced = !showAdvanced }) { Text(if (showAdvanced) "Hide" else "Show", fontSize = 12.sp) }
+                        Text(stringResource(R.string.servers_advanced_title), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { showAdvanced = !showAdvanced }) { Text(stringResource(if (showAdvanced) R.string.servers_hide else R.string.servers_show), fontSize = 12.sp) }
                     }
                     if (showAdvanced) {
-                        Text("Leave blank for automatic.", fontSize = 11.sp, color = subtle)
+                        Text(stringResource(R.string.servers_leave_blank), fontSize = 11.sp, color = subtle)
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(remoteBridgeBin, { remoteBridgeBin = it; saveFeedback = null }, label = { Text("Bridge binary on the server") },
-                            placeholder = { Text("~/.antigem/agy_ide_bridge (uploaded by the app)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
+                        OutlinedTextField(remoteBridgeBin, { remoteBridgeBin = it; saveFeedback = null }, label = { Text(stringResource(R.string.servers_remote_bridge_bin_label)) },
+                            placeholder = { Text(stringResource(R.string.servers_placeholder_remote_bridge)) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(remoteAgyBin, { remoteAgyBin = it; saveFeedback = null }, label = { Text("agy binary on the server") },
-                            placeholder = { Text("found automatically (~/.local/bin/agy …)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
+                        OutlinedTextField(remoteAgyBin, { remoteAgyBin = it; saveFeedback = null }, label = { Text(stringResource(R.string.servers_remote_agy_bin_label)) },
+                            placeholder = { Text(stringResource(R.string.servers_placeholder_remote_agy)) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(remoteClaudeBin, { remoteClaudeBin = it; saveFeedback = null }, label = { Text("claude binary on the server") },
-                            placeholder = { Text("claude from PATH") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
+                        OutlinedTextField(remoteClaudeBin, { remoteClaudeBin = it; saveFeedback = null }, label = { Text(stringResource(R.string.servers_remote_claude_bin_label)) },
+                            placeholder = { Text(stringResource(R.string.servers_placeholder_claude_path)) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(remoteInstallDir, { remoteInstallDir = it; saveFeedback = null }, label = { Text("Install folder (in the server home)") },
+                        OutlinedTextField(remoteInstallDir, { remoteInstallDir = it; saveFeedback = null }, label = { Text(stringResource(R.string.servers_install_dir_label)) },
                             modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
                     }
                 }
@@ -639,33 +640,33 @@ internal fun ServersSubScreen(
                         Icon(Icons.Outlined.Terminal, null, tint = ClaudeTerracotta, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Binary Executable Paths", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                            Text("Custom paths used when auto-starting IDE Bridge, AGY Hub and Claude Code", fontSize = 11.5.sp, color = subtle)
+                            Text(stringResource(R.string.servers_binaries_title), fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(stringResource(R.string.servers_binaries_subtitle), fontSize = 11.5.sp, color = subtle)
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    OutlinedTextField(bridgeBinPath, { bridgeBinPath = it; saveFeedback = null }, label = { Text("IDE Bridge Binary Path") },
+                    OutlinedTextField(bridgeBinPath, { bridgeBinPath = it; saveFeedback = null }, label = { Text(stringResource(R.string.servers_bridge_bin_label)) },
                         placeholder = { Text(authPrefs.getDefaultBridgeBinaryPath()) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(agyBinPath, { agyBinPath = it; saveFeedback = null }, label = { Text("AGY Hub Binary Path") },
+                    OutlinedTextField(agyBinPath, { agyBinPath = it; saveFeedback = null }, label = { Text(stringResource(R.string.servers_agy_bin_label)) },
                         placeholder = { Text(authPrefs.getDefaultAgyBinaryPath()) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(claudeBinPath, { claudeBinPath = it; saveFeedback = null }, label = { Text("Claude Code Binary Path") },
+                    OutlinedTextField(claudeBinPath, { claudeBinPath = it; saveFeedback = null }, label = { Text(stringResource(R.string.servers_claude_bin_label)) },
                         placeholder = { Text(authPrefs.getDefaultClaudeBinaryPath()) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(openCodeBinPath, { openCodeBinPath = it; saveFeedback = null }, label = { Text("OpenCode Binary Path") },
+                    OutlinedTextField(openCodeBinPath, { openCodeBinPath = it; saveFeedback = null }, label = { Text(stringResource(R.string.servers_opencode_bin_label)) },
                         placeholder = { Text(authPrefs.getDefaultOpenCodeBinaryPath()) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(hermesBinPath, { hermesBinPath = it; saveFeedback = null }, label = { Text("Hermes Agent Binary Path") },
+                    OutlinedTextField(hermesBinPath, { hermesBinPath = it; saveFeedback = null }, label = { Text(stringResource(R.string.servers_hermes_bin_label)) },
                         placeholder = { Text(authPrefs.getDefaultHermesBinaryPath()) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp))
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "• Passed to the bridge on launch (--bin for AGY, --claude-bin for Claude Code) so auto-start executes the designated binary directly without interactive prompts.",
+                        stringResource(R.string.servers_binaries_note),
                         fontSize = 11.sp, color = subtle
                     )
                     if (com.example.gemini.data.local.LocalEnvironmentManager.isTermuxPackage(context)) {
                         Text(
-                            "• Claude Code: the default is AntiGem's launcher, which runs the newest official Claude version through the bundled glibc. Claude updates never replace it.",
+                            stringResource(R.string.servers_binaries_termux_note),
                             fontSize = 11.sp, color = subtle
                         )
                     }
@@ -679,14 +680,14 @@ internal fun ServersSubScreen(
                             claudeBinPath = authPrefs.getDefaultClaudeBinaryPath()
                             openCodeBinPath = authPrefs.getDefaultOpenCodeBinaryPath()
                             hermesBinPath = authPrefs.getDefaultHermesBinaryPath()
-                            saveFeedback = "Settings reset to defaults (click Save to apply)."
+                            saveFeedback = context.getString(R.string.servers_reset_feedback)
                             saveIsError = false
                         },
                         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)
                     ) {
                         Icon(Icons.Outlined.RestartAlt, null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Reset All to Defaults", fontSize = 12.sp)
+                        Text(stringResource(R.string.servers_reset_defaults), fontSize = 12.sp)
                     }
                 }
             }
@@ -699,10 +700,10 @@ internal fun ServersSubScreen(
                     Icon(Icons.Outlined.Security, null, tint = ClaudeTerracotta, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Security Token (Header Obfuscation)", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(R.string.servers_token_title), fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Text(
-                            if (remote) "The secret that protects the bridge. The app starts the server with it. Use https:// on the internet: over plain http it is visible on the network."
-                            else "12-char token framing localhost requests to prevent unauthorized app access",
+                            if (remote) stringResource(R.string.servers_token_subtitle_remote)
+                            else stringResource(R.string.servers_token_subtitle_local),
                             fontSize = 11.5.sp, color = subtle
                         )
                     }
@@ -714,11 +715,11 @@ internal fun ServersSubScreen(
                         securityToken = it.take(AuthPreferences.TOKEN_LENGTH).filter { c -> c.isLetterOrDigit() }
                         saveFeedback = null
                     },
-                    label = { Text("12-Character Secret Token") },
+                    label = { Text(stringResource(R.string.servers_token_label)) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp),
                     trailingIcon = {
                         Text(
-                            "${securityToken.length}/12", fontSize = 11.sp,
+                            stringResource(R.string.servers_token_counter, securityToken.length), fontSize = 11.sp,
                             color = if (securityToken.length == AuthPreferences.TOKEN_LENGTH) QuotaGreen else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                             modifier = Modifier.padding(end = 12.dp)
                         )
@@ -726,24 +727,24 @@ internal fun ServersSubScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 val framedHeader = AuthPreferences.buildFramedHeader(securityToken)
-                Text("HTTP Framed Header: $framedHeader", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                Text(stringResource(R.string.servers_framed_header, framedHeader), fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { securityToken = AuthPreferences.generateRandomToken(); saveFeedback = null },
                         modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)
                     ) {
-                        Icon(Icons.Outlined.Shuffle, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)); Text("Randomize", fontSize = 12.sp)
+                        Icon(Icons.Outlined.Shuffle, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.servers_randomize), fontSize = 12.sp)
                     }
                     OutlinedButton(
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Framed Security Header", framedHeader))
-                            Toast.makeText(context, "Copied $framedHeader to clipboard", Toast.LENGTH_SHORT).show()
+                            clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(context.getString(R.string.servers_clip_label), framedHeader))
+                            Toast.makeText(context, context.getString(R.string.servers_toast_copied_header, framedHeader), Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)
                     ) {
-                        Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)); Text("Copy Header", fontSize = 12.sp)
+                        Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.servers_copy_header), fontSize = 12.sp)
                     }
                 }
             }
@@ -760,18 +761,18 @@ internal fun ServersSubScreen(
                 val hub = AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT)
                 val bridge = AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT)
                 val problem = when {
-                    bridge == null -> "The IDE Bridge address is not valid."
-                    hub == null -> "The AGY Hub address is not valid."
+                    bridge == null -> context.getString(R.string.servers_err_bridge_invalid)
+                    hub == null -> context.getString(R.string.servers_err_hub_invalid)
                     remote && AuthPreferences.isLoopbackHost(AuthPreferences.hostOf(bridge)) && sshHost.isBlank() ->
-                        "A remote server needs its address (not 127.0.0.1) or an SSH host."
-                    remote && sshHost.isBlank() -> "Enter the SSH host."
-                    remote && sshUser.isBlank() -> "Enter the SSH user."
-                    remote && sshPass.isBlank() && !SshSessionFactory.looksLikePrivateKey(sshKey) -> "Enter an SSH password or a private key."
-                    remote && sshKey.isNotBlank() && !SshSessionFactory.looksLikePrivateKey(sshKey) -> "The SSH key is not a valid private key."
+                        context.getString(R.string.servers_err_remote_needs_address)
+                    remote && sshHost.isBlank() -> context.getString(R.string.servers_err_enter_ssh_host)
+                    remote && sshUser.isBlank() -> context.getString(R.string.servers_err_enter_ssh_user)
+                    remote && sshPass.isBlank() && !SshSessionFactory.looksLikePrivateKey(sshKey) -> context.getString(R.string.servers_err_need_password_or_key)
+                    remote && sshKey.isNotBlank() && !SshSessionFactory.looksLikePrivateKey(sshKey) -> context.getString(R.string.servers_err_key_invalid)
                     else -> null
                 }
                 if (problem != null || hub == null || bridge == null) {
-                    saveFeedback = problem ?: "Check the addresses."
+                    saveFeedback = problem ?: context.getString(R.string.servers_err_check_addresses)
                     saveIsError = true
                     return@Button
                 }
@@ -799,7 +800,7 @@ internal fun ServersSubScreen(
                     }
                 }
                 savedSnapshot = snapshot()
-                saveFeedback = "✓ Server, connection and security settings saved!"
+                saveFeedback = context.getString(R.string.servers_saved_feedback)
                 saveIsError = false
                 showRestartDialog = true
             },
@@ -808,7 +809,7 @@ internal fun ServersSubScreen(
         ) {
             Icon(Icons.Default.Save, null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Save Server & Security Settings", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.servers_save_button), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -818,7 +819,7 @@ private fun StatusLine(online: Boolean, label: String, address: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Surface(Modifier.size(8.dp), shape = CircleShape, color = if (online) QuotaGreen else Color.Red) {}
         Spacer(Modifier.width(6.dp))
-        Text("$label: $address", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        Text(stringResource(R.string.servers_status_line, label, address), fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
     }
 }
 
@@ -832,17 +833,17 @@ private fun RemoteServerCard(cardBg: Color, cardBorder: BorderStroke, subtle: Co
     val tunnels by RemoteServerManager.tunnels.collectAsState()
 
     val (label, color) = when (val s = status) {
-        is LocalServerStatus.Running -> "Bridge running on the server" to QuotaGreen
-        is LocalServerStatus.Starting -> "Starting…" to Color(0xFFF59E0B)
-        is LocalServerStatus.Stopping -> "Stopping…" to Color(0xFFF59E0B)
-        is LocalServerStatus.Stopped -> "Bridge stopped" to Color(0xFF9CA3AF)
+        is LocalServerStatus.Running -> stringResource(R.string.servers_bridge_running_on_server) to QuotaGreen
+        is LocalServerStatus.Starting -> stringResource(R.string.servers_starting) to Color(0xFFF59E0B)
+        is LocalServerStatus.Stopping -> stringResource(R.string.servers_stopping) to Color(0xFFF59E0B)
+        is LocalServerStatus.Stopped -> stringResource(R.string.servers_bridge_stopped) to Color(0xFF9CA3AF)
         is LocalServerStatus.Error -> s.message to Color.Red
-        is LocalServerStatus.Idle -> "Not started" to Color(0xFF9CA3AF)
+        is LocalServerStatus.Idle -> stringResource(R.string.servers_not_started) to Color(0xFF9CA3AF)
     }
 
     Card(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), CardDefaults.cardColors(containerColor = cardBg), border = cardBorder) {
         Column(Modifier.padding(16.dp)) {
-            Text("Server control", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(R.string.servers_control_title), fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.Top) {
                 Surface(Modifier.padding(top = 4.dp).size(8.dp), shape = CircleShape, color = color) {}
@@ -854,22 +855,22 @@ private fun RemoteServerCard(cardBg: Color, cardBorder: BorderStroke, subtle: Co
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                "SSH: " + ssh.message,
+                stringResource(R.string.servers_ssh_line, ssh.message),
                 fontSize = 11.5.sp, color = if (ssh.connected) QuotaGreen else subtle
             )
             if (tunnels.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                Text("Phone tools for the server's agents (reverse tunnels):", fontSize = 11.sp, color = subtle)
-                tunnels.forEach { Text("• $it", fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = subtle) }
+                Text(stringResource(R.string.servers_tunnels_title), fontSize = 11.sp, color = subtle)
+                tunnels.forEach { Text(stringResource(R.string.servers_tunnel_item, it), fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = subtle) }
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { LocalServerManager.startServer(context, forceRestart = false) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)) { Text("Start", fontSize = 12.sp) }
-                OutlinedButton(onClick = { LocalServerManager.restartServer(context) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)) { Text("Restart", fontSize = 12.sp) }
-                OutlinedButton(onClick = { LocalServerManager.stopServer() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)) { Text("Stop", fontSize = 12.sp) }
+                OutlinedButton(onClick = { LocalServerManager.startServer(context, forceRestart = false) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)) { Text(stringResource(R.string.servers_start), fontSize = 12.sp) }
+                OutlinedButton(onClick = { LocalServerManager.restartServer(context) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)) { Text(stringResource(R.string.servers_restart), fontSize = 12.sp) }
+                OutlinedButton(onClick = { LocalServerManager.stopServer() }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp)) { Text(stringResource(R.string.servers_stop), fontSize = 12.sp) }
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = onShowLog, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) { Text("Server log", fontSize = 12.sp) }
+            OutlinedButton(onClick = onShowLog, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) { Text(stringResource(R.string.servers_server_log), fontSize = 12.sp) }
 
             Spacer(Modifier.height(14.dp))
             HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
@@ -890,9 +891,9 @@ private fun AdbTunnelSection(subtle: Color) {
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Let the server use this phone's adb", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(R.string.servers_adb_title), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             Text(
-                "Opens 127.0.0.1:${adb.serverPort} on the server to this phone's adb. Full control of the phone: only enable it for a server you trust.",
+                stringResource(R.string.servers_adb_text, adb.serverPort),
                 fontSize = 11.sp, color = subtle
             )
         }
@@ -905,14 +906,14 @@ private fun AdbTunnelSection(subtle: Color) {
     if (adb.enabled) {
         Spacer(Modifier.height(6.dp))
         val status = when {
-            adb.phonePort == null -> "Phone adb: not found"
-            adb.phoneMode == "tcpip" -> "Phone adb: fixed port ${adb.phonePort} (adb tcpip)"
-            else -> "Phone adb: Wireless debugging, port ${adb.phonePort}"
+            adb.phonePort == null -> stringResource(R.string.servers_adb_not_found)
+            adb.phoneMode == "tcpip" -> stringResource(R.string.servers_adb_fixed_port, adb.phonePort ?: 0)
+            else -> stringResource(R.string.servers_adb_wireless_port, adb.phonePort ?: 0)
         }
         Text(status, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (adb.phonePort != null) QuotaGreen else Color(0xFFF59E0B))
         if (adb.message.isNotBlank()) Text(adb.message, fontSize = 11.sp, color = subtle)
         Spacer(Modifier.height(6.dp))
-        Text("On the server:", fontSize = 11.sp, color = subtle)
+        Text(stringResource(R.string.servers_on_the_server), fontSize = 11.sp, color = subtle)
         Text("adb connect 127.0.0.1:${adb.serverPort}", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
         Spacer(Modifier.height(8.dp))
         var installMsg by remember { mutableStateOf<String?>(null) }
@@ -921,21 +922,21 @@ private fun AdbTunnelSection(subtle: Color) {
             OutlinedButton(
                 enabled = !installing,
                 onClick = {
-                    installing = true; installMsg = "Installing adb on the server…"
+                    installing = true; installMsg = context.getString(R.string.servers_adb_installing)
                     scope.launch {
                         val r = AdbTunnel.installServerAdb()
                         installing = false
-                        installMsg = r.fold({ it }, { it.message ?: "Install failed" })
+                        installMsg = r.fold({ it }, { it.message ?: context.getString(R.string.servers_adb_install_failed) })
                     }
                 },
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)
-            ) { Text("Install adb on the server", fontSize = 12.sp) }
+            ) { Text(stringResource(R.string.servers_adb_install_button), fontSize = 12.sp) }
             installMsg?.let { Text(it, fontSize = 11.sp, color = subtle, modifier = Modifier.padding(top = 4.dp)) }
             Spacer(Modifier.height(6.dp))
         }
         if (adb.phoneMode != "tcpip") {
             OutlinedButton(onClick = { showPair = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) {
-                Text("Pair the server (Wireless debugging)", fontSize = 12.sp)
+                Text(stringResource(R.string.servers_adb_pair_button), fontSize = 12.sp)
             }
         }
     }
@@ -955,25 +956,23 @@ private fun AdbPairDialog(adb: AdbTunnel.State, onDismiss: () -> Unit) {
     var result by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Pair the server's adb", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+        title = { Text(stringResource(R.string.servers_pair_title), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
         text = {
             Column {
                 Text(
-                    "Wireless debugging only accepts a computer once it has been paired.\n\n" +
-                        "1. On this phone open Developer options > Wireless debugging > \"Pair device with pairing code\". Keep that dialog open.\n" +
-                        "2. Type the 6-digit code it shows here, and tap Pair. The app does the rest on the server.",
+                    stringResource(R.string.servers_pair_text),
                     fontSize = 12.5.sp, lineHeight = 17.sp
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = code, onValueChange = { code = it.filter(Char::isDigit).take(6) },
-                    label = { Text("6-digit pairing code") }, singleLine = true,
+                    label = { Text(stringResource(R.string.servers_pair_code_label)) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = manualPort, onValueChange = { manualPort = it.filter(Char::isDigit) },
-                    label = { Text("Port shown in the dialog (only if it is not found by itself)") }, singleLine = true,
+                    label = { Text(stringResource(R.string.servers_pair_port_label)) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
                 result?.let {
@@ -990,13 +989,13 @@ private fun AdbPairDialog(adb: AdbTunnel.State, onDismiss: () -> Unit) {
                     scope.launch {
                         val r = AdbTunnel.pairServer(context, code, manualPort.toIntOrNull())
                         busy = false
-                        result = r.fold({ true to it }, { false to (it.message ?: "Pairing failed") })
+                        result = r.fold({ true to it }, { false to (it.message ?: context.getString(R.string.servers_pair_failed)) })
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
-            ) { Text(if (busy) "Pairing…" else "Pair") }
+            ) { Text(if (busy) stringResource(R.string.servers_pairing) else stringResource(R.string.servers_pair)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.servers_close)) } },
         shape = RoundedCornerShape(16.dp),
         containerColor = MaterialTheme.colorScheme.surface
     )
@@ -1007,17 +1006,17 @@ private fun ServerLogDialog(context: Context, onDismiss: () -> Unit) {
     val log by RemoteServerManager.log.collectAsState()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Server log", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+        title = { Text(stringResource(R.string.servers_server_log), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
         text = {
             Column(Modifier.height(380.dp).verticalScroll(rememberScrollState(), reverseScrolling = true)) {
                 Text(
-                    log.ifBlank { "(empty: the bridge has not written anything yet or SSH is not connected)" },
+                    log.ifBlank { context.getString(R.string.servers_log_empty) },
                     fontSize = 10.sp, fontFamily = FontFamily.Monospace, lineHeight = 13.sp
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-        dismissButton = { TextButton(onClick = { RemoteServerManager.refreshLog(context) }) { Text("Refresh") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.servers_close)) } },
+        dismissButton = { TextButton(onClick = { RemoteServerManager.refreshLog(context) }) { Text(stringResource(R.string.servers_refresh)) } },
         shape = RoundedCornerShape(16.dp),
         containerColor = MaterialTheme.colorScheme.surface
     )
