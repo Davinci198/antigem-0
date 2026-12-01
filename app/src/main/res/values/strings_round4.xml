@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FloatingBubbleView: bubble icon content description -->
+    <string name="bubble_content_description">AI Assistant Bubble</string>
+
+    <!-- MainScreen / MainScreenViewModel error branch -->
+    <string name="mainui_error_loading">Error loading data: %1$s</string>
+    <string name="mainui_hello">Hello %1$s!</string>
+
+    <!-- TerminalLauncherOnboardingDialog -->
+    <string name="onboard_title">Terminal App Setup</string>
+    <string name="onboard_subtitle">Choose how you want to access the Linux command line on your device.</string>
+    <string name="onboard_preview_header">HOME SCREEN PREVIEW</string>
+    <string name="onboard_app_subtitle">Chat &amp; IDE</string>
+    <string name="onboard_hidden">Hidden</string>
+    <string name="onboard_terminal_label">Terminal</string>
+    <string name="onboard_in_app_only">In-App only</string>
+    <string name="onboard_switch_title">Standalone Terminal App Icon</string>
+    <string name="onboard_switch_desc">Places a dedicated icon in your app launcher for 1-tap terminal access</string>
+    <string name="onboard_select_title">Select Icon &amp; App Name:</string>
+    <string name="onboard_antiterm_desc">Modern unified icon matching AntiGem</string>
+    <string name="onboard_termux_desc">Classic terminal &gt;_ prompt icon &amp; familiar name</string>
+    <string name="onboard_save_continue">Save &amp; Continue</string>
+    <string name="onboard_footnote">You can always change or toggle this anytime in Settings.</string>
+</resources>
