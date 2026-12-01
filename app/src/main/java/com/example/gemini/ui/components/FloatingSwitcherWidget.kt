@@ -57,6 +57,10 @@ fun FloatingSwitcherWidget(
     onPositionSaved: (Float, Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // The vault is always reachable. Its item is new, so a switcher list saved by an older
+    // install does not contain it — and a screen with no door is the same as no screen.
+    val shownItems = if (items.any { it.equals("private", ignoreCase = true) }) items else items + "private"
+
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
     val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
@@ -255,7 +259,7 @@ fun FloatingSwitcherWidget(
                             )
 
                             // Configured Items
-                            items.forEach { itemId ->
+                            shownItems.forEach { itemId ->
                                 val isSelected = when (itemId.lowercase()) {
                                     "chat" -> currentViewMode == AppViewMode.CHAT
                                     "ide" -> currentViewMode == AppViewMode.IDE
@@ -312,7 +316,7 @@ fun FloatingSwitcherWidget(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             // Configured Items
-                            items.forEach { itemId ->
+                            shownItems.forEach { itemId ->
                                 val isSelected = when (itemId.lowercase()) {
                                     "chat" -> currentViewMode == AppViewMode.CHAT
                                     "ide" -> currentViewMode == AppViewMode.IDE
