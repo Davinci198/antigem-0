@@ -1,8 +1,9 @@
 {
-  "version_code": 131,
-  "version_name": "1.2.7",
+  "version_code": 132,
+  "version_name": "1.2.8",
   "min_supported_version_code": 1,
   "changelog": [
+    "Private Space: the typed confirmation (\"ÎNLOCUIESTE\") now accepts the word however it is typed — without diacritics, in any case, or with a decomposed letter — instead of leaving the button disabled",
     "Private Space now appears in the floating switcher even on installs that had already saved their switcher list — the shield was only in the default list, so the vault had no door",
     "Private Space: an encrypted vault for logins, API keys, SSH keys, cards and notes, opened only by you — fingerprint or PIN through the phone's Keystore, auto-lock when you leave, clipboard wiped on a timer, and no route at all for an agent to reach it",
     "The vault's screens are translated in English and Romanian, and it opens from the floating switcher (a shield entry) or from the switcher settings",
