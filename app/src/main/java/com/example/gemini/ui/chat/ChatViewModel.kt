@@ -8,6 +8,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.gemini.R
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.data.remote.AgyHubClient
 import com.example.gemini.data.remote.PromptExpansion
@@ -230,11 +231,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             ?: AgentKind.AGY
 
     private fun claudeNotSupported(action: String) {
-        com.example.gemini.ui.components.AppToastHelper.showToast("$action is not available in Claude chats yet", com.example.gemini.ui.components.ChatToastType.INFO)
+        com.example.gemini.ui.components.AppToastHelper.showToast(getApplication<Application>().getString(R.string.chat_not_supported_claude, action), com.example.gemini.ui.components.ChatToastType.INFO)
     }
 
     private fun openCodeNotSupported(action: String) {
-        com.example.gemini.ui.components.AppToastHelper.showToast("$action is not available in OpenCode chats yet", com.example.gemini.ui.components.ChatToastType.INFO)
+        com.example.gemini.ui.components.AppToastHelper.showToast(getApplication<Application>().getString(R.string.chat_not_supported_opencode, action), com.example.gemini.ui.components.ChatToastType.INFO)
     }
 
     fun setNewChatAgent(agent: AgentKind) {
@@ -519,7 +520,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 firstMessages.clear()
                 if (opened == null) {
                     com.example.gemini.ui.components.AppToastHelper.showToast(
-                        "Could not open the new chat. Try again.",
+                        getApplication<Application>().getString(R.string.chat_new_chat_failed),
                         com.example.gemini.ui.components.ChatToastType.ERROR
                     )
                     return@launch
@@ -561,11 +562,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun prepareEditMessage(messageId: String): String? {
         if (isOpenCodeActive) {
-            openCodeNotSupported("Editing a sent message")
+            openCodeNotSupported(getApplication<Application>().getString(R.string.chat_edit_sent_message))
             return null
         }
         if (isClaudeActive) {
-            claudeNotSupported("Editing a sent message")
+            claudeNotSupported(getApplication<Application>().getString(R.string.chat_edit_sent_message))
             return null
         }
         return agyBackend.prepareEditMessage(messageId)?.let(PromptExpansion::collapse)
@@ -612,7 +613,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val messages = runCatching { loadConversationMessages(source.agent, source.id) }
                 .getOrElse {
                     com.example.gemini.ui.components.AppToastHelper.showToast(
-                        "Could not read this chat: ${it.message}",
+                        getApplication<Application>().getString(R.string.chat_read_chat_failed, it.message),
                         com.example.gemini.ui.components.ChatToastType.ERROR
                     )
                     return@launch
@@ -620,7 +621,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val handoff = buildHandoffPrompt(source, messages)
             if (handoff == null) {
                 com.example.gemini.ui.components.AppToastHelper.showToast(
-                    "Nothing to hand over: this chat has no messages yet.",
+                    getApplication<Application>().getString(R.string.chat_handoff_empty),
                     com.example.gemini.ui.components.ChatToastType.INFO
                 )
                 return@launch
@@ -1490,7 +1491,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         _conversations.value = listOf(newConv) + _conversations.value.filter { it.id != restored.id }
                         withContext(Dispatchers.Main) {
                             selectConversation(restored.id)
-                            com.example.gemini.ui.components.AppToastHelper.showToast("Restored chat: ${restored.title}", com.example.gemini.ui.components.ChatToastType.SUCCESS)
+                            com.example.gemini.ui.components.AppToastHelper.showToast(getApplication<Application>().getString(R.string.chat_restored, restored.title), com.example.gemini.ui.components.ChatToastType.SUCCESS)
                         }
                         return@launch
                     }
@@ -1499,14 +1500,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     if (!isActive) return@launch
                     _sharedConversationPreview.value = parsed
                     withContext(Dispatchers.Main) {
-                        com.example.gemini.ui.components.AppToastHelper.showToast("Loaded shared chat: ${parsed.title}", com.example.gemini.ui.components.ChatToastType.SUCCESS)
+                        com.example.gemini.ui.components.AppToastHelper.showToast(getApplication<Application>().getString(R.string.chat_loaded_shared, parsed.title), com.example.gemini.ui.components.ChatToastType.SUCCESS)
                     }
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) return@launch
                 Log.e("ChatViewModel", "Failed to load shared conversation from uri $uri: ${e.message}", e)
                 withContext(Dispatchers.Main) {
-                    com.example.gemini.ui.components.AppToastHelper.showToast("Failed to load shared chat file", com.example.gemini.ui.components.ChatToastType.ERROR)
+                    com.example.gemini.ui.components.AppToastHelper.showToast(getApplication<Application>().getString(R.string.chat_load_shared_failed), com.example.gemini.ui.components.ChatToastType.ERROR)
                 }
             } finally {
                 _isSharedConversationLoading.value = false
@@ -1549,12 +1550,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val content = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
                 _incomingMarkdownPreview.value = resolvedName to content
                 withContext(Dispatchers.Main) {
-                    com.example.gemini.ui.components.AppToastHelper.showToast("Opened $resolvedName", com.example.gemini.ui.components.ChatToastType.SUCCESS)
+                    com.example.gemini.ui.components.AppToastHelper.showToast(getApplication<Application>().getString(R.string.chat_opened_file, resolvedName), com.example.gemini.ui.components.ChatToastType.SUCCESS)
                 }
             } catch (e: Exception) {
                 Log.e("ChatViewModel", "Failed to load markdown from URI $uri: ${e.message}", e)
                 withContext(Dispatchers.Main) {
-                    com.example.gemini.ui.components.AppToastHelper.showToast("Failed to load markdown file", com.example.gemini.ui.components.ChatToastType.ERROR)
+                    com.example.gemini.ui.components.AppToastHelper.showToast(getApplication<Application>().getString(R.string.chat_load_md_failed), com.example.gemini.ui.components.ChatToastType.ERROR)
                 }
             }
         }
@@ -1576,7 +1577,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     } catch (_: Exception) {}
                 }
-                val resolvedName = fileName ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file.txt"
+                val resolvedName = fileName ?: uri.lastPathSegment?.substringAfterLast('/') ?: getApplication<Application>().getString(R.string.chat_file_txt)
                 val resolvedPath = if (uri.scheme == "file") uri.path ?: resolvedName else uri.toString()
                 val content = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
 
@@ -1588,12 +1589,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 requestViewMode("IDE")
                 withContext(Dispatchers.Main) {
-                    com.example.gemini.ui.components.AppToastHelper.showToast("Opened $resolvedName in IDE", com.example.gemini.ui.components.ChatToastType.SUCCESS)
+                    com.example.gemini.ui.components.AppToastHelper.showToast(getApplication<Application>().getString(R.string.chat_opened_ide, resolvedName), com.example.gemini.ui.components.ChatToastType.SUCCESS)
                 }
             } catch (e: Exception) {
                 Log.e("ChatViewModel", "Failed to open file in IDE from URI $uri: ${e.message}", e)
                 withContext(Dispatchers.Main) {
-                    com.example.gemini.ui.components.AppToastHelper.showToast("Failed to open file in IDE", com.example.gemini.ui.components.ChatToastType.ERROR)
+                    com.example.gemini.ui.components.AppToastHelper.showToast(getApplication<Application>().getString(R.string.chat_open_ide_failed), com.example.gemini.ui.components.ChatToastType.ERROR)
                 }
             }
         }

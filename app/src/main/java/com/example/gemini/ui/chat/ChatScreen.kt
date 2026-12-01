@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +62,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.collectAsState
+import com.example.gemini.R
 import com.example.gemini.data.daemon.FileNode
 import com.example.gemini.data.daemon.IdeApiClient
 import com.example.gemini.data.daemon.ProjectItem
@@ -419,11 +421,11 @@ fun ChatScreen(
     val serverRestarting = serverStatus is com.example.gemini.data.local.LocalServerStatus.Starting ||
         serverStatus is com.example.gemini.data.local.LocalServerStatus.Stopping
     val restartLocalServer = {
-        com.example.gemini.ui.components.AppToastHelper.showToast(if (AuthPreferences.currentRemoteMode) "Restarting the server over SSH…" else "Restarting the local server…", com.example.gemini.ui.components.ChatToastType.INFO)
+        com.example.gemini.ui.components.AppToastHelper.showToast(if (AuthPreferences.currentRemoteMode) context.getString(R.string.chat_restart_server_ssh) else context.getString(R.string.chat_restart_server_local), com.example.gemini.ui.components.ChatToastType.INFO)
         com.example.gemini.data.local.LocalServerManager.restartServer(context)
     }
     val recheckClaude = {
-        com.example.gemini.ui.components.AppToastHelper.showToast("Checking Claude Code…", com.example.gemini.ui.components.ChatToastType.INFO)
+        com.example.gemini.ui.components.AppToastHelper.showToast(context.getString(R.string.chat_checking_claude), com.example.gemini.ui.components.ChatToastType.INFO)
         viewModel.claudeAccount.refreshStatus()
     }
     val agyEntry = if (com.example.gemini.domain.model.AgentKind.AGY in enabledAgents) {
@@ -436,7 +438,7 @@ fun ChatScreen(
             onSignIn = { viewModel.loginToAgyHub(force = true) },
             onCheckAuth = { viewModel.checkAgyAuthStatus(userInitiated = true) },
             onRetry = {
-                com.example.gemini.ui.components.AppToastHelper.showToast("Reconnecting to Antigravity…", com.example.gemini.ui.components.ChatToastType.INFO)
+                com.example.gemini.ui.components.AppToastHelper.showToast(context.getString(R.string.chat_reconnecting_agy), com.example.gemini.ui.components.ChatToastType.INFO)
                 viewModel.retryConnections()
             },
             onRestartServer = restartLocalServer
@@ -607,7 +609,7 @@ fun ChatScreen(
         }
     }
     val feedItems = remember(messages, selectedModelId, chatDividersEnabled, modelNameOf) {
-        ChatFeedCache.buildFeedItems(messages, selectedModelId, dividers = chatDividersEnabled, modelName = modelNameOf)
+        ChatFeedCache.buildFeedItems(context, messages, selectedModelId, dividers = chatDividersEnabled, modelName = modelNameOf)
     }
 
     // Fresh LazyListState per conversation — restores saved position if returning, or initializes directly at bottom
@@ -846,19 +848,19 @@ fun ChatScreen(
         isClaudeChat -> claudeModelList.find { it.id == selectedModelId } ?: AiModel(
             id = selectedModelId.ifBlank { "default" },
             displayName = when {
-                claudeModelsRefreshing -> "Loading models…"
-                claudeModelsError != null -> "Models unavailable"
-                else -> "Choose model"
+                claudeModelsRefreshing -> stringResource(R.string.chat_loading_models)
+                claudeModelsError != null -> stringResource(R.string.chat_models_unavailable)
+                else -> stringResource(R.string.chat_choose_model)
             },
             family = com.example.gemini.domain.model.ModelFamily.CLAUDE
         )
         isOpenCodeChat -> enabledModels.find { it.id == selectedModelId } ?: AiModel(
             id = selectedModelId.ifBlank { "default" },
             displayName = when {
-                isRefreshingModels -> "Loading models…"
-                openCodeModelsError != null -> "No models"
+                isRefreshingModels -> stringResource(R.string.chat_loading_models)
+                openCodeModelsError != null -> stringResource(R.string.chat_no_models)
                 selectedModelId.isNotBlank() -> selectedModelId.substringAfter('/')
-                else -> "Choose model"
+                else -> stringResource(R.string.chat_choose_model)
             }
         )
         isHermesChat -> {
@@ -869,8 +871,8 @@ fun ChatScreen(
                 hermesSelectedProviderId.isNotBlank() -> "@${hermesSelectedProviderId}/${hermesSelectedModelId}"
                 hermesSelectedModelId.isNotBlank() -> hermesSelectedModelId
                 data?.currentModel?.isNotBlank() == true -> data.currentModel
-                hermesModelsRefreshing -> "Loading models…"
-                else -> "Choose model"
+                hermesModelsRefreshing -> stringResource(R.string.chat_loading_models)
+                else -> stringResource(R.string.chat_choose_model)
             }
             AiModel(id = hermesSelectedModelId.ifBlank { "hermes-default" }, displayName = label)
         }
@@ -959,7 +961,7 @@ fun ChatScreen(
                         scope.launch {
                             val content = TermuxDaemonManager.readEditorText(File(cleanPath))
                                 ?: (IdeApiClient.readFile(cleanPath) ?: "")
-                            val fileName = File(cleanPath).name.ifBlank { "file" }
+                            val fileName = File(cleanPath).name.ifBlank { context.getString(R.string.chat_file) }
                             TermuxDaemonManager.openOrSelectTab(cleanPath, fileName, content)
                             onNavigateToIde()
                         }
@@ -989,7 +991,7 @@ fun ChatScreen(
                         scope.launch { drawerState.close() }
                     }
                 } else {
-                    android.widget.Toast.makeText(context, "This conversation doesn't exist", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, context.getString(R.string.chat_conversation_missing), android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -1138,7 +1140,7 @@ fun ChatScreen(
                 onDismissRequest = { viewModel.clearPendingLoginUrl() },
                 title = {
                     Text(
-                        text = "Sign In with Browser",
+                        text = stringResource(R.string.chat_sign_in_browser),
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp
                     )
@@ -1146,24 +1148,21 @@ fun ChatScreen(
                 text = {
                     Column {
                         Text(
-                            text = "Antigravity requires Google authentication to access Gemini models.",
+                            text = stringResource(R.string.chat_agy_auth_required),
                             fontSize = 13.5.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         if (!remoteSignIn) {
                             Text(
-                                text = "Do you want to open your browser to log in now?",
+                                text = stringResource(R.string.chat_open_browser_question),
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         } else {
                             Text(
-                                text = "1. Open the browser and sign in.\n" +
-                                    "2. Your browser then shows an error page for localhost. That is expected: the sign-in " +
-                                    "finishes on the server, not on this phone.\n" +
-                                    "3. Copy that page's address from the address bar and paste it below.",
+                                text = stringResource(R.string.chat_remote_signin_steps),
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -1172,7 +1171,7 @@ fun ChatScreen(
                             OutlinedTextField(
                                 value = pastedCallback,
                                 onValueChange = { pastedCallback = it; callbackStatus = null },
-                                label = { Text("Address starting with http://localhost") },
+                                label = { Text(stringResource(R.string.chat_callback_hint)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -1193,22 +1192,22 @@ fun ChatScreen(
                             Button(
                                 onClick = {
                                     callbackBusy = true
-                                    callbackStatus = "Sending to the server…"
+                                    callbackStatus = context.getString(R.string.chat_sending_callback)
                                     viewModel.forwardLoginCallback(pastedCallback) { result ->
                                         callbackBusy = false
                                         result.fold(
                                             {
-                                                callbackStatus = "✓ Sent. Finishing sign-in…"
+                                                callbackStatus = context.getString(R.string.chat_callback_sent)
                                                 viewModel.clearPendingLoginUrl()
                                             },
-                                            { callbackStatus = "✗ ${it.message}" }
+                                            { callbackStatus = context.getString(R.string.chat_callback_error, it.message) }
                                         )
                                     }
                                 },
                                 enabled = pastedCallback.isNotBlank() && !callbackBusy,
                                 colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                             ) {
-                                Text("Finish", fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.chat_finish), fontWeight = FontWeight.SemiBold)
                             }
                         }
                         Button(
@@ -1219,13 +1218,13 @@ fun ChatScreen(
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                         ) {
-                            Text("Open Browser", fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.chat_open_browser), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { viewModel.clearPendingLoginUrl() }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.chat_cancel))
                     }
                 }
             )
@@ -1235,7 +1234,7 @@ fun ChatScreen(
                 onDismissRequest = { viewModel.clearAgyLoginIssue() },
                 title = {
                     Text(
-                        text = "Account Verification Required",
+                        text = stringResource(R.string.chat_verify_title),
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp
                     )
@@ -1255,12 +1254,12 @@ fun ChatScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta)
                     ) {
-                        Text("Verify Account", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.chat_verify_account), fontWeight = FontWeight.SemiBold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { viewModel.clearAgyLoginIssue() }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.chat_cancel))
                     }
                 }
             )
@@ -1278,7 +1277,7 @@ fun ChatScreen(
                             val activeTitle = currentConv?.title?.takeIf {
                                 it.isNotBlank() && it != "New Chat" && it != "Conversation"
                             }
-                            listTitle ?: activeTitle ?: currentConv?.title?.takeIf { it.isNotBlank() } ?: "Antigravity Chat"
+                            listTitle ?: activeTitle ?: currentConv?.title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.chat_agy_chat)
                         }
 
                         Column {
@@ -1297,9 +1296,9 @@ fun ChatScreen(
                                     val convUri = currentConv?.workspaceUri
                                     if (!convUri.isNullOrBlank()) {
                                         val clean = convUri.removePrefix("file://").trimEnd('/')
-                                        File(clean).name.ifBlank { "Workspace" }
+                                        File(clean).name.ifBlank { context.getString(R.string.chat_workspace) }
                                     } else {
-                                        if (isChatStarted) "Outside" else "Select Project"
+                                        if (isChatStarted) context.getString(R.string.chat_outside_project) else context.getString(R.string.chat_select_project)
                                     }
                                 }
 
@@ -1345,7 +1344,7 @@ fun ChatScreen(
                             IconButton(onClick = navigateBackConversation) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back",
+                                    contentDescription = stringResource(R.string.chat_back),
                                     tint = MaterialTheme.colorScheme.onSurface
                                 )
                             }
@@ -1353,7 +1352,7 @@ fun ChatScreen(
                             IconButton(onClick = { scope.launch { drawerState.open() } }) {
                                 Icon(
                                     imageVector = Icons.Default.Menu,
-                                    contentDescription = "Open Drawer",
+                                    contentDescription = stringResource(R.string.chat_open_drawer),
                                     tint = MaterialTheme.colorScheme.onSurface
                                 )
                             }
@@ -1364,14 +1363,14 @@ fun ChatScreen(
                             IconButton(onClick = onMinimizeWindow) {
                                 Icon(
                                     imageVector = Icons.Default.Remove,
-                                    contentDescription = "Minimize to Bubble",
+                                    contentDescription = stringResource(R.string.chat_minimize_bubble),
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                                 )
                             }
                             IconButton(onClick = onOpenFullScreen) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                                    contentDescription = "Open Full Screen",
+                                    contentDescription = stringResource(R.string.chat_full_screen),
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                                 )
                             }
@@ -1387,7 +1386,7 @@ fun ChatScreen(
                         IconButton(onClick = onNavigateToBrowser) {
                             Icon(
                                 imageVector = Icons.Outlined.Language,
-                                contentDescription = "Web Browser Preview",
+                                contentDescription = stringResource(R.string.chat_browser_preview),
                                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                             )
                         }
@@ -1397,7 +1396,7 @@ fun ChatScreen(
                             IconButton(onClick = onNavigateToDshWeb) {
                                 Icon(
                                     imageVector = Icons.Outlined.SmartToy,
-                                    contentDescription = "DeepSeek Harness Web UI",
+                                    contentDescription = stringResource(R.string.chat_dsh_web_ui),
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                                 )
                             }
@@ -1414,14 +1413,14 @@ fun ChatScreen(
                         }) {
                             Icon(
                                 imageVector = Icons.Outlined.Terminal,
-                                contentDescription = "Terminal",
+                                contentDescription = stringResource(R.string.chat_terminal),
                                 tint = if (useSshTerminal || AuthPreferences.currentRemoteMode || (isLocalToolsInstalled && isLocalToolsEnabled)) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                             )
                         }
                         IconButton(onClick = onNavigateToIde) {
                             Icon(
                                 imageVector = Icons.Default.Code,
-                                contentDescription = "Code Editor IDE",
+                                contentDescription = stringResource(R.string.chat_code_editor),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -1429,7 +1428,7 @@ fun ChatScreen(
                             IconButton(onClick = { showChatTelemetryDialog = true }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Analytics,
-                                    contentDescription = "Chat Telemetry & Tokens",
+                                    contentDescription = stringResource(R.string.chat_telemetry),
                                     tint = ClaudeTerracotta
                                 )
                             }
@@ -1535,7 +1534,7 @@ fun ChatScreen(
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "Unable to Load Chat",
+                                text = stringResource(R.string.chat_load_chat_title),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -1543,7 +1542,7 @@ fun ChatScreen(
                             Spacer(modifier = Modifier.height(8.dp))
                             SelectionContainer {
                                 Text(
-                                    text = conversationError ?: "Failed to load conversation messages.",
+                                    text = conversationError ?: stringResource(R.string.chat_load_chat_error),
                                     fontSize = 13.sp,
                                     color = MaterialTheme.colorScheme.error.copy(alpha = 0.9f),
                                     textAlign = TextAlign.Center,
@@ -1568,7 +1567,7 @@ fun ChatScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Retry", fontSize = 13.5.sp)
+                                Text(stringResource(R.string.chat_retry), fontSize = 13.5.sp)
                             }
                         }
                     } else if (isExistingChat) {
@@ -1618,17 +1617,17 @@ fun ChatScreen(
                                     com.example.gemini.ui.agents.AgentSetupPrompt(
                                         agent = com.example.gemini.domain.model.AgentKind.OPENCODE,
                                         title = when (openCodeState) {
-                                            com.example.gemini.data.agent.opencode.OpenCodeState.CHECKING -> "Starting OpenCode…"
-                                            com.example.gemini.data.agent.opencode.OpenCodeState.NOT_INSTALLED -> "OpenCode is not installed"
-                                            else -> "OpenCode is unavailable"
+                                            com.example.gemini.data.agent.opencode.OpenCodeState.CHECKING -> stringResource(R.string.chat_opencode_starting)
+                                            com.example.gemini.data.agent.opencode.OpenCodeState.NOT_INSTALLED -> stringResource(R.string.chat_opencode_not_installed)
+                                            else -> stringResource(R.string.chat_opencode_unavailable)
                                         },
                                         message = if (openCodeState == com.example.gemini.data.agent.opencode.OpenCodeState.CHECKING)
-                                            "Waiting for the server to come up. This takes a few seconds after the app opens."
+                                            stringResource(R.string.chat_waiting_server)
                                         else openCodeEntry?.detail ?: openCodeState.label,
                                         statusColor = openCodeEntry?.color,
                                         actionLabel = openCodeEntry?.action?.label,
                                         onAction = { openCodeEntry?.action?.onClick?.invoke() },
-                                        secondaryLabel = if (openCodeState == com.example.gemini.data.agent.opencode.OpenCodeState.CHECKING) null else "Server logs",
+                                        secondaryLabel = if (openCodeState == com.example.gemini.data.agent.opencode.OpenCodeState.CHECKING) null else stringResource(R.string.chat_server_logs),
                                         onSecondary = { showLocalServerOutputDialog = true }
                                     )
                                 } else when (if (isAgyChat) systemConnectionState.status else null) {
@@ -1644,7 +1643,7 @@ fun ChatScreen(
                                     }
                                     else -> {
                                         Text(
-                                            text = "How can I help you today?",
+                                            text = stringResource(R.string.chat_greeting),
                                             fontSize = 22.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface,
@@ -1652,7 +1651,7 @@ fun ChatScreen(
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
                                         Text(
-                                            text = "Ask a question, brainstorm ideas, or start coding",
+                                            text = stringResource(R.string.chat_greeting_hint),
                                             fontSize = 14.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                                             textAlign = TextAlign.Center
@@ -1896,7 +1895,7 @@ fun ChatScreen(
                             ) {
                                 Icon(
                                     imageVector = if (showUpArrow) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                    contentDescription = if (showUpArrow) "Jump to Top" else "Jump to Bottom",
+                                    contentDescription = if (showUpArrow) stringResource(R.string.chat_jump_top) else stringResource(R.string.chat_jump_bottom),
                                     tint = ClaudeTerracotta,
                                     modifier = Modifier.size(22.dp)
                                 )
@@ -1919,7 +1918,7 @@ fun ChatScreen(
                         else {
                             (com.example.gemini.data.remote.PromptExpansion.baseSlashItems() +
                                 effectiveSlashCommands +
-                                if (isDshChat) dshSlashItems else emptyList()).filter { item ->
+                                if (isDshChat) dshSlashItems(context) else emptyList()).filter { item ->
                                 slashQuery.isBlank() ||
                                 item.name.contains(slashQuery, ignoreCase = true) ||
                                 item.command.removePrefix("/").contains(slashQuery, ignoreCase = true) ||
@@ -2133,7 +2132,7 @@ fun ChatScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (isReconnecting) "Connecting to Antigravity..." else "Antigravity Disconnected",
+                                    text = if (isReconnecting) stringResource(R.string.chat_connecting_agy) else stringResource(R.string.chat_agy_disconnected),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium,
                                     color = if (isReconnecting) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onErrorContainer,
@@ -2154,7 +2153,7 @@ fun ChatScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "Reconnect",
+                                        text = stringResource(R.string.chat_reconnect),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.error
@@ -2285,14 +2284,14 @@ fun ChatScreen(
                         else -> systemConnectionState.isAuth
                     },
                     offlineMessage = if (isOpenCodeChat) when (openCodeState) {
-                        com.example.gemini.data.agent.opencode.OpenCodeState.NOT_INSTALLED -> "OpenCode is not installed on the server. See Settings → OpenCode."
-                        com.example.gemini.data.agent.opencode.OpenCodeState.DISABLED, com.example.gemini.data.agent.opencode.OpenCodeState.OUTDATED -> "Restart the server to use OpenCode."
-                        else -> "The server is offline. Start it to send messages."
+                        com.example.gemini.data.agent.opencode.OpenCodeState.NOT_INSTALLED -> stringResource(R.string.chat_opencode_server_not_installed)
+                        com.example.gemini.data.agent.opencode.OpenCodeState.DISABLED, com.example.gemini.data.agent.opencode.OpenCodeState.OUTDATED -> stringResource(R.string.chat_opencode_restart_server)
+                        else -> stringResource(R.string.chat_server_offline_send)
                     } else if (isClaudeChat) when (claudeState) {
-                        com.example.gemini.data.agent.claude.ClaudeStatus.NOT_INSTALLED -> "Claude Code is not installed. Set it up in Settings."
-                        com.example.gemini.data.agent.claude.ClaudeStatus.BRIDGE_OUTDATED -> "Restart the local server to use Claude Code."
-                        else -> "The local server is offline. Start it to send messages."
-                    } else "Server is offline. Start the server to send messages.",
+                        com.example.gemini.data.agent.claude.ClaudeStatus.NOT_INSTALLED -> stringResource(R.string.chat_claude_not_installed)
+                        com.example.gemini.data.agent.claude.ClaudeStatus.BRIDGE_OUTDATED -> stringResource(R.string.chat_claude_restart_server)
+                        else -> stringResource(R.string.chat_local_server_offline_send)
+                    } else stringResource(R.string.chat_server_offline_start),
                     selectedModel = currentModel,
                     quota = currentQuota,
                     thinkingPreference = thinkingPref,
@@ -2324,7 +2323,7 @@ fun ChatScreen(
                         if (unreadable.isNotEmpty()) {
                             // Claude models cannot read audio or video: say so instead of sending a file it would reject
                             com.example.gemini.ui.components.AppToastHelper.showToast(
-                                "Claude can't read audio or video files. Remove them, or tap the mic to dictate instead.",
+                                context.getString(R.string.chat_claude_media_unsupported),
                                 com.example.gemini.ui.components.ChatToastType.ERROR
                             )
                             return@ChatInputBar
@@ -2585,9 +2584,9 @@ fun ChatScreen(
             },
             openCode = openCodeEntry,
             openCodeFacts = listOfNotNull(
-                openCodeStatus?.version?.let { "OpenCode $it" },
-                openCodeConnected.takeIf { it.isNotEmpty() }?.let { if (it.size <= 2) it.joinToString(", ") else "${it.size} providers" },
-                openCodeModelCount.takeIf { it > 0 }?.let { "$it models" }
+                openCodeStatus?.version?.let { stringResource(R.string.chat_open_code_version, it) },
+                openCodeConnected.takeIf { it.isNotEmpty() }?.let { if (it.size <= 2) it.joinToString(", ") else stringResource(R.string.chat_providers, it.size) },
+                openCodeModelCount.takeIf { it > 0 }?.let { stringResource(R.string.chat_models_count, it) }
             ),
             onOpenCodeSettings = {
                 scope.launch { drawerState.close() }
@@ -2617,7 +2616,7 @@ fun ChatScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
-                    text = if (action.type == MessageActionType.EDIT) "Edit Message?" else "Regenerate Response?",
+                    text = if (action.type == MessageActionType.EDIT) stringResource(R.string.chat_edit_message_title) else stringResource(R.string.chat_regenerate_title),
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp
                 )
@@ -2627,13 +2626,13 @@ fun ChatScreen(
                     Text(
                         text = when {
                             isClaudeChat && action.type == MessageActionType.EDIT ->
-                                "This chat goes back to right before this message, so you can change it and send again. Everything after it is removed from the chat."
+                                stringResource(R.string.chat_edit_claude_desc)
                             isClaudeChat ->
-                                "This chat goes back to right before this reply and Claude answers the same message again. The current reply is removed from the chat."
+                                stringResource(R.string.chat_regen_claude_desc)
                             action.type == MessageActionType.EDIT ->
-                                "Editing this message will delete the subsequent response so you can edit and send a fresh query. Do you want to continue?"
+                                stringResource(R.string.chat_edit_desc)
                             else ->
-                                "Retrying will delete the current response and regenerate a fresh answer. Do you want to continue?"
+                                stringResource(R.string.chat_retry_desc)
                         },
                         fontSize = 14.5.sp,
                         lineHeight = 21.sp,
@@ -2647,7 +2646,7 @@ fun ChatScreen(
                                 .clickable { restoreCodeOnEdit = !restoreCodeOnEdit }
                         ) {
                             androidx.compose.material3.Checkbox(checked = restoreCodeOnEdit, onCheckedChange = { restoreCodeOnEdit = it })
-                            Text("Also restore files Claude changed after this message", fontSize = 13.5.sp)
+                            Text(stringResource(R.string.chat_restore_code), fontSize = 13.5.sp)
                         }
                     }
                 }
@@ -2678,9 +2677,9 @@ fun ChatScreen(
                 ) {
                     Text(
                         text = when {
-                            isClaudeChat && action.type == MessageActionType.EDIT -> "Edit"
-                            action.type == MessageActionType.EDIT -> "Edit & Delete"
-                            else -> "Regenerate"
+                            isClaudeChat && action.type == MessageActionType.EDIT -> stringResource(R.string.chat_edit)
+                            action.type == MessageActionType.EDIT -> stringResource(R.string.chat_edit_delete)
+                            else -> stringResource(R.string.chat_regenerate)
                         },
                         color = ClaudeTerracotta,
                         fontWeight = FontWeight.Bold
@@ -2689,7 +2688,7 @@ fun ChatScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingMessageAction = null }) {
-                    Text(text = "Cancel", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Text(text = stringResource(R.string.chat_cancel), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                 }
             }
         )
@@ -2711,7 +2710,7 @@ fun ChatScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Stop Generation?",
+                        text = stringResource(R.string.chat_stop_generation_title),
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.5.sp
                     )
@@ -2719,7 +2718,7 @@ fun ChatScreen(
             },
             text = {
                 Text(
-                    text = "Do you want to stop the model from outputting? The current generation will be stopped immediately.",
+                    text = stringResource(R.string.chat_stop_generation_desc),
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
@@ -2735,7 +2734,7 @@ fun ChatScreen(
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = "Stop Output",
+                        text = stringResource(R.string.chat_stop_output),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onError
                     )
@@ -2743,7 +2742,7 @@ fun ChatScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showStopConfirmDialog = false }) {
-                    Text(text = "Cancel", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Text(text = stringResource(R.string.chat_cancel), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                 }
             }
         )
@@ -2767,7 +2766,7 @@ fun ChatScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Command Terminated",
+                        text = stringResource(R.string.chat_command_terminated),
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp
                     )
@@ -2776,7 +2775,7 @@ fun ChatScreen(
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "You stopped the running command:",
+                        text = stringResource(R.string.chat_you_stopped_command),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2797,7 +2796,7 @@ fun ChatScreen(
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Explain why or give new instructions to AI (optional):",
+                        text = stringResource(R.string.chat_feedback_prompt),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2805,7 +2804,7 @@ fun ChatScreen(
                     OutlinedTextField(
                         value = userFeedback,
                         onValueChange = { userFeedback = it },
-                        placeholder = { Text("e.g. It was taking too long, please use grep or find a faster way...", fontSize = 12.5.sp) },
+                        placeholder = { Text(stringResource(R.string.chat_feedback_hint), fontSize = 12.5.sp) },
                         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 3,
@@ -2821,14 +2820,14 @@ fun ChatScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text(text = "Send to AI & Proceed", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    Text(text = stringResource(R.string.chat_send_proceed), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { viewModel.dismissTerminatedToolDialog() }
                 ) {
-                    Text(text = "Stop Turn Here", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), fontSize = 12.5.sp)
+                    Text(text = stringResource(R.string.chat_stop_here), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), fontSize = 12.5.sp)
                 }
             }
         )
@@ -3232,7 +3231,7 @@ fun ChatToastBanner(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
-                    contentDescription = "Dismiss",
+                    contentDescription = stringResource(R.string.chat_dismiss),
                     tint = textColor.copy(alpha = 0.6f),
                     modifier = Modifier.size(16.dp)
                 )
@@ -3248,30 +3247,30 @@ data class PendingMessageAction(val type: MessageActionType, val message: ChatMe
  * The commands DeepSeek Harness registers itself. Everything else that starts with `/` reaches it as prose, so the chat
  * suggests exactly these four instead of the app's own list.
  */
-private val dshSlashItems = listOf(
+private fun dshSlashItems(context: android.content.Context) = listOf(
     com.example.gemini.data.remote.SlashCommandItem(
         name = "compact",
         command = "/compact",
-        description = "Fold the conversation so far into a summary",
+        description = context.getString(R.string.chat_dsh_compact),
         type = "command"
     ),
     com.example.gemini.data.remote.SlashCommandItem(
         name = "permission",
         command = "/permission",
-        description = "Change what this session may do without asking",
+        description = context.getString(R.string.chat_dsh_permission),
         type = "command",
         argumentHint = "[mode]"
     ),
     com.example.gemini.data.remote.SlashCommandItem(
         name = "plan",
         command = "/plan",
-        description = "Work out a plan before touching anything",
+        description = context.getString(R.string.chat_dsh_plan),
         type = "command"
     ),
     com.example.gemini.data.remote.SlashCommandItem(
         name = "goal",
         command = "/goal",
-        description = "Say what this session is trying to achieve",
+        description = context.getString(R.string.chat_dsh_goal),
         type = "command",
         argumentHint = "[goal]"
     ),

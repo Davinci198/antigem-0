@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.data.remote.SlashCommandItem
 import com.example.gemini.theme.QuotaGreen
 import com.example.gemini.ui.components.AgyAccent
@@ -47,12 +50,12 @@ import com.example.gemini.theme.ClaudeTerracotta
 
 private data class SlashGroup(val title: String, val icon: ImageVector, val color: Color)
 
-private fun groupOf(type: String): SlashGroup = when (type) {
-    "app" -> SlashGroup("Opens in the app", Icons.AutoMirrored.Outlined.OpenInNew, AgyAccent)
-    "command" -> SlashGroup("Commands", Icons.Outlined.Terminal, ClaudeTerracotta)
-    "custom" -> SlashGroup("Custom commands", Icons.Outlined.AutoAwesome, ClaudeTerracotta)
-    "plugin" -> SlashGroup("Custom AntiGem plugins", Icons.Outlined.Extension, AgyAccent)
-    else -> SlashGroup("Skills & plugins", Icons.Outlined.Extension, QuotaGreen)
+private fun groupOf(context: android.content.Context, type: String): SlashGroup = when (type) {
+    "app" -> SlashGroup(context.getString(R.string.chat_slash_opens), Icons.AutoMirrored.Outlined.OpenInNew, AgyAccent)
+    "command" -> SlashGroup(context.getString(R.string.chat_slash_commands), Icons.Outlined.Terminal, ClaudeTerracotta)
+    "custom" -> SlashGroup(context.getString(R.string.chat_slash_custom), Icons.Outlined.AutoAwesome, ClaudeTerracotta)
+    "plugin" -> SlashGroup(context.getString(R.string.chat_slash_plugins), Icons.Outlined.Extension, AgyAccent)
+    else -> SlashGroup(context.getString(R.string.chat_slash_skills), Icons.Outlined.Extension, QuotaGreen)
 }
 
 /**
@@ -67,6 +70,7 @@ fun SlashCommandOverlay(
     onPick: (SlashCommandItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val order = listOf("plugin", "custom", "app", "command")
     val grouped = items.groupBy { if (it.type in order) it.type else "skill" }
         .toList()
@@ -85,7 +89,7 @@ fun SlashCommandOverlay(
             contentPadding = PaddingValues(vertical = 6.dp)
         ) {
             grouped.forEach { (type, list) ->
-                val group = groupOf(type)
+                val group = groupOf(context, type)
                 item(key = "h_$type") {
                     Row(
                         Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 4.dp),
@@ -164,8 +168,8 @@ private fun SlashRow(item: SlashCommandItem, group: SlashGroup, query: String, r
             }
         }
         val tag = item.pluginName ?: when {
-            item.type == "app" -> "opens"
-            runs -> "runs"
+            item.type == "app" -> stringResource(R.string.chat_slash_opens_tag)
+            runs -> stringResource(R.string.chat_slash_runs_tag)
             else -> null
         }
         tag?.let {
