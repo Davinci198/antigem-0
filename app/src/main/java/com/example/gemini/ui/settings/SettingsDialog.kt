@@ -2222,7 +2222,7 @@ private fun McpSubScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Global config: ~/.gemini/config/mcp_config.json",
+                            text = stringResource(R.string.setx_global_config_line, "~/.gemini/config/mcp_config.json"),
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -2693,7 +2693,7 @@ private fun McpSubScreen(
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                 )
                                 Text(
-                                    text = "cwd: ${server.spec!!.cwd}",
+                                    text = stringResource(R.string.setx_cwd_label, server.spec!!.cwd),
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
@@ -3295,7 +3295,7 @@ private fun AddEditMcpServerDialog(
                         value = argsText,
                         onValueChange = { argsText = it },
                         label = { Text(stringResource(R.string.settings_mcp_args_label)) },
-                        placeholder = { Text("e.g. -y @modelcontextprotocol/server-filesystem .") },
+                        placeholder = { Text(stringResource(R.string.setx_mcp_args_placeholder)) },
                         minLines = 2,
                         maxLines = 4,
                         modifier = Modifier.fillMaxWidth()
@@ -3306,7 +3306,7 @@ private fun AddEditMcpServerDialog(
                         value = cwdText,
                         onValueChange = { cwdText = it },
                         label = { Text(stringResource(R.string.settings_mcp_cwd_label)) },
-                        placeholder = { Text("e.g. ~/projects/my-app") },
+                        placeholder = { Text(stringResource(R.string.setx_mcp_cwd_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -3330,7 +3330,7 @@ private fun AddEditMcpServerDialog(
                             validationError = null
                         },
                         label = { Text(stringResource(R.string.settings_mcp_sse_url_label)) },
-                        placeholder = { Text("e.g. https://stitch.googleapis.com/mcp or http://127.0.0.1:8000/sse") },
+                        placeholder = { Text(stringResource(R.string.setx_mcp_sse_url_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -4598,7 +4598,7 @@ private fun BackupsSubScreen(
                         Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Saves to: /sdcard/Download/Antigem/backups/bootrapz_<timestamp>.zip",
+                            text = stringResource(R.string.setx_saves_to_line, "/sdcard/Download/Antigem/backups/bootrapz_<timestamp>.zip"),
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -4717,7 +4717,7 @@ private fun BackupsSubScreen(
                         Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Saves to: /sdcard/Download/Antigem/backups/agy_chats_backup_<timestamp>.zip",
+                            text = stringResource(R.string.setx_saves_to_line, "/sdcard/Download/Antigem/backups/agy_chats_backup_<timestamp>.zip"),
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -7947,11 +7947,11 @@ private fun AddPermissionRuleDialog(
                     placeholder = {
                         Text(
                             when (selectedAction) {
-                                "command" -> "e.g. npm*, git*, *"
-                                "mcp" -> "e.g. *, local_tools/*"
-                                "read_file" -> "e.g. /home/cat/.gemini, *"
-                                "write_file" -> "e.g. /home/cat/extra/*, *"
-                                else -> "e.g. *"
+                                "command" -> stringResource(R.string.setx_pattern_command_placeholder)
+                                "mcp" -> stringResource(R.string.setx_pattern_mcp_placeholder)
+                                "read_file" -> stringResource(R.string.setx_pattern_read_placeholder)
+                                "write_file" -> stringResource(R.string.setx_pattern_write_placeholder)
+                                else -> stringResource(R.string.setx_pattern_other_placeholder)
                             },
                             fontSize = 12.sp
                         )
@@ -8873,7 +8873,7 @@ private fun AboutSubScreen(
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "Path: ${bridgeFile.absolutePath}",
+                            text = stringResource(R.string.setx_path_label, bridgeFile.absolutePath),
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
@@ -9005,7 +9005,7 @@ private fun AboutSubScreen(
                             )
                             Column {
                                 Text(
-                                    text = "GitHub Repository",
+                                    text = stringResource(R.string.setx_github_repository),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface

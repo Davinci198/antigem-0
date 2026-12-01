@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setx_global_config_line">Config globală: %1$s</string>
+    <string name="setx_cwd_label">Director de lucru: %1$s</string>
+    <string name="setx_mcp_args_placeholder">ex. -y @modelcontextprotocol/server-filesystem .</string>
+    <string name="setx_mcp_cwd_placeholder">ex. ~/projects/my-app</string>
+    <string name="setx_mcp_sse_url_placeholder">ex. https://stitch.googleapis.com/mcp sau http://127.0.0.1:8000/sse</string>
+    <string name="setx_saves_to_line">Se salvează în: %1$s</string>
+    <string name="setx_path_label">Cale: %1$s</string>
+    <string name="setx_github_repository">Depozit GitHub</string>
+    <string name="setx_pattern_command_placeholder">ex. npm*, git*, *</string>
+    <string name="setx_pattern_mcp_placeholder">ex. *, local_tools/*</string>
+    <string name="setx_pattern_read_placeholder">ex. /home/cat/.gemini, *</string>
+    <string name="setx_pattern_write_placeholder">ex. /home/cat/extra/*, *</string>
+    <string name="setx_pattern_other_placeholder">ex. *</string>
+</resources>
