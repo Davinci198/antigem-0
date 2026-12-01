@@ -1,0 +1,25 @@
+<resources>
+    <!-- Românește (Romanian) translations for the stepaudio model/thinking selector bottom sheets.
+         Keys mirror values/strings_stepaudio.xml exactly. -->
+    <string name="thinksel_thinking_reasoning_level">Nivel de gândire și raționament</string>
+    <string name="thinksel_configure_reasoning">Configurați adâncimea de raționament și bugetul de tokeni</string>
+    <string name="thinksel_default_badge">IMPLICIT</string>
+    <string name="thinksel_selected">Selectat</string>
+    <string name="thinksel_token_budget_label">Buget de tokeni (1 - 32.768)</string>
+    <string name="thinksel_token_budget_placeholder">de ex. 2048</string>
+    <string name="thinksel_allocates_chars">Alocă ~%1$s caractere de capacitate de raționament</string>
+    <string name="thinksel_apply_custom_budget">Aplică buget personalizat</string>
+
+    <string name="modelsel_select_model">Selectați modelul</string>
+    <string name="modelsel_n_models">%1$d modele</string>
+    <string name="modelsel_no_models_loaded_detail">niciun model încărcat</string>
+    <string name="modelsel_no_models_loaded_header">Niciun model încărcat</string>
+    <string name="modelsel_connect_account_message">Conectați-vă contul Google din Setări sau apăsați reîncărcarea pentru a încărca modelele active.</string>
+    <string name="modelsel_active">Activ</string>
+    <string name="modelsel_tap_to_choose">Atingeți pentru a alege modelul</string>
+    <string name="modelsel_open_category">Deschide %1$s</string>
+    <string name="modelsel_selected">Selectat</string>
+    <string name="modelsel_back_to_categories">Înapoi la categorii</string>
+    <string name="modelsel_window_5h">5 ore</string>
+    <string name="modelsel_window_7d">7 zile</string>
+</resources>

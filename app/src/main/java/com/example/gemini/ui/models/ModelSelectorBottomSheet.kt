@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 import com.example.gemini.domain.model.AiModel
 import com.example.gemini.domain.model.ModelFamily
 import com.example.gemini.domain.model.ModelQuota
@@ -265,8 +267,8 @@ private fun MainCategoryListView(
         // Agent header (same as the Claude Code picker)
         com.example.gemini.ui.agents.AgentSheetHeader(
             agent = com.example.gemini.domain.model.AgentKind.AGY,
-            title = "Select model",
-            detail = if (availableModelsCount > 0) "$availableModelsCount models" else "no models loaded",
+            title = stringResource(R.string.modelsel_select_model),
+            detail = if (availableModelsCount > 0) stringResource(R.string.modelsel_n_models, availableModelsCount) else stringResource(R.string.modelsel_no_models_loaded_detail),
             refreshing = isRefreshing,
             onRefresh = onRefresh
         )
@@ -281,14 +283,14 @@ private fun MainCategoryListView(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "No Models Loaded",
+                    text = stringResource(R.string.modelsel_no_models_loaded_header),
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Connect your Google account in Settings or tap refresh to load your active models.",
+                    text = stringResource(R.string.modelsel_connect_account_message),
                     fontSize = 12.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     textAlign = TextAlign.Center
@@ -569,7 +571,7 @@ private fun CategoryModelsSubView(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back to categories",
+                    contentDescription = stringResource(R.string.modelsel_back_to_categories),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(18.dp)
                 )
@@ -679,7 +681,7 @@ private fun TieredModelGroupCard(
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "Active",
+                            text = stringResource(R.string.modelsel_active),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = brandColor
@@ -797,7 +799,7 @@ private fun CategoryNavigationTile(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = "Active",
+                            contentDescription = stringResource(R.string.modelsel_active),
                             tint = brandColor,
                             modifier = Modifier.size(13.dp)
                         )
@@ -813,7 +815,7 @@ private fun CategoryNavigationTile(
                     }
                 } else {
                     Text(
-                        text = "Tap to choose model",
+                        text = stringResource(R.string.modelsel_tap_to_choose),
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                     )
@@ -840,7 +842,7 @@ private fun CategoryNavigationTile(
 
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                contentDescription = "Open $title",
+                contentDescription = stringResource(R.string.modelsel_open_category, title),
                 tint = if (activeModelName != null) brandColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
                 modifier = Modifier.size(14.dp)
             )
@@ -900,13 +902,13 @@ private fun ModelRowItem(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = "Selected",
+                            contentDescription = stringResource(R.string.modelsel_selected),
                             tint = brandColor,
                             modifier = Modifier.size(12.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
-                            text = "Active",
+                            text = stringResource(R.string.modelsel_active),
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = brandColor
