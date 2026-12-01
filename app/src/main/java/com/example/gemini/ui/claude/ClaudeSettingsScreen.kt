@@ -679,13 +679,14 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
         stringResource(R.string.providers_quick_presets), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
     )
+    val customServerLabel = stringResource(R.string.providers_preset_custom_server)
     val tiles = listOf(
         ClaudeMcpPreset(
             stringResource(R.string.providers_preset_custom_plugin), stringResource(R.string.providers_preset_custom_plugin_hint),
             Icons.Outlined.Extension, ClaudeTerracotta, null
         ),
     ) + presets + ClaudeMcpPreset(
-        stringResource(R.string.providers_preset_custom_server), stringResource(R.string.providers_preset_custom_server_hint),
+        customServerLabel, stringResource(R.string.providers_preset_custom_server_hint),
         Icons.Outlined.Add, ClaudeAccent, null
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -706,10 +707,9 @@ private fun McpPage(deps: ClaudeSettingsDeps) {
                         enabled = !added && !busy,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     ) {
-                        val customServer = stringResource(R.string.providers_preset_custom_server)
                         when {
                             req != null -> addDraft = req
-                            p.name == customServer -> addDraft = ClaudeMcpAddRequest(name = "")
+                            p.name == customServerLabel -> addDraft = ClaudeMcpAddRequest(name = "")
                             else -> chooseWebViewExtension = true
                         }
                     }

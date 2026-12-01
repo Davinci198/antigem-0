@@ -310,7 +310,7 @@ fun SettingsDialog(
                         )
                         if (currentSection != SettingsSection.MAIN) {
                             Text(
-                                text = if (isClaudePage) claudePage.subtitle else if (isOpenCodePage) openCodePage.subtitle else stringResource(currentSection.subtitleRes),
+                                text = if (isClaudePage) stringResource(claudePage.subtitleRes) else if (isOpenCodePage) stringResource(openCodePage.subtitleRes) else stringResource(currentSection.subtitleRes),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                                 maxLines = 1,
@@ -6052,7 +6052,7 @@ private fun ScriptExecutionDialog(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (isRunning) stringResource(R.string.settings_script_executing_rootfs) else if (exitCode == 0) stringResource(R.string.settings_script_completed_rootfs, (durationMs / 1000.0)) else stringResource(R.string.settings_script_failed, exitCode),
+                                text = if (isRunning) stringResource(R.string.settings_script_executing_rootfs) else if (exitCode == 0) stringResource(R.string.settings_script_completed_rootfs, (durationMs / 1000.0)) else stringResource(R.string.settings_script_failed, (exitCode ?: 0)),
                                 fontSize = 11.5.sp,
                                 color = if (isRunning) GeminiBlue else if (exitCode == 0) QuotaGreen else Color.Red
                             )
@@ -6255,7 +6255,7 @@ private fun CommandExecutionDialog(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (isRunning) stringResource(R.string.settings_script_executing_terminal) else if (exitCode == 0) stringResource(R.string.settings_script_completed_terminal, (durationMs / 1000.0)) else stringResource(R.string.settings_script_exit_code, exitCode),
+                                text = if (isRunning) stringResource(R.string.settings_script_executing_terminal) else if (exitCode == 0) stringResource(R.string.settings_script_completed_terminal, (durationMs / 1000.0)) else stringResource(R.string.settings_script_exit_code, (exitCode ?: 0)),
                                 fontSize = 11.5.sp,
                                 color = if (isRunning) GeminiBlue else if (exitCode == 0) QuotaGreen else Color.Red
                             )
@@ -6720,6 +6720,7 @@ private fun CommandsSubScreen(
     onRemovePermissionRule: (rawRule: String) -> Unit,
     onChangePermissionRuleDecision: (rawRule: String, newDecision: String) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     if (globalSecuritySettings == null) {
         Column(
             modifier = Modifier
@@ -7450,7 +7451,7 @@ private fun CommandsSubScreen(
                                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                                     ) {
                                         Text(
-                                            text = stringResource(R.string.settings_rule_label, rule.actionIcon, rule.actionLabel),
+                                            text = stringResource(R.string.settings_rule_label, rule.actionIcon, permissionActionLabel(rule)),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface,
@@ -7815,20 +7816,21 @@ private fun CommandsSubScreen(
     }
 }
 
+@Composable
+private fun permissionActionLabel(rule: PermissionGrantRule): String = when (rule.action.lowercase()) {
+    "command" -> stringResource(R.string.settings_action_command)
+    "mcp" -> stringResource(R.string.settings_action_mcp_tool)
+    "read_file" -> stringResource(R.string.settings_action_read_file)
+    "write_file" -> stringResource(R.string.settings_action_write_file)
+    else -> rule.action
+}
+
 private data class PermissionGrantRule(
     val action: String,
     val pattern: String,
     val decision: String,
     val rawString: String
 ) {
-    val actionLabel: String
-        get() = when (action.lowercase()) {
-            "command" -> stringResource(R.string.settings_action_command)
-            "mcp" -> stringResource(R.string.settings_action_mcp_tool)
-            "read_file" -> stringResource(R.string.settings_action_read_file)
-            "write_file" -> stringResource(R.string.settings_action_write_file)
-            else -> action
-        }
 
     val actionIcon: String
         get() = when (action.lowercase()) {
