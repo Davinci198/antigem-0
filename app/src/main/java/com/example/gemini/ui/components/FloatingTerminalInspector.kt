@@ -28,12 +28,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.gemini.R
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.data.ssh.*
 import com.example.gemini.theme.*
@@ -107,8 +109,8 @@ fun FloatingTerminalInspector(
                 Spacer(modifier = Modifier.width(7.dp))
 
                 val hudLabel = when {
-                    runningCommandsCount > 0 -> "$runningCommandsCount running"
-                    tabs.size > 1 -> "${tabs.size} sessions"
+                    runningCommandsCount > 0 -> stringResource(R.string.ftinsp_hud_running, runningCommandsCount)
+                    tabs.size > 1 -> stringResource(R.string.ftinsp_hud_sessions, tabs.size)
                     else -> "Termux"
                 }
 
@@ -123,7 +125,7 @@ fun FloatingTerminalInspector(
 
                 Icon(
                     imageVector = Icons.Default.Terminal,
-                    contentDescription = "Terminal",
+                    contentDescription = stringResource(R.string.ftinsp_terminal),
                     tint = ClaudeTerracotta,
                     modifier = Modifier.size(14.dp)
                 )
@@ -223,7 +225,7 @@ private fun TerminalInspectorDialogContent(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
-                    text = "Termux SSH Terminal",
+                    text = stringResource(R.string.ftinsp_title),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -237,7 +239,7 @@ private fun TerminalInspectorDialogContent(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
+                        contentDescription = stringResource(R.string.ftinsp_close),
                         tint = Color.Gray,
                         modifier = Modifier.size(18.dp)
                     )
@@ -301,7 +303,7 @@ private fun TerminalInspectorDialogContent(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Close Tab",
+                                    contentDescription = stringResource(R.string.ftinsp_close_tab),
                                     tint = Color.Gray,
                                     modifier = Modifier
                                         .size(13.dp)
@@ -327,7 +329,7 @@ private fun TerminalInspectorDialogContent(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
-                            contentDescription = "New Session",
+                            contentDescription = stringResource(R.string.ftinsp_new_session),
                             tint = ClaudeTerracotta,
                             modifier = Modifier.size(15.dp)
                         )
@@ -368,7 +370,7 @@ private fun TerminalInspectorDialogContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.DeleteSweep,
-                                contentDescription = "Clear Tab History",
+                                contentDescription = stringResource(R.string.ftinsp_clear_history),
                                 tint = Color.Gray,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -399,12 +401,12 @@ private fun TerminalInspectorDialogContent(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Session ready.",
+                            text = stringResource(R.string.ftinsp_session_ready),
                             fontSize = 13.sp,
                             color = Color.Gray
                         )
                         Text(
-                            text = "AI tool commands and manual commands will output here.",
+                            text = stringResource(R.string.ftinsp_session_hint),
                             fontSize = 11.5.sp,
                             color = Color.DarkGray
                         )
@@ -449,7 +451,7 @@ private fun TerminalInspectorDialogContent(
                     OutlinedTextField(
                         value = commandInput,
                         onValueChange = { commandInput = it },
-                        placeholder = { Text("Run bash command in Termux...", fontSize = 12.5.sp, color = Color.Gray) },
+                        placeholder = { Text(stringResource(R.string.ftinsp_command_placeholder), fontSize = 12.5.sp, color = Color.Gray) },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
@@ -497,14 +499,14 @@ private fun TerminalInspectorDialogContent(
                         if (isExecutingManual) {
                             Icon(
                                 imageVector = Icons.Default.HourglassTop,
-                                contentDescription = "Running",
+                                contentDescription = stringResource(R.string.ftinsp_running),
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
-                                contentDescription = "Run",
+                                contentDescription = stringResource(R.string.ftinsp_run),
                                 tint = Color.White,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -588,7 +590,7 @@ private fun TerminalCommandCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.StopCircle,
-                            contentDescription = "Kill Process",
+                            contentDescription = stringResource(R.string.ftinsp_kill),
                             tint = Color.Red,
                             modifier = Modifier.size(16.dp)
                         )
@@ -600,13 +602,13 @@ private fun TerminalCommandCard(
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         val clip = ClipData.newPlainText("Output", command.output)
                         clipboard.setPrimaryClip(clip)
-                        Toast.makeText(context, "Output copied", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.ftinsp_output_copied), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.size(22.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = "Copy",
+                        contentDescription = stringResource(R.string.ftinsp_copy),
                         tint = Color.Gray,
                         modifier = Modifier.size(13.dp)
                     )
@@ -624,7 +626,7 @@ private fun TerminalCommandCard(
             ) {
                 if (command.output.isEmpty()) {
                     Text(
-                        text = if (isRunning) "Running in Termux..." else "(No output)",
+                        text = if (isRunning) stringResource(R.string.ftinsp_running_termux) else stringResource(R.string.ftinsp_no_output),
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
                         color = Color.Gray

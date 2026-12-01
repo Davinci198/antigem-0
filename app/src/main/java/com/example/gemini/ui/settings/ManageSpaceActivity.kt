@@ -65,10 +65,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.theme.ClaudeTerracotta
 import com.example.gemini.theme.GeminiTheme
@@ -248,18 +250,18 @@ private fun ManageSpaceScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.space_back))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = "AntiGem Space Manager",
+                        text = stringResource(R.string.space_title),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Safe storage and data loss protection",
+                        text = stringResource(R.string.space_subtitle),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                     )
@@ -288,9 +290,9 @@ private fun ManageSpaceScreen(
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text("Total App Footprint", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.space_total_footprint), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (isCalculating) "Calculating storage..." else Formatter.formatFileSize(context, totalDataBytes),
+                                if (isCalculating) stringResource(R.string.space_calculating) else Formatter.formatFileSize(context, totalDataBytes),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ClaudeTerracotta
@@ -300,7 +302,7 @@ private fun ManageSpaceScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "This includes your Termux Linux packages, AI configuration, and local SQLite data.",
+                        text = stringResource(R.string.space_total_desc),
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                         lineHeight = 16.sp
@@ -322,9 +324,9 @@ private fun ManageSpaceScreen(
                         Icon(Icons.Default.CleaningServices, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Temporary Cache", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.space_temporary_cache), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text(
-                                text = "Size: ${Formatter.formatFileSize(context, cacheBytes)}",
+                                text = stringResource(R.string.space_size, Formatter.formatFileSize(context, cacheBytes)),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
@@ -332,7 +334,7 @@ private fun ManageSpaceScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Safe to clear. Removes temporary logs and cached assets without touching your code or database.",
+                        text = stringResource(R.string.space_cache_desc),
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -350,7 +352,7 @@ private fun ManageSpaceScreen(
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Clear Temporary Cache")
+                        Text(stringResource(R.string.space_clear_cache))
                     }
                 }
             }
@@ -369,7 +371,7 @@ private fun ManageSpaceScreen(
                         Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(22.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Danger Zone: Factory Reset",
+                            text = stringResource(R.string.space_danger_reset),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.error
@@ -377,7 +379,7 @@ private fun ManageSpaceScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Performs a complete wipe of all app data, removing Linux packages, accounts, and chats.",
+                        text = stringResource(R.string.space_reset_desc),
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -390,7 +392,7 @@ private fun ManageSpaceScreen(
                     ) {
                         Icon(Icons.Default.DeleteForever, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Wipe All App Data")
+                        Text(stringResource(R.string.space_wipe_all))
                     }
                 }
             }
@@ -401,8 +403,8 @@ private fun ManageSpaceScreen(
         AlertDialog(
             onDismissRequest = { showResetConfirmation = false },
             icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text("Confirm Full Reset", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to wipe all AntiGem data? This will permanently delete all Linux packages, workspaces, accounts, and chats.") },
+            title = { Text(stringResource(R.string.space_confirm_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.space_confirm_text)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -412,12 +414,12 @@ private fun ManageSpaceScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Proceed to Confirmation")
+                    Text(stringResource(R.string.space_proceed))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showResetConfirmation = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.space_cancel))
                 }
             }
         )
@@ -440,7 +442,7 @@ private fun ManageSpaceScreen(
             },
             title = {
                 Text(
-                    text = "Confirm Destruction",
+                    text = stringResource(R.string.space_confirm_destruction),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -449,7 +451,7 @@ private fun ManageSpaceScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "To confirm and permanently wipe all app data and local Linux storage, type the confirmation phrase exactly as shown below:",
+                        text = stringResource(R.string.space_confirm_phrase_hint),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -492,7 +494,7 @@ private fun ManageSpaceScreen(
                     ),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Delete Everything", fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(R.string.space_delete_everything), fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
@@ -503,7 +505,7 @@ private fun ManageSpaceScreen(
                     },
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.space_cancel))
                 }
             },
             shape = RoundedCornerShape(16.dp),

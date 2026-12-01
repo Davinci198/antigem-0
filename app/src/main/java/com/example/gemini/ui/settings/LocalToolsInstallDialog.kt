@@ -24,12 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.gemini.R
 import com.example.gemini.data.local.BootstrapSource
 import com.example.gemini.data.local.LocalEnvironmentManager
 import com.example.gemini.data.local.LocalInstallerState
@@ -140,10 +142,10 @@ fun LocalToolsInstallDialog(
 
                 Text(
                     text = when (installerState) {
-                        is LocalInstallerState.Success -> if (isTermux) "Local Tools Ready!" else "Ubuntu Container Ready!"
-                        is LocalInstallerState.Error -> "Installation Error"
-                        is LocalInstallerState.Idle -> if (isTermux) "Install Local Linux Tools" else "Install Ubuntu Container (ARM64)"
-                        else -> "Setting Up Local Tools"
+                        is LocalInstallerState.Success -> if (isTermux) stringResource(R.string.toolsdlg_title_success_termux) else stringResource(R.string.toolsdlg_title_success_container)
+                        is LocalInstallerState.Error -> stringResource(R.string.toolsdlg_title_error)
+                        is LocalInstallerState.Idle -> if (isTermux) stringResource(R.string.toolsdlg_title_idle_termux) else stringResource(R.string.toolsdlg_title_idle_container)
+                        else -> stringResource(R.string.toolsdlg_title_in_progress)
                     },
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
@@ -152,10 +154,10 @@ fun LocalToolsInstallDialog(
 
                 Text(
                     text = when (installerState) {
-                        is LocalInstallerState.Success -> if (isTermux) "Termux-compatible shell, coreutils & toolchain are now active." else "Ubuntu ARM64 container, bash, glibc & AGY tools are ready."
-                        is LocalInstallerState.Error -> "Failed to configure local environment. You can retry below."
-                        is LocalInstallerState.Idle -> if (isTermux) "Select how you would like to download and install the Termux rootfs:" else "Select how you would like to set up the Ubuntu Linux container for AntiGem:"
-                        else -> "Downloading and unpacking native Linux toolchain inside your app sandbox."
+                        is LocalInstallerState.Success -> if (isTermux) stringResource(R.string.toolsdlg_sub_success_termux) else stringResource(R.string.toolsdlg_sub_success_container)
+                        is LocalInstallerState.Error -> stringResource(R.string.toolsdlg_sub_error)
+                        is LocalInstallerState.Idle -> if (isTermux) stringResource(R.string.toolsdlg_sub_idle_termux) else stringResource(R.string.toolsdlg_sub_idle_container)
+                        else -> stringResource(R.string.toolsdlg_sub_in_progress)
                     },
                     fontSize = 12.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -188,7 +190,7 @@ fun LocalToolsInstallDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Device Hardware Capabilities",
+                                text = stringResource(R.string.toolsdlg_device_hardware_capabilities),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -209,7 +211,7 @@ fun LocalToolsInstallDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Arch", fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(R.string.toolsdlg_arch), fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(modifier = Modifier.height(1.dp))
                                     Text(
                                         hardwareInfo.arch,
@@ -237,13 +239,13 @@ fun LocalToolsInstallDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Address Space", fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(R.string.toolsdlg_address_space), fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(modifier = Modifier.height(1.dp))
                                     Text(
                                         when (hardwareInfo.vaBits) {
-                                            48 -> "48-bit"
-                                            39 -> "39-bit"
-                                            else -> "N/A"
+                                            48 -> stringResource(R.string.toolsdlg_va_48)
+                                            39 -> stringResource(R.string.toolsdlg_va_39)
+                                            else -> stringResource(R.string.toolsdlg_hw_na)
                                         },
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
@@ -272,13 +274,13 @@ fun LocalToolsInstallDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Atomics", fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(R.string.toolsdlg_atomics), fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(modifier = Modifier.height(1.dp))
                                     Text(
                                         when (hardwareInfo.hasAtomics) {
-                                            true -> "Supported"
-                                            false -> "None"
-                                            else -> "N/A"
+                                            true -> stringResource(R.string.toolsdlg_hw_supported)
+                                            false -> stringResource(R.string.toolsdlg_hw_none)
+                                            else -> stringResource(R.string.toolsdlg_hw_na)
                                         },
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
@@ -310,14 +312,14 @@ fun LocalToolsInstallDialog(
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Text(
-                                            text = "Ubuntu Linux Container (PRoot ARM64)",
+                                            text = stringResource(R.string.toolsdlg_proot_title),
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                         Spacer(modifier = Modifier.height(3.dp))
                                         Text(
-                                            text = "AntiGem runs a full Ubuntu Linux environment inside a user-space PRoot container on 64-bit ARM. No device root required.",
+                                            text = stringResource(R.string.toolsdlg_proot_desc),
                                             fontSize = 11.5.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -352,7 +354,7 @@ fun LocalToolsInstallDialog(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(
-                                                text = if (isTermux) "Auto Download (GitHub)" else "Ubuntu ARM64 Base (Light)",
+                                                text = if (isTermux) stringResource(R.string.toolsdlg_opt_auto_github) else stringResource(R.string.toolsdlg_opt_ubuntu_light),
                                                 fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onSurface
@@ -364,14 +366,14 @@ fun LocalToolsInstallDialog(
                                                     .background(QuotaGreen.copy(alpha = 0.15f))
                                                     .padding(horizontal = 5.dp, vertical = 1.dp)
                                             ) {
-                                                Text(if (isTermux) "Recommended" else "Official", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = QuotaGreen)
+                                                Text(if (isTermux) stringResource(R.string.toolsdlg_badge_recommended) else stringResource(R.string.toolsdlg_badge_official), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = QuotaGreen)
                                             }
                                         }
                                         Text(
                                             text = if (isTermux) {
-                                                "Auto-downloads verified AntiGem rootfs (~350MB) with preconfigured tools and environment"
+                                                stringResource(R.string.toolsdlg_opt_auto_desc)
                                             } else {
-                                                "Downloads official minimal Ubuntu ARM64 container rootfs with glibc, bash, and development tools"
+                                                stringResource(R.string.toolsdlg_opt_light_desc)
                                             },
                                             fontSize = 11.5.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -402,16 +404,16 @@ fun LocalToolsInstallDialog(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = if (isTermux) "Local ZIP Archive" else "Custom Ubuntu Rootfs (.zip)",
+                                                text = if (isTermux) stringResource(R.string.toolsdlg_opt_local_zip) else stringResource(R.string.toolsdlg_opt_custom_rootfs),
                                                 fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
                                             Text(
                                                 text = if (isTermux) {
-                                                    "Pick an existing bootstrap .zip file from device (Offline)"
+                                                    stringResource(R.string.toolsdlg_opt_local_zip_desc)
                                                 } else {
-                                                    "Pick an existing container backup or custom rootfs (bootstraps.zip) from phone storage"
+                                                    stringResource(R.string.toolsdlg_opt_custom_rootfs_desc)
                                                 },
                                                 fontSize = 11.5.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -428,13 +430,13 @@ fun LocalToolsInstallDialog(
                                             Icon(imageVector = Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = if (selectedFileUri != null) "Change Selected ZIP" else "Browse & Select ZIP File",
+                                                text = if (selectedFileUri != null) stringResource(R.string.toolsdlg_change_zip) else stringResource(R.string.toolsdlg_browse_zip),
                                                 fontSize = 12.sp
                                             )
                                         }
                                         if (selectedFileUri != null) {
                                             Text(
-                                                text = "Selected: ${selectedFileUri.toString().substringAfterLast("/")}",
+                                                text = stringResource(R.string.toolsdlg_selected_file, selectedFileUri.toString().substringAfterLast("/")),
                                                 fontSize = 10.5.sp,
                                                 fontFamily = FontFamily.Monospace,
                                                 color = QuotaGreen,
@@ -471,7 +473,7 @@ fun LocalToolsInstallDialog(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text(
-                                                    text = "Base Minimum Termux",
+                                                    text = stringResource(R.string.toolsdlg_base_minimum_termux),
                                                     fontSize = 13.5.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = MaterialTheme.colorScheme.onSurface
@@ -483,11 +485,11 @@ fun LocalToolsInstallDialog(
                                                         .background(Color(0xFF6366F1).copy(alpha = 0.15f))
                                                         .padding(horizontal = 5.dp, vertical = 1.dp)
                                                 ) {
-                                                    Text("Minimal (~33MB)", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6366F1))
+                                                    Text(stringResource(R.string.toolsdlg_badge_minimal), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6366F1))
                                                 }
                                             }
                                             Text(
-                                                text = "Downloads clean official Termux base bootstrap (${LocalEnvironmentManager.getBootstrapArch()}) with essential coreutils",
+                                                text = stringResource(R.string.toolsdlg_base_minimum_desc, LocalEnvironmentManager.getBootstrapArch()),
                                                 fontSize = 11.5.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -525,7 +527,7 @@ fun LocalToolsInstallDialog(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = if (isTermux) "Found Termux Bootstrap Package" else "Found Ubuntu Container Package",
+                                text = if (isTermux) stringResource(R.string.toolsdlg_found_termux) else stringResource(R.string.toolsdlg_found_container),
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -545,28 +547,28 @@ fun LocalToolsInstallDialog(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("Release Tag:", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(R.string.toolsdlg_release_tag), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(info.releaseTag, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("Architecture:", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(R.string.toolsdlg_architecture), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(info.arch, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = ClaudeTerracotta)
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("Package Size:", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(R.string.toolsdlg_package_size), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(info.sizeFormatted, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = QuotaGreen)
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("Target Sandbox:", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(stringResource(R.string.toolsdlg_target_sandbox), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(info.packageName, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface)
                                     }
                                     HorizontalDivider(
@@ -596,7 +598,7 @@ fun LocalToolsInstallDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Step 1: Downloading / Importing",
+                                    text = stringResource(R.string.toolsdlg_step1_download),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -657,7 +659,7 @@ fun LocalToolsInstallDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Step 2: Unzipping & Extracting",
+                                    text = stringResource(R.string.toolsdlg_step2_extract),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -707,7 +709,7 @@ fun LocalToolsInstallDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Step 3: Configuring Shell & Permissions",
+                                    text = stringResource(R.string.toolsdlg_step3_configure),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -739,7 +741,7 @@ fun LocalToolsInstallDialog(
                     is LocalInstallerState.Verifying -> {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "Step 4: Verifying Local Environment...",
+                                text = stringResource(R.string.toolsdlg_step4_verify),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -780,13 +782,13 @@ fun LocalToolsInstallDialog(
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Installed at: ${state.prefixPath}",
+                                    text = stringResource(R.string.toolsdlg_installed_at, state.prefixPath),
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                                 )
                                 Text(
-                                    text = "Disk space: ${state.totalDiskUsageFormatted}",
+                                    text = stringResource(R.string.toolsdlg_disk_space, state.totalDiskUsageFormatted),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                                 )
@@ -848,7 +850,7 @@ fun LocalToolsInstallDialog(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Installation Logs (${installerLogs.size})",
+                                        text = stringResource(R.string.toolsdlg_logs_title, installerLogs.size),
                                         fontSize = 11.5.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.SemiBold,
@@ -876,7 +878,7 @@ fun LocalToolsInstallDialog(
                                     if (installerLogs.isEmpty()) {
                                         item {
                                             Text(
-                                                text = "Logs will appear here once installation begins...",
+                                                text = stringResource(R.string.toolsdlg_logs_empty),
                                                 fontSize = 10.sp,
                                                 fontFamily = FontFamily.Monospace,
                                                 color = Color.Gray
@@ -945,9 +947,9 @@ fun LocalToolsInstallDialog(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = when (selectedSourceType) {
-                                        0 -> if (isTermux) "Download & Install AntiGem (~350MB)" else "Download & Install Ubuntu Base"
-                                        1 -> "Download Base Termux (~33MB)"
-                                        else -> if (selectedFileUri != null) "Install Local ZIP" else "Choose ZIP"
+                                        0 -> if (isTermux) stringResource(R.string.toolsdlg_btn_download_termux) else stringResource(R.string.toolsdlg_btn_download_ubuntu)
+                                        1 -> stringResource(R.string.toolsdlg_btn_download_base)
+                                        else -> if (selectedFileUri != null) stringResource(R.string.toolsdlg_btn_install_zip) else stringResource(R.string.toolsdlg_btn_choose_zip)
                                     },
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold
@@ -958,7 +960,7 @@ fun LocalToolsInstallDialog(
                                 onClick = onDismiss,
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Cancel")
+                                Text(stringResource(R.string.toolsdlg_btn_cancel))
                             }
                         }
                     }
@@ -982,7 +984,7 @@ fun LocalToolsInstallDialog(
                             ) {
                                 Icon(imageVector = Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Confirm & Download", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.toolsdlg_btn_confirm_download), color = Color.White, fontWeight = FontWeight.Bold)
                             }
 
                             OutlinedButton(
@@ -992,7 +994,7 @@ fun LocalToolsInstallDialog(
                                 modifier = Modifier.weight(0.6f),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Change")
+                                Text(stringResource(R.string.toolsdlg_btn_change))
                             }
                         }
                     }
@@ -1003,7 +1005,7 @@ fun LocalToolsInstallDialog(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("Cancel Search")
+                            Text(stringResource(R.string.toolsdlg_btn_cancel_search))
                         }
                     }
 
@@ -1016,7 +1018,7 @@ fun LocalToolsInstallDialog(
                         ) {
                             Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.toolsdlg_btn_done), color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -1043,7 +1045,7 @@ fun LocalToolsInstallDialog(
                                 ) {
                                     Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Retry", color = Color.White, fontSize = 12.5.sp)
+                                    Text(stringResource(R.string.toolsdlg_btn_retry), color = Color.White, fontSize = 12.5.sp)
                                 }
 
                                 OutlinedButton(
@@ -1053,7 +1055,7 @@ fun LocalToolsInstallDialog(
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text("Change Source", fontSize = 12.sp)
+                                    Text(stringResource(R.string.toolsdlg_btn_change_source), fontSize = 12.sp)
                                 }
                             }
 
@@ -1077,7 +1079,7 @@ fun LocalToolsInstallDialog(
                                 ) {
                                     Icon(imageVector = Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.Red)
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Clear All", fontSize = 12.sp, color = Color.Red)
+                                    Text(stringResource(R.string.toolsdlg_btn_clear_all), fontSize = 12.sp, color = Color.Red)
                                 }
 
                                 OutlinedButton(
@@ -1085,7 +1087,7 @@ fun LocalToolsInstallDialog(
                                     modifier = Modifier.weight(0.7f),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
-                                    Text("Close")
+                                    Text(stringResource(R.string.toolsdlg_btn_close))
                                 }
                             }
                         }
@@ -1097,7 +1099,7 @@ fun LocalToolsInstallDialog(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("Run in Background", color = MaterialTheme.colorScheme.onSurface)
+                            Text(stringResource(R.string.toolsdlg_btn_background), color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
