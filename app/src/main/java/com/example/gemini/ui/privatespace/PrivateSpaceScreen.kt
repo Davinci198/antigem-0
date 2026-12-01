@@ -827,7 +827,8 @@ internal fun TypedConfirmDialog(title: String, text: String, word: String, confi
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                enabled = typed.trim().equals(word, ignoreCase = true),
+                enabled = com.example.gemini.data.privatespace.foldForConfirmation(typed) ==
+                    com.example.gemini.data.privatespace.foldForConfirmation(word),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
             ) { Text(confirmLabel) }
         },

@@ -199,3 +199,16 @@ object PasswordTools {
         return true
     }
 }
+
+/**
+ * The form a word has when it is compared with what the user typed to confirm a destructive action.
+ *
+ * The confirmation words are Romanian ("ÎNLOCUIESTE"), and a keyboard without diacritics — or one that
+ * sends a decomposed "I" plus a combining mark — produced a string that never matched, which made the
+ * dialog feel broken. Comparing the folded forms accepts the same word however it was typed.
+ */
+fun foldForConfirmation(value: String): String =
+    java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .trim()
+        .lowercase()
