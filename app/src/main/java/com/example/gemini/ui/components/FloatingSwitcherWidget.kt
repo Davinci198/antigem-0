@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -52,6 +53,7 @@ fun FloatingSwitcherWidget(
     onNavigateToBrowser: () -> Unit,
     onNavigateToTerminal: () -> Unit,
     onNavigateToNotes: () -> Unit = {},
+    onNavigateToPrivateSpace: () -> Unit = {},
     onPositionSaved: (Float, Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -260,6 +262,7 @@ fun FloatingSwitcherWidget(
                                     "browser" -> currentViewMode == AppViewMode.BROWSER
                                     "terminal" -> currentViewMode == AppViewMode.TERMINAL
                                     "notes" -> currentViewMode == AppViewMode.NOTES
+                                    "private" -> currentViewMode == AppViewMode.PRIVATE_SPACE
                                     else -> false
                                 }
 
@@ -269,6 +272,7 @@ fun FloatingSwitcherWidget(
                                     "terminal" -> Icons.Outlined.Terminal
                                     "browser" -> Icons.Outlined.Language
                                     "notes" -> Icons.Outlined.EditNote
+                                    "private" -> Icons.Outlined.Shield
                                     else -> Icons.Outlined.ChatBubbleOutline
                                 }
 
@@ -278,6 +282,7 @@ fun FloatingSwitcherWidget(
                                     "terminal" -> "Terminal"
                                     "browser" -> "Browser"
                                     "notes" -> "Notes"
+                                    "private" -> "Private Space"
                                     else -> itemId
                                 }
 
@@ -293,6 +298,7 @@ fun FloatingSwitcherWidget(
                                             "browser" -> onNavigateToBrowser()
                                             "terminal" -> onNavigateToTerminal()
                                             "notes" -> onNavigateToNotes()
+                                            "private" -> onNavigateToPrivateSpace()
                                         }
                                     }
                                 )
@@ -313,6 +319,7 @@ fun FloatingSwitcherWidget(
                                     "browser" -> currentViewMode == AppViewMode.BROWSER
                                     "terminal" -> currentViewMode == AppViewMode.TERMINAL
                                     "notes" -> currentViewMode == AppViewMode.NOTES
+                                    "private" -> currentViewMode == AppViewMode.PRIVATE_SPACE
                                     else -> false
                                 }
 
@@ -322,6 +329,7 @@ fun FloatingSwitcherWidget(
                                     "terminal" -> Icons.Outlined.Terminal
                                     "browser" -> Icons.Outlined.Language
                                     "notes" -> Icons.Outlined.EditNote
+                                    "private" -> Icons.Outlined.Shield
                                     else -> Icons.Outlined.ChatBubbleOutline
                                 }
 
@@ -331,6 +339,7 @@ fun FloatingSwitcherWidget(
                                     "terminal" -> "Terminal"
                                     "browser" -> "Browser"
                                     "notes" -> "Notes"
+                                    "private" -> "Private Space"
                                     else -> itemId
                                 }
 
@@ -346,6 +355,7 @@ fun FloatingSwitcherWidget(
                                             "browser" -> onNavigateToBrowser()
                                             "terminal" -> onNavigateToTerminal()
                                             "notes" -> onNavigateToNotes()
+                                            "private" -> onNavigateToPrivateSpace()
                                         }
                                     }
                                 )

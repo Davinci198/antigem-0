@@ -201,7 +201,7 @@ fun SettingsDialog(
     onClearPluginStatus: () -> Unit = {},
     isFloatingSwitcherEnabled: Boolean = true,
     floatingSwitcherOrientation: String = "HORIZONTAL",
-    floatingSwitcherItems: List<String> = listOf("chat", "ide", "terminal", "browser", "notes"),
+    floatingSwitcherItems: List<String> = listOf("chat", "ide", "terminal", "browser", "notes", "private"),
     floatingSwitcherAutoCollapseSec: Int = 0,
     onToggleFloatingSwitcher: (Boolean) -> Unit = {},
     onSetFloatingSwitcherOrientation: (String) -> Unit = {},
@@ -1649,7 +1649,7 @@ private fun AppearanceSubScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    val allAvailable = listOf("chat", "ide", "terminal", "browser", "notes")
+                    val allAvailable = listOf("chat", "ide", "terminal", "browser", "notes", "private")
                     val currentItems = floatingSwitcherItems.toMutableList()
                     val displayedList = currentItems + allAvailable.filterNot { currentItems.contains(it) }
 
@@ -1661,6 +1661,7 @@ private fun AppearanceSubScreen(
                             "terminal" -> "Terminal"
                             "browser" -> "Web Browser"
                             "notes" -> "Notes & To-dos"
+                            "private" -> "Private Space (encrypted vault)"
                             else -> itemId
                         }
                         val itemIcon = when (itemId) {
