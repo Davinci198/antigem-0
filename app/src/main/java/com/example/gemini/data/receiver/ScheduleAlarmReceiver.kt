@@ -51,12 +51,12 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Scheduled prompt")
+            .setContentTitle(context.getString(R.string.data_schedule_prompt_title))
             .setContentText(prompt.text.take(80))
             .setStyle(NotificationCompat.BigTextStyle().bigText(prompt.text))
             .setAutoCancel(true)
             .setContentIntent(runPending)
-            .addAction(0, "Run", runPending)
+            .addAction(0, context.getString(R.string.data_schedule_run), runPending)
             .build()
 
         nm.notify(prompt.id.hashCode(), notification)
@@ -66,8 +66,8 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Scheduled prompts", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Prompts you scheduled"
+                NotificationChannel(CHANNEL_ID, context.getString(R.string.data_schedule_channel_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = context.getString(R.string.data_schedule_channel_desc)
                 }
             )
         }

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- UpdateCheckWorker -->
+    <string name="data_update_channel_name">App Updates</string>
+    <string name="data_update_channel_desc">Notifies when a new AntiGem version is available</string>
+    <string name="data_update_available_title">Update available: v%1$s</string>
+    <string name="data_update_tap_to_update">Tap to update AntiGem</string>
+
+    <!-- ApprovalNotification -->
+    <string name="data_approval_channel_name">Agent approvals</string>
+    <string name="data_approval_channel_desc">Tool approvals waiting for you</string>
+    <plurals name="data_approval_waiting">
+        <item quantity="one">%1$d tool approval waiting</item>
+        <item quantity="other">%1$d tool approvals waiting</item>
+    </plurals>
+    <string name="data_approval_open_to_review">Open AntiGem to review</string>
+    <string name="data_approval_allow_all">Allow all</string>
+    <string name="data_approval_deny_all">Deny all</string>
+
+    <!-- ScheduleAlarmReceiver -->
+    <string name="data_schedule_channel_name">Scheduled prompts</string>
+    <string name="data_schedule_channel_desc">Prompts you scheduled</string>
+    <string name="data_schedule_prompt_title">Scheduled prompt</string>
+    <string name="data_schedule_run">Run</string>
+
+    <!-- PluginUpdateCheckWorker -->
+    <string name="data_plugin_channel_name">Plugin Updates</string>
+    <string name="data_plugin_channel_desc">Notifies when an installed plugin has a new version in its repository</string>
+    <string name="data_plugin_update_title">Plugin update: %1$s</string>
+    <string name="data_plugin_update_text">%1$s · update it in Settings → Plugins</string>
+
+    <!-- TermuxService -->
+    <string name="data_service_channel_name">AntiGem Terminal &amp; Execution Service</string>
+    <string name="data_service_channel_desc">Terminal sessions and background execution</string>
+    <string name="data_service_exit">Exit</string>
+    <string name="data_service_float">Float</string>
+    <string name="data_service_wakelock_release">Release wakelock</string>
+    <string name="data_service_wakelock_acquire">Acquire wakelock</string>
+    <string name="data_service_wakelock_activated">Wake lock activated for 1 hour</string>
+    <string name="data_service_wakelock_released">Wake lock released</string>
+
+    <!-- LocalTerminalManager -->
+    <string name="data_terminal_copied">Copied text</string>
+    <string name="data_terminal_pasted">Pasted text</string>
+</resources>

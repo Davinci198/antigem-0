@@ -29,8 +29,8 @@ object ApprovalNotification {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Agent approvals", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Tool approvals waiting for you"
+                NotificationChannel(CHANNEL_ID, context.getString(R.string.data_approval_channel_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = context.getString(R.string.data_approval_channel_desc)
                 }
             )
         }
@@ -70,13 +70,13 @@ object ApprovalNotification {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("$pendingCount tool approval${if (pendingCount == 1) "" else "s"} waiting")
-            .setContentText("Open AntiGem to review")
+            .setContentTitle(context.resources.getQuantityString(R.plurals.data_approval_waiting, pendingCount, pendingCount))
+            .setContentText(context.getString(R.string.data_approval_open_to_review))
             .setOngoing(false)
             .setAutoCancel(true)
             .setContentIntent(openApp)
-            .addAction(0, "Allow all", action("allow", ACTION_ALLOW_ALL))
-            .addAction(0, "Deny all", action("deny", ACTION_DENY_ALL))
+            .addAction(0, context.getString(R.string.data_approval_allow_all), action("allow", ACTION_ALLOW_ALL))
+            .addAction(0, context.getString(R.string.data_approval_deny_all), action("deny", ACTION_DENY_ALL))
             .build()
 
         nm.notify(NOTIFICATION_ID, notification)
