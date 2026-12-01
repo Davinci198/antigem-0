@@ -1,11 +1,10 @@
 {
-  "version_code": 137,
-  "version_name": "1.3.2",
+  "version_code": 138,
+  "version_name": "1.3.3",
   "min_supported_version_code": 1,
   "changelog": [
-    "The chat channel has a face: Settings → Diagnostics shows the bridge port, the token behind a reveal toggle with a copy action, and the exact curl line, so a Termux session no longer has to read logcat (and no longer has to restart the app) to find it",
-    "A transcript read from outside now leaves out what the app injects as context and the assistant's internal thought/tool markers, so a token holder no longer reads the user's own instructions",
-    "The chat token is no longer printed to the log; only its first four characters are, with a pointer to the screen that shows it"
+    "The chat channel example in Settings → Diagnostics is now a command that actually runs: Android was stripping the double quotes out of the string resource, so the card showed -H X-Chat-Token: <token> without the quotes curl needs",
+    "The chat channel no longer hands out what the app injects as context or the assistant's internal thought/tool markers, so reading a transcript from outside shows the conversation, not the plumbing"
   ],
   "is_critical": false
 }
