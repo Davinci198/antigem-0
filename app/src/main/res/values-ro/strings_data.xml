@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- UpdateCheckWorker -->
+    <string name="data_update_channel_name">Actualizări aplicație</string>
+    <string name="data_update_channel_desc">Anunță când e disponibilă o versiune nouă AntiGem</string>
+    <string name="data_update_available_title">Actualizare disponibilă: v%1$s</string>
+    <string name="data_update_tap_to_update">Atinge pentru a actualiza AntiGem</string>
+
+    <!-- ApprovalNotification -->
+    <string name="data_approval_channel_name">Aprobări agent</string>
+    <string name="data_approval_channel_desc">Aprobări de instrumente care te așteaptă</string>
+    <plurals name="data_approval_waiting">
+        <item quantity="one">%1$d aprobare de instrument în așteptare</item>
+        <item quantity="other">%1$d aprobări de instrumente în așteptare</item>
+    </plurals>
+    <string name="data_approval_open_to_review">Deschide AntiGem pentru revizuire</string>
+    <string name="data_approval_allow_all">Permite toate</string>
+    <string name="data_approval_deny_all">Respinge toate</string>
+
+    <!-- ScheduleAlarmReceiver -->
+    <string name="data_schedule_channel_name">Prompturi programate</string>
+    <string name="data_schedule_channel_desc">Prompturile pe care le-ai programat</string>
+    <string name="data_schedule_prompt_title">Prompt programat</string>
+    <string name="data_schedule_run">Rulează</string>
+
+    <!-- PluginUpdateCheckWorker -->
+    <string name="data_plugin_channel_name">Actualizări pluginuri</string>
+    <string name="data_plugin_channel_desc">Anunță când un plugin instalat are o versiune nouă în repository-ul său</string>
+    <string name="data_plugin_update_title">Actualizare plugin: %1$s</string>
+    <string name="data_plugin_update_text">%1$s · actualizează-l din Setări → Pluginuri</string>
+
+    <!-- TermuxService -->
+    <string name="data_service_channel_name">Serviciu Terminal și Execuție AntiGem</string>
+    <string name="data_service_channel_desc">Sesiuni de terminal și execuție în fundal</string>
+    <string name="data_service_exit">Ieșire</string>
+    <string name="data_service_float">Plutitor</string>
+    <string name="data_service_wakelock_release">Eliberează wakelock</string>
+    <string name="data_service_wakelock_acquire">Obține wakelock</string>
+    <string name="data_service_wakelock_activated">Wakelock activat timp de 1 oră</string>
+    <string name="data_service_wakelock_released">Wakelock eliberat</string>
+
+    <!-- LocalTerminalManager -->
+    <string name="data_terminal_copied">Text copiat</string>
+    <string name="data_terminal_pasted">Text lipit</string>
+</resources>

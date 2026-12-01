@@ -164,8 +164,8 @@ open class TermuxService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
 
     private fun setupNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val name = "AntiGem Terminal & Execution Service"
-            val descriptionText = "Terminal sessions and background execution"
+            val name = getString(R.string.data_service_channel_name)
+            val descriptionText = getString(R.string.data_service_channel_desc)
             val importance = NotificationManager.IMPORTANCE_LOW
             val channel = NotificationChannel(CHANNEL_ID, name, importance).apply {
                 description = descriptionText
@@ -221,7 +221,7 @@ open class TermuxService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             this, 2, toggleWakeLockIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val wakeActionTitle = if (wakeLockHeld) "Release wakelock" else "Acquire wakelock"
+        val wakeActionTitle = if (wakeLockHeld) getString(R.string.data_service_wakelock_release) else getString(R.string.data_service_wakelock_acquire)
         val wakeActionIcon = if (wakeLockHeld) android.R.drawable.ic_lock_idle_lock else android.R.drawable.ic_lock_lock
 
         val priority = if (wakeLockHeld) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW
@@ -234,9 +234,9 @@ open class TermuxService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             .setOngoing(true)
             .setShowWhen(false)
             .setPriority(priority)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Exit", exitPendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.data_service_exit), exitPendingIntent)
             .addAction(wakeActionIcon, wakeActionTitle, wakePendingIntent)
-            .addAction(android.R.drawable.ic_menu_view, "Float", floatPendingIntent)
+            .addAction(android.R.drawable.ic_menu_view, getString(R.string.data_service_float), floatPendingIntent)
             .build()
     }
 
@@ -272,7 +272,7 @@ open class TermuxService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         requestDisableBatteryOptimizations(this)
         updateNotification()
         Handler(Looper.getMainLooper()).post {
-            Toast.makeText(this@TermuxService, "Wake lock activated for 1 hour", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@TermuxService, getString(R.string.data_service_wakelock_activated), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -303,7 +303,7 @@ open class TermuxService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         updateNotification()
         Log.d(TAG, "WakeLocks released successfully")
         Handler(Looper.getMainLooper()).post {
-            Toast.makeText(this@TermuxService, "Wake lock released", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@TermuxService, getString(R.string.data_service_wakelock_released), Toast.LENGTH_SHORT).show()
         }
     }
 
