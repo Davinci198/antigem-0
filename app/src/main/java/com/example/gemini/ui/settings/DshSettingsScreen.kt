@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import com.example.gemini.data.agent.dsh.DshGuestPaths
 import com.example.gemini.data.agent.dsh.DshHostKind
 import com.example.gemini.data.agent.dsh.DshMaintenance
@@ -44,6 +45,7 @@ import com.example.gemini.data.agent.dsh.DshModelRoute
 import com.example.gemini.data.agent.dsh.DshPreferences
 import com.example.gemini.data.local.AgentProvisioner
 import kotlinx.coroutines.launch
+import com.example.gemini.R
 
 /** The row on Settings → Agents that opens [DshSettingsScreen]. */
 @Composable
@@ -60,16 +62,16 @@ fun DshSettingsEntryRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
         Icon(Icons.Outlined.Build, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("DeepSeek Harness", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.dsh_settings_title), fontWeight = FontWeight.SemiBold)
             Text(
-                if (route.provider.isBlank()) "Model route, sandbox and the dsh-antigem plugin"
+                if (route.provider.isBlank()) stringResource(R.string.dsh_settings_subtitle)
                 else "${route.provider} · ${route.model}",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         androidx.compose.material3.IconButton(onClick = onClick) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Open DeepSeek Harness settings")
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.dsh_settings_open))
         }
     }
 }
@@ -108,34 +110,34 @@ fun DshSettingsScreen() {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("DeepSeek Harness", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.dsh_settings_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(
-            "The harness keeps its own profiles on disk; these are the parts the app decides for it.",
+            stringResource(R.string.dsh_settings_intro),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         // ── state ───────────────────────────────────────────────────────────
         Card {
-            Text("Container", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.dsh_settings_container), fontWeight = FontWeight.SemiBold)
             Line("Harness", if (installed) "installed${dshStatus?.version?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""}" else "not installed")
-            Line("Payload", DshGuestPaths.DSH_PAYLOAD)
-            Line("Workspace", DshGuestPaths.SHARED_WORKSPACE)
+            Line(stringResource(R.string.dsh_settings_payload), DshGuestPaths.DSH_PAYLOAD)
+            Line(stringResource(R.string.dsh_settings_workspace), DshGuestPaths.SHARED_WORKSPACE)
             Line("Profiles", "${DshGuestPaths.DSH_HOME}/profiles/{sdk,web}")
             if (!installed) {
                 Spacer(Modifier.height(8.dp))
                 Button(
                     onClick = { AgentProvisioner.installAgent(context, "dsh") },
                     enabled = busy == null
-                ) { Text(if (busy == null) "Install the harness" else "Installing…") }
+                ) { Text(if (busy == null) stringResource(R.string.dsh_settings_install) else stringResource(R.string.dsh_settings_installing)) }
             }
         }
 
         // ── route ───────────────────────────────────────────────────────────
         Card {
-            Text("Model route", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.dsh_settings_route), fontWeight = FontWeight.SemiBold)
             Text(
-                "A chat answers with this provider and model. An empty provider leaves the harness's own choice alone.",
+                stringResource(R.string.dsh_settings_route_hint),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -143,7 +145,7 @@ fun DshSettingsScreen() {
             OutlinedTextField(
                 value = provider,
                 onValueChange = { provider = it },
-                label = { Text("provider") },
+                label = { Text(stringResource(R.string.dsh_settings_provider)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -151,7 +153,7 @@ fun DshSettingsScreen() {
             OutlinedTextField(
                 value = model,
                 onValueChange = { model = it },
-                label = { Text("model") },
+                label = { Text(stringResource(R.string.dsh_settings_model)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -159,7 +161,7 @@ fun DshSettingsScreen() {
             OutlinedTextField(
                 value = apiKey,
                 onValueChange = { apiKey = it },
-                label = { Text("api key") },
+                label = { Text(stringResource(R.string.dsh_settings_api_key)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -168,12 +170,12 @@ fun DshSettingsScreen() {
                 Button(onClick = {
                     prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), route.custom))
                     report = "Route saved: ${provider.trim().ifBlank { "(harness default)" }} · ${model.trim()}"
-                }) { Text("Save route") }
+                }) { Text(stringResource(R.string.dsh_settings_save_route)) }
                 FilledTonalButton(onClick = {
                     provider = route.provider
                     model = route.model
                     apiKey = route.apiKey
-                }) { Text("Reset") }
+                }) { Text(stringResource(R.string.dsh_settings_reset)) }
             }
             if (route.custom != null) {
                 Spacer(Modifier.height(6.dp))
@@ -187,17 +189,17 @@ fun DshSettingsScreen() {
 
         // ── host and sandbox ────────────────────────────────────────────────
         Card {
-            Text("How it runs", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.dsh_settings_how), fontWeight = FontWeight.SemiBold)
             Toggle(
-                title = "Bridge host",
-                subtitle = if (host == DshHostKind.BRIDGE) "Through the app's own bridge" else "Directly inside the container (proot)",
+                title = stringResource(R.string.dsh_settings_bridge_host),
+                subtitle = if (host == DshHostKind.BRIDGE) stringResource(R.string.dsh_settings_bridge_on) else stringResource(R.string.dsh_settings_bridge_off),
                 checked = host == DshHostKind.BRIDGE,
                 onChange = { prefs.setHost(if (it) DshHostKind.BRIDGE else DshHostKind.PROOT) }
             )
             Toggle(
-                title = "Full access",
-                subtitle = if (fullAccess) "danger-full-access: the session may write outside its workspace. Takes effect on the next session."
-                else "workspace-write: the session stays inside its workspace",
+                title = stringResource(R.string.dsh_settings_full_access),
+                subtitle = if (fullAccess) stringResource(R.string.dsh_settings_full_on)
+                else stringResource(R.string.dsh_settings_full_off),
                 checked = fullAccess,
                 onChange = { prefs.setFullAccess(it) }
             )
@@ -205,25 +207,24 @@ fun DshSettingsScreen() {
 
         // ── plugin ──────────────────────────────────────────────────────────
         Card {
-            Text("dsh-antigem plugin", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.dsh_settings_plugin), fontWeight = FontWeight.SemiBold)
             Text(
-                "Gives the session the app's own tools. The rows live in the sdk profile; rewriting them picks up a new " +
-                    "bridge port or a server switched on since the last session.",
+                stringResource(R.string.dsh_settings_plugin_hint),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
             val pluginDir = DshMaintenance.pluginDir(context)
-            Line("Bundle", if (pluginDir.isDirectory) "installed" else "not installed (the rows work without it)")
+            Line(stringResource(R.string.dsh_settings_bundle), if (pluginDir.isDirectory) stringResource(R.string.dsh_settings_installed) else stringResource(R.string.dsh_settings_not_installed))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { report = DshMaintenance.rewriteRows(context) }) { Text("Rewrite rows") }
+                Button(onClick = { report = DshMaintenance.rewriteRows(context) }) { Text(stringResource(R.string.dsh_settings_rewrite)) }
                 FilledTonalButton(onClick = {
                     scope.launch {
                         val removed = DshMaintenance.pruneEmptySessions(context)
-                        report = if (removed == 0) "No empty sessions to clear."
+                        report = if (removed == 0) getString(R.string.dsh_settings_no_empty)
                         else "Removed $removed empty session(s)."
                     }
-                }) { Text("Clear empty sessions") }
+                }) { Text(stringResource(R.string.dsh_settings_clear_empty)) }
             }
         }
 
