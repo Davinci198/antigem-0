@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ClaudeLoginDialog -->
+    <string name="clogin_title">Sign in to Claude Code</string>
+    <string name="clogin_subtitle">Choose how you pay for Claude. You\'ll finish signing in on claude.com.</string>
+    <string name="clogin_subscription">Claude subscription (Pro / Max)</string>
+    <string name="clogin_console">Anthropic Console (API billing)</string>
+    <string name="clogin_starting">Starting…</string>
+    <string name="clogin_waiting">Waiting for you to approve in the browser…</string>
+    <string name="clogin_open_page_again">Open the sign-in page again</string>
+    <string name="clogin_code_prompt">Browser can\'t return to the app? Sign in with a code</string>
+    <string name="clogin_code_hint">After approving, Claude shows a code. Paste it here:</string>
+    <string name="clogin_code_placeholder">code#state</string>
+    <string name="clogin_open_code_page">Open code page</string>
+    <string name="clogin_submit_code">Submit code</string>
+    <string name="clogin_cancel_signin">Cancel sign-in</string>
+    <string name="clogin_close">Close</string>
+
+    <!-- SchedulesActivity -->
+    <string name="sched_add_prompt">Add prompt</string>
+    <string name="sched_detail_once">Trigger: %1$s\nOne-time</string>
+    <string name="sched_detail_repeating">Trigger: %1$s\nRepeats: every %2$d min</string>
+    <string name="sched_remove">Remove</string>
+    <string name="sched_close">Close</string>
+    <string name="sched_scheduled">Scheduled</string>
+    <string name="sched_prompt_hint">Prompt text</string>
+    <string name="sched_repeat_daily">Repeat daily</string>
+    <string name="sched_new_title">New scheduled prompt</string>
+    <string name="sched_in_one_hour">In 1 hour</string>
+    <string name="sched_cancel">Cancel</string>
+
+    <!-- DshWebScreen -->
+    <string name="dshweb_manage_sessions">Manage sessions</string>
+    <string name="dshweb_manage_title">Manage DSH sessions</string>
+    <string name="dshweb_rename">Rename</string>
+    <string name="dshweb_delete">Delete</string>
+    <string name="dshweb_close">Close</string>
+    <string name="dshweb_rename_title">Rename session</string>
+    <string name="dshweb_title_label">Title</string>
+    <string name="dshweb_save">Save</string>
+    <string name="dshweb_cancel">Cancel</string>
+</resources>

@@ -592,7 +592,7 @@ fun DshWebScreen(
                 }) {
                     Icon(
                         imageVector = Icons.Default.List,
-                        contentDescription = "Manage sessions",
+                        contentDescription = stringResource(R.string.dshweb_manage_sessions),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -733,7 +733,7 @@ fun DshWebScreen(
         }
         AlertDialog(
             onDismissRequest = { showManage = false },
-            title = { Text("Manage DSH sessions") },
+            title = { Text(stringResource(R.string.dshweb_manage_title)) },
             text = {
                 LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                     items(manageSessions, key = { it.id }) { session ->
@@ -751,30 +751,30 @@ fun DshWebScreen(
                             TextButton(onClick = {
                                 renaming = session
                                 renameText = (session.title ?: "").ifBlank { session.id.take(12) }
-                            }) { Text("Rename") }
+                            }) { Text(stringResource(R.string.dshweb_rename)) }
                             TextButton(onClick = {
                                 runCatching { DshMaintenance.deleteSession(context, session.id) }
                                 manageSessions = manageSessions.filter { it.id != session.id }
                                 DshWebRetained.releasePageSession()
-                            }) { Text("Delete") }
+                            }) { Text(stringResource(R.string.dshweb_delete)) }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showManage = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { showManage = false }) { Text(stringResource(R.string.dshweb_close)) } },
         )
     }
     if (renaming != null) {
         val target = renaming ?: return
         AlertDialog(
             onDismissRequest = { renaming = null },
-            title = { Text("Rename session") },
+            title = { Text(stringResource(R.string.dshweb_rename_title)) },
             text = {
                 OutlinedTextField(
                     value = renameText,
                     onValueChange = { renameText = it },
                     singleLine = true,
-                    label = { Text("Title") }
+                    label = { Text(stringResource(R.string.dshweb_title_label)) }
                 )
             },
             confirmButton = {
@@ -787,9 +787,9 @@ fun DshWebScreen(
                         DshWebRetained.releasePageSession()
                     }
                     renaming = null
-                }) { Text("Save") }
+                }) { Text(stringResource(R.string.dshweb_save)) }
             },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.dshweb_cancel)) } },
         )
     }
 }

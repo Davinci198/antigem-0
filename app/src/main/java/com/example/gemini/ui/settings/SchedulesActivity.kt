@@ -38,7 +38,7 @@ class SchedulesActivity : Activity() {
         val list = ListView(this).apply { adapter = this@SchedulesActivity.adapter }
         root.addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        val addButton = Button(this).apply { text = "Add prompt" }
+        val addButton = Button(this).apply { text = getString(R.string.sched_add_prompt) }
         root.addView(addButton)
 
         addButton.setOnClickListener { showAddDialog() }
@@ -46,10 +46,19 @@ class SchedulesActivity : Activity() {
             val prompt = prompts[position]
             AlertDialog.Builder(this)
                 .setTitle(prompt.text.take(40))
-                .setMessage("Trigger: ${formatTime(prompt.triggerAtMillis)}" +
-                    if (prompt.repeatIntervalMillis > 0) "\nRepeats: every ${prompt.repeatIntervalMillis / 60000} min" else "\nOne-time")
-                .setPositiveButton("Remove") { _, _ -> removePrompt(prompt) }
-                .setNegativeButton("Close", null)
+                .setMessage(
+                    if (prompt.repeatIntervalMillis > 0) {
+                        getString(
+                            R.string.sched_detail_repeating,
+                            formatTime(prompt.triggerAtMillis),
+                            prompt.repeatIntervalMillis / 60000
+                        )
+                    } else {
+                        getString(R.string.sched_detail_once, formatTime(prompt.triggerAtMillis))
+                    }
+                )
+                .setPositiveButton(getString(R.string.sched_remove)) { _, _ -> removePrompt(prompt) }
+                .setNegativeButton(getString(R.string.sched_close), null)
                 .show()
         }
 
@@ -68,7 +77,7 @@ class SchedulesActivity : Activity() {
     private fun addPrompt(text: String, triggerAt: Long, repeatMin: Long) {
         val prompt = store.add(text, triggerAt, repeatMin * 60_000L)
         ScheduleAlarm.schedule(this, prompt)
-        Toast.makeText(this, "Scheduled", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.sched_scheduled), Toast.LENGTH_SHORT).show()
         reload()
     }
 
@@ -79,22 +88,22 @@ class SchedulesActivity : Activity() {
     }
 
     private fun showAddDialog() {
-        val input = EditText(this).apply { hint = "Prompt text" }
-        val repeat = CheckBox(this).apply { text = "Repeat daily" }
+        val input = EditText(this).apply { hint = getString(R.string.sched_prompt_hint) }
+        val repeat = CheckBox(this).apply { text = getString(R.string.sched_repeat_daily) }
 
         AlertDialog.Builder(this)
-            .setTitle("New scheduled prompt")
+            .setTitle(getString(R.string.sched_new_title))
             .setView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(input)
                 addView(repeat)
             })
-            .setPositiveButton("In 1 hour") { _, _ ->
+            .setPositiveButton(getString(R.string.sched_in_one_hour)) { _, _ ->
                 val text = input.text.toString().trim()
                 if (text.isEmpty()) return@setPositiveButton
                 addPrompt(text, System.currentTimeMillis() + 3_600_000L, if (repeat.isChecked) 1440 else 0)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(getString(R.string.sched_cancel), null)
             .show()
     }
 

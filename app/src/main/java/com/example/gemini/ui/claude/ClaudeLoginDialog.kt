@@ -35,9 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.data.agent.claude.ClaudeAccountManager
 import com.example.gemini.ui.components.ClaudeAccent
 
@@ -78,13 +80,13 @@ fun ClaudeLoginDialog(account: ClaudeAccountManager, onDismiss: () -> Unit) {
             onDismiss()
         },
         shape = RoundedCornerShape(18.dp),
-        title = { Text("Sign in to Claude Code", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.clogin_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val l = login
                 if (l == null) {
                     Text(
-                        "Choose how you pay for Claude. You'll finish signing in on claude.com.",
+                        stringResource(R.string.clogin_subtitle),
                         fontSize = 13.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                     )
@@ -96,38 +98,38 @@ fun ClaudeLoginDialog(account: ClaudeAccountManager, onDismiss: () -> Unit) {
                     ) {
                         androidx.compose.material3.Icon(Icons.Outlined.WorkspacePremium, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Claude subscription (Pro / Max)")
+                        Text(stringResource(R.string.clogin_subscription))
                     }
                     OutlinedButton(onClick = { account.startLogin("console") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         androidx.compose.material3.Icon(Icons.Outlined.Key, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Anthropic Console (API billing)")
+                        Text(stringResource(R.string.clogin_console))
                     }
                     if (busy) Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Starting…", fontSize = 12.5.sp)
+                        Text(stringResource(R.string.clogin_starting), fontSize = 12.5.sp)
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = ClaudeAccent)
                         Spacer(Modifier.width(10.dp))
-                        Text("Waiting for you to approve in the browser…", fontSize = 13.sp)
+                        Text(stringResource(R.string.clogin_waiting), fontSize = 13.sp)
                     }
                     OutlinedButton(onClick = { open(l.automatic_url) }, modifier = Modifier.fillMaxWidth()) {
                         androidx.compose.material3.Icon(Icons.Outlined.OpenInBrowser, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Open the sign-in page again")
+                        Text(stringResource(R.string.clogin_open_page_again))
                     }
                     Spacer(Modifier.height(2.dp))
                     if (!useCode) {
                         TextButton(onClick = {
                             useCode = true
                             open(l.manual_url)
-                        }) { Text("Browser can't return to the app? Sign in with a code", fontSize = 12.5.sp) }
+                        }) { Text(stringResource(R.string.clogin_code_prompt), fontSize = 12.5.sp) }
                     } else {
                         Text(
-                            "After approving, Claude shows a code. Paste it here:",
+                            stringResource(R.string.clogin_code_hint),
                             fontSize = 12.5.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                         )
@@ -135,16 +137,16 @@ fun ClaudeLoginDialog(account: ClaudeAccountManager, onDismiss: () -> Unit) {
                             value = code,
                             onValueChange = { code = it },
                             singleLine = true,
-                            placeholder = { Text("code#state") },
+                            placeholder = { Text(stringResource(R.string.clogin_code_placeholder)) },
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { open(l.manual_url) }) { Text("Open code page", fontSize = 12.sp) }
+                            OutlinedButton(onClick = { open(l.manual_url) }) { Text(stringResource(R.string.clogin_open_code_page), fontSize = 12.sp) }
                             Button(
                                 onClick = { account.submitCode(code.trim()) },
                                 enabled = code.isNotBlank(),
                                 colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)
-                            ) { Text("Submit code", fontSize = 12.sp) }
+                            ) { Text(stringResource(R.string.clogin_submit_code), fontSize = 12.sp) }
                         }
                     }
                 }
@@ -155,7 +157,7 @@ fun ClaudeLoginDialog(account: ClaudeAccountManager, onDismiss: () -> Unit) {
             TextButton(onClick = {
                 if (login != null) account.cancelLogin()
                 onDismiss()
-            }) { Text(if (login != null) "Cancel sign-in" else "Close") }
+            }) { Text(stringResource(if (login != null) R.string.clogin_cancel_signin else R.string.clogin_close)) }
         }
     )
 }
