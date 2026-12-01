@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +64,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.example.gemini.R
 import com.example.gemini.data.remote.AgyHubClient
 import com.example.gemini.domain.model.Conversation
 import androidx.compose.foundation.border
@@ -207,7 +209,7 @@ fun ChatHistoryDrawer(
         topLevelChats.groupBy { conv ->
             if (conv.workspaceUri.isNotBlank()) {
                 val clean = conv.workspaceUri.removePrefix("file://").trimEnd('/')
-                java.io.File(clean).name.ifBlank { "Workspace" }
+                java.io.File(clean).name.ifBlank { context.getString(R.string.chat_workspace) }
             } else {
                 "General"
             }
@@ -305,11 +307,11 @@ fun ChatHistoryDrawer(
         val (inst, title) = instanceToTerminate!!
         AlertDialog(
             onDismissRequest = { instanceToTerminate = null },
-            title = { Text("Active CLI Process", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            title = { Text(stringResource(R.string.chat_active_cli_process), fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
                 Column {
                     Text(
-                        text = "A live Antigravity CLI process is running in the background for this chat:",
+                        text = stringResource(R.string.chat_cli_process_desc),
                         fontSize = 13.5.sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -320,17 +322,17 @@ fun ChatHistoryDrawer(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("Chat: $title", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Model: ${inst.model}", fontSize = 12.sp)
-                            Text("Uptime: ${inst.uptimeSeconds}s", fontSize = 12.sp)
+                            Text(stringResource(R.string.chat_cli_chat, title), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.chat_cli_model, inst.model), fontSize = 12.sp)
+                            Text(stringResource(R.string.chat_cli_uptime, inst.uptimeSeconds), fontSize = 12.sp)
                             if (inst.pid > 0) {
-                                Text("PID: ${inst.pid}", fontSize = 12.sp)
+                                Text(stringResource(R.string.chat_cli_pid, inst.pid), fontSize = 12.sp)
                             }
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Terminate this instance to immediately free RAM?",
+                        text = stringResource(R.string.chat_terminate_desc),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
@@ -345,12 +347,12 @@ fun ChatHistoryDrawer(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Terminate & Free RAM", fontSize = 13.sp)
+                    Text(stringResource(R.string.chat_terminate_free_ram), fontSize = 13.sp)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { instanceToTerminate = null }) {
-                    Text("Keep Running", fontSize = 13.sp)
+                    Text(stringResource(R.string.chat_keep_running), fontSize = 13.sp)
                 }
             }
         )
@@ -361,14 +363,14 @@ fun ChatHistoryDrawer(
             onDismissRequest = { showSigningInProgressDialog = false },
             title = {
                 Text(
-                    text = "Sign-In in Progress",
+                    text = stringResource(R.string.chat_signin_in_progress),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
             },
             text = {
                 Text(
-                    text = "A sign-in request is currently pending. If you already completed authentication in your browser, tap 'Check Status'. You can also restart sign-in if needed.",
+                    text = stringResource(R.string.chat_signin_pending),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -383,7 +385,7 @@ fun ChatHistoryDrawer(
                             onCheckAuth()
                         }
                     ) {
-                        Text("Check Status")
+                        Text(stringResource(R.string.chat_check_status))
                     }
                     Button(
                         onClick = {
@@ -391,7 +393,7 @@ fun ChatHistoryDrawer(
                             onLogin()
                         }
                     ) {
-                        Text("Sign In Again")
+                        Text(stringResource(R.string.chat_sign_in_again))
                     }
                 }
             },
@@ -405,10 +407,10 @@ fun ChatHistoryDrawer(
                             onCancelLogin()
                         }
                     ) {
-                        Text("Later")
+                        Text(stringResource(R.string.chat_later))
                     }
                     TextButton(onClick = { showSigningInProgressDialog = false }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.chat_cancel))
                     }
                 }
             }
@@ -436,7 +438,7 @@ fun ChatHistoryDrawer(
             },
             title = {
                 Text(
-                    text = "Exit AntiGem?",
+                    text = stringResource(R.string.chat_exit_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -444,7 +446,7 @@ fun ChatHistoryDrawer(
             },
             text = {
                 Text(
-                    text = "Do you want to exit the app? This will stop all active background services, servers, and terminals.",
+                    text = stringResource(R.string.chat_exit_message),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 20.sp
@@ -488,7 +490,7 @@ fun ChatHistoryDrawer(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Exit App", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                    Text(stringResource(R.string.chat_exit_app), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
                 }
             },
             dismissButton = {
@@ -496,7 +498,7 @@ fun ChatHistoryDrawer(
                     onClick = { showExitConfirmDialog = false },
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Cancel", fontSize = 13.5.sp)
+                    Text(stringResource(R.string.chat_cancel), fontSize = 13.5.sp)
                 }
             },
             containerColor = MaterialTheme.colorScheme.surface,
@@ -526,7 +528,7 @@ fun ChatHistoryDrawer(
             },
             title = {
                 Text(
-                    text = "Delete Conversation?",
+                    text = stringResource(R.string.chat_delete_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -534,7 +536,7 @@ fun ChatHistoryDrawer(
             },
             text = {
                 Text(
-                    text = "Are you sure you want to delete \"${targetConv.title.ifBlank { "this conversation" }}\"? This will permanently remove all messages and trajectory data.",
+                    text = stringResource(R.string.chat_delete_message, targetConv.title.ifBlank { stringResource(R.string.chat_delete_fallback) }),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 20.sp
@@ -559,7 +561,7 @@ fun ChatHistoryDrawer(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Delete", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                    Text(stringResource(R.string.chat_delete), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
                 }
             },
             dismissButton = {
@@ -567,7 +569,7 @@ fun ChatHistoryDrawer(
                     onClick = { conversationToDelete = null },
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Cancel", fontSize = 13.5.sp)
+                    Text(stringResource(R.string.chat_cancel), fontSize = 13.5.sp)
                 }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -617,13 +619,13 @@ fun ChatHistoryDrawer(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = "New Chat",
+                        contentDescription = stringResource(R.string.chat_new_chat),
                         tint = Color.White,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = "New Chat",
+                        text = stringResource(R.string.chat_new_chat),
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
                         fontSize = 13.5.sp
@@ -644,7 +646,7 @@ fun ChatHistoryDrawer(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.PowerSettingsNew,
-                            contentDescription = "Exit App",
+                            contentDescription = stringResource(R.string.chat_exit_app),
                             tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
                             modifier = Modifier.size(17.dp)
                         )
@@ -668,7 +670,7 @@ fun ChatHistoryDrawer(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Folder,
-                            contentDescription = if (groupByWorkspace) "Disable Workspace Grouping" else "Group by Workspace",
+                            contentDescription = if (groupByWorkspace) stringResource(R.string.chat_disable_grouping) else stringResource(R.string.chat_group_by_workspace),
                             tint = if (groupByWorkspace) ClaudeTerracotta else MaterialTheme.colorScheme.onSurfaceVariant.copy(
                                 alpha = 0.8f
                             ),
@@ -700,7 +702,7 @@ fun ChatHistoryDrawer(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Search,
-                            contentDescription = "Search",
+                            contentDescription = stringResource(R.string.chat_search),
                             tint = if (isSearchActive || searchQuery.isNotBlank()) ClaudeTerracotta else MaterialTheme.colorScheme.onSurfaceVariant.copy(
                                 alpha = 0.8f
                             ),
@@ -764,7 +766,7 @@ fun ChatHistoryDrawer(
                                 decorationBox = { innerTextField ->
                                     if (searchQuery.isEmpty()) {
                                         Text(
-                                            text = "Search chat titles...",
+                                            text = stringResource(R.string.chat_search_hint),
                                             fontSize = 13.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                         )
@@ -782,7 +784,7 @@ fun ChatHistoryDrawer(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
-                                        contentDescription = "Clear",
+                                        contentDescription = stringResource(R.string.chat_clear),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                         modifier = Modifier.size(14.dp)
                                     )
@@ -795,7 +797,7 @@ fun ChatHistoryDrawer(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Tune,
-                                    contentDescription = "Advanced Search",
+                                    contentDescription = stringResource(R.string.chat_advanced_search),
                                     tint = ClaudeTerracotta,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -812,12 +814,12 @@ fun ChatHistoryDrawer(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${filtered.size} chat${if (filtered.size != 1) "s" else ""} found",
+                                text = if (filtered.size == 1) stringResource(R.string.chat_chats_found_one, filtered.size) else stringResource(R.string.chat_chats_found_other, filtered.size),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
                             Text(
-                                text = "Advanced Search ›",
+                                text = stringResource(R.string.chat_advanced_search_open),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = ClaudeTerracotta,
@@ -842,7 +844,7 @@ fun ChatHistoryDrawer(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf<Pair<com.example.gemini.domain.model.AgentKind?, String>>(
-                        null to "All",
+                        null to stringResource(R.string.chat_all),
                         com.example.gemini.domain.model.AgentKind.AGY to "Antigravity",
                         com.example.gemini.domain.model.AgentKind.CLAUDE to "Claude",
                         com.example.gemini.domain.model.AgentKind.HERMES to "Hermes",
@@ -905,14 +907,14 @@ fun ChatHistoryDrawer(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = "Unable to load chats",
+                                text = stringResource(R.string.chat_unable_load_chats),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = errorMessage ?: "Connection error",
+                                text = errorMessage ?: stringResource(R.string.chat_connection_error),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -924,7 +926,7 @@ fun ChatHistoryDrawer(
                                 shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                             ) {
-                                Text("Retry", fontSize = 12.5.sp)
+                                Text(stringResource(R.string.chat_retry), fontSize = 12.5.sp)
                             }
                         }
                     }
@@ -937,7 +939,7 @@ fun ChatHistoryDrawer(
                             contentAlignment = Alignment.TopCenter
                         ) {
                             Text(
-                                text = if (searchQuery.isNotBlank()) "No chats found matching \"$searchQuery\"" else "No recent chats",
+                                text = if (searchQuery.isNotBlank()) stringResource(R.string.chat_no_chats_matching, searchQuery) else stringResource(R.string.chat_no_recent_chats),
                                 fontSize = 13.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                             )
@@ -1028,7 +1030,7 @@ fun ChatHistoryDrawer(
                                             )
                                             Spacer(modifier = Modifier.width(7.dp))
                                             Text(
-                                                text = groupName,
+                                                text = if (groupName == "General") stringResource(R.string.chat_general) else groupName,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
@@ -1125,7 +1127,7 @@ fun ChatHistoryDrawer(
                                                     .padding(horizontal = 4.dp, vertical = 2.dp)
                                             ) {
                                                 Text(
-                                                    text = if (isExpanded) "Show less" else "Show ${chats.size - 5} more",
+                                                    text = if (isExpanded) stringResource(R.string.chat_show_less) else stringResource(R.string.chat_show_more, chats.size - 5),
                                                     fontSize = 11.5.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = ClaudeTerracotta
@@ -1173,13 +1175,13 @@ fun ChatHistoryDrawer(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Settings,
-                            contentDescription = "Settings",
+                            contentDescription = stringResource(R.string.chat_settings),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Settings",
+                            text = stringResource(R.string.chat_settings),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface
@@ -1208,7 +1210,7 @@ fun ChatHistoryDrawer(
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
-                                text = "Signing In...",
+                                text = stringResource(R.string.chat_signing_in),
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = ClaudeTerracotta
@@ -1237,7 +1239,7 @@ fun ChatHistoryDrawer(
                                             .data(parseProfileAvatarModel(authInfo.profilePictureUrl))
                                             .crossfade(true)
                                             .build(),
-                                        contentDescription = "Profile Picture",
+                                        contentDescription = stringResource(R.string.chat_profile_picture),
                                         modifier = Modifier
                                             .size(24.dp)
                                             .clip(CircleShape),
@@ -1308,12 +1310,12 @@ fun ChatHistoryDrawer(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.Login,
-                                    contentDescription = "Sign In",
+                                    contentDescription = stringResource(R.string.chat_sign_in),
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = "Sign In",
+                                    text = stringResource(R.string.chat_sign_in),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -1372,7 +1374,7 @@ fun ChatHistoryDrawer(
     }
 }
 
-private fun formatRelativeTime(timestampMillis: Long): String {
+private fun formatRelativeTime(context: android.content.Context, timestampMillis: Long): String {
     if (timestampMillis <= 0L) return ""
     val now = System.currentTimeMillis()
     val diff = (now - timestampMillis).coerceAtLeast(0L)
@@ -1383,12 +1385,12 @@ private fun formatRelativeTime(timestampMillis: Long): String {
     val years = days / 365L
 
     return when {
-        minutes < 1 -> "now"
-        hours < 1 -> "${minutes}m"
-        days < 1 -> "${hours}h"
-        days < 30 -> "${days}d"
-        days < 365 -> "${months.coerceAtLeast(1)}mo"
-        else -> "${years.coerceAtLeast(1)}y"
+        minutes < 1 -> context.getString(R.string.chat_time_now)
+        hours < 1 -> context.getString(R.string.chat_time_minutes, minutes)
+        days < 1 -> context.getString(R.string.chat_time_hours, hours)
+        days < 30 -> context.getString(R.string.chat_time_days, days)
+        days < 365 -> context.getString(R.string.chat_time_months, months.coerceAtLeast(1))
+        else -> context.getString(R.string.chat_time_years, years.coerceAtLeast(1))
     }
 }
 
@@ -1487,7 +1489,7 @@ private fun ChatHistoryItemRow(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.CallSplit,
-                    contentDescription = "Subagent",
+                    contentDescription = stringResource(R.string.chat_subagent),
                     tint = if (isSelected) ClaudeTerracotta else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     modifier = Modifier.size(15.dp)
                 )
@@ -1578,7 +1580,7 @@ private fun ChatHistoryItemRow(
                             Spacer(modifier = Modifier.width(2.dp))
                             Icon(
                                 imageVector = if (isSubagentsExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                contentDescription = if (isSubagentsExpanded) "Collapse subagents" else "Expand subagents",
+                                contentDescription = if (isSubagentsExpanded) stringResource(R.string.chat_collapse_subagents) else stringResource(R.string.chat_expand_subagents),
                                 tint = if (isSubagentsExpanded) ClaudeTerracotta else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(13.dp)
                             )
@@ -1586,7 +1588,7 @@ private fun ChatHistoryItemRow(
                     }
                 }
 
-                val timeStr = formatRelativeTime(conv.updatedAt)
+                val timeStr = formatRelativeTime(androidx.compose.ui.platform.LocalContext.current, conv.updatedAt)
                 if (timeStr.isNotBlank()) {
                     Text(
                         text = timeStr,
@@ -1621,7 +1623,7 @@ private fun ChatHistoryItemRow(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "RUNNING",
+                        text = stringResource(R.string.chat_running),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF2E7D32)
@@ -1669,7 +1671,7 @@ private fun ChatHistoryItemRow(
             var newTitle by remember { mutableStateOf(conv.title) }
             AlertDialog(
                 onDismissRequest = { showRename = false },
-                title = { Text("Rename chat", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.chat_rename_title), fontWeight = FontWeight.Bold) },
                 text = {
                     OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 },
@@ -1677,9 +1679,9 @@ private fun ChatHistoryItemRow(
                     TextButton(onClick = {
                         renameAction.invoke(conv.id, newTitle)
                         showRename = false
-                    }, enabled = newTitle.isNotBlank()) { Text("Save") }
+                    }, enabled = newTitle.isNotBlank()) { Text(stringResource(R.string.chat_save)) }
                 },
-                dismissButton = { TextButton(onClick = { showRename = false }) { Text("Cancel") } }
+                dismissButton = { TextButton(onClick = { showRename = false }) { Text(stringResource(R.string.chat_cancel)) } }
             )
         }
 
@@ -1701,7 +1703,7 @@ private fun ChatHistoryItemRow(
             ) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
-                    contentDescription = "Options",
+                    contentDescription = stringResource(R.string.chat_options),
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                     modifier = Modifier.size(17.dp)
                 )
@@ -1716,7 +1718,7 @@ private fun ChatHistoryItemRow(
                 modifier = Modifier.widthIn(min = 210.dp)
             ) {
                 DropdownMenuItem(
-                    text = { Text("Copy Conversation ID", fontSize = 13.5.sp) },
+                    text = { Text(stringResource(R.string.chat_copy_id), fontSize = 13.5.sp) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.ContentCopy,
@@ -1728,11 +1730,11 @@ private fun ChatHistoryItemRow(
                     onClick = {
                         menuExpanded = false
                         clipboardManager.setText(AnnotatedString(conv.id))
-                        AppToastHelper.showToast("Conversation ID copied", ChatToastType.SUCCESS)
+                        AppToastHelper.showToast(context.getString(R.string.chat_id_copied), ChatToastType.SUCCESS)
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("Fork Conversation", fontSize = 13.5.sp) },
+                    text = { Text(stringResource(R.string.chat_fork), fontSize = 13.5.sp) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.CallSplit,
@@ -1748,7 +1750,7 @@ private fun ChatHistoryItemRow(
                 )
                 if (onContinueConversation != null && continueTargets.isNotEmpty()) {
                     DropdownMenuItem(
-                        text = { Text("Continue in another agent", fontSize = 13.5.sp) },
+                        text = { Text(stringResource(R.string.chat_continue_elsewhere), fontSize = 13.5.sp) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Outlined.Share,
@@ -1765,7 +1767,7 @@ private fun ChatHistoryItemRow(
                 }
                 if (renameAction != null) {
                     DropdownMenuItem(
-                        text = { Text("Rename", fontSize = 13.5.sp) },
+                        text = { Text(stringResource(R.string.chat_rename), fontSize = 13.5.sp) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Outlined.Edit,
@@ -1782,7 +1784,7 @@ private fun ChatHistoryItemRow(
                 }
                 if (isClaudeConv && claudeActions != null) {
                     DropdownMenuItem(
-                        text = { Text("Restart chat", fontSize = 13.5.sp) },
+                        text = { Text(stringResource(R.string.chat_restart), fontSize = 13.5.sp) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
@@ -1804,7 +1806,7 @@ private fun ChatHistoryItemRow(
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
                 DropdownMenuItem(
-                    text = { Text("Export Markdown (.md)", fontSize = 13.5.sp) },
+                    text = { Text(stringResource(R.string.chat_export_md), fontSize = 13.5.sp) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Description,
@@ -1815,7 +1817,7 @@ private fun ChatHistoryItemRow(
                     },
                     onClick = {
                         menuExpanded = false
-                        com.example.gemini.ui.components.AppToastHelper.showToast("Exporting Markdown...", com.example.gemini.ui.components.ChatToastType.INFO)
+                        com.example.gemini.ui.components.AppToastHelper.showToast(context.getString(R.string.chat_exporting_md), com.example.gemini.ui.components.ChatToastType.INFO)
                         scope.launch(Dispatchers.IO) {
                             ConversationExportHelper.exportConversation(
                                 context = context,
@@ -1829,7 +1831,7 @@ private fun ChatHistoryItemRow(
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("Export Standalone HTML", fontSize = 13.5.sp) },
+                    text = { Text(stringResource(R.string.chat_export_html), fontSize = 13.5.sp) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Code,
@@ -1840,7 +1842,7 @@ private fun ChatHistoryItemRow(
                     },
                     onClick = {
                         menuExpanded = false
-                        com.example.gemini.ui.components.AppToastHelper.showToast("Exporting HTML...", com.example.gemini.ui.components.ChatToastType.INFO)
+                        com.example.gemini.ui.components.AppToastHelper.showToast(context.getString(R.string.chat_exporting_html), com.example.gemini.ui.components.ChatToastType.INFO)
                         scope.launch(Dispatchers.IO) {
                             ConversationExportHelper.exportConversation(
                                 context = context,
@@ -1854,7 +1856,7 @@ private fun ChatHistoryItemRow(
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("Share", fontSize = 13.5.sp) },
+                    text = { Text(stringResource(R.string.chat_share), fontSize = 13.5.sp) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Share,
@@ -1865,7 +1867,7 @@ private fun ChatHistoryItemRow(
                     },
                     onClick = {
                         menuExpanded = false
-                        com.example.gemini.ui.components.AppToastHelper.showToast("Preparing .antigem share...", com.example.gemini.ui.components.ChatToastType.INFO)
+                        com.example.gemini.ui.components.AppToastHelper.showToast(context.getString(R.string.chat_preparing_share), com.example.gemini.ui.components.ChatToastType.INFO)
                         scope.launch(Dispatchers.IO) {
                             ConversationShareHelper.shareConversation(
                                 context = context,
@@ -1884,7 +1886,7 @@ private fun ChatHistoryItemRow(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            "Delete Conversation",
+                            stringResource(R.string.chat_delete_conversation),
                             fontSize = 13.5.sp,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -1923,7 +1925,7 @@ fun SearchChatsDialog(
         conversations.forEach { conv ->
             if (conv.workspaceUri.isNotBlank()) {
                 val clean = conv.workspaceUri.removePrefix("file://").trimEnd('/')
-                val name = java.io.File(clean).name.ifBlank { "Workspace" }
+                val name = java.io.File(clean).name.ifBlank { context.getString(R.string.chat_workspace) }
                 if (!list.contains(name)) list.add(name)
             }
         }
@@ -1944,7 +1946,7 @@ fun SearchChatsDialog(
                 "All" -> true
                 else -> {
                     val clean = conv.workspaceUri.removePrefix("file://").trimEnd('/')
-                    val name = java.io.File(clean).name.ifBlank { "Workspace" }
+                    val name = java.io.File(clean).name.ifBlank { context.getString(R.string.chat_workspace) }
                     name.equals(selectedWorkspaceFilter, ignoreCase = true)
                 }
             }
@@ -2005,13 +2007,13 @@ fun SearchChatsDialog(
                         }
                         Column {
                             Text(
-                                text = "Search Conversations",
+                                text = stringResource(R.string.chat_search_conversations),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${conversations.size} total chats indexed",
+                                text = stringResource(R.string.chat_total_indexed, conversations.size),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
@@ -2024,7 +2026,7 @@ fun SearchChatsDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.chat_close),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier.size(18.dp)
                         )
@@ -2074,7 +2076,7 @@ fun SearchChatsDialog(
                             decorationBox = { innerTextField ->
                                 if (query.isEmpty()) {
                                     Text(
-                                        text = "Search by title, topic, or model...",
+                                        text = stringResource(R.string.chat_search_deep_hint),
                                         fontSize = 13.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                     )
@@ -2089,7 +2091,7 @@ fun SearchChatsDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear",
+                                    contentDescription = stringResource(R.string.chat_clear),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(15.dp)
                                 )
@@ -2127,7 +2129,13 @@ fun SearchChatsDialog(
                                 .clickable { selectedTimeFilter = timeLabel }
                         ) {
                             Text(
-                                text = timeLabel,
+                                text = when (timeLabel) {
+                                    "All" -> stringResource(R.string.chat_all)
+                                    "Today" -> stringResource(R.string.chat_today)
+                                    "Past 7d" -> stringResource(R.string.chat_past_7d)
+                                    "Past 30d" -> stringResource(R.string.chat_past_30d)
+                                    else -> timeLabel
+                                },
                                 fontSize = 11.5.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isSelected) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(
@@ -2179,7 +2187,7 @@ fun SearchChatsDialog(
                                         )
                                     }
                                     Text(
-                                        text = wsName,
+                                        text = if (wsName == "All") stringResource(R.string.chat_all) else wsName,
                                         fontSize = 11.5.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                         color = if (isSelected) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(
@@ -2196,7 +2204,7 @@ fun SearchChatsDialog(
 
                 // Results count
                 Text(
-                    text = "${results.size} match${if (results.size != 1) "es" else ""}",
+                    text = if (results.size == 1) stringResource(R.string.chat_matches_one, results.size) else stringResource(R.string.chat_matches_other, results.size),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -2223,13 +2231,13 @@ fun SearchChatsDialog(
                                 modifier = Modifier.size(40.dp)
                             )
                             Text(
-                                text = "No conversations found",
+                                text = stringResource(R.string.chat_no_conversations_found),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (query.isNotBlank()) "No chats match \"$query\". Try different keywords or reset filters." else "No chats in this category.",
+                                text = if (query.isNotBlank()) stringResource(R.string.chat_no_matches, query) else stringResource(R.string.chat_no_chats_category),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -2282,7 +2290,7 @@ fun SearchChatsDialog(
                                             modifier = Modifier.weight(1f)
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        val rel = formatRelativeTime(conv.updatedAt)
+                                        val rel = formatRelativeTime(androidx.compose.ui.platform.LocalContext.current, conv.updatedAt)
                                         if (rel.isNotBlank()) {
                                             Text(
                                                 text = rel,
@@ -2312,7 +2320,7 @@ fun SearchChatsDialog(
                                     ) {
                                         if (conv.workspaceUri.isNotBlank()) {
                                             val clean = conv.workspaceUri.removePrefix("file://").trimEnd('/')
-                                            val name = java.io.File(clean).name.ifBlank { "Workspace" }
+                                            val name = java.io.File(clean).name.ifBlank { stringResource(R.string.chat_workspace) }
                                             Surface(
                                                 shape = RoundedCornerShape(4.dp),
                                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
@@ -2354,7 +2362,7 @@ fun SearchChatsDialog(
 
                                         if (conv.stepCount > 0) {
                                             Text(
-                                                text = "${conv.stepCount} turns",
+                                                text = stringResource(R.string.chat_turns, conv.stepCount),
                                                 fontSize = 10.5.sp,
                                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                                             )
@@ -2379,11 +2387,11 @@ private fun ContinueInAgentDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Continue in another agent", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.chat_continue_elsewhere), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "A new chat opens in the agent you pick, seeded with this conversation's transcript (last 30 messages).",
+                    stringResource(R.string.chat_continue_desc),
                     fontSize = 12.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2415,7 +2423,7 @@ private fun ContinueInAgentDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.chat_cancel)) } }
     )
 }
 

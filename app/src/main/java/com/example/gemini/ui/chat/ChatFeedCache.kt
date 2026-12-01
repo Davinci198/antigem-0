@@ -1,6 +1,7 @@
 package com.example.gemini.ui.chat
 
 import androidx.compose.runtime.Immutable
+import com.example.gemini.R
 import com.example.gemini.domain.model.ChatMessage
 import com.example.gemini.domain.model.MessageRole
 import com.example.gemini.ui.components.MarkdownBlock
@@ -126,6 +127,7 @@ object ChatFeedCache {
      * [modelName] turns a model id into its display name).
      */
     fun buildFeedItems(
+        context: android.content.Context,
         messages: List<ChatMessage>,
         selectedModelId: String,
         dividers: Boolean = false,
@@ -160,7 +162,7 @@ object ChatFeedCache {
             if (dividers && msg.role == MessageRole.ASSISTANT && msg.modelId != null) {
                 val previous = lastModel
                 if (previous != null && msg.modelId != previous) {
-                    val divider = ChatFeedItem.Divider("model_${msg.id}", "Switched to ${modelName(msg.modelId)}")
+                    val divider = ChatFeedItem.Divider("model_${msg.id}", context.getString(R.string.chat_switched_to, modelName(msg.modelId)))
                     if (seenKeys.add(divider.key)) result.add(if (promptStart >= 0) promptStart else result.size, divider)
                 }
                 lastModel = msg.modelId
