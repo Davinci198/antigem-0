@@ -105,4 +105,5 @@
     <string name="dsh_settings_rewrite">Rescrie rândurile</string>
     <string name="dsh_settings_clear_empty">Șterge sesiunile goale</string>
     <string name="dsh_settings_no_empty">Nu există sesiuni goale de șters.</string>
+    <string name="dsh_settings_removed">Am șters %1$d sesiuni goale.</string>
 </resources>

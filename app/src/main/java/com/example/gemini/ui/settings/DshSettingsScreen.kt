@@ -221,8 +221,8 @@ fun DshSettingsScreen() {
                 FilledTonalButton(onClick = {
                     scope.launch {
                         val removed = DshMaintenance.pruneEmptySessions(context)
-                        report = if (removed == 0) getString(R.string.dsh_settings_no_empty)
-                        else "Removed $removed empty session(s)."
+                        report = if (removed == 0) context.getString(R.string.dsh_settings_no_empty)
+                        else context.getString(R.string.dsh_settings_removed, removed)
                     }
                 }) { Text(stringResource(R.string.dsh_settings_clear_empty)) }
             }

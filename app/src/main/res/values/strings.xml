@@ -102,4 +102,5 @@
     <string name="dsh_settings_rewrite">Rewrite rows</string>
     <string name="dsh_settings_clear_empty">Clear empty sessions</string>
     <string name="dsh_settings_no_empty">No empty sessions to clear.</string>
+    <string name="dsh_settings_removed">Removed %1$d empty session(s).</string>
 </resources>
