@@ -303,7 +303,7 @@ private fun McpServerDialog(initial: McpDraft, onDismiss: () -> Unit, onSave: (M
                         minLines = 2, modifier = Modifier.fillMaxWidth())
                 } else {
                     OutlinedTextField(d.command, { d = d.copy(command = it) }, label = { Text(stringResource(R.string.ocmcp_command)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("npx -y @modelcontextprotocol/server-filesystem ~/projects") })
+                        placeholder = { Text(stringResource(R.string.ocmpx_command_example)) })
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(d.env, { d = d.copy(env = it) }, label = { Text(stringResource(R.string.ocmcp_env)) },
                         minLines = 2, modifier = Modifier.fillMaxWidth())

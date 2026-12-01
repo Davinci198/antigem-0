@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ClaudePermissionPanel -->
+    <string name="cperm_review_plan">Revizuiește planul</string>
+    <string name="cperm_plan_mode">Mod plan</string>
+    <string name="cperm_empty_plan">_(plan gol)_</string>
+    <string name="cperm_approve_auto_accept_edits">Aprobă · acceptă automat modificările</string>
+    <string name="cperm_approve_review_each_edit">Aprobă · verifică fiecare modificare</string>
+    <string name="cperm_keep_planning">Continuă planificarea</string>
+    <string name="cperm_plan_change_prompt">Ce ar trebui schimbat în plan?</string>
+    <string name="cperm_mcp_tool">MCP · %1$s</string>
+    <string name="cperm_allow">Permite</string>
+    <string name="cperm_deny_placeholder">Spune-i lui Claude ce să facă în schimb (opțional)</string>
+    <string name="cperm_run_command">Rulează o comandă?</string>
+    <string name="cperm_create_file">Creează un fișier?</string>
+    <string name="cperm_edit_file">Editează un fișier?</string>
+    <string name="cperm_edit_notebook">Editează un notebook?</string>
+    <string name="cperm_fetch_web_page">Descarcă o pagină web?</string>
+    <string name="cperm_search_web">Caută pe web?</string>
+    <string name="cperm_read_outside_project">Citește în afara proiectului?</string>
+    <string name="cperm_use_tool">Folosește %1$s?</string>
+    <string name="cperm_allow_tool">Permite %1$s?</string>
+    <string name="cperm_edits_count">%1$d modificări</string>
+    <string name="cperm_scope_session">pentru această sesiune</string>
+    <string name="cperm_scope_project_only_me">în acest proiect (doar eu)</string>
+    <string name="cperm_scope_project_shared">în acest proiect (partajat)</string>
+    <string name="cperm_scope_everywhere">pretutindeni</string>
+    <string name="cperm_always_allow_rules">Permite mereu %1$s %2$s</string>
+    <string name="cperm_allow_access_directories">Permite accesul la %1$s %2$s</string>
+    <string name="cperm_switch_mode">Treci la %1$s %2$s</string>
+
+    <!-- OpenCodeProvidersPage -->
+    <string name="ocpx_code">Cod</string>
+
+    <!-- OpenCodeMcpPage -->
+    <string name="ocmpx_command_example">npx -y @modelcontextprotocol/server-filesystem ~/projects</string>
+</resources>

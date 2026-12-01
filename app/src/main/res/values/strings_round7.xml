@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ClaudePermissionPanel -->
+    <string name="cperm_review_plan">Review the plan</string>
+    <string name="cperm_plan_mode">Plan mode</string>
+    <string name="cperm_empty_plan">_(empty plan)_</string>
+    <string name="cperm_approve_auto_accept_edits">Approve · auto-accept edits</string>
+    <string name="cperm_approve_review_each_edit">Approve · review each edit</string>
+    <string name="cperm_keep_planning">Keep planning</string>
+    <string name="cperm_plan_change_prompt">What should change in the plan?</string>
+    <string name="cperm_mcp_tool">MCP · %1$s</string>
+    <string name="cperm_allow">Allow</string>
+    <string name="cperm_deny_placeholder">Tell Claude what to do instead (optional)</string>
+    <string name="cperm_run_command">Run a command?</string>
+    <string name="cperm_create_file">Create a file?</string>
+    <string name="cperm_edit_file">Edit a file?</string>
+    <string name="cperm_edit_notebook">Edit a notebook?</string>
+    <string name="cperm_fetch_web_page">Fetch a web page?</string>
+    <string name="cperm_search_web">Search the web?</string>
+    <string name="cperm_read_outside_project">Read outside the project?</string>
+    <string name="cperm_use_tool">Use %1$s?</string>
+    <string name="cperm_allow_tool">Allow %1$s?</string>
+    <string name="cperm_edits_count">%1$d edits</string>
+    <string name="cperm_scope_session">for this session</string>
+    <string name="cperm_scope_project_only_me">in this project (only me)</string>
+    <string name="cperm_scope_project_shared">in this project (shared)</string>
+    <string name="cperm_scope_everywhere">everywhere</string>
+    <string name="cperm_always_allow_rules">Always allow %1$s %2$s</string>
+    <string name="cperm_allow_access_directories">Allow access to %1$s %2$s</string>
+    <string name="cperm_switch_mode">Switch to %1$s %2$s</string>
+
+    <!-- OpenCodeProvidersPage -->
+    <string name="ocpx_code">Code</string>
+
+    <!-- OpenCodeMcpPage -->
+    <string name="ocmpx_command_example">npx -y @modelcontextprotocol/server-filesystem ~/projects</string>
+</resources>

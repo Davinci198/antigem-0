@@ -2175,7 +2175,7 @@ fun ChatScreen(
                     } else if (isOpenCodeChat) {
                         com.example.gemini.ui.opencode.openCodeApprovalItems(openCodePending, openCodeBackend)
                     } else if (isClaudeChat) {
-                        com.example.gemini.ui.claude.claudeApprovalItems(claudePending, claudeBackend)
+                        com.example.gemini.ui.claude.claudeApprovalItems(context, claudePending, claudeBackend)
                     } else {
                         com.example.gemini.ui.agents.agyApprovalItems(
                             pendingApprovals,
