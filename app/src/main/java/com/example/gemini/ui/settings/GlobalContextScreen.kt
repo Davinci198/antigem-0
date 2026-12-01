@@ -50,8 +50,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import com.example.gemini.R
 import com.example.gemini.data.context.GlobalContext
 
 /** The row on Settings → Agents that opens [GlobalContextScreen]. */
@@ -74,9 +76,9 @@ fun GlobalContextEntryRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
             ) { Icon(Icons.Outlined.Psychology, null, tint = MaterialTheme.colorScheme.primary) }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("Global context", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.gctx_entry_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Built-in ${if (builtInOn) "on" else "off"}  ·  $own of yours on",
+                    stringResource(R.string.gctx_entry_subtitle, stringResource(if (builtInOn) R.string.gctx_on else R.string.gctx_off), own),
                     fontSize = 12.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -102,8 +104,7 @@ fun GlobalContextScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(
-            "Added hidden in front of your messages, for every agent (the chat does not show it). First-message " +
-                "context goes once per chat, and again only when it changes; every-message entries go with each message.",
+            stringResource(R.string.gctx_header),
             fontSize = 12.5.sp, lineHeight = 17.sp, color = muted
         )
         Spacer(Modifier.height(16.dp))
@@ -116,26 +117,25 @@ fun GlobalContextScreen() {
             Column(Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Built-in context", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.gctx_built_in_context), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Edit, null, tint = muted, modifier = Modifier.size(12.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Editable · first message", fontSize = 12.sp, color = muted)
+                            Text(stringResource(R.string.gctx_built_in_editable), fontSize = 12.sp, color = muted)
                         }
                     }
                     Switch(checked = builtInOn, onCheckedChange = { GlobalContext.setBuiltInEnabled(it) })
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Tells the agent that it runs inside this app's container on the phone, that its tools are not " +
-                        "sandboxed, and how to show images, videos and files in this chat.",
+                    stringResource(R.string.gctx_built_in_desc),
                     fontSize = 13.sp, lineHeight = 18.sp
                 )
                 TextButton(onClick = { showBuiltIn = !showBuiltIn }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Text(if (showBuiltIn) "Hide the text" else "Show exactly what is sent")
+                    Text(if (showBuiltIn) stringResource(R.string.gctx_hide_text) else stringResource(R.string.gctx_show_text))
                 }
                 TextButton(onClick = { editingBuiltIn = true }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Text("Edit this text")
+                    Text(stringResource(R.string.gctx_edit_text))
                 }
                 if (showBuiltIn) {
                     SelectionContainer {
@@ -158,19 +158,19 @@ fun GlobalContextScreen() {
         Spacer(Modifier.height(22.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Your context", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text("Your own instructions for every chat", fontSize = 12.sp, color = muted)
+                Text(stringResource(R.string.gctx_your_context), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.gctx_your_context_desc), fontSize = 12.sp, color = muted)
             }
             FilledTonalButton(onClick = { editing = GlobalContext.Entry(title = "", text = "") }) {
                 Icon(Icons.Outlined.Add, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Add")
+                Text(stringResource(R.string.gctx_add))
             }
         }
         Spacer(Modifier.height(10.dp))
         if (entries.isEmpty()) {
             Text(
-                "Nothing yet. Examples: \"Reply in Romanian\", \"Never run git push\", \"My projects are in /root/dev\".",
+                stringResource(R.string.gctx_empty_examples),
                 fontSize = 12.5.sp, color = muted, modifier = Modifier.padding(vertical = 8.dp)
             )
         }
@@ -195,12 +195,11 @@ fun GlobalContextScreen() {
         var draft by remember { mutableStateOf(GlobalContext.builtInText()) }
         AlertDialog(
             onDismissRequest = { editingBuiltIn = false },
-            title = { Text("Built-in context") },
+            title = { Text(stringResource(R.string.gctx_built_in_context)) },
             text = {
                 Column {
                     Text(
-                        "Sent hidden in front of the first message of a chat. Editing it makes the app's own " +
-                            "text yours; reset brings the default back.",
+                        stringResource(R.string.gctx_built_in_dialog_desc),
                         fontSize = 12.5.sp, lineHeight = 17.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -218,7 +217,7 @@ fun GlobalContextScreen() {
                     GlobalContext.setBuiltInText(draft)
                     builtIn = GlobalContext.builtInText()
                     editingBuiltIn = false
-                }) { Text("Save") }
+                }) { Text(stringResource(R.string.gctx_save)) }
             },
             dismissButton = {
                 Row {
@@ -226,8 +225,8 @@ fun GlobalContextScreen() {
                         GlobalContext.setBuiltInText(null)
                         builtIn = GlobalContext.builtInText()
                         editingBuiltIn = false
-                    }) { Text("Reset") }
-                    TextButton(onClick = { editingBuiltIn = false }) { Text("Cancel") }
+                    }) { Text(stringResource(R.string.gctx_reset)) }
+                    TextButton(onClick = { editingBuiltIn = false }) { Text(stringResource(R.string.gctx_cancel)) }
                 }
             }
         )
@@ -248,7 +247,7 @@ private fun EntryCard(e: GlobalContext.Entry, onToggle: (Boolean) -> Unit, onCli
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    e.title.ifBlank { "Untitled" },
+                    if (e.title.isBlank()) stringResource(R.string.gctx_untitled) else e.title,
                     fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 Text(
@@ -256,7 +255,7 @@ private fun EntryCard(e: GlobalContext.Entry, onToggle: (Boolean) -> Unit, onCli
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(6.dp))
-                Chip(if (e.everyMessage) "Every message" else "First message", highlight = e.everyMessage)
+                Chip(if (e.everyMessage) stringResource(R.string.gctx_chip_every) else stringResource(R.string.gctx_chip_first), highlight = e.everyMessage)
             }
             Switch(checked = e.enabled, onCheckedChange = onToggle)
         }
@@ -291,31 +290,31 @@ private fun EntryEditor(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 560.dp),
-        title = { Text(if (isNew) "New context" else "Edit context", fontWeight = FontWeight.SemiBold) },
+        title = { Text(if (isNew) stringResource(R.string.gctx_new_context) else stringResource(R.string.gctx_edit_context), fontWeight = FontWeight.SemiBold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = title, onValueChange = { title = it }, singleLine = true,
-                    label = { Text("Title") }, placeholder = { Text("e.g. Language") },
+                    label = { Text(stringResource(R.string.gctx_title_label)) }, placeholder = { Text(stringResource(R.string.gctx_title_placeholder)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = text, onValueChange = { text = it },
-                    label = { Text("What the agent should know or do") },
+                    label = { Text(stringResource(R.string.gctx_text_label)) },
                     minLines = 5, maxLines = 12,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(14.dp))
-                Text("When to send", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.gctx_when_to_send), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 WhenOption(
-                    "First message of each chat",
-                    "Enough for most things. Sent again when you change it.",
+                    stringResource(R.string.gctx_first_message_option),
+                    stringResource(R.string.gctx_first_message_subtitle),
                     !everyMessage
                 ) { everyMessage = false }
                 WhenOption(
-                    "Every message",
-                    "For rules the agent must never forget, even in long chats. Costs a few tokens each time.",
+                    stringResource(R.string.gctx_every_message_option),
+                    stringResource(R.string.gctx_every_message_subtitle),
                     everyMessage
                 ) { everyMessage = true }
             }
@@ -324,16 +323,16 @@ private fun EntryEditor(
             Button(
                 enabled = text.isNotBlank(),
                 onClick = { onSave(entry.copy(title = title.trim(), text = text.trim(), everyMessage = everyMessage)) }
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.gctx_save)) }
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (!isNew) {
                     TextButton(onClick = { confirmDelete = true }) {
-                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.gctx_delete), color = MaterialTheme.colorScheme.error)
                     }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.gctx_cancel)) }
             }
         }
     )
@@ -341,14 +340,14 @@ private fun EntryEditor(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete \"${entry.title.ifBlank { "Untitled" }}\"?") },
-            text = { Text("New messages will no longer carry it. Chats that already got it keep what they were told.") },
+            title = { Text(stringResource(R.string.gctx_delete_confirm_title, if (entry.title.isBlank()) stringResource(R.string.gctx_untitled) else entry.title)) },
+            text = { Text(stringResource(R.string.gctx_delete_confirm_message)) },
             confirmButton = {
                 TextButton(onClick = { confirmDelete = false; onDelete() }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.gctx_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.gctx_cancel)) } }
         )
     }
 }
