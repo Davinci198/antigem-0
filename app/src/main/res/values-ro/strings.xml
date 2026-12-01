@@ -155,4 +155,8 @@
     <string name="notes_undo">Anulează</string>
     <string name="settings_language_title">Limbă</string>
     <string name="settings_language_system">Sistem</string>
+    <string name="agent_service_channel">Agent activ</string>
+    <string name="agent_service_title">Un agent răspunde</string>
+    <string name="agent_service_text">Ține conversația activă cât timp ești plecat</string>
+    <string name="agent_service_stop">Oprește</string>
 </resources>

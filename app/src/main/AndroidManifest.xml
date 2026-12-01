@@ -253,6 +253,15 @@
 
         <!-- Termux Service (termux-wake-lock, termux-wake-unlock, termux-service-stop) -->
         <service
+            android:name="com.example.gemini.service.AgentKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="agent session answering in the background" />
+        </service>
+
+        <service
             android:name="com.termux.app.TermuxService"
             android:enabled="true"
             android:exported="true"

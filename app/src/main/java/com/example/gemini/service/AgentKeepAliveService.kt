@@ -1,0 +1,84 @@
+package com.example.gemini.service
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.example.gemini.MainActivity
+import com.example.gemini.R
+
+/**
+ * Keeps the process alive while an agent is answering.
+ *
+ * The agent runs inside the app process, so leaving the app let Android suspend it: the answer
+ * died halfway and the notification that should have said "done" never came. A foreground
+ * service does not survive an install — nothing of the app does — but it does survive the user
+ * switching away, which is the common case.
+ */
+class AgentKeepAliveService : Service() {
+
+    override fun onCreate() {
+        super.onCreate()
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(CHANNEL_ID, getString(R.string.agent_service_channel), NotificationManager.IMPORTANCE_LOW)
+            channel.setShowBadge(false)
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startForeground(NOTIFICATION_ID, notification())
+        return START_STICKY
+    }
+
+    private fun notification(): android.app.Notification {
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, AgentKeepAliveService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle(getString(R.string.agent_service_title))
+            .setContentText(getString(R.string.agent_service_text))
+            .setContentIntent(open)
+            .setOngoing(true)
+            .addAction(0, getString(R.string.agent_service_stop), stop)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val CHANNEL_ID = "agent-keepalive"
+        private const val NOTIFICATION_ID = 4241
+        private const val ACTION_STOP = "com.example.gemini.STOP_AGENT"
+
+        fun start(context: Context) {
+            runCatching {
+                val intent = Intent(context, AgentKeepAliveService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ContextCompat.startForegroundService(context, intent)
+                else context.startService(intent)
+            }
+        }
+
+        fun stop(context: Context) {
+            runCatching { context.stopService(Intent(context, AgentKeepAliveService::class.java)) }
+        }
+    }
+}

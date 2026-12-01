@@ -152,4 +152,8 @@
     <string name="notes_undo">Undo</string>
     <string name="settings_language_title">Language</string>
     <string name="settings_language_system">System</string>
+    <string name="agent_service_channel">Agent running</string>
+    <string name="agent_service_title">An agent is answering</string>
+    <string name="agent_service_text">Keeps the conversation alive while you are away</string>
+    <string name="agent_service_stop">Stop</string>
 </resources>

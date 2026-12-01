@@ -1341,6 +1341,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val isSearchingConversations: StateFlow<Boolean> = _isSearchingConversations.asStateFlow()
 
     init {
+        // Keep the process alive while any agent is answering: leaving the app otherwise let Android
+        // suspend it and the answer died halfway, with no notification to say it had finished.
+        viewModelScope.launch {
+            isStreaming.collect { running ->
+                if (running) com.example.gemini.service.AgentKeepAliveService.start(getApplication())
+                else com.example.gemini.service.AgentKeepAliveService.stop(getApplication())
+            }
+        }
+
         // P6: keep the shade approval notification in sync with pending tool approvals across agents.
         val pendingApprovalCounts = listOf(
             agyBackend.pendingApprovals.map { it.size },
