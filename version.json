@@ -1,11 +1,11 @@
 {
-  "version_code": 136,
-  "version_name": "1.3.1",
+  "version_code": 137,
+  "version_name": "1.3.2",
   "min_supported_version_code": 1,
   "changelog": [
-    "3,388 texts now come from string resources, with a Romanian translation beside every English one: agent setup, the automation screen, notifications, the terminal service, tool cards, provider pages and the last settings labels",
-    "The agent keeps answering when you leave the app: a foreground service with a notification that follows the live state and can stop the turn",
-    "A chat channel reachable from outside the app: POST /chat and GET /chat/{id} on the local bridge, guarded by a per-device X-Chat-Token, so a message sent from Termux shows up in the conversation and the answer can be read back without opening the UI"
+    "The chat channel has a face: Settings → Diagnostics shows the bridge port, the token behind a reveal toggle with a copy action, and the exact curl line, so a Termux session no longer has to read logcat (and no longer has to restart the app) to find it",
+    "A transcript read from outside now leaves out what the app injects as context and the assistant's internal thought/tool markers, so a token holder no longer reads the user's own instructions",
+    "The chat token is no longer printed to the log; only its first four characters are, with a pointer to the screen that shows it"
   ],
   "is_critical": false
 }
