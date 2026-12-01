@@ -9,6 +9,6 @@
     <string name="chatchan_hide">Ascunde tokenul</string>
     <string name="chatchan_copy">Copiază tokenul</string>
     <string name="chatchan_copied">Token copiat</string>
-    <string name="chatchan_example">curl -s -X POST http://127.0.0.1:%1$d/chat -H &quot;X-Chat-Token: &lt;token&gt;&quot; -H &apos;Content-Type: application/json&apos; -d &apos;{&quot;text&quot;:&quot;salut&quot;}&apos;</string>
+    <string name="chatchan_example">curl -s -X POST http://127.0.0.1:%1$d/chat -H "X-Chat-Token: &lt;token&gt;" -H \'Content-Type: application/json\' -d \'{"text":"salut"}\'</string>
     <string name="chatchan_empty_hint">Canalul scrie în conversația deschisă în aplicație, și doar când agentul ei este AGY. Mesajele pe care aplicația le injectează ca context și marcajele interne ale asistentului sunt scoase din transcript.</string>
 </resources>
