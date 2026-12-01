@@ -518,7 +518,7 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                                 Text(code, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, letterSpacing = 2.sp,
                                     modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
                                 IconButton(onClick = {
-                                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Code", code))
+                                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(context.getString(R.string.ocpx_code), code))
                                     toast(context.getString(R.string.ocprov_code_copied))
                                 }) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.ocprov_copy_code), tint = OpenCodeAccent) }
                             }
@@ -530,7 +530,7 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                     }
                     Button(
                         onClick = {
-                            if (code != null) (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Code", code))
+                            if (code != null) (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(context.getString(R.string.ocpx_code), code))
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(a.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                 .onFailure { toast(context.getString(R.string.ocprov_no_browser), ok = false) }
                         },
@@ -638,7 +638,7 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                                             attempt = a
                                             now = System.currentTimeMillis()
                                             // a device code or a browser page: open it right away (the code is copied first)
-                                            a.userCode?.let { c -> (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Code", c)) }
+                                            a.userCode?.let { c -> (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(context.getString(R.string.ocpx_code), c)) }
                                             if (a.url.isNotBlank() && a.userCode == null) {
                                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(a.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                                             }

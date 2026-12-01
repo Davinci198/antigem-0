@@ -1,5 +1,6 @@
 package com.example.gemini.ui.claude
 
+import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.Checklist
@@ -11,6 +12,7 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.gemini.R
 import com.example.gemini.data.agent.claude.ClaudeChatBackend
 import com.example.gemini.data.agent.claude.ClaudeTranscript
 import com.example.gemini.domain.model.AgentKind
@@ -27,53 +29,53 @@ import kotlinx.serialization.json.contentOrNull
  * suggestions / deny with feedback) and plan approval (ExitPlanMode). Questions (AskUserQuestion) go to the
  * question panel instead.
  */
-fun claudeApprovalItems(pending: List<ClaudeTranscript.PendingPermission>, backend: ClaudeChatBackend): List<ApprovalItem> =
+fun claudeApprovalItems(context: Context, pending: List<ClaudeTranscript.PendingPermission>, backend: ClaudeChatBackend): List<ApprovalItem> =
     pending.map { p ->
         if (p.toolName == "ExitPlanMode") {
             ApprovalItem(
                 key = p.toolUseId,
                 agent = AgentKind.CLAUDE,
                 icon = Icons.Outlined.Checklist,
-                title = "Review the plan",
-                subtitle = "Plan mode",
-                markdown = (p.input["plan"] as? JsonPrimitive)?.contentOrNull.orEmpty().ifBlank { "_(empty plan)_" },
-                primary = ApprovalChoice("Approve · auto-accept edits") { backend.approvePlan(p.toolUseId, "acceptEdits") },
-                secondary = listOf(ApprovalChoice("Approve · review each edit") { backend.approvePlan(p.toolUseId, "default") }),
-                denyLabel = "Keep planning",
-                denyPlaceholder = "What should change in the plan?",
+                title = context.getString(R.string.cperm_review_plan),
+                subtitle = context.getString(R.string.cperm_plan_mode),
+                markdown = (p.input["plan"] as? JsonPrimitive)?.contentOrNull.orEmpty().ifBlank { context.getString(R.string.cperm_empty_plan) },
+                primary = ApprovalChoice(context.getString(R.string.cperm_approve_auto_accept_edits)) { backend.approvePlan(p.toolUseId, "acceptEdits") },
+                secondary = listOf(ApprovalChoice(context.getString(R.string.cperm_approve_review_each_edit)) { backend.approvePlan(p.toolUseId, "default") }),
+                denyLabel = context.getString(R.string.cperm_keep_planning),
+                denyPlaceholder = context.getString(R.string.cperm_plan_change_prompt),
                 onDeny = { backend.keepPlanning(p.toolUseId, it.orEmpty()) }
             )
         } else {
-            val (icon, title) = toolTitle(p.toolName)
+            val (icon, title) = toolTitle(context, p.toolName)
             ApprovalItem(
                 key = p.toolUseId,
                 agent = AgentKind.CLAUDE,
                 icon = icon,
                 title = title,
-                subtitle = if (p.toolName.startsWith("mcp__")) "MCP · " + p.toolName.removePrefix("mcp__").substringBefore("__") else p.toolName,
+                subtitle = if (p.toolName.startsWith("mcp__")) context.getString(R.string.cperm_mcp_tool, p.toolName.removePrefix("mcp__").substringBefore("__")) else p.toolName,
                 target = toolTarget(p.toolName, p.input, p.blockedPath),
-                preview = toolPreview(p.toolName, p.input),
+                preview = toolPreview(context, p.toolName, p.input),
                 reason = p.reason,
-                primary = ApprovalChoice("Allow") { backend.approveToolAlways(p.toolUseId, -1) },
+                primary = ApprovalChoice(context.getString(R.string.cperm_allow)) { backend.approveToolAlways(p.toolUseId, -1) },
                 always = p.suggestions.orEmpty().mapIndexedNotNull { i, s ->
-                    (s as? JsonObject)?.let { ApprovalChoice(describeSuggestion(it)) { backend.approveToolAlways(p.toolUseId, i) } }
+                    (s as? JsonObject)?.let { ApprovalChoice(describeSuggestion(context, it)) { backend.approveToolAlways(p.toolUseId, i) } }
                 },
-                denyPlaceholder = "Tell Claude what to do instead (optional)",
+                denyPlaceholder = context.getString(R.string.cperm_deny_placeholder),
                 onDeny = { backend.rejectToolById(p.toolUseId, it) }
             )
         }
     }
 
-private fun toolTitle(name: String): Pair<ImageVector, String> = when {
-    name == "Bash" -> Icons.Outlined.Terminal to "Run a command?"
-    name == "Write" -> Icons.AutoMirrored.Outlined.NoteAdd to "Create a file?"
-    name == "Edit" || name == "MultiEdit" -> Icons.Outlined.EditNote to "Edit a file?"
-    name == "NotebookEdit" -> Icons.Outlined.EditNote to "Edit a notebook?"
-    name == "WebFetch" -> Icons.Outlined.Language to "Fetch a web page?"
-    name == "WebSearch" -> Icons.Outlined.TravelExplore to "Search the web?"
-    name == "Read" || name == "Glob" || name == "Grep" || name == "LS" -> Icons.Outlined.FolderOpen to "Read outside the project?"
-    name.startsWith("mcp__") -> Icons.Outlined.Extension to "Use ${name.substringAfterLast("__")}?"
-    else -> Icons.Outlined.Shield to "Allow $name?"
+private fun toolTitle(context: Context, name: String): Pair<ImageVector, String> = when {
+    name == "Bash" -> Icons.Outlined.Terminal to context.getString(R.string.cperm_run_command)
+    name == "Write" -> Icons.AutoMirrored.Outlined.NoteAdd to context.getString(R.string.cperm_create_file)
+    name == "Edit" || name == "MultiEdit" -> Icons.Outlined.EditNote to context.getString(R.string.cperm_edit_file)
+    name == "NotebookEdit" -> Icons.Outlined.EditNote to context.getString(R.string.cperm_edit_notebook)
+    name == "WebFetch" -> Icons.Outlined.Language to context.getString(R.string.cperm_fetch_web_page)
+    name == "WebSearch" -> Icons.Outlined.TravelExplore to context.getString(R.string.cperm_search_web)
+    name == "Read" || name == "Glob" || name == "Grep" || name == "LS" -> Icons.Outlined.FolderOpen to context.getString(R.string.cperm_read_outside_project)
+    name.startsWith("mcp__") -> Icons.Outlined.Extension to context.getString(R.string.cperm_use_tool, name.substringAfterLast("__"))
+    else -> Icons.Outlined.Shield to context.getString(R.string.cperm_allow_tool, name)
 }
 
 private fun toolTarget(name: String, input: JsonObject, blockedPath: String?): String? = when (name) {
@@ -84,12 +86,12 @@ private fun toolTarget(name: String, input: JsonObject, blockedPath: String?): S
 
 private fun str(o: JsonObject, key: String) = (o[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
 
-private fun toolPreview(name: String, input: JsonObject): String = when (name) {
+private fun toolPreview(context: Context, name: String, input: JsonObject): String = when (name) {
     "Bash" -> "$ " + str(input, "command") + str(input, "description").takeIf { it.isNotBlank() }?.let { "\n# $it" }.orEmpty()
     "Write" -> str(input, "content").lines().take(40).joinToString("\n") { "+ $it" }
     "Edit" -> str(input, "old_string").lines().take(20).joinToString("\n") { "- $it" } + "\n" +
         str(input, "new_string").lines().take(20).joinToString("\n") { "+ $it" }
-    "MultiEdit" -> "${(input["edits"] as? JsonArray)?.size ?: 0} edits"
+    "MultiEdit" -> context.getString(R.string.cperm_edits_count, (input["edits"] as? JsonArray)?.size ?: 0)
     "WebFetch" -> str(input, "prompt")
     "WebSearch" -> str(input, "query")
     else -> input.entries.joinToString("\n") { (k, v) -> "$k: ${shortValue(v)}" }
@@ -101,12 +103,12 @@ private fun shortValue(v: JsonElement): String = when (v) {
 }
 
 /** Text for one `permission_suggestions` entry. */
-private fun describeSuggestion(s: JsonObject): String {
+private fun describeSuggestion(context: Context, s: JsonObject): String {
     val where = when (str(s, "destination")) {
-        "session" -> "for this session"
-        "localSettings" -> "in this project (only me)"
-        "projectSettings" -> "in this project (shared)"
-        "userSettings" -> "everywhere"
+        "session" -> context.getString(R.string.cperm_scope_session)
+        "localSettings" -> context.getString(R.string.cperm_scope_project_only_me)
+        "projectSettings" -> context.getString(R.string.cperm_scope_project_shared)
+        "userSettings" -> context.getString(R.string.cperm_scope_everywhere)
         else -> ""
     }
     return when (str(s, "type")) {
@@ -115,10 +117,14 @@ private fun describeSuggestion(s: JsonObject): String {
                 val content = str(r, "ruleContent")
                 if (content.isBlank()) str(r, "toolName") else "${str(r, "toolName")}($content)"
             }
-            "Always allow $rules $where".trim()
+            context.getString(R.string.cperm_always_allow_rules, rules, where).trim()
         }
-        "addDirectories" -> "Allow access to ${(s["directories"] as? JsonArray).orEmpty().joinToString(", ") { (it as? JsonPrimitive)?.contentOrNull.orEmpty() }} $where".trim()
-        "setMode" -> "Switch to ${permissionModeLabel(str(s, "mode"))} $where".trim()
+        "addDirectories" -> context.getString(
+            R.string.cperm_allow_access_directories,
+            (s["directories"] as? JsonArray).orEmpty().joinToString(", ") { (it as? JsonPrimitive)?.contentOrNull.orEmpty() },
+            where
+        ).trim()
+        "setMode" -> context.getString(R.string.cperm_switch_mode, permissionModeLabel(str(s, "mode")), where).trim()
         else -> str(s, "type")
     }
 }
