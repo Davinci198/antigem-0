@@ -39,7 +39,8 @@ enum class AppViewMode {
     TERMINAL,
     BROWSER,
     NOTES,
-    DSH_WEB
+    DSH_WEB,
+    PRIVATE_SPACE
 }
 
 class MainActivity : ComponentActivity() {
@@ -449,6 +450,23 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
+                                // Private Space: an encrypted vault the user unlocks. It has no
+                                // agent surface by design, so it is a plain screen over the app.
+                                if (currentViewMode == AppViewMode.PRIVATE_SPACE) {
+                                    androidx.compose.material3.Surface(
+                                        modifier = Modifier.fillMaxSize(),
+                                        color = MaterialTheme.colorScheme.background
+                                    ) {
+                                        com.example.gemini.ui.privatespace.PrivateSpaceScreen(
+                                            onClose = {
+                                                currentViewMode =
+                                                    if (previousViewMode == AppViewMode.PRIVATE_SPACE) AppViewMode.CHAT
+                                                    else previousViewMode
+                                            }
+                                        )
+                                    }
+                                }
+
                                 // Return to a minimized harness page without reloading it.
                                 if (dshWebMinimized && currentViewMode != AppViewMode.DSH_WEB) {
                                     Surface(
@@ -526,6 +544,10 @@ class MainActivity : ComponentActivity() {
                                         onNavigateToNotes = {
                                             previousViewMode = currentViewMode
                                             currentViewMode = AppViewMode.NOTES
+                                        },
+                                        onNavigateToPrivateSpace = {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.PRIVATE_SPACE
                                         },
                                         onPositionSaved = { x, y ->
                                             chatViewModel.saveFloatingSwitcherPosition(x, y)
