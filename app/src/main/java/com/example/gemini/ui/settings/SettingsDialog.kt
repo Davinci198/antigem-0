@@ -1121,6 +1121,8 @@ private fun AppearanceSubScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        LanguageRow()
+
         // Theme Selector Header
         Text(
             text = stringResource(R.string.settings_color_theme_title),
@@ -9070,6 +9072,47 @@ private fun AboutSubScreen(
                             modifier = Modifier.size(16.dp)
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Language picker. Deliberately self-contained: it reads and writes the preference itself and
+ * recreates the activity, instead of threading a callback through every settings sub-screen.
+ */
+@Composable
+private fun LanguageRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = context as? android.app.Activity
+    val current = com.example.gemini.data.preferences.LocaleManager.current(context)
+    val options = listOf("" to stringResource(R.string.settings_language_system), "en" to "English", "ro" to "Română")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.settings_language_title),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { (tag, label) ->
+                val selected = current == tag
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)),
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                        com.example.gemini.data.preferences.LocaleManager.set(context, tag)
+                        activity?.recreate()
+                    }
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 12.5.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }

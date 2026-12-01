@@ -153,4 +153,6 @@
     <string name="notes_deleted_note">Notiță ștearsă</string>
     <string name="notes_deleted_todo">Listă ștearsă</string>
     <string name="notes_undo">Anulează</string>
+    <string name="settings_language_title">Limbă</string>
+    <string name="settings_language_system">Sistem</string>
 </resources>

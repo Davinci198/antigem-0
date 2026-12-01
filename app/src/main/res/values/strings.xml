@@ -150,4 +150,6 @@
     <string name="notes_deleted_note">Note deleted</string>
     <string name="notes_deleted_todo">To-do list deleted</string>
     <string name="notes_undo">Undo</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_system">System</string>
 </resources>

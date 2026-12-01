@@ -45,6 +45,11 @@ enum class AppViewMode {
 
 class MainActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.example.gemini.data.preferences.LocaleManager.wrap(newBase))
+    }
+
+
     companion object {
         private var instanceRef: java.lang.ref.WeakReference<MainActivity>? = null
 
