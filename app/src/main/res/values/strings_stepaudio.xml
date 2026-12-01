@@ -1,0 +1,25 @@
+<resources>
+    <!-- Strings for the stepaudio model/thinking selector bottom sheets.
+         Keys are shared with values-ro/strings_stepaudio.xml. -->
+    <string name="thinksel_thinking_reasoning_level">Thinking &amp; Reasoning Level</string>
+    <string name="thinksel_configure_reasoning">Configure reasoning depth and token budget</string>
+    <string name="thinksel_default_badge">DEFAULT</string>
+    <string name="thinksel_selected">Selected</string>
+    <string name="thinksel_token_budget_label">Token Budget (1 - 32,768)</string>
+    <string name="thinksel_token_budget_placeholder">e.g. 2048</string>
+    <string name="thinksel_allocates_chars">Allocates ~%1$s characters of reasoning capacity</string>
+    <string name="thinksel_apply_custom_budget">Apply Custom Budget</string>
+
+    <string name="modelsel_select_model">Select model</string>
+    <string name="modelsel_n_models">%1$d models</string>
+    <string name="modelsel_no_models_loaded_detail">no models loaded</string>
+    <string name="modelsel_no_models_loaded_header">No Models Loaded</string>
+    <string name="modelsel_connect_account_message">Connect your Google account in Settings or tap refresh to load your active models.</string>
+    <string name="modelsel_active">Active</string>
+    <string name="modelsel_tap_to_choose">Tap to choose model</string>
+    <string name="modelsel_open_category">Open %1$s</string>
+    <string name="modelsel_selected">Selected</string>
+    <string name="modelsel_back_to_categories">Back to categories</string>
+    <string name="modelsel_window_5h">5h</string>
+    <string name="modelsel_window_7d">7d</string>
+</resources>

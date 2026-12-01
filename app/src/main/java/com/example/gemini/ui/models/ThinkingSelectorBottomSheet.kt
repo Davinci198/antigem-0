@@ -20,6 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 import com.example.gemini.theme.isAppInDarkTheme
 import androidx.compose.ui.graphics.Color
 import com.example.gemini.domain.model.ThinkingLevel
@@ -64,13 +66,13 @@ fun ThinkingSelectorBottomSheet(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "Thinking & Reasoning Level",
+                        text = stringResource(R.string.thinksel_thinking_reasoning_level),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Configure reasoning depth and token budget",
+                        text = stringResource(R.string.thinksel_configure_reasoning),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -128,7 +130,7 @@ fun ThinkingSelectorBottomSheet(
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = "DEFAULT",
+                                        text = stringResource(R.string.thinksel_default_badge),
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = ClaudeTerracotta
@@ -141,7 +143,7 @@ fun ThinkingSelectorBottomSheet(
                             if (isSelected) {
                                 Icon(
                                     imageVector = Icons.Outlined.Check,
-                                    contentDescription = "Selected",
+                                    contentDescription = stringResource(R.string.thinksel_selected),
                                     tint = ClaudeTerracotta,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -162,15 +164,15 @@ fun ThinkingSelectorBottomSheet(
                             OutlinedTextField(
                                 value = customTokensText,
                                 onValueChange = { customTokensText = it.filter { char -> char.isDigit() } },
-                                label = { Text("Token Budget (1 - 32,768)") },
-                                placeholder = { Text("e.g. 2048") },
+                                label = { Text(stringResource(R.string.thinksel_token_budget_label)) },
+                                placeholder = { Text(stringResource(R.string.thinksel_token_budget_placeholder)) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 supportingText = {
                                     val tokens = customTokensText.toIntOrNull() ?: 0
                                     val chars = tokens * 4
-                                    Text("Allocates ~$chars characters of reasoning capacity")
+                                    Text(stringResource(R.string.thinksel_allocates_chars, chars))
                                 }
                             )
 
@@ -186,7 +188,7 @@ fun ThinkingSelectorBottomSheet(
                                 colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Apply Custom Budget", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.thinksel_apply_custom_budget), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
