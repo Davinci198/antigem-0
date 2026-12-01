@@ -545,7 +545,7 @@ fun AgentToolCallCard(
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 val clip = ClipData.newPlainText("Tool Output", toolCall.output)
                                 clipboard.setPrimaryClip(clip)
-                                Toast.makeText(context, stringResource(R.string.toolcard_output_copied), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.toolcard_output_copied), Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.size(24.dp)
                         ) {
