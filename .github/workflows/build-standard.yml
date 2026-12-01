@@ -74,8 +74,11 @@ jobs:
           chmod +x gradlew
           # The proot hard-link rewrite and the SDK wire parser are the two pieces
           # that fail silently at runtime, so their guards run on every build.
+          # The private-space vault adds a third: an Argon2id parameter change or a
+          # renamed AAD string makes every existing vault unreadable, silently.
           ./gradlew --no-daemon :app:testStandardDebugUnitTest \
-            --tests "com.example.gemini.data.agent.dsh.*"
+            --tests "com.example.gemini.data.agent.dsh.*" \
+            --tests "com.example.gemini.data.privatespace.*"
 
       - name: Verify APK signature
         run: |
