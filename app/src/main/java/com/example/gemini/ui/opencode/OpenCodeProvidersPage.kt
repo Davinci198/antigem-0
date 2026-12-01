@@ -378,6 +378,9 @@ private fun AllProvidersSheet(list: List<OpenCodeAuth.Integration>, onDismiss: (
             val shown = list.filter { query.isBlank() || it.name.contains(query, true) || it.id.contains(query, true) }
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
                 items(shown, key = { it.id }) { integ ->
+                    val keyMethodLabel = stringResource(R.string.ocprov_key_method)
+                    val serverLoginLabel = stringResource(R.string.ocprov_server_login_method)
+                    val signInMethodLabel = stringResource(R.string.ocprov_sign_in_method)
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onPick(integ) }.padding(horizontal = 8.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -385,9 +388,6 @@ private fun AllProvidersSheet(list: List<OpenCodeAuth.Integration>, onDismiss: (
                         Column(Modifier.weight(1f)) {
                             Text(integ.name, fontSize = 14.sp)
                             Text(
-                                val keyMethodLabel = stringResource(R.string.ocprov_key_method)
-                                val serverLoginLabel = stringResource(R.string.ocprov_server_login_method)
-                                val signInMethodLabel = stringResource(R.string.ocprov_sign_in_method)
                                 integ.signInMethods.joinToString(" · ") { m ->
                                     when {
                                         m.isKey -> keyMethodLabel
