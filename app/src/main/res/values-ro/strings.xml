@@ -106,4 +106,18 @@
     <string name="dsh_settings_clear_empty">Șterge sesiunile goale</string>
     <string name="dsh_settings_no_empty">Nu există sesiuni goale de șters.</string>
     <string name="dsh_settings_removed">Am șters %1$d sesiuni goale.</string>
+    <string name="update_cd">Actualizare</string>
+    <string name="update_available">Actualizare disponibilă</string>
+    <string name="update_critical">Versiune critică</string>
+    <string name="update_release">Actualizare normală</string>
+    <string name="update_whats_new">CE ESTE NOU</string>
+    <string name="update_default_perf">Optimizări de performanță</string>
+    <string name="update_default_stability">Stabilitate și îmbunătățiri de interfață</string>
+    <string name="update_downloading">Se descarcă...</string>
+    <string name="update_downloaded">Descărcat! Se deschide instalatorul...</string>
+    <string name="update_failed">Descărcarea a eșuat: %1$s</string>
+    <string name="update_unknown_error">Eroare necunoscută</string>
+    <string name="update_later">Mai târziu</string>
+    <string name="update_install">Instalează</string>
+    <string name="update_retry">Reîncearcă</string>
 </resources>

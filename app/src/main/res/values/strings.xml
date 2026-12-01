@@ -103,4 +103,18 @@
     <string name="dsh_settings_clear_empty">Clear empty sessions</string>
     <string name="dsh_settings_no_empty">No empty sessions to clear.</string>
     <string name="dsh_settings_removed">Removed %1$d empty session(s).</string>
+    <string name="update_cd">Update</string>
+    <string name="update_available">New Update Available</string>
+    <string name="update_critical">Critical Release</string>
+    <string name="update_release">Release Update</string>
+    <string name="update_whats_new">WHAT\'S NEW</string>
+    <string name="update_default_perf">Performance optimizations</string>
+    <string name="update_default_stability">Stability and UI improvements</string>
+    <string name="update_downloading">Downloading...</string>
+    <string name="update_downloaded">Downloaded! Launching installer...</string>
+    <string name="update_failed">Download failed: %1$s</string>
+    <string name="update_unknown_error">Unknown error</string>
+    <string name="update_later">Later</string>
+    <string name="update_install">Install</string>
+    <string name="update_retry">Retry</string>
 </resources>

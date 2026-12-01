@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import com.example.gemini.data.updater.AppUpdateInfo
 import com.example.gemini.data.updater.AppUpdateManager
 import com.example.gemini.data.updater.DownloadState
@@ -33,6 +34,7 @@ import com.example.gemini.theme.QuotaRed
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
+import com.example.gemini.R
 
 @Composable
 fun AppUpdateDialog(
@@ -94,7 +96,7 @@ fun AppUpdateDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.RocketLaunch,
-                            contentDescription = "Update",
+                            contentDescription = stringResource(R.string.update_cd),
                             tint = primaryColor,
                             modifier = Modifier.size(22.dp)
                         )
@@ -104,13 +106,13 @@ fun AppUpdateDialog(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "New Update Available",
+                            text = stringResource(R.string.update_available),
                             color = onSurfaceColor,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (updateInfo.isCritical) "Critical Release" else "Release Update",
+                            text = if (updateInfo.isCritical) stringResource(R.string.update_critical) else stringResource(R.string.update_release),
                             color = if (updateInfo.isCritical) QuotaRed else primaryColor,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
@@ -173,7 +175,7 @@ fun AppUpdateDialog(
 
                 // Changelog Card
                 Text(
-                    text = "WHAT'S NEW",
+                    text = stringResource(R.string.update_whats_new),
                     color = onSurfaceVariantColor,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -192,7 +194,7 @@ fun AppUpdateDialog(
                         .padding(10.dp)
                 ) {
                     // One numbered row per version.json changelog entry
-                    val changelogItems = updateInfo.changelog.ifEmpty { listOf("Performance optimizations", "Stability and UI improvements") }
+                    val changelogItems = updateInfo.changelog.ifEmpty { listOf(context.getString(R.string.update_default_perf), context.getString(R.string.update_default_stability)) }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -232,7 +234,7 @@ fun AppUpdateDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Downloading...",
+                                    text = stringResource(R.string.update_downloading),
                                     color = onSurfaceVariantColor,
                                     fontSize = 12.sp
                                 )
@@ -281,7 +283,7 @@ fun AppUpdateDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Downloaded! Launching installer...",
+                                text = stringResource(R.string.update_downloaded),
                                 color = QuotaGreen,
                                 fontSize = 12.sp
                             )
@@ -306,7 +308,7 @@ fun AppUpdateDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Download failed: ${state.message}",
+                                text = context.getString(R.string.update_failed, state.message),
                                 color = QuotaRed,
                                 fontSize = 11.5.sp,
                                 maxLines = 2
@@ -356,7 +358,7 @@ fun AppUpdateDialog(
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                 colors = ButtonDefaults.textButtonColors(contentColor = onSurfaceVariantColor)
                             ) {
-                                Text("Later", fontSize = 13.sp)
+                                Text(stringResource(R.string.update_later), fontSize = 13.sp)
                             }
                         }
 
@@ -375,7 +377,7 @@ fun AppUpdateDialog(
                                             downloadState = DownloadState.Completed(apkFile)
                                             updateManager.installApk(apkFile)
                                         }.onFailure { err ->
-                                            downloadState = DownloadState.Error(err.message ?: "Unknown error")
+                                            downloadState = DownloadState.Error(err.message ?: context.getString(R.string.update_unknown_error))
                                         }
                                     }
                                 }
@@ -390,10 +392,10 @@ fun AppUpdateDialog(
                             modifier = Modifier.height(38.dp)
                         ) {
                             val btnText = when (downloadState) {
-                                is DownloadState.Downloading -> "Downloading..."
-                                is DownloadState.Completed -> "Install"
-                                is DownloadState.Error -> "Retry"
-                                else -> "Update"
+                                is DownloadState.Downloading -> stringResource(R.string.update_downloading)
+                                is DownloadState.Completed -> stringResource(R.string.update_install)
+                                is DownloadState.Error -> stringResource(R.string.update_retry)
+                                else -> stringResource(R.string.update_cd)
                             }
                             Icon(
                                 imageVector = if (downloadState is DownloadState.Completed) Icons.Rounded.InstallMobile else Icons.Rounded.Download,
