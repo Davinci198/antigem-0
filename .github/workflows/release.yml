@@ -33,10 +33,12 @@ jobs:
       # in an OOM kill rather than a slow build. A swapfile turns that kill into a slow build.
       - name: Add 10 GB swap for the compiler
         run: |
-          sudo fallocate -l 10G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile >/dev/null
-          sudo swapon /swapfile
+          # GitHub's image already has a /swapfile in use; fallocate on it fails with
+          # "Text file busy". A second file under its own name is always ours to create.
+          sudo fallocate -l 10G /swapfile-ci10g || sudo dd if=/dev/zero of=/swapfile-ci10g bs=1M count=10240 status=none
+          sudo chmod 600 /swapfile-ci10g
+          sudo mkswap /swapfile-ci10g >/dev/null
+          sudo swapon /swapfile-ci10g
           swapon --show
           free -h
 
