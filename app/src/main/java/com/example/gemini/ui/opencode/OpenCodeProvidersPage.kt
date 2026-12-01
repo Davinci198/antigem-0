@@ -385,8 +385,15 @@ private fun AllProvidersSheet(list: List<OpenCodeAuth.Integration>, onDismiss: (
                         Column(Modifier.weight(1f)) {
                             Text(integ.name, fontSize = 14.sp)
                             Text(
+                                val keyMethodLabel = stringResource(R.string.ocprov_key_method)
+                                val serverLoginLabel = stringResource(R.string.ocprov_server_login_method)
+                                val signInMethodLabel = stringResource(R.string.ocprov_sign_in_method)
                                 integ.signInMethods.joinToString(" · ") { m ->
-                                    when { m.isKey -> stringResource(R.string.ocprov_key_method); m.isExternal -> stringResource(R.string.ocprov_server_login_method); else -> stringResource(R.string.ocprov_sign_in_method) }
+                                    when {
+                                        m.isKey -> keyMethodLabel
+                                        m.isExternal -> serverLoginLabel
+                                        else -> signInMethodLabel
+                                    }
                                 }.let { s -> s.split(" · ").distinct().joinToString(" · ") },
                                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                             )

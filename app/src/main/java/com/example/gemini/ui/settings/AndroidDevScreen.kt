@@ -110,7 +110,7 @@ fun AndroidDevScreen(
             1, stringResource(R.string.androiddev_step_setup_files),
             when {
                 state.filesUpdate != null -> stringResource(R.string.androiddev_update)
-                state.filesVersion != null -> stringResource(R.string.androiddev_version, state.filesVersion)
+                state.filesVersion != null -> stringResource(R.string.androiddev_version, (state.filesVersion ?: ""))
                 else -> null
             },
             cardBg, cardBorder,
@@ -124,7 +124,7 @@ fun AndroidDevScreen(
                         Icon(Icons.Outlined.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.androiddev_get_setup_files))
                     }
                     state.filesUpdate != null -> Button(enabled = !busy, onClick = AndroidDevManager::downloadSetupFiles) {
-                        Icon(Icons.Outlined.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.androiddev_update_to, state.filesUpdate))
+                        Icon(Icons.Outlined.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.androiddev_update_to, (state.filesUpdate ?: "")))
                     }
                     else -> OutlinedButton(enabled = !busy, onClick = AndroidDevManager::downloadSetupFiles) { Text(stringResource(R.string.androiddev_download_again)) }
                 }
