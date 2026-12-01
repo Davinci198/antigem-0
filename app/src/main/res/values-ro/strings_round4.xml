@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- FloatingBubbleView: descriere bulă -->
+    <string name="bubble_content_description">Bulă Asistent AI</string>
+
+    <!-- MainScreen / MainScreenViewModel, ramura de eroare -->
+    <string name="mainui_error_loading">Eroare la încărcarea datelor: %1$s</string>
+    <string name="mainui_hello">Salut %1$s!</string>
+
+    <!-- TerminalLauncherOnboardingDialog -->
+    <string name="onboard_title">Configurare aplicație terminal</string>
+    <string name="onboard_subtitle">Alege cum vrei să accezi linia de comandă Linux pe telefon.</string>
+    <string name="onboard_preview_header">PREVIZUALIZARE ECRAN PRINCIPAL</string>
+    <string name="onboard_app_subtitle">Chat &amp; IDE</string>
+    <string name="onboard_hidden">Ascuns</string>
+    <string name="onboard_terminal_label">Terminal</string>
+    <string name="onboard_in_app_only">Doar în aplicație</string>
+    <string name="onboard_switch_title">Iconiță separată pentru aplicația terminal</string>
+    <string name="onboard_switch_desc">Plasează o iconiță dedicată în lista ta de aplicații, pentru acces la terminal cu o singură atingere</string>
+    <string name="onboard_select_title">Alege iconița și numele aplicației:</string>
+    <string name="onboard_antiterm_desc">Iconiță unificată modernă, în stilul AntiGem</string>
+    <string name="onboard_termux_desc">Iconiță clasică cu promptul &gt;_ și numele familiar</string>
+    <string name="onboard_save_continue">Salvează &amp; continuă</string>
+    <string name="onboard_footnote">Poți schimba sau comuta oricând această setare din Setări.</string>
+</resources>

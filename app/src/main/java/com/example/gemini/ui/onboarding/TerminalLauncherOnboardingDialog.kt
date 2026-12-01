@@ -131,7 +131,7 @@ fun TerminalLauncherOnboardingDialog(
 
                 // Title & Subtitle
                 Text(
-                    text = "Terminal App Setup",
+                    text = stringResource(R.string.onboard_title),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -141,7 +141,7 @@ fun TerminalLauncherOnboardingDialog(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = "Choose how you want to access the Linux command line on your device.",
+                    text = stringResource(R.string.onboard_subtitle),
                     fontSize = 12.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                     textAlign = TextAlign.Center,
@@ -164,7 +164,7 @@ fun TerminalLauncherOnboardingDialog(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "HOME SCREEN PREVIEW",
+                            text = stringResource(R.string.onboard_preview_header),
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = ClaudeTerracotta,
@@ -206,7 +206,7 @@ fun TerminalLauncherOnboardingDialog(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Chat & IDE",
+                                    text = stringResource(R.string.onboard_app_subtitle),
                                     fontSize = 9.5.sp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                                 )
@@ -258,13 +258,13 @@ fun TerminalLauncherOnboardingDialog(
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = if (!isEnabled) "Hidden" else if (selectedStyle == TerminalLauncherManager.STYLE_TERMUX) "Termux" else "AntiTerm",
+                                    text = if (!isEnabled) stringResource(R.string.onboard_hidden) else if (selectedStyle == TerminalLauncherManager.STYLE_TERMUX) "Termux" else "AntiTerm",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (!isEnabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (isEnabled) "Terminal" else "In-App only",
+                                    text = if (isEnabled) stringResource(R.string.onboard_terminal_label) else stringResource(R.string.onboard_in_app_only),
                                     fontSize = 9.5.sp,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                                 )
@@ -292,14 +292,14 @@ fun TerminalLauncherOnboardingDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
-                                text = "Standalone Terminal App Icon",
+                                text = stringResource(R.string.onboard_switch_title),
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Places a dedicated icon in your app launcher for 1-tap terminal access",
+                                text = stringResource(R.string.onboard_switch_desc),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
@@ -329,7 +329,7 @@ fun TerminalLauncherOnboardingDialog(
                             .animateContentSize()
                     ) {
                         Text(
-                            text = "Select Icon & App Name:",
+                            text = stringResource(R.string.onboard_select_title),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
@@ -380,7 +380,7 @@ fun TerminalLauncherOnboardingDialog(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Modern unified icon matching AntiGem",
+                                        text = stringResource(R.string.onboard_antiterm_desc),
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                     )
@@ -440,7 +440,7 @@ fun TerminalLauncherOnboardingDialog(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Classic terminal >_ prompt icon & familiar name",
+                                        text = stringResource(R.string.onboard_termux_desc),
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                     )
@@ -474,7 +474,7 @@ fun TerminalLauncherOnboardingDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Save & Continue",
+                        text = stringResource(R.string.onboard_save_continue),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
@@ -484,7 +484,7 @@ fun TerminalLauncherOnboardingDialog(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = "You can always change or toggle this anytime in Settings.",
+                    text = stringResource(R.string.onboard_footnote),
                     fontSize = 10.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                     textAlign = TextAlign.Center
