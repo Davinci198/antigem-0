@@ -43,9 +43,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.res.stringResource
 import com.example.gemini.data.context.AgentMemory
 import java.text.DateFormat
 import java.util.Date
+import com.example.gemini.R
 
 /** The row on Settings → Agents that opens [AgentMemoryScreen]. */
 @Composable
@@ -66,7 +68,7 @@ fun AgentMemoryEntryRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
             ) { Icon(Icons.Outlined.Storage, null, tint = MaterialTheme.colorScheme.tertiary) }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("Agent memory", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.agent_memory_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (items.isEmpty()) "What each agent remembers between chats"
                     else "${items.size} file(s) agents read on every chat",
@@ -102,7 +104,7 @@ fun AgentMemoryScreen() {
         Spacer(Modifier.height(16.dp))
 
         if (items.isEmpty()) {
-            Text("No memory file exists yet.", fontSize = 13.sp, color = muted)
+            Text(stringResource(R.string.agent_memory_empty), fontSize = 13.sp, color = muted)
         }
         items.forEach { item ->
             Surface(
@@ -148,7 +150,7 @@ fun AgentMemoryScreen() {
 
         if (missing.isNotEmpty()) {
             Spacer(Modifier.height(18.dp))
-            Text("Not written yet", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.agent_memory_not_written), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             missing.forEach { source ->
                 Surface(
@@ -218,11 +220,11 @@ private fun MemoryEditor(
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { draft = "" }) { Text("Clear") }
-                Button(onClick = { onSave(draft) }) { Text("Save") }
+                TextButton(onClick = { draft = "" }) { Text(stringResource(R.string.common_clear)) }
+                Button(onClick = { onSave(draft) }) { Text(stringResource(R.string.common_save)) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } }
     )
 }
 

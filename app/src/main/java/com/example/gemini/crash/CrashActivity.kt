@@ -75,8 +75,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import kotlin.math.cos
 import kotlin.math.sin
+import com.example.gemini.R
 
 /**
  * Shown (in the `:crash` process) after the app crashed: a dizzy little character, the error, and buttons to report
@@ -88,7 +90,7 @@ class CrashActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val report = runCatching { CrashHandler.reportFile(this).readText() }.getOrNull()
-            ?.takeIf { it.isNotBlank() } ?: "No crash report was saved."
+            ?.takeIf { it.isNotBlank() } ?: getString(R.string.crash_no_report)
         // The error line (like "java.lang.OutOfMemoryError: …") is the first line after the header block.
         val errorLine = report.substringAfter("\n\n", report).lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
         setContent {
@@ -102,7 +104,7 @@ class CrashActivity : ComponentActivity() {
                         errorLine = errorLine,
                         report = report,
                         onReport = { reportOnGitHub(report, errorLine) },
-                        onCopy = { copy(report); toast("Report copied") },
+                        onCopy = { copy(report); toast(getString(R.string.crash_report_copied)) },
                         onShare = { share(report) },
                         onRestart = { restartApp() },
                         onClose = { finishAndRemoveTask() }
@@ -115,7 +117,7 @@ class CrashActivity : ComponentActivity() {
     /** Copies the full report and opens a new GitHub issue with it filled in (cut to fit the link if it is long). */
     private fun reportOnGitHub(report: String, errorLine: String) {
         copy(report)
-        val title = "Crash: " + errorLine.ifBlank { "the app crashed" }.take(120)
+        val title = getString(R.string.crash_title, errorLine.ifBlank { getString(R.string.crash_title_fallback) }.take(120))
         fun body(text: String, cut: Boolean) = buildString {
             appendLine("**What were you doing when it crashed?**")
             appendLine()
@@ -142,7 +144,7 @@ class CrashActivity : ComponentActivity() {
         val opened = runCatching {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.isSuccess
-        toast(if (opened) "Report copied too: paste it in the issue if anything is missing" else "No browser found. The report is copied.")
+        toast(if (opened) getString(R.string.crash_copied_issue) else getString(R.string.crash_no_browser))
     }
 
     private fun copy(text: String) {
@@ -159,10 +161,10 @@ class CrashActivity : ComponentActivity() {
                     Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_SUBJECT, "AntiGem crash report")
                         .putExtra(Intent.EXTRA_TEXT, text),
-                    "Share crash report"
+                    getString(R.string.crash_share_title)
                 )
             )
-        }.onFailure { toast("Nothing to share with") }
+        }.onFailure { toast(getString(R.string.crash_nothing_to_share)) }
     }
 
     private fun restartApp() {
@@ -204,14 +206,14 @@ private fun CrashScreen(
         Spacer(Modifier.height(12.dp))
         DizzyBlob(Modifier.size(190.dp))
         Text(
-            "Oops! AntiGem tripped over something",
+            stringResource(R.string.crash_heading),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "An error happened and the app had to stop. Sorry about that! Reporting it on GitHub helps get it fixed.",
+            stringResource(R.string.crash_explainer),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -236,26 +238,26 @@ private fun CrashScreen(
         Spacer(Modifier.height(20.dp))
         Button(onClick = onReport, modifier = Modifier.fillMaxWidth().height(48.dp)) {
             ButtonIcon(Icons.Default.BugReport)
-            Text("Report on GitHub")
+            Text(stringResource(R.string.crash_report_github))
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onCopy, modifier = Modifier.weight(1f)) {
                 ButtonIcon(Icons.Default.ContentCopy)
-                Text("Copy")
+                Text(stringResource(R.string.copy_text))
             }
             OutlinedButton(onClick = onShare, modifier = Modifier.weight(1f)) {
                 ButtonIcon(Icons.Default.Share)
-                Text("Share")
+                Text(stringResource(R.string.share_text))
             }
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onRestart, modifier = Modifier.weight(1f)) {
                 ButtonIcon(Icons.Default.Refresh)
-                Text("Restart app")
+                Text(stringResource(R.string.crash_restart))
             }
-            TextButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text("Close") }
+            TextButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.common_close)) }
         }
         Spacer(Modifier.height(12.dp))
         Text(

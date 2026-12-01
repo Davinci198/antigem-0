@@ -52,4 +52,23 @@
     <string name="tool_running">Running</string>
     <string name="tool_terminated">Terminated</string>
     <string name="tool_rejected">Rejected</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_clear">Clear</string>
+    <string name="common_close">Close</string>
+    <string name="agent_memory_title">Agent memory</string>
+    <string name="agent_memory_empty">No memory file exists yet.</string>
+    <string name="agent_memory_not_written">Not written yet</string>
+    <string name="crash_no_report">No crash report was saved.</string>
+    <string name="crash_report_copied">Report copied</string>
+    <string name="crash_title">Crash: %1$s</string>
+    <string name="crash_title_fallback">the app crashed</string>
+    <string name="crash_copied_issue">Report copied too: paste it in the issue if anything is missing</string>
+    <string name="crash_no_browser">No browser found. The report is copied.</string>
+    <string name="crash_share_title">Share crash report</string>
+    <string name="crash_nothing_to_share">Nothing to share with</string>
+    <string name="crash_heading">Oops! AntiGem tripped over something</string>
+    <string name="crash_explainer">An error happened and the app had to stop. Sorry about that! Reporting it on GitHub helps get it fixed.</string>
+    <string name="crash_report_github">Report on GitHub</string>
+    <string name="crash_restart">Restart app</string>
 </resources>

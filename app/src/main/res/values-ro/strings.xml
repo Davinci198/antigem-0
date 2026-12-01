@@ -55,4 +55,23 @@
     <string name="tool_running">Rulează</string>
     <string name="tool_terminated">Terminat</string>
     <string name="tool_rejected">Respins</string>
+    <string name="common_cancel">Anulează</string>
+    <string name="common_save">Salvează</string>
+    <string name="common_clear">Golește</string>
+    <string name="common_close">Închide</string>
+    <string name="agent_memory_title">Memoria agentului</string>
+    <string name="agent_memory_empty">Nu există încă un fișier de memorie.</string>
+    <string name="agent_memory_not_written">Încă nescris</string>
+    <string name="crash_no_report">Nu a fost salvat niciun raport de eroare.</string>
+    <string name="crash_report_copied">Raport copiat</string>
+    <string name="crash_title">Eroare: %1$s</string>
+    <string name="crash_title_fallback">aplicația s-a oprit</string>
+    <string name="crash_copied_issue">Raportul a fost copiat: lipește-l în issue dacă lipsește ceva</string>
+    <string name="crash_no_browser">Nu am găsit un browser. Raportul a fost copiat.</string>
+    <string name="crash_share_title">Distribuie raportul de eroare</string>
+    <string name="crash_nothing_to_share">Nu există o aplicație pentru distribuire</string>
+    <string name="crash_heading">Hopa! AntiGem s-a împiedicat de ceva</string>
+    <string name="crash_explainer">A apărut o eroare și aplicația a trebuit să se oprească. Îmi pare rău! Un raport pe GitHub ajută la reparare.</string>
+    <string name="crash_report_github">Raportează pe GitHub</string>
+    <string name="crash_restart">Repornește aplicația</string>
 </resources>
