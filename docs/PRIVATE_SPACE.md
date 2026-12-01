@@ -63,6 +63,12 @@ points at. Private chats are listed at the end as a separate decision.
 - **`targetSdk 28`**: the Keystore PIN-tries guarantee and some biometric behaviour are
   Android 12+ features. On 28 the app must fall back to "master password only" and say so;
   the PIN is not a hardware limiter there.
+  **Decision (2026-12-01, tested on device):** unlimited PIN attempts are accepted, because
+  being able to keep trying is how the owner recovers a PIN they mistyped. The honest trade
+  is written down rather than hidden: a PIN of 4-6 digits can be ground down by someone
+  holding the unlocked phone, while the data itself still needs the master password or the
+  recovery key. If that trade ever stops being acceptable, the fix is a software counter in
+  `device.json` with backoff, not a change to the crypto.
 - **Argon2id 64 MiB on a phone**: the first unlock on this device may take seconds and
   needs free RAM; cap the cost the file asks for and test on the emulator.
 - **+4 MB** for BouncyCastle on every build variant.
