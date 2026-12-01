@@ -276,8 +276,16 @@ class AndroidLocalBridgeServer private constructor() {
 
             val clientDeviceId = headers["x-device-id"]
             val clientKey = headers["x-bridge-token"]
+            // The chat channel is authorised by its own per-launch token instead of the device id. The app's
+            // ANDROID_ID is per signing key on Android 8+, so a Termux session cannot know it from `settings`:
+            // the device header made the channel unreachable from the very place it was built for. The chat
+            // token is a fresh 32-hex secret per launch and [handleChatChannel] still checks it before any
+            // store access, so nothing is weaker: a caller either knows the chat token or gets a 401 there.
+            val isChatChannel = path == "/chat" || path.startsWith("/chat/")
+            val chatChannelAuthorised = isChatChannel && chatTokenMatches(headers["x-chat-token"])
             val identified = (!clientDeviceId.isNullOrBlank() && clientDeviceId == cachedDeviceId) ||
-                (!clientKey.isNullOrBlank() && launchKey.isNotEmpty() && clientKey == launchKey)
+                (!clientKey.isNullOrBlank() && launchKey.isNotEmpty() && clientKey == launchKey) ||
+                chatChannelAuthorised
             if (!identified) {
                 Log.w(TAG, "Blocked unauthorized request to $path (missing or invalid X-Device-Id header)")
                 sendResponse(out, 401, "application/json", "{\"error\": \"Unauthorized: Invalid or missing X-Device-Id header\"}")
@@ -1555,7 +1563,8 @@ class AndroidLocalBridgeServer private constructor() {
      * that is not the open one), 405 (wrong method), 409 (nothing open / not the shared store) and 503 (chat never
      * loaded).
      *
-     * Auth: [handleClient] has already applied the device check; this adds the per-launch [chatKey] and does it
+     * Auth: the chat token is the authorisation for this channel. [handleClient] skips the device-id check for
+     * `/chat*` only when this header already matches the per-launch [chatKey], and the check below repeats it
      * before any store access, so an unauthenticated caller can never write to the chat.
      *
      * This is the channel, not the agent: no model turn is run from here. Phase 6 (the orchestrator runner) is
