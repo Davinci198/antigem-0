@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ClaudeLoginDialog -->
+    <string name="clogin_title">Autentificare în Claude Code</string>
+    <string name="clogin_subtitle">Alege cum plătești pentru Claude. Autentificarea se termină pe claude.com.</string>
+    <string name="clogin_subscription">Abonament Claude (Pro / Max)</string>
+    <string name="clogin_console">Anthropic Console (facturare prin API)</string>
+    <string name="clogin_starting">Se pornește…</string>
+    <string name="clogin_waiting">Se așteaptă aprobarea ta în browser…</string>
+    <string name="clogin_open_page_again">Deschide din nou pagina de autentificare</string>
+    <string name="clogin_code_prompt">Browserul nu se întoarce în aplicație? Autentifică-te cu un cod</string>
+    <string name="clogin_code_hint">După ce aprobi, Claude afișează un cod. Lipește-l aici:</string>
+    <string name="clogin_code_placeholder">code#state</string>
+    <string name="clogin_open_code_page">Deschide pagina codului</string>
+    <string name="clogin_submit_code">Trimite codul</string>
+    <string name="clogin_cancel_signin">Anulează autentificarea</string>
+    <string name="clogin_close">Închide</string>
+
+    <!-- SchedulesActivity -->
+    <string name="sched_add_prompt">Adaugă prompt</string>
+    <string name="sched_detail_once">Declanșare: %1$s\nO singură dată</string>
+    <string name="sched_detail_repeating">Declanșare: %1$s\nSe repetă la fiecare %2$d min</string>
+    <string name="sched_remove">Elimină</string>
+    <string name="sched_close">Închide</string>
+    <string name="sched_scheduled">Programat</string>
+    <string name="sched_prompt_hint">Textul promptului</string>
+    <string name="sched_repeat_daily">Repetă zilnic</string>
+    <string name="sched_new_title">Prompt programat nou</string>
+    <string name="sched_in_one_hour">Peste o oră</string>
+    <string name="sched_cancel">Anulează</string>
+
+    <!-- DshWebScreen -->
+    <string name="dshweb_manage_sessions">Gestionează sesiunile</string>
+    <string name="dshweb_manage_title">Gestionează sesiunile DSH</string>
+    <string name="dshweb_rename">Redenumește</string>
+    <string name="dshweb_delete">Șterge</string>
+    <string name="dshweb_close">Închide</string>
+    <string name="dshweb_rename_title">Redenumește sesiunea</string>
+    <string name="dshweb_title_label">Titlu</string>
+    <string name="dshweb_save">Salvează</string>
+    <string name="dshweb_cancel">Anulează</string>
+</resources>
