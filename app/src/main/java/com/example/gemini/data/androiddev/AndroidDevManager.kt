@@ -597,7 +597,7 @@ object AndroidDevManager {
             onOutputLine = { line -> if (line.isNotBlank()) appendLog(line.trimEnd()) }
         )
         if (result.exitCode != 0) {
-            val last = _state.value.log.lastOrNull { it.startsWith("✗") }?.removePrefix("✗ ")
+            val last = _state.value.log.lastOrNull { it.startsWith('✗') }?.removePrefix("✗ ")
             report(last ?: "The $step step failed (exit ${result.exitCode}). Check the log, then run it again.", isError = true)
             return false
         }

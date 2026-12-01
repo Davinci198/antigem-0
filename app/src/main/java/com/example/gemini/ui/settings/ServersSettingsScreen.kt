@@ -75,6 +75,7 @@ import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.data.remote.AdbTunnel
 import com.example.gemini.data.remote.RemoteServerManager
 import com.example.gemini.data.ssh.SshSessionFactory
+import com.example.gemini.domain.model.ToolOutcome
 import com.example.gemini.theme.ClaudeTerracotta
 import com.example.gemini.theme.QuotaGreen
 import kotlinx.coroutines.Dispatchers
@@ -202,10 +203,13 @@ internal fun ServersSubScreen(
     var showAdvanced by remember { mutableStateOf(false) }
 
     var hubTestStatus by remember { mutableStateOf<String?>(null) }
+    var hubTestOutcome by remember { mutableStateOf(ToolOutcome.Unknown) }
     var isTestingHub by remember { mutableStateOf(false) }
     var bridgeTestStatus by remember { mutableStateOf<String?>(null) }
+    var bridgeTestOutcome by remember { mutableStateOf(ToolOutcome.Unknown) }
     var isTestingBridge by remember { mutableStateOf(false) }
     var sshTestStatus by remember { mutableStateOf<String?>(null) }
+    var sshTestOutcome by remember { mutableStateOf(ToolOutcome.Unknown) }
     var isTestingSsh by remember { mutableStateOf(false) }
     var saveFeedback by remember { mutableStateOf<String?>(null) }
     var saveIsError by remember { mutableStateOf(false) }
@@ -391,7 +395,7 @@ internal fun ServersSubScreen(
 
                 OutlinedTextField(
                     value = bridgeText,
-                    onValueChange = { bridgeText = it; saveFeedback = null; bridgeTestStatus = null },
+                    onValueChange = { bridgeText = it; saveFeedback = null; bridgeTestStatus = null; bridgeTestOutcome = ToolOutcome.Unknown },
                     label = { Text(stringResource(R.string.servers_bridge_address_label)) },
                     placeholder = { Text(if (remote) "https://bridge.example.com" else AuthPreferences.DEFAULT_BRIDGE_HTTP_URL) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp),
@@ -400,7 +404,7 @@ internal fun ServersSubScreen(
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = hubText,
-                    onValueChange = { hubText = it; saveFeedback = null; hubTestStatus = null },
+                    onValueChange = { hubText = it; saveFeedback = null; hubTestStatus = null; hubTestOutcome = ToolOutcome.Unknown },
                     label = { Text(stringResource(R.string.servers_hub_address_label)) },
                     placeholder = { Text(if (remote) "https://hub.example.com" else AuthPreferences.DEFAULT_HUB_URL) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp),
@@ -434,24 +438,25 @@ internal fun ServersSubScreen(
                 }
 
                 Spacer(Modifier.height(12.dp))
-                StatusLine(isServerOnline || hubTestStatus?.startsWith("✓") == true, "Hub", AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT) ?: stringResource(R.string.servers_invalid_address))
-                hubTestStatus?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (it.startsWith("✓")) QuotaGreen else Color.Red, modifier = Modifier.padding(top = 4.dp)) }
+                StatusLine(isServerOnline || hubTestOutcome == ToolOutcome.Success, "Hub", AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT) ?: stringResource(R.string.servers_invalid_address))
+                hubTestStatus?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (hubTestOutcome == ToolOutcome.Success) QuotaGreen else Color.Red, modifier = Modifier.padding(top = 4.dp)) }
                 Spacer(Modifier.height(6.dp))
-                StatusLine(isBridgeOnline || bridgeTestStatus?.startsWith("✓") == true, "Bridge", AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT) ?: stringResource(R.string.servers_invalid_address))
-                bridgeTestStatus?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (it.startsWith("✓")) QuotaGreen else Color.Red, modifier = Modifier.padding(top = 4.dp)) }
+                StatusLine(isBridgeOnline || bridgeTestOutcome == ToolOutcome.Success, "Bridge", AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT) ?: stringResource(R.string.servers_invalid_address))
+                bridgeTestStatus?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (bridgeTestOutcome == ToolOutcome.Success) QuotaGreen else Color.Red, modifier = Modifier.padding(top = 4.dp)) }
 
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = {
                             val url = AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT)
-                            if (url == null) { hubTestStatus = context.getString(R.string.servers_not_valid_address); return@OutlinedButton }
+                            if (url == null) { hubTestStatus = context.getString(R.string.servers_not_valid_address); hubTestOutcome = ToolOutcome.Failure; return@OutlinedButton }
                             isTestingHub = true
                             hubTestStatus = context.getString(R.string.servers_contacting, url)
                             coroutineScope.launch {
                                 val (ok, msg) = probeHub(context, url)
                                 isTestingHub = false
                                 hubTestStatus = if (ok) context.getString(R.string.servers_hub_reachable, msg) else context.getString(R.string.servers_hub_failed, msg)
+                                hubTestOutcome = if (ok) ToolOutcome.Success else ToolOutcome.Failure
                             }
                         },
                         modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), enabled = !isTestingHub
@@ -462,13 +467,14 @@ internal fun ServersSubScreen(
                     OutlinedButton(
                         onClick = {
                             val url = AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT)
-                            if (url == null) { bridgeTestStatus = context.getString(R.string.servers_not_valid_address); return@OutlinedButton }
+                            if (url == null) { bridgeTestStatus = context.getString(R.string.servers_not_valid_address); bridgeTestOutcome = ToolOutcome.Failure; return@OutlinedButton }
                             isTestingBridge = true
                             bridgeTestStatus = context.getString(R.string.servers_contacting, url)
                             coroutineScope.launch {
                                 val (ok, msg) = probeBridge(context, url, securityToken)
                                 isTestingBridge = false
                                 bridgeTestStatus = if (ok) context.getString(R.string.servers_bridge_reachable, msg) else context.getString(R.string.servers_bridge_failed, msg)
+                                bridgeTestOutcome = if (ok) ToolOutcome.Success else ToolOutcome.Failure
                             }
                         },
                         modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), enabled = !isTestingBridge
@@ -498,33 +504,33 @@ internal fun ServersSubScreen(
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
-                            value = sshHost, onValueChange = { sshHost = it; sshTestStatus = null; saveFeedback = null },
+                            value = sshHost, onValueChange = { sshHost = it; sshTestStatus = null; sshTestOutcome = ToolOutcome.Unknown; saveFeedback = null },
                             label = { Text(stringResource(R.string.servers_ssh_host_label)) }, placeholder = { Text(stringResource(R.string.servers_ssh_host_placeholder)) },
                             modifier = Modifier.weight(2f), singleLine = true, shape = RoundedCornerShape(10.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                         )
                         OutlinedTextField(
-                            value = sshPort, onValueChange = { sshPort = it.filter(Char::isDigit); sshTestStatus = null; saveFeedback = null },
+                            value = sshPort, onValueChange = { sshPort = it.filter(Char::isDigit); sshTestStatus = null; sshTestOutcome = ToolOutcome.Unknown; saveFeedback = null },
                             label = { Text(stringResource(R.string.servers_port_label)) }, modifier = Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(10.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
-                        value = sshUser, onValueChange = { sshUser = it; sshTestStatus = null; saveFeedback = null },
+                        value = sshUser, onValueChange = { sshUser = it; sshTestStatus = null; sshTestOutcome = ToolOutcome.Unknown; saveFeedback = null },
                         label = { Text(stringResource(R.string.servers_user_label)) }, placeholder = { Text(stringResource(R.string.servers_user_placeholder)) },
                         modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp)
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
-                        value = sshPass, onValueChange = { sshPass = it; sshTestStatus = null; saveFeedback = null },
+                        value = sshPass, onValueChange = { sshPass = it; sshTestStatus = null; sshTestOutcome = ToolOutcome.Unknown; saveFeedback = null },
                         label = { Text(stringResource(R.string.servers_password_label)) },
                         modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp),
                         visualTransformation = PasswordVisualTransformation()
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
-                        value = sshKey, onValueChange = { sshKey = it; sshTestStatus = null; saveFeedback = null },
+                        value = sshKey, onValueChange = { sshKey = it; sshTestStatus = null; sshTestOutcome = ToolOutcome.Unknown; saveFeedback = null },
                         label = { Text(stringResource(R.string.servers_private_key_label)) },
                         placeholder = { Text("-----BEGIN OPENSSH PRIVATE KEY-----") },
                         modifier = Modifier.fillMaxWidth().height(110.dp), minLines = 3, maxLines = 4, shape = RoundedCornerShape(10.dp),
@@ -555,16 +561,17 @@ internal fun ServersSubScreen(
                     }
                     sshTestStatus?.let {
                         Spacer(Modifier.height(6.dp))
-                        Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (it.startsWith("✓")) QuotaGreen else Color.Red)
+                        Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (sshTestOutcome == ToolOutcome.Success) QuotaGreen else Color.Red)
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {
                                 val host = sshHost.trim()
-                                if (host.isBlank() || sshUser.isBlank()) { sshTestStatus = context.getString(R.string.servers_ssh_enter_host_user); return@OutlinedButton }
+                                if (host.isBlank() || sshUser.isBlank()) { sshTestStatus = context.getString(R.string.servers_ssh_enter_host_user); sshTestOutcome = ToolOutcome.Failure; return@OutlinedButton }
                                 isTestingSsh = true
                                 sshTestStatus = context.getString(R.string.servers_ssh_connecting, host)
+                                sshTestOutcome = ToolOutcome.Unknown
                                 val prevKey = AuthPreferences.currentSshPrivateKey
                                 val prevPass = AuthPreferences.currentSshKeyPassphrase
                                 AuthPreferences.currentSshPrivateKey = sshKey.trim()
@@ -578,6 +585,7 @@ internal fun ServersSubScreen(
                                         { context.getString(R.string.servers_ssh_ok, it.replace('\n', ' ')) },
                                         { context.getString(R.string.servers_ssh_failed, it.message.orEmpty()) }
                                     )
+                                    sshTestOutcome = if (res.isSuccess) ToolOutcome.Success else ToolOutcome.Failure
                                 }
                             },
                             modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), enabled = !isTestingSsh

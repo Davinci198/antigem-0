@@ -71,6 +71,7 @@ import com.example.gemini.domain.model.AiModel
 import com.example.gemini.domain.model.ChatMessage
 import com.example.gemini.domain.model.MessageRole
 import com.example.gemini.domain.model.ToolType
+import com.example.gemini.domain.model.ToolOutcome
 import com.example.gemini.data.security.ExternalLinks
 import com.example.gemini.data.security.LinkOrigin
 import com.example.gemini.theme.*
@@ -1135,6 +1136,7 @@ fun ChatScreen(
             val remoteSignIn = AuthPreferences.currentRemoteMode
             var pastedCallback by remember(targetUrl) { mutableStateOf("") }
             var callbackStatus by remember(targetUrl) { mutableStateOf<String?>(null) }
+            var callbackOutcome by remember(targetUrl) { mutableStateOf(ToolOutcome.Unknown) }
             var callbackBusy by remember(targetUrl) { mutableStateOf(false) }
             AlertDialog(
                 onDismissRequest = { viewModel.clearPendingLoginUrl() },
@@ -1170,7 +1172,7 @@ fun ChatScreen(
                             Spacer(modifier = Modifier.height(10.dp))
                             OutlinedTextField(
                                 value = pastedCallback,
-                                onValueChange = { pastedCallback = it; callbackStatus = null },
+                                onValueChange = { pastedCallback = it; callbackStatus = null; callbackOutcome = ToolOutcome.Unknown },
                                 label = { Text(stringResource(R.string.chat_callback_hint)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -1180,7 +1182,7 @@ fun ChatScreen(
                                 Text(
                                     text = it,
                                     fontSize = 12.sp,
-                                    color = if (it.startsWith("✓")) Color(0xFF22C55E) else Color.Red
+                                    color = if (callbackOutcome == ToolOutcome.Success) Color(0xFF22C55E) else Color.Red
                                 )
                             }
                         }
@@ -1193,14 +1195,16 @@ fun ChatScreen(
                                 onClick = {
                                     callbackBusy = true
                                     callbackStatus = context.getString(R.string.chat_sending_callback)
+                                    callbackOutcome = ToolOutcome.Unknown
                                     viewModel.forwardLoginCallback(pastedCallback) { result ->
                                         callbackBusy = false
                                         result.fold(
                                             {
                                                 callbackStatus = context.getString(R.string.chat_callback_sent)
+                                                callbackOutcome = ToolOutcome.Success
                                                 viewModel.clearPendingLoginUrl()
                                             },
-                                            { callbackStatus = context.getString(R.string.chat_callback_error, it.message) }
+                                            { callbackStatus = context.getString(R.string.chat_callback_error, it.message); callbackOutcome = ToolOutcome.Failure }
                                         )
                                     }
                                 },
