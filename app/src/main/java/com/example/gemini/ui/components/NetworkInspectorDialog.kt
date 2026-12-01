@@ -1,5 +1,6 @@
 package com.example.gemini.ui.components
 
+import androidx.annotation.StringRes
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,15 +39,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.gemini.R
 import com.example.gemini.data.remote.inspector.NetworkInspectorManager
 import com.example.gemini.data.remote.inspector.NetworkLogEntry
 
-enum class NetworkFilterType(val label: String) {
-    ALL("All"),
-    GRPC("gRPC Daemon"),
-    BRIDGE("IDE Bridge"),
-    STREAMS("Streams"),
-    ERRORS("Errors")
+enum class NetworkFilterType(@StringRes val labelRes: Int) {
+    ALL(R.string.netinsp_filter_all),
+    GRPC(R.string.netinsp_filter_grpc),
+    BRIDGE(R.string.netinsp_filter_bridge),
+    STREAMS(R.string.netinsp_filter_streams),
+    ERRORS(R.string.netinsp_filter_errors)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,13 +125,13 @@ fun NetworkInspectorDialog(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "Network Inspector",
+                                text = stringResource(R.string.netinsp_title),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${logs.size} calls recorded · ${activeStreams} active stream${if (activeStreams == 1) "" else "s"}",
+                                text = stringResource(R.string.netinsp_stats, logs.size, activeStreams),
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -142,7 +145,7 @@ fun NetworkInspectorDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = "Clear logs",
+                                contentDescription = stringResource(R.string.netinsp_clear_logs),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(19.dp)
                             )
@@ -154,7 +157,7 @@ fun NetworkInspectorDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Close",
+                                contentDescription = stringResource(R.string.netinsp_close),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -174,7 +177,7 @@ fun NetworkInspectorDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
-                        placeholder = { Text("Filter by endpoint, route, or status...", fontSize = 12.5.sp) },
+                        placeholder = { Text(stringResource(R.string.netinsp_filter_placeholder), fontSize = 12.5.sp) },
                         leadingIcon = {
                             Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                         },
@@ -204,7 +207,7 @@ fun NetworkInspectorDialog(
                             FilterChip(
                                 selected = isSelected,
                                 onClick = { selectedFilter = filter },
-                                label = { Text(filter.label, fontSize = 11.5.sp) },
+                                label = { Text(stringResource(filter.labelRes), fontSize = 11.5.sp) },
                                 shape = RoundedCornerShape(8.dp),
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -234,7 +237,7 @@ fun NetworkInspectorDialog(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = if (logs.isEmpty()) "No network calls captured yet" else "No matching calls found",
+                                text = if (logs.isEmpty()) stringResource(R.string.netinsp_empty_all) else stringResource(R.string.netinsp_empty_matching),
                                 fontSize = 13.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )
@@ -360,7 +363,7 @@ private fun NetworkLogItemRow(
                         color = Color(0xFF10B981).copy(alpha = 0.15f)
                     ) {
                         Text(
-                            text = if (isConnected) "STREAMING" else "STREAM",
+                            text = if (isConnected) stringResource(R.string.netinsp_streaming) else stringResource(R.string.netinsp_stream),
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF10B981),
@@ -396,12 +399,12 @@ private fun NetworkLogItemRow(
             ) {
                 Text(
                     text = when {
-                        isConnected && elapsed >= 2000L -> "Live Stream"
-                        isConnected -> "Connected"
-                        entry.error != null -> "Err"
-                        entry.grpcStatus != null && entry.grpcStatus != "0" -> "gRPC ${entry.grpcStatus}"
+                        isConnected && elapsed >= 2000L -> stringResource(R.string.netinsp_live_stream)
+                        isConnected -> stringResource(R.string.netinsp_connected)
+                        entry.error != null -> stringResource(R.string.netinsp_err)
+                        entry.grpcStatus != null && entry.grpcStatus != "0" -> stringResource(R.string.netinsp_grpc_status, entry.grpcStatus)
                         entry.statusCode > 0 -> "${entry.statusCode}"
-                        else -> "OK"
+                        else -> stringResource(R.string.netinsp_ok)
                     },
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -429,14 +432,14 @@ private fun NetworkLogDetailDialog(
     onDismiss: () -> Unit
 ) {
     var selectedTab by remember { mutableStateOf(0) }
-    val tabs = listOf("Overview", "Headers")
+    val tabs = listOf(stringResource(R.string.netinsp_tab_overview), stringResource(R.string.netinsp_tab_headers))
     val context = LocalContext.current
 
     fun copyToClipboard(label: String, text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText(label, text)
         clipboard.setPrimaryClip(clip)
-        Toast.makeText(context, "Copied $label to clipboard", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.netinsp_copied, label), Toast.LENGTH_SHORT).show()
     }
 
     Dialog(
@@ -480,7 +483,7 @@ private fun NetworkLogDetailDialog(
                         )
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.netinsp_close), modifier = Modifier.size(18.dp))
                     }
                 }
 
@@ -545,17 +548,17 @@ private fun OverviewTab(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        DetailRow("Full URL", entry.url, isCopyable = true, onCopy = onCopy)
-        DetailRow("Method", entry.method)
-        DetailRow("Service Target", entry.serviceType)
-        DetailRow("Timestamp", entry.formattedTime)
-        DetailRow("Duration", durationStr)
-        DetailRow("HTTP Status", if (entry.statusCode > 0) "${entry.statusCode}" else if (isConnected) "Connected / Streaming" else "Pending")
+        DetailRow(stringResource(R.string.netinsp_full_url), entry.url, isCopyable = true, onCopy = onCopy)
+        DetailRow(stringResource(R.string.netinsp_method), entry.method)
+        DetailRow(stringResource(R.string.netinsp_service_target), entry.serviceType)
+        DetailRow(stringResource(R.string.netinsp_timestamp), entry.formattedTime)
+        DetailRow(stringResource(R.string.netinsp_duration), durationStr)
+        DetailRow(stringResource(R.string.netinsp_http_status), if (entry.statusCode > 0) "${entry.statusCode}" else if (isConnected) stringResource(R.string.netinsp_connected_streaming) else stringResource(R.string.netinsp_pending))
         if (entry.grpcStatus != null) {
-            DetailRow("gRPC Status", entry.grpcStatus)
+            DetailRow(stringResource(R.string.netinsp_grpc_status_label), entry.grpcStatus)
         }
         if (entry.error != null) {
-            DetailRow("Error Message", entry.error, isError = true, isCopyable = true, onCopy = onCopy)
+            DetailRow(stringResource(R.string.netinsp_error_message), entry.error, isError = true, isCopyable = true, onCopy = onCopy)
         }
     }
 }
@@ -571,9 +574,9 @@ private fun HeadersTab(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Request Headers (${entry.requestHeaders.size})", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(stringResource(R.string.netinsp_req_headers, entry.requestHeaders.size), fontWeight = FontWeight.Bold, fontSize = 13.sp)
         if (entry.requestHeaders.isEmpty()) {
-            Text("No request headers recorded.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.netinsp_no_req_headers), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             entry.requestHeaders.forEach { (k, v) ->
                 HeaderItem(k, v, onCopy)
@@ -582,9 +585,9 @@ private fun HeadersTab(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Text("Response Headers (${entry.responseHeaders.size})", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(stringResource(R.string.netinsp_resp_headers, entry.responseHeaders.size), fontWeight = FontWeight.Bold, fontSize = 13.sp)
         if (entry.responseHeaders.isEmpty()) {
-            Text("No response headers recorded.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.netinsp_no_resp_headers), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             entry.responseHeaders.forEach { (k, v) ->
                 HeaderItem(k, v, onCopy)

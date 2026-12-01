@@ -32,9 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.theme.ColorPicker
 import com.example.gemini.theme.ColorPreset
 import com.example.gemini.theme.CustomPalette
@@ -80,10 +82,9 @@ fun ThemeColorsScreen() {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Use my colours", fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.theme_use_my_colours), fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "The app ships with Amber Night. Pick another theme below, or set the three colours yourself — " +
-                        "every surface, border and container follows them.",
+                    stringResource(R.string.theme_intro),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                 )
@@ -98,7 +99,7 @@ fun ThemeColorsScreen() {
         }
 
         PresetRow(
-            title = "Themes · dark",
+            title = stringResource(R.string.theme_themes_dark),
             presets = darkPresets,
             accent = accent,
             background = background,
@@ -112,7 +113,7 @@ fun ThemeColorsScreen() {
         )
 
         PresetRow(
-            title = "Themes · light",
+            title = stringResource(R.string.theme_themes_light),
             presets = lightPresets,
             accent = accent,
             background = background,
@@ -125,14 +126,14 @@ fun ThemeColorsScreen() {
             }
         )
 
-        ColorPicker(label = "Accent", color = accent, onColorChange = { accent = it; apply() })
-        ColorPicker(label = "Background", color = background, onColorChange = { background = it; apply() })
+        ColorPicker(label = stringResource(R.string.theme_accent), color = accent, onColorChange = { accent = it; apply() })
+        ColorPicker(label = stringResource(R.string.theme_background), color = background, onColorChange = { background = it; apply() })
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Second colour", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.theme_second_colour), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Gradient ends and the second accent. Turn this off to give them a colour of their own.",
+                    stringResource(R.string.theme_second_colour_hint),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
@@ -146,13 +147,12 @@ fun ThemeColorsScreen() {
             )
         }
         if (second != null) {
-            ColorPicker(label = "Second colour", color = second ?: accent, onColorChange = { second = it; apply() })
+            ColorPicker(label = stringResource(R.string.theme_second_colour), color = second ?: accent, onColorChange = { second = it; apply() })
         }
 
-        Text("Fine tuning", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.theme_fine_tuning), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            "Set one surface by hand when the derived colour is not what you want. Each one is stored on its own, " +
-                "so changing the theme later keeps it until you reset it.",
+            stringResource(R.string.theme_fine_tuning_hint),
             fontSize = 11.5.sp,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
         )
@@ -179,7 +179,7 @@ fun ThemeColorsScreen() {
 
         ContrastNotes(preview)
 
-        Text("Preview", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.theme_preview), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -190,9 +190,10 @@ fun ThemeColorsScreen() {
         ) {
             Text("DeepSeek Harness", color = preview.darkColors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Body text reads at %.1f:1 · button text at %.1f:1".format(
-                    contrastRatio(preview.darkColors.onSurface, preview.background),
-                    contrastRatio(preview.accent.bestForeground(), preview.accent)
+                stringResource(
+                    R.string.theme_contrast_body,
+                    "%.1f".format(contrastRatio(preview.darkColors.onSurface, preview.background)),
+                    "%.1f".format(contrastRatio(preview.accent.bestForeground(), preview.accent))
                 ),
                 color = preview.muted,
                 fontSize = 12.sp
@@ -203,14 +204,14 @@ fun ThemeColorsScreen() {
                         .background(preview.accent, RoundedCornerShape(10.dp))
                         .padding(horizontal = 12.dp, vertical = 7.dp)
                 ) {
-                    Text("Send", color = preview.accent.bestForeground(), fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.theme_send), color = preview.accent.bestForeground(), fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 }
                 Box(
                     modifier = Modifier
                         .background(preview.surfaceVariant, RoundedCornerShape(10.dp))
                         .padding(horizontal = 12.dp, vertical = 7.dp)
                 ) {
-                    Text("Stop", color = preview.darkColors.onSurfaceVariant, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.theme_stop), color = preview.darkColors.onSurfaceVariant, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 }
             }
             Box(
@@ -239,7 +240,7 @@ fun ThemeColorsScreen() {
                 tokens = emptyMap()
                 ThemePrefs.reset()
             }
-        ) { Text("Back to the app palette") }
+        ) { Text(stringResource(R.string.theme_back_to_palette)) }
 
         Spacer(Modifier.height(8.dp))
     }
@@ -323,7 +324,7 @@ private fun TokenRow(
                 )
             }
             if (overridden) {
-                TextButton(onClick = onClear) { Text("Reset", fontSize = 12.sp) }
+                TextButton(onClick = onClear) { Text(stringResource(R.string.theme_reset), fontSize = 12.sp) }
             }
         }
         if (expanded) {
@@ -338,14 +339,18 @@ private fun ContrastNotes(palette: CustomPalette) {
     val body = contrastRatio(palette.darkColors.onSurface, palette.background)
     val muted = contrastRatio(palette.muted, palette.background)
     val onCard = contrastRatio(palette.darkColors.onSurface, palette.surface)
+    val bodyNote = stringResource(R.string.theme_note_body_bg, "%.1f".format(body))
+    val secondaryNote = stringResource(R.string.theme_note_secondary, "%.1f".format(muted))
+    val cardNote = stringResource(R.string.theme_note_body_cards, "%.1f".format(onCard))
+    val fineNote = stringResource(R.string.theme_readability_fine, "%.1f".format(body), "%.1f".format(muted))
     val problems = buildList {
-        if (body < 4.5f) add("Body text on the background is %.1f:1 — needs 4.5:1".format(body))
-        if (muted < 3.0f) add("Secondary text is %.1f:1 — needs 3:1".format(muted))
-        if (onCard < 4.5f) add("Body text on cards is %.1f:1 — needs 4.5:1".format(onCard))
+        if (body < 4.5f) add(bodyNote)
+        if (muted < 3.0f) add(secondaryNote)
+        if (onCard < 4.5f) add(cardNote)
     }
     if (problems.isEmpty()) {
         Text(
-            "Readability is fine: body %.1f:1, secondary %.1f:1.".format(body, muted),
+            fineNote,
             fontSize = 11.5.sp,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
         )

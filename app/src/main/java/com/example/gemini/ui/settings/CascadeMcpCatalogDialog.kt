@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,6 +30,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.gemini.data.remote.dto.AvailableCascadePluginDto
 import com.example.gemini.domain.model.McpServerState
+import com.example.gemini.R
 import com.example.gemini.theme.*
 import com.example.gemini.ui.components.MarkdownContent
 import kotlinx.coroutines.Dispatchers
@@ -98,20 +101,20 @@ fun CascadeMcpCatalogDialog(
                         }
                         Column {
                             Text(
-                                text = "Cascade MCP Catalog",
+                                text = stringResource(R.string.cascade_title),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "1-Click Model Context Protocol integrations",
+                                text = stringResource(R.string.cascade_subtitle),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cascade_close))
                     }
                 }
 
@@ -125,7 +128,7 @@ fun CascadeMcpCatalogDialog(
                         onSearch(it)
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search MCP packages (e.g. Firebase, BigQuery, Firestore)...", fontSize = 13.sp) },
+                    placeholder = { Text(stringResource(R.string.cascade_search_placeholder), fontSize = 13.sp) },
                     leadingIcon = {
                         Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                     },
@@ -135,7 +138,7 @@ fun CascadeMcpCatalogDialog(
                                 searchQuery = ""
                                 onSearch("")
                             }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.cascade_clear), modifier = Modifier.size(16.dp))
                             }
                         }
                     },
@@ -150,12 +153,12 @@ fun CascadeMcpCatalogDialog(
                     Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             CircularProgressIndicator(color = ClaudeTerracotta, modifier = Modifier.size(32.dp))
-                            Text("Loading available MCP catalog...", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                            Text(stringResource(R.string.cascade_loading), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                         }
                     }
                 } else if (availablePlugins.isEmpty()) {
                     Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text("No MCP packages found matching '$searchQuery'", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        Text(stringResource(R.string.cascade_no_results, searchQuery), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     }
                 } else {
                     LazyColumn(
@@ -190,7 +193,7 @@ fun CascadeMcpCatalogDialog(
     // Readme viewer dialog
     selectedReadmeUrl?.let { (title, url) ->
         ReadmePreviewDialog(
-            title = "$title Documentation",
+            title = stringResource(R.string.cascade_doc_title, title),
             readmeUrl = url,
             onDismiss = { selectedReadmeUrl = null }
         )
@@ -254,7 +257,7 @@ private fun CascadePluginCard(
                         }
                     }
                     Text(
-                        text = "ID: ${plugin.id}",
+                        text = stringResource(R.string.cascade_id, plugin.id),
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
@@ -276,7 +279,7 @@ private fun CascadePluginCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(Icons.Default.Check, contentDescription = null, tint = QuotaGreen, modifier = Modifier.size(14.dp))
-                            Text("Installed", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = QuotaGreen)
+                            Text(stringResource(R.string.cascade_installed), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = QuotaGreen)
                         }
                     }
                 } else {
@@ -293,7 +296,7 @@ private fun CascadePluginCard(
                         } else {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Install", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.cascade_install), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -315,7 +318,7 @@ private fun CascadePluginCard(
                 if (plugin.local != null && plugin.local.commands.isNotEmpty()) {
                     val cmd = plugin.local.commands.values.firstOrNull()?.template
                     Text(
-                        text = "⚡ Stdio: ${cmd?.command ?: "CLI"} ${(cmd?.args ?: emptyList()).take(2).joinToString(" ")}...",
+                        text = stringResource(R.string.cascade_stdio_prefix) + "${cmd?.command ?: "CLI"} ${(cmd?.args ?: emptyList()).take(2).joinToString(" ")}...",
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -325,7 +328,7 @@ private fun CascadePluginCard(
                     )
                 } else if (plugin.remote != null && plugin.remote.template != null) {
                     Text(
-                        text = "🌐 Remote: ${plugin.remote.template.serverUrl}",
+                        text = stringResource(R.string.cascade_remote_prefix) + plugin.remote.template.serverUrl,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         color = GeminiBlue,
@@ -342,7 +345,7 @@ private fun CascadePluginCard(
                     ) {
                         Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("README", fontSize = 11.5.sp)
+                        Text(stringResource(R.string.cascade_readme), fontSize = 11.5.sp)
                     }
                 }
             }
@@ -439,6 +442,7 @@ fun ReadmePreviewDialog(
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(readmeUrl) {
@@ -449,7 +453,7 @@ fun ReadmePreviewDialog(
                 val text = withContext(Dispatchers.IO) { fetchReadmeText(readmeUrl) }
                 content = text
             } catch (e: Exception) {
-                error = "Failed to load README: ${e.message}"
+                error = context.getString(R.string.cascade_readme_failed, e.message)
             } finally {
                 isLoading = false
             }
@@ -488,7 +492,7 @@ fun ReadmePreviewDialog(
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cascade_close))
                     }
                 }
 
@@ -505,7 +509,7 @@ fun ReadmePreviewDialog(
                         }
                     } else if (error != null) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(text = error ?: "Error", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                            Text(text = error ?: stringResource(R.string.cascade_error), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
                         }
                     } else if (!content.isNullOrBlank()) {
                         Column(

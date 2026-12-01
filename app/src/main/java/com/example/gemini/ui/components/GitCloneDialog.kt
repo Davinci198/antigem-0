@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.gemini.R
 import com.example.gemini.data.daemon.ProjectItem
 import com.example.gemini.data.local.LocalEnvironmentManager
 import com.example.gemini.theme.ClaudeTerracotta
@@ -91,7 +93,7 @@ fun GitCloneDialog(
             isRunning = true
             exitCode = null
             logs.clear()
-            logs.add("⚡ Initializing git clone...")
+            logs.add(context.getString(R.string.gitclone_init))
             var clonedPath: String? = null
             val args = listOf(trimmedUrl) + listOfNotNull(projectName.trim().takeIf { it.isNotEmpty() })
             val startedAt = System.currentTimeMillis()
@@ -185,17 +187,17 @@ fun GitCloneDialog(
                         }
                         Column {
                             Text(
-                                text = "Clone Git Repository",
+                                text = stringResource(R.string.gitclone_title),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = when {
-                                    !started -> "Public repositories only, cloned into your home folder"
-                                    isRunning -> "Cloning..."
-                                    exitCode == 0 -> "Cloned in ${(durationMs / 1000.0)}s, opening project..."
-                                    else -> "Clone failed (Exit: $exitCode)"
+                                    !started -> stringResource(R.string.gitclone_subtitle_public)
+                                    isRunning -> stringResource(R.string.gitclone_cloning)
+                                    exitCode == 0 -> stringResource(R.string.gitclone_cloned, "%.1f".format(durationMs / 1000.0))
+                                    else -> stringResource(R.string.gitclone_failed, exitCode ?: 0)
                                 },
                                 fontSize = 11.5.sp,
                                 color = when {
@@ -209,7 +211,7 @@ fun GitCloneDialog(
                     }
                     if (!isRunning) {
                         IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.gitclone_close), modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -220,12 +222,12 @@ fun GitCloneDialog(
                     OutlinedTextField(
                         value = repoUrl,
                         onValueChange = { repoUrl = it },
-                        label = { Text("Repository URL") },
+                        label = { Text(stringResource(R.string.gitclone_repo_url_label)) },
                         placeholder = { Text("https://github.com/owner/repo") },
                         singleLine = true,
                         isError = trimmedUrl.isNotEmpty() && !urlValid,
                         supportingText = if (trimmedUrl.isNotEmpty() && !urlValid) {
-                            { Text("Paste a public https:// repository URL") }
+                            { Text(stringResource(R.string.gitclone_paste_url)) }
                         } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                         shape = RoundedCornerShape(12.dp),
@@ -235,13 +237,13 @@ fun GitCloneDialog(
                     OutlinedTextField(
                         value = projectName,
                         onValueChange = { projectName = it },
-                        label = { Text("Project name (optional)") },
-                        placeholder = { Text(repoNameOf(trimmedUrl).ifBlank { "Same as the repository" }) },
+                        label = { Text(stringResource(R.string.gitclone_project_name_label)) },
+                        placeholder = { Text(repoNameOf(trimmedUrl).ifBlank { context.getString(R.string.gitclone_same_as_repo) }) },
                         singleLine = true,
                         isError = !nameValid,
                         supportingText = {
                             Text(
-                                if (!nameValid) "Use letters, numbers, '.', '_' or '-'"
+                                if (!nameValid) stringResource(R.string.gitclone_name_rules)
                                 else "~/${projectName.trim().ifBlank { repoNameOf(trimmedUrl).ifBlank { "<repo>" } }}"
                             )
                         },
@@ -261,7 +263,7 @@ fun GitCloneDialog(
                     ) {
                         Icon(Icons.Outlined.CloudDownload, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Clone", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.gitclone_clone), fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                     }
                 } else {
                     // Terminal output container
@@ -311,21 +313,21 @@ fun GitCloneDialog(
                                     executionJob?.cancel()
                                     isRunning = false
                                     exitCode = 130
-                                    logs.add("🛑 Clone cancelled by user.")
+                                    logs.add(context.getString(R.string.gitclone_cancelled))
                                 },
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48))
                             ) {
                                 Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Stop", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(stringResource(R.string.gitclone_stop), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         } else if (exitCode != 0) {
                             OutlinedButton(
                                 onClick = { started = false },
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Text("Back", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(stringResource(R.string.gitclone_back), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(
@@ -333,7 +335,7 @@ fun GitCloneDialog(
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                             ) {
-                                Text("Close", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(stringResource(R.string.gitclone_close), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                     }
