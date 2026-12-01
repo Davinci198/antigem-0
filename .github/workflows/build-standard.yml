@@ -31,6 +31,19 @@ jobs:
         with:
           go-version: '1.22'
 
+      # Same reasoning as the release job: the compiler's peak is what kills the runner, not the
+      # average, and a swapfile turns an OOM kill into a slow build that still finishes.
+      - name: Add 10 GB swap for the compiler
+        run: |
+          # GitHub's image already has a /swapfile in use; fallocate on it fails with
+          # "Text file busy". A second file under its own name is always ours to create.
+          sudo fallocate -l 10G /swapfile-ci10g || sudo dd if=/dev/zero of=/swapfile-ci10g bs=1M count=10240 status=none
+          sudo chmod 600 /swapfile-ci10g
+          sudo mkswap /swapfile-ci10g >/dev/null
+          sudo swapon /swapfile-ci10g
+          swapon --show
+          free -h
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
