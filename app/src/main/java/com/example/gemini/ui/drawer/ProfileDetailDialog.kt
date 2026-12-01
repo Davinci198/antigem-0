@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.res.stringResource
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.example.gemini.data.remote.AgyHubClient
@@ -90,7 +91,7 @@ fun ProfileDetailDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.profile_close),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
                     }
@@ -102,7 +103,7 @@ fun ProfileDetailDialog(
                         .data(parseProfileAvatarModel(authInfo.profilePictureUrl))
                         .crossfade(true)
                         .build(),
-                    contentDescription = "Profile Picture",
+                    contentDescription = stringResource(R.string.profile_avatar),
                     modifier = Modifier
                         .size(76.dp)
                         .clip(CircleShape)
@@ -166,7 +167,7 @@ fun ProfileDetailDialog(
                 }
 
                 // User Tier / Plan Badge Card
-                val tierName = authInfo.userTier.ifBlank { authInfo.planName.ifBlank { "Pro" } }
+                val tierName = authInfo.userTier.ifBlank { authInfo.planName.ifBlank { stringResource(R.string.profile_pro_fallback) } }
                 if (tierName.isNotBlank()) {
                     Spacer(modifier = Modifier.height(10.dp))
                     Surface(
@@ -231,14 +232,14 @@ fun ProfileDetailDialog(
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = "Prompt Credits",
+                                            text = stringResource(R.string.profile_prompt_credits),
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = "${authInfo.availablePromptCredits} Available",
+                                        text = stringResource(R.string.profile_available, authInfo.availablePromptCredits),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -266,14 +267,14 @@ fun ProfileDetailDialog(
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = "Flow Credits",
+                                            text = stringResource(R.string.profile_flow_credits),
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = "${authInfo.availableFlowCredits} Available",
+                                        text = stringResource(R.string.profile_available, authInfo.availableFlowCredits),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -298,14 +299,14 @@ fun ProfileDetailDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Email,
-                            contentDescription = "Email",
+                            contentDescription = stringResource(R.string.profile_email),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "Account Email",
+                                text = stringResource(R.string.profile_account_email),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                             )
@@ -330,19 +331,19 @@ fun ProfileDetailDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.VerifiedUser,
-                        contentDescription = "Status",
+                        contentDescription = stringResource(R.string.profile_status),
                         tint = ClaudeTerracotta,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "Status",
+                            text = stringResource(R.string.profile_status),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                         )
                         Text(
-                            text = if (authInfo.isOffline) "Connected (Offline verification)" else "Active & Authenticated (AGY RPC)",
+                            text = if (authInfo.isOffline) stringResource(R.string.profile_status_offline) else stringResource(R.string.profile_status_active),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Normal,
                             color = MaterialTheme.colorScheme.onSurface
@@ -368,19 +369,19 @@ fun ProfileDetailDialog(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = "Upgrade",
+                            contentDescription = stringResource(R.string.profile_upgrade),
                             tint = ClaudeTerracotta,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Subscription",
+                                text = stringResource(R.string.profile_subscription),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                             )
                             Text(
-                                text = if (authInfo.upgradeSubscriptionText.isNotBlank()) authInfo.upgradeSubscriptionText else "Manage / Upgrade Plan",
+                                text = if (authInfo.upgradeSubscriptionText.isNotBlank()) authInfo.upgradeSubscriptionText else stringResource(R.string.profile_manage_upgrade),
                                 fontSize = 12.sp,
                                 color = ClaudeTerracotta,
                                 maxLines = 1,
@@ -407,12 +408,12 @@ fun ProfileDetailDialog(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.Logout,
-                        contentDescription = "Sign Out",
+                        contentDescription = stringResource(R.string.profile_sign_out),
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Sign Out",
+                        text = stringResource(R.string.profile_sign_out),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )

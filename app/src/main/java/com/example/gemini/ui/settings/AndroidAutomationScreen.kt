@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import com.example.gemini.data.adb.AdbConnectManager
 import com.example.gemini.data.automation.AndroidAutomation
 import com.example.gemini.theme.QuotaGreen
@@ -58,9 +59,9 @@ fun AndroidAutomationScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbCo
     ) {
         // Status
         val (tint, title, subtitle) = when {
-            running -> Triple(QuotaGreen, "Allowed", "Agents with the Android Automation MCP can control this phone")
-            enabledInSettings -> Triple(Amber, "Not running", "The service is on but Android hasn't started it. Turn it off and on again.")
-            else -> Triple(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), "Not allowed", "Grant the permissions below to use it")
+            running -> Triple(QuotaGreen, stringResource(R.string.androidauto_status_allowed), stringResource(R.string.androidauto_status_allowed_desc))
+            enabledInSettings -> Triple(Amber, stringResource(R.string.androidauto_status_not_running), stringResource(R.string.androidauto_status_not_running_desc))
+            else -> Triple(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), stringResource(R.string.androidauto_status_not_allowed), stringResource(R.string.androidauto_status_not_allowed_desc))
         }
         Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = cardBg), border = cardBorder) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -80,20 +81,19 @@ fun AndroidAutomationScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbCo
                 Icon(Icons.Outlined.WarningAmber, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "This gives AI agents full control of your phone: they can read everything on screen (including messages and passwords " +
-                        "you can see), tap, type and open or uninstall apps. Only allow it if you trust the agents you connect, and review what they do.",
+                    stringResource(R.string.androidauto_warning),
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
                 )
             }
         }
 
         // 1. Accessibility service (required)
-        StepCard(1, "Accessibility service", if (running) "Allowed" else "Required", cardBg, cardBorder, badgeColor = if (running) QuotaGreen else Amber) {
-            Hint("Reads the screen, taps, swipes, types and takes screenshots. In Accessibility settings, open \"AntiGem Android Automation\" (it may be under Installed apps or Downloaded apps) and turn it on.")
-            CheckRow("AntiGem Android Automation", running)
+        StepCard(1, stringResource(R.string.androidauto_step_accessibility), if (running) stringResource(R.string.androidauto_status_allowed) else stringResource(R.string.androidauto_status_required), cardBg, cardBorder, badgeColor = if (running) QuotaGreen else Amber) {
+            Hint(stringResource(R.string.androidauto_hint_accessibility))
+            CheckRow(stringResource(R.string.androidauto_checkrow_accessibility), running)
             if (!running) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { AndroidAutomation.openAccessibilitySettings(context) }) { Text("Open Accessibility") }
+                    Button(onClick = { AndroidAutomation.openAccessibilitySettings(context) }) { Text(stringResource(R.string.androidauto_open_accessibility)) }
                     if (adbDevice != null) OutlinedButton(
                         enabled = !enablingViaAdb,
                         onClick = {
@@ -103,15 +103,14 @@ fun AndroidAutomationScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbCo
                                 enablingViaAdb = false
                             }
                         }
-                    ) { Text(if (enablingViaAdb) "Turning on…" else "Turn on with ADB") }
+                    ) { Text(if (enablingViaAdb) stringResource(R.string.androidauto_turning_on) else stringResource(R.string.androidauto_turn_on_adb)) }
                 }
                 adbError?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
                 Surface(shape = RoundedCornerShape(10.dp), color = Amber.copy(alpha = 0.1f)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Switch greyed out, or \"Restricted setting\"?", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.androidauto_restricted_title), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Android 13+ blocks this for apps installed from a file. Open App info, tap ⋮ (top right) → Allow restricted settings, " +
-                                "then turn the service on. Or connect ADB and use Turn on with ADB.",
+                            stringResource(R.string.androidauto_restricted_desc),
                             fontSize = 12.sp
                         )
                         TextButton(contentPadding = PaddingValues(0.dp), onClick = {
@@ -119,38 +118,37 @@ fun AndroidAutomationScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbCo
                                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                             }
-                        }) { Text("Open App info") }
+                        }) { Text(stringResource(R.string.androidauto_open_app_info)) }
                     }
                 }
             } else {
-                OutlinedButton(onClick = { AndroidAutomation.openAccessibilitySettings(context) }) { Text("Turn off in Accessibility") }
+                OutlinedButton(onClick = { AndroidAutomation.openAccessibilitySettings(context) }) { Text(stringResource(R.string.androidauto_turn_off_accessibility)) }
             }
         }
 
         // 2. Screenshots come with the service on Android 11+
         val screenshots = AndroidAutomation.canTakeScreenshots()
-        StepCard(2, "Screenshots", if (screenshots && running) "Allowed" else null, cardBg, cardBorder) {
+        StepCard(2, stringResource(R.string.androidauto_step_screenshots), if (screenshots && running) stringResource(R.string.androidauto_status_allowed) else null, cardBg, cardBorder) {
             Hint(
-                if (screenshots) "Included with the accessibility service. Apps that block screenshots (banking, DRM video) show up black."
-                else "Android 10 and older can't take screenshots through accessibility; connect ADB below to allow them."
+                if (screenshots) stringResource(R.string.androidauto_hint_screenshots_included)
+                else stringResource(R.string.androidauto_hint_screenshots_older)
             )
         }
 
         // 3. ADB (optional)
-        StepCard(3, "ADB (optional)", if (adbDevice != null) "Connected" else "Optional", cardBg, cardBorder,
+        StepCard(3, stringResource(R.string.androidauto_step_adb), if (adbDevice != null) stringResource(R.string.androidauto_status_connected) else stringResource(R.string.androidauto_status_optional), cardBg, cardBorder,
             badgeColor = if (adbDevice != null) QuotaGreen else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)) {
-            Hint("Adds what accessibility can't do: pressing any key, installing, uninstalling and force-stopping apps, and running adb shell commands.")
-            CheckRow("ADB connected", adbDevice != null)
+            Hint(stringResource(R.string.androidauto_hint_adb))
+            CheckRow(stringResource(R.string.androidauto_checkrow_adb), adbDevice != null)
             adbDevice?.let { Text(it.serial, fontFamily = FontFamily.Monospace, fontSize = 12.sp) }
-            if (adbDevice == null) OutlinedButton(onClick = onOpenAdbConnect) { Text("Open ADB Connect") }
+            if (adbDevice == null) OutlinedButton(onClick = onOpenAdbConnect) { Text(stringResource(R.string.androidauto_open_adb_connect)) }
         }
 
         // Next step
         Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = cardBg), border = cardBorder) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Then add the MCP", fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
-                Hint("In Settings → MCP Servers (Antigravity) or Claude Code → MCP servers, tap the \"Android Automation\" preset. " +
-                    "Until the accessibility service is allowed here, the server refuses to connect and the agent is told what's missing.")
+                Text(stringResource(R.string.androidauto_then_add_mcp), fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                Hint(stringResource(R.string.androidauto_hint_mcp))
                 Text(AndroidAutomation.tools().let { t -> (0 until t.length()).joinToString(" · ") { t.getJSONObject(it).getString("name").removePrefix("android_") } },
                     fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
             }
