@@ -86,6 +86,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 import com.example.gemini.data.agent.opencode.OpenCodeAuth
 import com.example.gemini.data.agent.opencode.OpenCodeChatBackend
 import com.example.gemini.ui.claude.ClaudeCard
@@ -97,14 +99,14 @@ import kotlinx.coroutines.launch
 
 /** Subscriptions people sign in with most, shown as quick tiles (id → tile title and hint). */
 private val QUICK = listOf(
-    Triple("openai", "ChatGPT / OpenAI", "ChatGPT Plus / Pro, or an API key"),
-    Triple("github-copilot", "GitHub Copilot", "Your Copilot subscription"),
-    Triple("claude-agent", "Claude subscription", "Uses Claude Code's login"),
-    Triple("xai", "SuperGrok / xAI", "Grok subscription or API key"),
-    Triple("opencode", "OpenCode Zen", "OpenCode Console account"),
-    Triple("opencode-go", "OpenCode Go", "OpenCode's plan · key"),
-    Triple("openrouter", "OpenRouter", "Hundreds of models · key"),
-    Triple("anthropic", "Anthropic API", "Claude models · key")
+    Triple("openai", R.string.ocprov_quick_openai, R.string.ocprov_quick_openai_hint),
+    Triple("github-copilot", R.string.ocprov_quick_copilot, R.string.ocprov_quick_copilot_hint),
+    Triple("claude-agent", R.string.ocprov_quick_claude, R.string.ocprov_quick_claude_hint),
+    Triple("xai", R.string.ocprov_quick_xai, R.string.ocprov_quick_xai_hint),
+    Triple("opencode", R.string.ocprov_quick_zen, R.string.ocprov_quick_zen_hint),
+    Triple("opencode-go", R.string.ocprov_quick_go, R.string.ocprov_quick_go_hint),
+    Triple("openrouter", R.string.ocprov_quick_openrouter, R.string.ocprov_quick_openrouter_hint),
+    Triple("anthropic", R.string.ocprov_quick_anthropic, R.string.ocprov_quick_anthropic_hint)
 )
 
 private fun toast(msg: String, ok: Boolean = true) = AppToastHelper.showToast(msg, if (ok) ChatToastType.SUCCESS else ChatToastType.ERROR)
@@ -124,12 +126,13 @@ private fun methodIcon(m: OpenCodeAuth.Method): ImageVector = when {
  */
 private const val REMOTE_BRIDGE = false
 
+@Composable
 private fun methodHint(m: OpenCodeAuth.Method, remote: Boolean): String = when {
-    m.isKey -> "Paste the provider's API key" + (m.envNames.firstOrNull()?.let { " (or set $it on the server)" } ?: "")
-    m.isExternal -> "Uses credentials already set up on the server"
-    m.looksLikeDeviceCode -> "Enter a short code on the provider's site · works from any device"
-    remote -> "Sign in in your browser, then paste its address back here"
-    else -> "Sign in in your browser on this phone"
+    m.isKey -> stringResource(R.string.ocprov_method_key) + (m.envNames.firstOrNull()?.let { stringResource(R.string.ocprov_method_key_server_env, it) } ?: "")
+    m.isExternal -> stringResource(R.string.ocprov_method_external)
+    m.looksLikeDeviceCode -> stringResource(R.string.ocprov_method_device_code)
+    remote -> stringResource(R.string.ocprov_method_remote)
+    else -> stringResource(R.string.ocprov_method_local)
 }
 
 /** Settings → OpenCode → Providers: connected accounts, quick tiles, every provider, and signing in. */
@@ -137,6 +140,7 @@ private fun methodHint(m: OpenCodeAuth.Method, remote: Boolean): String = when {
 @Composable
 fun OpenCodeProvidersPage(backend: OpenCodeChatBackend) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val models by backend.availableModels.collectAsState()
     var integrations by remember { mutableStateOf<List<OpenCodeAuth.Integration>>(emptyList()) }
     var credentials by remember { mutableStateOf<List<OpenCodeAuth.Credential>>(emptyList()) }
@@ -157,28 +161,27 @@ fun OpenCodeProvidersPage(backend: OpenCodeChatBackend) {
     ClaudeCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Your providers", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(stringResource(R.string.ocprov_title), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
-                    "Sign in with a subscription (ChatGPT, GitHub Copilot, SuperGrok, Claude…) or an API key. " +
-                        "Their models then show in the model picker; ${models.size} are available now.",
+                    stringResource(R.string.ocprov_subtitle, models.size),
                     fontSize = 11.5.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
             }
             if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = OpenCodeAccent)
-            else IconButton(onClick = { scope.launch { reload() } }) { Icon(Icons.Outlined.Refresh, "Refresh") }
+            else IconButton(onClick = { scope.launch { reload() } }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.ocprov_refresh)) }
         }
         error?.let { Text(it, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp)) }
 
         val connected = integrations.filter { it.connected }
         if (connected.isEmpty() && error == null && !loading) {
-            Text("Nothing connected yet: OpenCode's free models work without an account.", fontSize = 12.sp,
+            Text(stringResource(R.string.ocprov_nothing_connected), fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.padding(top = 8.dp))
         }
         connected.forEach { integ ->
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(integ.name, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = { signingIn = integ }) { Text("Add account", fontSize = 12.sp) }
+                TextButton(onClick = { signingIn = integ }) { Text(stringResource(R.string.ocprov_add_account), fontSize = 12.sp) }
             }
             val creds = credentials.filter { it.integrationId == integ.id }
             integ.connections.forEach { conn ->
@@ -192,8 +195,8 @@ fun OpenCodeProvidersPage(backend: OpenCodeChatBackend) {
                         Text(conn.label, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             listOfNotNull(
-                                when (cred?.type ?: conn.method) { "key" -> "API key"; "oauth" -> "Signed in"; else -> cred?.type ?: conn.method },
-                                if (active && integ.connections.size > 1) "in use" else null
+                                when (cred?.type ?: conn.method) { "key" -> stringResource(R.string.ocprov_api_key); "oauth" -> stringResource(R.string.ocprov_signed_in); else -> cred?.type ?: conn.method },
+                                if (active && integ.connections.size > 1) stringResource(R.string.ocprov_in_use) else null
                             ).joinToString(" · "),
                             fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                         )
@@ -202,21 +205,21 @@ fun OpenCodeProvidersPage(backend: OpenCodeChatBackend) {
                         TextButton(onClick = {
                             scope.launch {
                                 backend.client.activateCredential(conn.id)
-                                    .onSuccess { toast("Now using ${conn.label}"); backend.refreshModels() }
-                                    .onFailure { toast("Could not switch: ${it.message}", ok = false) }
+                                    .onSuccess { toast(context.getString(R.string.ocprov_now_using, conn.label)); backend.refreshModels() }
+                                    .onFailure { toast(context.getString(R.string.ocprov_could_not_switch, it.message), ok = false) }
                                 reload()
                             }
-                        }) { Text("Use this", fontSize = 12.sp) }
+                        }) { Text(stringResource(R.string.ocprov_use_this), fontSize = 12.sp) }
                     }
                     if (conn.id.startsWith("cred")) {
                         TextButton(onClick = {
                             scope.launch {
                                 backend.client.removeCredential(conn.id)
-                                    .onSuccess { toast("${integ.name} disconnected"); backend.refreshModels() }
-                                    .onFailure { toast("Could not disconnect: ${it.message}", ok = false) }
+                                    .onSuccess { toast(context.getString(R.string.ocprov_disconnected, integ.name)); backend.refreshModels() }
+                                    .onFailure { toast(context.getString(R.string.ocprov_could_not_disconnect, it.message), ok = false) }
                                 reload()
                             }
-                        }) { Text("Disconnect", fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+                        }) { Text(stringResource(R.string.ocprov_disconnect), fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
@@ -226,17 +229,17 @@ fun OpenCodeProvidersPage(backend: OpenCodeChatBackend) {
     ModelsCard(backend)
 
     ClaudeCard {
-        Text("Connect", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(stringResource(R.string.ocprov_connect), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Spacer(Modifier.height(8.dp))
         val tiles = QUICK.filter { byId.containsKey(it.first) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             tiles.chunked(2).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { (id, title, hint) ->
+                    row.forEach { (id, titleRes, hintRes) ->
                         val integ = byId.getValue(id)
                         com.example.gemini.ui.settings.McpPresetTile(
-                            name = title, subtitle = hint, icon = Icons.AutoMirrored.Outlined.Login, accent = OpenCodeAccent,
-                            added = integ.connected, addedLabel = "Connected · tap to add another",
+                            name = stringResource(titleRes), subtitle = stringResource(hintRes), icon = Icons.AutoMirrored.Outlined.Login, accent = OpenCodeAccent,
+                            added = integ.connected, addedLabel = stringResource(R.string.ocprov_connected_tap_add),
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         ) { signingIn = integ }
                     }
@@ -253,7 +256,7 @@ fun OpenCodeProvidersPage(backend: OpenCodeChatBackend) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(Icons.Outlined.Search, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
-            Text("All ${integrations.size.takeIf { it > 0 } ?: ""} providers")
+            Text(stringResource(R.string.ocprov_all_providers, integrations.size.takeIf { it > 0 }?.toString() ?: ""))
         }
     }
 
@@ -289,9 +292,9 @@ private fun ModelsCard(backend: OpenCodeChatBackend) {
     val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
 
     ClaudeCard {
-        Text("Models", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(stringResource(R.string.ocprov_models), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Text(
-            "Turn providers or single models off to keep them out of the model picker. Tap a provider to see its models.",
+            stringResource(R.string.ocprov_models_hint),
             fontSize = 11.5.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
         )
         groups.forEach { (providerId, models) ->
@@ -311,7 +314,7 @@ private fun ModelsCard(backend: OpenCodeChatBackend) {
                 Column(Modifier.weight(1f)) {
                     Text(models.first().baseName, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        if (providerOn) "$onCount of ${models.size} models on" else "Off · ${models.size} models",
+                        if (providerOn) stringResource(R.string.ocprov_models_on_count, onCount, models.size) else stringResource(R.string.ocprov_off_count, models.size),
                         fontSize = 10.5.sp, color = dim
                     )
                 }
@@ -321,14 +324,14 @@ private fun ModelsCard(backend: OpenCodeChatBackend) {
                 var query by remember(providerId) { mutableStateOf("") }
                 Column(Modifier.padding(start = 24.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { backend.setProviderModelsEnabled(providerId, true) }, enabled = providerOn) { Text("All on", fontSize = 12.sp) }
-                        TextButton(onClick = { backend.setProviderModelsEnabled(providerId, false) }, enabled = providerOn) { Text("All off", fontSize = 12.sp) }
+                        TextButton(onClick = { backend.setProviderModelsEnabled(providerId, true) }, enabled = providerOn) { Text(stringResource(R.string.ocprov_all_on), fontSize = 12.sp) }
+                        TextButton(onClick = { backend.setProviderModelsEnabled(providerId, false) }, enabled = providerOn) { Text(stringResource(R.string.ocprov_all_off), fontSize = 12.sp) }
                     }
                     if (models.size > 12) {
                         OutlinedTextField(
                             value = query, onValueChange = { query = it }, singleLine = true, shape = RoundedCornerShape(12.dp),
                             leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)) },
-                            placeholder = { Text("Search ${models.size} models", fontSize = 13.sp) },
+                            placeholder = { Text(stringResource(R.string.ocprov_search_models, models.size), fontSize = 13.sp) },
                             modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
                         )
                     }
@@ -364,11 +367,11 @@ private fun AllProvidersSheet(list: List<OpenCodeAuth.Integration>, onDismiss: (
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 16.dp).navigationBarsPadding()) {
-            Text("Connect a provider", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.ocprov_connect_provider), fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, singleLine = true, shape = RoundedCornerShape(14.dp),
-                leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text("Search ${list.size} providers") },
+                leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text(stringResource(R.string.ocprov_search_providers, list.size)) },
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
@@ -383,12 +386,12 @@ private fun AllProvidersSheet(list: List<OpenCodeAuth.Integration>, onDismiss: (
                             Text(integ.name, fontSize = 14.sp)
                             Text(
                                 integ.signInMethods.joinToString(" · ") { m ->
-                                    when { m.isKey -> "key"; m.isExternal -> "server login"; else -> "sign in" }
+                                    when { m.isKey -> stringResource(R.string.ocprov_key_method); m.isExternal -> stringResource(R.string.ocprov_server_login_method); else -> stringResource(R.string.ocprov_sign_in_method) }
                                 }.let { s -> s.split(" · ").distinct().joinToString(" · ") },
                                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                             )
                         }
-                        if (integ.connected) Text("connected", fontSize = 11.sp, color = OpenCodeAccent)
+                        if (integ.connected) Text(stringResource(R.string.ocprov_connected_label), fontSize = 11.sp, color = OpenCodeAccent)
                     }
                 }
             }
@@ -436,12 +439,12 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
             delay(2_000)
             now = System.currentTimeMillis()
             when (val st = backend.client.oauthStatus(integ.id, a.id).getOrNull()) {
-                is OpenCodeAuth.AttemptStatus.Complete -> { finish("${integ.name} connected"); return@LaunchedEffect }
+                is OpenCodeAuth.AttemptStatus.Complete -> { finish(context.getString(R.string.ocprov_connected_finish, integ.name)); return@LaunchedEffect }
                 is OpenCodeAuth.AttemptStatus.Failed -> { failed = st.message; attempt = null; return@LaunchedEffect }
                 else -> Unit
             }
             if (a.expiresAt != null && System.currentTimeMillis() > a.expiresAt) {
-                failed = "The sign-in expired. Start it again."
+                failed = context.getString(R.string.ocprov_sign_in_expired)
                 attempt = null
             }
         }
@@ -459,7 +462,7 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(integ.name, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(if (integ.connected) "Add another account" else "Connect your account", fontSize = 12.sp, color = OpenCodeAccent)
+                    Text(if (integ.connected) stringResource(R.string.ocprov_add_another_account) else stringResource(R.string.ocprov_connect_your_account), fontSize = 12.sp, color = OpenCodeAccent)
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -468,7 +471,7 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
             when {
                 // ---- pick a method
                 m == null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (methods.isEmpty()) Text("This provider has no way to sign in from the app.", fontSize = 13.sp)
+                    if (methods.isEmpty()) Text(stringResource(R.string.ocprov_no_sign_in_method), fontSize = 13.sp)
                     methods.forEach { opt ->
                         Surface(
                             onClick = { method = opt; failed = null },
@@ -498,7 +501,7 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                     Text(OpenCodeAuth.methodTitle(m), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Spacer(Modifier.height(10.dp))
                     if (code != null) {
-                        Text("Enter this code on the sign-in page:", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                        Text(stringResource(R.string.ocprov_enter_code), fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                         Spacer(Modifier.height(6.dp))
                         Surface(
                             shape = RoundedCornerShape(14.dp), color = OpenCodeAccent.copy(alpha = 0.1f),
@@ -509,8 +512,8 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                                     modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
                                 IconButton(onClick = {
                                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Code", code))
-                                    toast("Code copied")
-                                }) { Icon(Icons.Outlined.ContentCopy, "Copy code", tint = OpenCodeAccent) }
+                                    toast(context.getString(R.string.ocprov_code_copied))
+                                }) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.ocprov_copy_code), tint = OpenCodeAccent) }
                             }
                         }
                         Spacer(Modifier.height(10.dp))
@@ -522,14 +525,14 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                         onClick = {
                             if (code != null) (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Code", code))
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(a.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                .onFailure { toast("No browser to open the page", ok = false) }
+                                .onFailure { toast(context.getString(R.string.ocprov_no_browser), ok = false) }
                         },
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = OpenCodeAccent, contentColor = Color.White),
                         modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(17.dp)); Spacer(Modifier.width(6.dp))
-                        Text(if (code != null) "Copy code & open sign-in page" else "Open sign-in page")
+                        Text(if (code != null) stringResource(R.string.ocprov_copy_code_open) else stringResource(R.string.ocprov_open_sign_in_page))
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -537,14 +540,14 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                         Spacer(Modifier.width(8.dp))
                         val left = a.expiresAt?.let { ((it - now) / 1000).coerceAtLeast(0) }
                         Text(
-                            "Waiting for you to finish signing in" + (left?.let { " · ${it / 60}:${String.format("%02d", it % 60)} left" } ?: ""),
+                            stringResource(R.string.ocprov_waiting_finish) + (left?.let { stringResource(R.string.ocprov_time_left_suffix, "${it / 60}:${String.format("%02d", it % 60)}") } ?: ""),
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                         )
                     }
                     // the provider shows a code to paste back
                     if (a.mode == "code" || a.paste) {
                         Spacer(Modifier.height(12.dp))
-                        OutlinedTextField(pasted, { pasted = it }, label = { Text("Code from the provider") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(pasted, { pasted = it }, label = { Text(stringResource(R.string.ocprov_code_from_provider)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(6.dp))
                         OutlinedButton(onClick = {
                             busy = true
@@ -552,16 +555,15 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                                 backend.client.completeOAuth(integ.id, a.id, pasted.trim()).onFailure { failed = it.message }
                                 busy = false
                             }
-                        }, enabled = pasted.isNotBlank() && !busy, shape = RoundedCornerShape(12.dp)) { Text("Submit code") }
+                        }, enabled = pasted.isNotBlank() && !busy, shape = RoundedCornerShape(12.dp)) { Text(stringResource(R.string.ocprov_submit_code)) }
                     } else if (a.returnsToLoopback && REMOTE_BRIDGE) {
                         // server mode: the browser lands on this phone's 127.0.0.1; its address goes to the server
                         Spacer(Modifier.height(12.dp))
                         Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp)) {
-                                Text("After you sign in", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(stringResource(R.string.ocprov_after_sign_in), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Text(
-                                    "The browser ends on a page that can't load (an address starting with http://127.0.0.1 or http://localhost). " +
-                                        "That's expected with a server: copy that whole address from the address bar and paste it here.",
+                                    stringResource(R.string.ocprov_loopback_hint),
                                     fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                                 )
                                 Spacer(Modifier.height(8.dp))
@@ -572,11 +574,11 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                                     busy = true
                                     scope.launch {
                                         backend.client.forwardOAuthCallback(pasted.trim())
-                                            .onSuccess { toast("Sent to the server, finishing…") }
+                                            .onSuccess { toast(context.getString(R.string.ocprov_sent_to_server)) }
                                             .onFailure { failed = it.message }
                                         busy = false
                                     }
-                                }, enabled = pasted.isNotBlank() && !busy, shape = RoundedCornerShape(12.dp)) { Text("Finish sign-in") }
+                                }, enabled = pasted.isNotBlank() && !busy, shape = RoundedCornerShape(12.dp)) { Text(stringResource(R.string.ocprov_finish_sign_in)) }
                             }
                         }
                     }
@@ -584,7 +586,7 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                     TextButton(onClick = {
                         scope.launch { backend.client.cancelOAuth(integ.id, a.id) }
                         attempt = null
-                    }) { Text("Cancel") }
+                    }) { Text(stringResource(R.string.ocprov_cancel)) }
                 }
 
                 // ---- the chosen method: its form, then the action
@@ -593,20 +595,20 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                         Icon(methodIcon(m), null, tint = OpenCodeAccent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(OpenCodeAuth.methodTitle(m), fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        if (methods.size > 1) TextButton(onClick = { method = null; failed = null }) { Text("Other ways") }
+                        if (methods.size > 1) TextButton(onClick = { method = null; failed = null }) { Text(stringResource(R.string.ocprov_other_ways)) }
                     }
                     Text(methodHint(m, REMOTE_BRIDGE), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     Spacer(Modifier.height(10.dp))
                     AuthForm(m.form, answers)
                     if (m.isKey) {
                         OutlinedTextField(
-                            key, { key = it }, label = { Text("API key") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            key, { key = it }, label = { Text(stringResource(R.string.ocprov_api_key)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (integ.connections.any { it.method == "key" }) "Saved by OpenCode on the server. It replaces the key saved for ${integ.name} now (one key per provider)."
-                            else "Saved by OpenCode on the server.",
+                            if (integ.connections.any { it.method == "key" }) stringResource(R.string.ocprov_saved_replace_key, integ.name)
+                            else stringResource(R.string.ocprov_saved_by_open_code),
                             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                         )
                     }
@@ -621,9 +623,9 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                                 val answer = OpenCodeAuth.answer(m.form, answers)
                                 when {
                                     m.isKey -> backend.client.connectKey(integ.id, key.trim(), answer)
-                                        .onSuccess { finish("${integ.name} connected") }.onFailure { failed = it.message }
+                                        .onSuccess { finish(context.getString(R.string.ocprov_connected_finish, integ.name)) }.onFailure { failed = it.message }
                                     m.isExternal -> backend.client.connectExternal(integ.id, m.id.orEmpty(), answer)
-                                        .onSuccess { finish("${integ.name} connected") }.onFailure { failed = it.message }
+                                        .onSuccess { finish(context.getString(R.string.ocprov_connected_finish, integ.name)) }.onFailure { failed = it.message }
                                     else -> backend.client.startOAuth(integ.id, m.id.orEmpty(), answer)
                                         .onSuccess { a ->
                                             attempt = a
@@ -645,9 +647,9 @@ private fun ProviderSignInSheet(backend: OpenCodeChatBackend, integ: OpenCodeAut
                         modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
-                        else Text(when { m.isKey -> "Connect"; m.isExternal -> "Use the server's login"; else -> "Start sign-in" })
+                        else Text(if (m.isKey) stringResource(R.string.ocprov_connect_btn) else if (m.isExternal) stringResource(R.string.ocprov_use_server_login) else stringResource(R.string.ocprov_start_sign_in))
                     }
-                    if (missing != null) Text("Fill in: $missing", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.padding(top = 4.dp))
+                    if (missing != null) Text(stringResource(R.string.ocprov_fill_in, missing), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
@@ -661,7 +663,7 @@ private fun AuthForm(form: List<OpenCodeAuth.Field>, answers: MutableMap<String,
     val visible = OpenCodeAuth.visibleFields(form, answers)
     visible.forEach { f ->
         val value = answers[f.key] ?: f.default.orEmpty()
-        Text(f.title + if (f.required) "" else " (optional)", fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+        Text(f.title + if (f.required) "" else stringResource(R.string.ocprov_optional_suffix), fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
         f.description?.let { Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)) }
         Spacer(Modifier.height(4.dp))
         if (f.options.isNotEmpty()) {
@@ -671,12 +673,12 @@ private fun AuthForm(form: List<OpenCodeAuth.Field>, answers: MutableMap<String,
                 }
             }
             if (f.custom) {
-                OutlinedTextField(value, { answers[f.key] = it }, placeholder = { Text(f.placeholder ?: "Or type it") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value, { answers[f.key] = it }, placeholder = { Text(f.placeholder ?: stringResource(R.string.ocprov_or_type_it)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         } else if (f.type == "boolean") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = value == "true", onClick = { answers[f.key] = "true" }, label = { Text("Yes") })
-                FilterChip(selected = value == "false", onClick = { answers[f.key] = "false" }, label = { Text("No") })
+                FilterChip(selected = value == "true", onClick = { answers[f.key] = "true" }, label = { Text(stringResource(R.string.ocprov_yes)) })
+                FilterChip(selected = value == "false", onClick = { answers[f.key] = "false" }, label = { Text(stringResource(R.string.ocprov_no)) })
             }
         } else {
             OutlinedTextField(

@@ -58,6 +58,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 import com.example.gemini.ui.components.ScanFilter
 import com.example.gemini.ui.components.ScanFilterChips
 import com.example.gemini.ui.components.ScanAmber
@@ -160,7 +162,7 @@ fun ClaudeControlsStrip(
         if (levels.isNotEmpty()) {
             ControlChip(
                 // "Default" shows the level the process really runs when the CLI reported it
-                text = "Effort · ${effortLabel(effort)}" + if (effort == null && appliedEffort != null) " (${effortLabel(appliedEffort)})" else "",
+                text = stringResource(R.string.ccontrol_effort, effortLabel(effort)) + if (effort == null && appliedEffort != null) stringResource(R.string.ccontrol_effort_applied, effortLabel(appliedEffort)) else "",
                 icon = Icons.Outlined.Speed,
                 color = if (effort != null) ClaudeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                 highlighted = effort != null,
@@ -170,7 +172,7 @@ fun ClaudeControlsStrip(
 
         // thinking
         ControlChip(
-            text = if (thinking) "Thinking" else "No thinking",
+            text = if (thinking) stringResource(R.string.ccontrol_thinking) else stringResource(R.string.ccontrol_no_thinking),
             icon = Icons.Outlined.Lightbulb,
             color = if (thinking) ClaudeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
             highlighted = thinking,
@@ -182,7 +184,7 @@ fun ClaudeControlsStrip(
             val left = c.anchorMs + c.ttlMs - now
             val warm = !c.compacted && c.ttlMs > 0 && left > 0
             ControlChip(
-                text = if (warm) "Cache ${((left + 59_999) / 60_000)}m" else "Cache cold",
+                text = if (warm) stringResource(R.string.ccontrol_cache_warm, ((left + 59_999) / 60_000)) else stringResource(R.string.ccontrol_cache_cold),
                 icon = Icons.Outlined.Timer,
                 color = if (warm) QuotaGreen else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 onClick = { showCache = true }
@@ -193,7 +195,7 @@ fun ClaudeControlsStrip(
         context?.let { ctx ->
             val pct = ctx.percentage
             ControlChip(
-                text = "Context ${pct.toInt()}%",
+                text = stringResource(R.string.ccontrol_context_pct, pct.toInt()),
                 icon = Icons.Outlined.DataUsage,
                 color = usageColor(pct / 100.0),
                 onClick = { showContext = true }
@@ -202,7 +204,7 @@ fun ClaudeControlsStrip(
 
         // plan usage (live), only for Claude's own models
         limits["five_hour"]?.takeIf { !custom }?.let { w ->
-            ControlChip(text = "5h ${(w.utilization * 100).toInt()}%", icon = Icons.Outlined.Bolt, color = usageColor(w.utilization))
+            ControlChip(text = stringResource(R.string.ccontrol_5h, (w.utilization * 100).toInt()), icon = Icons.Outlined.Bolt, color = usageColor(w.utilization))
         }
     }
 
@@ -212,9 +214,9 @@ fun ClaudeControlsStrip(
             current = mode,
             modes = ClaudeChatBackend.PERMISSION_MODES.filter { (value, _) -> value != "auto" || autoSupported },
             note = if (autoSupported) {
-                "Auto asks only for risky actions. For fewer prompts without giving up checks, turn on Sandbox commands in Settings → Claude Code → Permissions."
+                stringResource(R.string.ccontrol_auto_note)
             } else {
-                "This model has no Auto mode; chats on it start in Manual."
+                stringResource(R.string.ccontrol_no_auto_note)
             },
             onSelect = { backend.setPermissionMode(it) },
             onDismiss = { modeMenu = false }
@@ -235,21 +237,20 @@ fun ClaudeControlsStrip(
         val c = cache
         AlertDialog(
             onDismissRequest = { showCache = false },
-            title = { Text("Prompt cache", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ccontrol_prompt_cache_title), fontWeight = FontWeight.Bold) },
             text = {
                 val left = c?.let { it.anchorMs + it.ttlMs - now } ?: 0
                 Text(
                     when {
-                        c == null -> "No cache information yet."
-                        c.compacted -> "The conversation was compacted, so your next message will re-cache it."
-                        left > 0 -> "Cache warm, about ${(left + 59_999) / 60_000} min left (${if (c.ttlMs >= 3_600_000) "1-hour" else "5-minute"} cache). " +
-                            "Messages sent before it expires reuse it and cost less."
-                        else -> "The prompt cache has likely expired, so your next message will re-cache about ${compactTokens(c.recacheTokens)} tokens."
+                        c == null -> stringResource(R.string.ccontrol_cache_none)
+                        c.compacted -> stringResource(R.string.ccontrol_cache_compacted)
+                        left > 0 -> stringResource(R.string.ccontrol_cache_warm_dialog, (left + 59_999) / 60_000, if (c.ttlMs >= 3_600_000) stringResource(R.string.ccontrol_cache_1hour) else stringResource(R.string.ccontrol_cache_5min))
+                        else -> stringResource(R.string.ccontrol_cache_expired, compactTokens(c.recacheTokens))
                     },
                     fontSize = 13.5.sp
                 )
             },
-            confirmButton = { TextButton(onClick = { showCache = false }) { Text("OK") } }
+            confirmButton = { TextButton(onClick = { showCache = false }) { Text(stringResource(R.string.ccontrol_ok)) } }
         )
     }
 }
@@ -360,7 +361,7 @@ fun ClaudeModelSheet(
                     ) {
                         Icon(Icons.Default.Check, null, tint = ClaudeAccent, modifier = Modifier.size(12.dp))
                         Spacer(Modifier.width(3.dp))
-                        Text("Active", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = ClaudeAccent)
+                        Text(stringResource(R.string.ccontrol_active), fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = ClaudeAccent)
                     }
                 }
                 // the scan verdict, so a picked model is not a blind pick
@@ -368,9 +369,9 @@ fun ClaudeModelSheet(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         when {
-                            r.ok -> "%.1fs".format(r.latency_ms / 1000.0)
-                            r.status > 0 -> "HTTP ${r.status}"
-                            else -> "failed"
+                            r.ok -> stringResource(R.string.ccontrol_probe_ok, r.latency_ms / 1000.0)
+                            r.status > 0 -> stringResource(R.string.ccontrol_probe_http, r.status)
+                            else -> stringResource(R.string.ccontrol_probe_failed)
                         },
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -469,18 +470,18 @@ fun ClaudeModelSheet(
             item {
             AgentSheetHeader(
                 AgentKind.CLAUDE,
-                "Select model",
+                stringResource(R.string.ccontrol_select_model),
                 when {
-                    rows.size + customCount > 0 -> "${rows.size + customCount} models"
-                    refreshing -> "loading models…"
-                    else -> "no models loaded"
+                    rows.size + customCount > 0 -> stringResource(R.string.ccontrol_models_count, rows.size + customCount)
+                    refreshing -> stringResource(R.string.ccontrol_loading_models)
+                    else -> stringResource(R.string.ccontrol_no_models_loaded)
                 },
                 refreshing = refreshing,
                 onRefresh = { backend.refreshInfo(force = true) }
             )
             active?.let {
                 Text(
-                    "This chat is running $it",
+                    stringResource(R.string.ccontrol_chat_running, it),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                     modifier = Modifier.padding(start = 48.dp)
@@ -519,7 +520,7 @@ fun ClaudeModelSheet(
                 query = query,
                 onQueryChange = { query = it },
                 accent = ClaudeAccent,
-                placeholder = "Search models",
+                placeholder = stringResource(R.string.ccontrol_placeholder_search_models),
                 modifier = Modifier.fillMaxWidth(),
             )
             ScanFilterChips(
@@ -540,8 +541,8 @@ fun ClaudeModelSheet(
             if (pickerFilter == ScanFilter.ALL) {
                 item(key = "claude-section") {
                     CollapsibleSheetSection(
-                        title = if (customSections.isEmpty()) "Model" else "Claude",
-                        trailing = if (customSections.isEmpty()) null else "your Claude plan",
+                        title = if (customSections.isEmpty()) stringResource(R.string.ccontrol_section_model) else "Claude",
+                        trailing = if (customSections.isEmpty()) null else stringResource(R.string.ccontrol_your_claude_plan),
                         expanded = "claude" !in collapsedSections,
                         onToggle = { toggleSection("claude") },
                     )
@@ -549,7 +550,7 @@ fun ClaudeModelSheet(
                 if ("claude" !in collapsedSections && signedOut) {
                     item(key = "claude-signed-out") {
                         Text(
-                            "Sign in to Claude Code (Settings → Claude Code → Account) to use Claude's models.",
+                            stringResource(R.string.ccontrol_sign_in_to_claude),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             modifier = Modifier.padding(horizontal = 4.dp)
@@ -563,17 +564,17 @@ fun ClaudeModelSheet(
                                 if (refreshing) {
                                     androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = ClaudeAccent)
                                     Spacer(Modifier.height(10.dp))
-                                    Text("Loading Claude's models…", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                    Text("Claude Code is starting to list them; this can take a moment.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                    Text(stringResource(R.string.ccontrol_loading_claude_models), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                    Text(stringResource(R.string.ccontrol_loading_claude_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                                 } else {
-                                    Text("No models loaded", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                    Text(stringResource(R.string.ccontrol_no_models_loaded_title), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                     Text(
-                                        modelsError ?: "Claude Code has not listed its models yet.",
+                                        modelsError ?: stringResource(R.string.ccontrol_no_models_yet),
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                     )
                                     Spacer(Modifier.height(10.dp))
-                                    TextButton(onClick = { backend.refreshInfo(force = true) }) { Text("Try again", color = ClaudeAccent) }
+                                    TextButton(onClick = { backend.refreshInfo(force = true) }) { Text(stringResource(R.string.ccontrol_try_again), color = ClaudeAccent) }
                                 }
                             }
                         }
@@ -596,9 +597,9 @@ fun ClaudeModelSheet(
                     CollapsibleSheetSection(
                         title = p.name,
                         trailing = when {
-                            store.scanning[p.id] == true -> "measuring…"
-                            scanned == 0 -> "custom provider"
-                            else -> "$working working · $broken broken"
+                            store.scanning[p.id] == true -> stringResource(R.string.ccontrol_measuring)
+                            scanned == 0 -> stringResource(R.string.ccontrol_custom_provider)
+                            else -> stringResource(R.string.ccontrol_working_broken, working, broken)
                         },
                         expanded = p.id !in collapsedSections,
                         onToggle = { toggleSection(p.id) },
@@ -609,8 +610,8 @@ fun ClaudeModelSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                if (scanned == 0) "${p.models.size} models · not checked yet"
-                                else "$scanned of ${p.models.size} checked",
+                                if (scanned == 0) stringResource(R.string.ccontrol_not_checked_yet, p.models.size)
+                                else stringResource(R.string.ccontrol_checked_count, scanned, p.models.size),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                                 modifier = Modifier.weight(1f)
@@ -624,7 +625,7 @@ fun ClaudeModelSheet(
                             ) {
                                 Icon(Icons.Outlined.Speed, null, Modifier.size(15.dp), tint = ClaudeAccent)
                                 Spacer(Modifier.width(5.dp))
-                                Text(if (scanned == 0) "Scan models" else "View scan", color = ClaudeAccent, fontSize = 12.sp)
+                                Text(if (scanned == 0) stringResource(R.string.ccontrol_scan_models) else stringResource(R.string.ccontrol_view_scan), color = ClaudeAccent, fontSize = 12.sp)
                             }
                         }
                     }
@@ -640,7 +641,7 @@ fun ClaudeModelSheet(
                         ModelRow(
                             "@${p.id}/${m.id}",
                             m.name?.takeIf { it.isNotBlank() } ?: m.id,
-                            listOfNotNull(m.id.takeIf { !m.name.isNullOrBlank() }, ctxLabel ?: "context unknown", m.thinkingLabel(p)).joinToString(" · "),
+                            listOfNotNull(m.id.takeIf { !m.name.isNullOrBlank() }, ctxLabel ?: stringResource(R.string.ccontrol_context_unknown), m.thinkingLabel(p)).joinToString(" · "),
                             warnDesc = ctxLabel == null,
                             probe = probe,
                             kind = probe?.let { store.kindOf(p.id, m.id) }
@@ -656,10 +657,10 @@ fun ClaudeModelSheet(
                 item(key = "picker-empty") {
                     Text(
                         when {
-                            query.isNotBlank() -> "No model matches \"$query\"."
-                            pickerFilter == ScanFilter.BROKEN -> "Nothing is broken. Switch to All to see the working models."
-                            pickerFilter == ScanFilter.WORKING -> "Nothing answered yet. Run a scan first."
-                            else -> "No model matches this filter."
+                            query.isNotBlank() -> stringResource(R.string.ccontrol_no_model_matches_filter, query)
+                            pickerFilter == ScanFilter.BROKEN -> stringResource(R.string.ccontrol_nothing_broken)
+                            pickerFilter == ScanFilter.WORKING -> stringResource(R.string.ccontrol_nothing_answered)
+                            else -> stringResource(R.string.ccontrol_no_model_matches)
                         },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
@@ -672,7 +673,7 @@ fun ClaudeModelSheet(
             val levels = info?.supportedEffortLevels.orEmpty()
             if (levels.isNotEmpty()) {
                 item(key = "effort") {
-                    SheetSectionLabel("Effort", trailing = "how hard Claude works on each reply")
+                    SheetSectionLabel(stringResource(R.string.ccontrol_effort_section), trailing = stringResource(R.string.ccontrol_effort_trailing))
                     SegmentedSelector(
                         options = (listOf<String?>(null) + levels).map { it to effortLabel(it).replace("Extra high", "X-high") },
                         selected = effort,
@@ -683,15 +684,15 @@ fun ClaudeModelSheet(
             }
 
             item(key = "reasoning") {
-            SheetSectionLabel("Reasoning")
+            SheetSectionLabel(stringResource(R.string.ccontrol_reasoning))
             Surface(shape = RoundedCornerShape(14.dp), color = cardColor, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Lightbulb, null, tint = if (thinking) ClaudeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                            Text("Thinking", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            Text("Reason before answering (shown as a summary)", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                            Text(stringResource(R.string.ccontrol_thinking), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(stringResource(R.string.ccontrol_reason_hint), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
                         }
                         Switch(checked = thinking, onCheckedChange = { backend.setThinking(it) }, colors = SwitchDefaults.colors(checkedTrackColor = ClaudeAccent))
                     }
@@ -701,8 +702,8 @@ fun ClaudeModelSheet(
                             Icon(Icons.Outlined.Bolt, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Fast mode · ${fast.replaceFirstChar { it.uppercase() }}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text("Send /fast in the chat to toggle", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                                Text(stringResource(R.string.ccontrol_fast_mode, fast.replaceFirstChar { it.uppercase() }), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text(stringResource(R.string.ccontrol_fast_hint), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
                             }
                         }
                     }
@@ -722,15 +723,15 @@ fun ClaudeContextDialog(backend: ClaudeChatBackend, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { backend.refreshContextUsage() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Context window", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.ccontrol_context_window_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val c = ctx
                 if (c == null) {
-                    Text("Context usage shows once this chat has started (send a message first).", fontSize = 13.sp)
+                    Text(stringResource(R.string.ccontrol_context_usage_hint), fontSize = 13.sp)
                 } else {
-                    Text("${compactTokens(c.totalTokens)} of ${compactTokens(c.maxTokens)} tokens used (${c.percentage.toInt()}%)", fontSize = 13.sp)
-                    UsageBar("Used", c.percentage / 100.0, null)
+                    Text(stringResource(R.string.ccontrol_tokens_used, compactTokens(c.totalTokens), compactTokens(c.maxTokens), c.percentage.toInt()), fontSize = 13.sp)
+                    UsageBar(stringResource(R.string.ccontrol_used), c.percentage / 100.0, null)
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
                     c.categories.forEach { cat ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -739,7 +740,7 @@ fun ClaudeContextDialog(backend: ClaudeChatBackend, onDismiss: () -> Unit) {
                         }
                     }
                     Text(
-                        "Send /compact to summarize the conversation and free space.",
+                        stringResource(R.string.ccontrol_compact_hint),
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                         modifier = Modifier.padding(top = 6.dp)
@@ -747,8 +748,8 @@ fun ClaudeContextDialog(backend: ClaudeChatBackend, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { backend.refreshContextUsage() }) { Text("Refresh") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        confirmButton = { TextButton(onClick = { backend.refreshContextUsage() }) { Text(stringResource(R.string.ccontrol_refresh)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ccontrol_close)) } }
     )
 }
 
@@ -764,15 +765,14 @@ fun ClaudeUsageDialog(account: ClaudeAccountManager, backend: ClaudeChatBackend,
     if (ClaudeChatBackend.providerOf(selected).isNotEmpty()) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Usage", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ccontrol_usage_title), fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "This chat runs on ${backend.modelLabel(selected)}, a custom provider. Plan usage and cost are only shown for " +
-                        "Claude's own models; check the provider's dashboard for this chat's usage.",
+                    stringResource(R.string.ccontrol_custom_provider_usage, backend.modelLabel(selected)),
                     fontSize = 13.sp
                 )
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ccontrol_close)) } }
         )
         return
     }
@@ -786,10 +786,10 @@ fun ClaudeUsageDialog(account: ClaudeAccountManager, backend: ClaudeChatBackend,
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text("Usage", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ccontrol_usage_title), fontWeight = FontWeight.Bold)
                 val plan = (usage?.subscription_type ?: status?.auth?.subscriptionType)?.let { com.example.gemini.ui.agents.claudePlanLabel(it) }
                 Text(
-                    listOfNotNull("Claude Code", plan?.let { "$it plan" }).joinToString(" · "),
+                    listOfNotNull(stringResource(R.string.ccontrol_claude_code), plan?.let { stringResource(R.string.ccontrol_plan_suffix, it) }).joinToString(" · "),
                     fontSize = 12.sp,
                     color = ClaudeAccent
                 )
@@ -805,34 +805,34 @@ fun ClaudeUsageDialog(account: ClaudeAccountManager, backend: ClaudeChatBackend,
                     ?: rl?.seven_day?.let { (it.utilization ?: 0.0) / 100.0 to formatReset(it.resets_at) }
                 when {
                     five != null || week != null -> {
-                        five?.let { UsageBar("Current session (5-hour)", it.first, it.second) }
-                        week?.let { UsageBar("This week (all models)", it.first, it.second) }
-                        rl?.seven_day_opus?.let { UsageBar("This week (Opus)", (it.utilization ?: 0.0) / 100.0, formatReset(it.resets_at)) }
-                        rl?.seven_day_sonnet?.let { UsageBar("This week (Sonnet)", (it.utilization ?: 0.0) / 100.0, formatReset(it.resets_at)) }
+                        five?.let { UsageBar(stringResource(R.string.ccontrol_current_session_5h), it.first, it.second) }
+                        week?.let { UsageBar(stringResource(R.string.ccontrol_this_week), it.first, it.second) }
+                        rl?.seven_day_opus?.let { UsageBar(stringResource(R.string.ccontrol_this_week_opus), (it.utilization ?: 0.0) / 100.0, formatReset(it.resets_at)) }
+                        rl?.seven_day_sonnet?.let { UsageBar(stringResource(R.string.ccontrol_this_week_sonnet), (it.utilization ?: 0.0) / 100.0, formatReset(it.resets_at)) }
                     }
                     loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                         androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = ClaudeAccent)
                         Spacer(Modifier.width(10.dp))
-                        Text("Loading plan usage…", fontSize = 13.sp)
+                        Text(stringResource(R.string.ccontrol_loading_plan_usage), fontSize = 13.sp)
                     }
                     usage != null && !usage!!.rate_limits_available ->
-                        Text("Plan limits do not apply to this account (API billing has no 5-hour or weekly limits).", fontSize = 13.sp)
-                    else -> Text("Plan usage is not available right now.", fontSize = 13.sp)
+                        Text(stringResource(R.string.ccontrol_limits_not_apply), fontSize = 13.sp)
+                    else -> Text(stringResource(R.string.ccontrol_plan_usage_unavailable), fontSize = 13.sp)
                 }
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("This chat", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
+                    Text(stringResource(R.string.ccontrol_this_chat), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
                     Text(if (cost > 0) String.format(java.util.Locale.US, "$%.2f", cost) else "–", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Text(
-                    "Cost is what this chat would cost at API prices; on a subscription it counts toward the limits above.",
+                    stringResource(R.string.ccontrol_cost_hint),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { account.refreshUsage(force = true) }) { Text("Refresh") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+        confirmButton = { TextButton(onClick = { account.refreshUsage(force = true) }) { Text(stringResource(R.string.ccontrol_refresh)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ccontrol_close)) } }
     )
 }
 
@@ -855,18 +855,17 @@ fun ClaudeProviderSwitchDialog(backend: ClaudeChatBackend) {
     val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
     AlertDialog(
         onDismissRequest = { backend.cancelProviderSwitch() },
-        title = { Text("⚠️ Switch provider in this chat?", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.ccontrol_switch_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("This chat runs on ${pending.fromLabel}. Moving it to ${pending.toLabel} is not a good idea:", fontSize = 13.5.sp)
-                Text("• Claude Code is stopped and started again for this chat.", fontSize = 13.sp, color = muted)
+                Text(stringResource(R.string.ccontrol_switch_body, pending.fromLabel, pending.toLabel), fontSize = 13.5.sp)
+                Text(stringResource(R.string.ccontrol_switch_point1), fontSize = 13.sp, color = muted)
                 Text(
-                    "• The whole conversation" + (pending.resendTokens?.let { " (about ${compactTokens(it)} tokens)" } ?: "") +
-                        " is sent to the new provider again, without cache, so the next reply costs far more than usual.",
+                    stringResource(R.string.ccontrol_switch_point2, pending.resendTokens?.let { stringResource(R.string.ccontrol_switch_tokens, compactTokens(it)) } ?: ""),
                     fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = QuotaRed
                 )
-                Text("• Thinking, effort and Auto mode may not carry over, and the new provider may reject or misread earlier replies.", fontSize = 13.sp, color = muted)
-                Text("Starting a new chat is usually the better choice.", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ccontrol_switch_point3), fontSize = 13.sp, color = muted)
+                Text(stringResource(R.string.ccontrol_switch_new_chat), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             }
         },
         confirmButton = {
@@ -874,11 +873,11 @@ fun ClaudeProviderSwitchDialog(backend: ClaudeChatBackend) {
                 Button(
                     onClick = { backend.startNewChatWithPendingModel() },
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)
-                ) { Text("Start a new chat with it") }
-                TextButton(onClick = { backend.cancelProviderSwitch() }) { Text("Cancel") }
+                ) { Text(stringResource(R.string.ccontrol_start_new_chat)) }
+                TextButton(onClick = { backend.cancelProviderSwitch() }) { Text(stringResource(R.string.ccontrol_cancel)) }
                 TextButton(onClick = { backend.confirmProviderSwitch() }, enabled = wait == 0) {
                     Text(
-                        (if (running) "Switch after this reply" else "Switch anyway") + if (wait > 0) " ($wait)" else "",
+                        (if (running) stringResource(R.string.ccontrol_switch_after_reply) else stringResource(R.string.ccontrol_switch_anyway)) + if (wait > 0) stringResource(R.string.ccontrol_wait_count, wait) else "",
                         color = if (wait == 0) QuotaRed else QuotaRed.copy(alpha = 0.4f),
                         fontSize = 12.5.sp
                     )

@@ -51,10 +51,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.data.agent.hermes.HermesInstalledPlugin
 import com.example.gemini.data.agent.hermes.HermesInstalledSkill
 import com.example.gemini.data.agent.hermes.HermesPlugin
@@ -87,12 +89,12 @@ fun HermesPluginsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.hermesp_back))
             }
             Column(Modifier.weight(1f)) {
-                Text("Hermes marketplace", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.hermesp_title), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Plugins and skills, straight from the Hermes catalogs.",
+                    stringResource(R.string.hermesp_subtitle),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 )
@@ -107,12 +109,12 @@ fun HermesPluginsScreen(
             Tab(
                 selected = tab == 0,
                 onClick = { tab = 0 },
-                text = { Text("Plugins", fontSize = 13.sp, fontWeight = if (tab == 0) FontWeight.Bold else FontWeight.Normal) },
+                text = { Text(stringResource(R.string.hermesp_tab_plugins), fontSize = 13.sp, fontWeight = if (tab == 0) FontWeight.Bold else FontWeight.Normal) },
             )
             Tab(
                 selected = tab == 1,
                 onClick = { tab = 1 },
-                text = { Text("Skills", fontSize = 13.sp, fontWeight = if (tab == 1) FontWeight.Bold else FontWeight.Normal) },
+                text = { Text(stringResource(R.string.hermesp_tab_skills), fontSize = 13.sp, fontWeight = if (tab == 1) FontWeight.Bold else FontWeight.Normal) },
             )
         }
         if (tab == 0) {
@@ -147,10 +149,10 @@ private fun PluginsTab(modifier: Modifier = Modifier) {
             block()
                 .onSuccess { output ->
                     // The CLI's own last line is the best confirmation ("✓ Plugin installed", "already …").
-                    toast(context, output.ifBlank { "Done: $name" })
+                    toast(context, output.ifBlank { context.getString(R.string.hermesp_done, name) })
                     reload++
                 }
-                .onFailure { toast(context, it.message ?: "Could not finish $name.") }
+                .onFailure { toast(context, it.message ?: context.getString(R.string.hermesp_could_not_finish, name)) }
             busy = null
         }
     }
@@ -162,7 +164,7 @@ private fun PluginsTab(modifier: Modifier = Modifier) {
         if (query.isNotBlank()) delay(300)
         HermesPluginsClient.searchPlugins(query, category)
             .onSuccess { catalog = it }
-            .onFailure { catalogError = it.message ?: "The IDE Bridge did not answer." }
+            .onFailure { catalogError = it.message ?: context.getString(R.string.hermesp_ide_bridge_no_answer) }
         loadingCatalog = false
     }
     LaunchedEffect(reload) {
@@ -181,16 +183,16 @@ private fun PluginsTab(modifier: Modifier = Modifier) {
             FilterChip(
                 selected = !installedView,
                 onClick = { installedView = false },
-                label = { Text("Catalog", fontSize = 12.sp) },
+                label = { Text(stringResource(R.string.hermesp_catalog), fontSize = 12.sp) },
             )
             FilterChip(
                 selected = installedView,
                 onClick = { installedView = true },
-                label = { Text("Installed (${installed.size})", fontSize = 12.sp) },
+                label = { Text(stringResource(R.string.hermesp_installed_count, installed.size), fontSize = 12.sp) },
             )
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { reload++ }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh", modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.hermesp_refresh), modifier = Modifier.size(18.dp))
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -210,12 +212,12 @@ private fun PluginsTab(modifier: Modifier = Modifier) {
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Search the plugin catalog", fontSize = 13.sp) },
+                placeholder = { Text(stringResource(R.string.hermesp_search_plugin_catalog), fontSize = 13.sp) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.hermesp_clear), modifier = Modifier.size(18.dp))
                         }
                     }
                 },
@@ -229,14 +231,14 @@ private fun PluginsTab(modifier: Modifier = Modifier) {
                         FilterChip(
                             selected = category.isEmpty(),
                             onClick = { category = "" },
-                            label = { Text("All", fontSize = 12.sp) },
+                            label = { Text(stringResource(R.string.hermesp_all), fontSize = 12.sp) },
                         )
                     }
                     items(catalog.categories, key = { it.name }) { chip ->
                         FilterChip(
                             selected = category == chip.name,
                             onClick = { category = if (category == chip.name) "" else chip.name },
-                            label = { Text("${chip.name} (${chip.count})", fontSize = 12.sp) },
+                            label = { Text(stringResource(R.string.hermesp_category_count, chip.name, chip.count), fontSize = 12.sp) },
                         )
                     }
                 }
@@ -244,11 +246,11 @@ private fun PluginsTab(modifier: Modifier = Modifier) {
             Spacer(Modifier.height(8.dp))
             when {
                 loadingCatalog && catalog.entries.isEmpty() ->
-                    CenteredLoader("Loading the catalog…")
+                    CenteredLoader(stringResource(R.string.hermesp_loading_catalog))
                 catalogError != null ->
                     CenteredMessage(catalogError!!, isError = true)
                 catalog.entries.isEmpty() ->
-                    CenteredMessage("No plugin matches '$query'.")
+                    CenteredMessage(stringResource(R.string.hermesp_no_plugin_matches, query))
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -256,9 +258,9 @@ private fun PluginsTab(modifier: Modifier = Modifier) {
                     item {
                         Text(
                             text = if (catalog.truncated) {
-                                "Showing ${catalog.entries.size} of ${catalog.matched} matches — refine the search."
+                                stringResource(R.string.hermesp_showing_matches, catalog.entries.size, catalog.matched)
                             } else {
-                                "${catalog.matched} plugin(s)"
+                                stringResource(R.string.hermesp_plugins_count, catalog.matched)
                             },
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -337,17 +339,17 @@ private fun CatalogPluginCard(
             when {
                 busy -> {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Text("Working…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Text(stringResource(R.string.hermesp_working), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                 }
-                installedState == null -> ActionText("Install", primary = true, onClick = onInstall)
+                installedState == null -> ActionText(stringResource(R.string.hermesp_install), primary = true, onClick = onInstall)
                 // Portable Agent Plugins packages land disabled: the useful next step is Enable, not Install.
                 !installedState.enabled -> {
-                    Text("Installed", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                    ActionText("Enable", primary = true, onClick = onEnable)
+                    Text(stringResource(R.string.hermesp_installed), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    ActionText(stringResource(R.string.hermesp_enable), primary = true, onClick = onEnable)
                 }
                 else -> {
-                    Text("Enabled", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                    ActionText("Disable", primary = false, onClick = onDisable)
+                    Text(stringResource(R.string.hermesp_enabled), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    ActionText(stringResource(R.string.hermesp_disable), primary = false, onClick = onDisable)
                 }
             }
         }
@@ -365,7 +367,7 @@ private fun InstalledPluginsView(
     onUpdate: (HermesInstalledPlugin) -> Unit,
 ) {
     if (installed.isEmpty()) {
-        CenteredMessage("No plugin installed yet. Install one from the catalog.")
+        CenteredMessage(stringResource(R.string.hermesp_no_plugin_installed))
         return
     }
     LazyColumn(
@@ -374,7 +376,7 @@ private fun InstalledPluginsView(
     ) {
         item {
             Text(
-                "$pluginCount installed plugin(s)",
+                stringResource(R.string.hermesp_installed_plugins_count, pluginCount),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
             )
@@ -410,12 +412,9 @@ private fun InstalledPluginCard(
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { Text("Remove ${plugin.name}?") },
+            title = { Text(stringResource(R.string.hermesp_remove_plugin_title, plugin.name)) },
             text = {
-                Text(
-                    "The plugin and everything it bundles are deleted from ~/.hermes/plugins. " +
-                        "You can install it again from the catalog."
-                )
+                Text(stringResource(R.string.hermesp_remove_plugin_text))
             },
             confirmButton = {
                 TextButton(
@@ -423,9 +422,9 @@ private fun InstalledPluginCard(
                         confirmRemove = false
                         onRemove()
                     },
-                ) { Text("Remove", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
+                ) { Text(stringResource(R.string.hermesp_remove), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
             },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.hermesp_cancel)) } },
         )
     }
 
@@ -442,8 +441,8 @@ private fun InstalledPluginCard(
                 Text(
                     text = listOfNotNull(
                         plugin.version.takeIf { it.isNotBlank() }?.let { "v$it" },
-                        if (plugin.bundled) "bundled" else "installed",
-                        if (plugin.enabled) "enabled" else "disabled",
+                        if (plugin.bundled) stringResource(R.string.hermesp_bundled) else stringResource(R.string.hermesp_installed_state),
+                        if (plugin.enabled) stringResource(R.string.hermesp_enabled_state) else stringResource(R.string.hermesp_disabled),
                     ).joinToString(" · "),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
@@ -470,8 +469,8 @@ private fun InstalledPluginCard(
         // row shows just the switch.
         if (!plugin.bundled) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (hasUpdate) ActionText("Update", primary = true, enabled = !busy, onClick = onUpdate)
-                ActionText("Remove", primary = false, enabled = !busy, onClick = { confirmRemove = true })
+                if (hasUpdate) ActionText(stringResource(R.string.hermesp_update), primary = true, enabled = !busy, onClick = onUpdate)
+                ActionText(stringResource(R.string.hermesp_remove), primary = false, enabled = !busy, onClick = { confirmRemove = true })
             }
         }
     }
@@ -480,11 +479,11 @@ private fun InstalledPluginCard(
 // ── skills ───────────────────────────────────────────────────────────────────
 
 private val SKILL_SOURCES = listOf(
-    "" to "All",
-    "official" to "Official",
-    "skills-sh" to "skills.sh",
-    "github" to "GitHub",
-    "clawhub" to "ClawHub",
+    "" to R.string.hermesp_all,
+    "official" to R.string.hermesp_official,
+    "skills-sh" to R.string.hermesp_source_skills_sh,
+    "github" to R.string.hermesp_source_github,
+    "clawhub" to R.string.hermesp_source_clawhub,
 )
 
 @Composable
@@ -506,10 +505,10 @@ private fun SkillsTab(modifier: Modifier = Modifier) {
         scope.launch {
             block()
                 .onSuccess { output ->
-                    toast(context, output.ifBlank { "Done: $target" })
+                    toast(context, output.ifBlank { context.getString(R.string.hermesp_done, target) })
                     reload++
                 }
-                .onFailure { toast(context, it.message ?: "Could not finish $target.") }
+                .onFailure { toast(context, it.message ?: context.getString(R.string.hermesp_could_not_finish, target)) }
             busy = null
         }
     }
@@ -528,7 +527,7 @@ private fun SkillsTab(modifier: Modifier = Modifier) {
                 results = it
                 searchError = null
             }
-            .onFailure { searchError = it.message ?: "The IDE Bridge did not answer." }
+            .onFailure { searchError = it.message ?: context.getString(R.string.hermesp_ide_bridge_no_answer) }
         searching = false
     }
     LaunchedEffect(reload) {
@@ -546,23 +545,23 @@ private fun SkillsTab(modifier: Modifier = Modifier) {
             FilterChip(
                 selected = !installedView,
                 onClick = { installedView = false },
-                label = { Text("Search", fontSize = 12.sp) },
+                label = { Text(stringResource(R.string.hermesp_search), fontSize = 12.sp) },
             )
             FilterChip(
                 selected = installedView,
                 onClick = { installedView = true },
-                label = { Text("Installed (${installed.size})", fontSize = 12.sp) },
+                label = { Text(stringResource(R.string.hermesp_installed_count, installed.size), fontSize = 12.sp) },
             )
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { reload++ }, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Refresh, contentDescription = "Refresh", modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.hermesp_refresh), modifier = Modifier.size(18.dp))
             }
         }
         Spacer(Modifier.height(10.dp))
 
         if (installedView) {
             if (installed.isEmpty()) {
-                CenteredMessage("No skill installed yet. Search the registries to add one.")
+                CenteredMessage(stringResource(R.string.hermesp_no_skill_installed))
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth(),
@@ -576,7 +575,7 @@ private fun SkillsTab(modifier: Modifier = Modifier) {
                                 scope.launch {
                                     val res = IdeApiClient.readFileDetailed(skill.path)
                                     if (res == null) {
-                                        toast(context, "Cannot open ${skill.name}/SKILL.md: the bridge is offline.")
+                                        toast(context, context.getString(R.string.hermesp_cannot_open_skill, skill.name))
                                     } else {
                                         TermuxDaemonManager.openOrSelectTab(skill.path, "${skill.name}/SKILL.md", res.content)
                                     }
@@ -592,12 +591,12 @@ private fun SkillsTab(modifier: Modifier = Modifier) {
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Search skills (e.g. memory, testing, video)", fontSize = 13.sp) },
+                placeholder = { Text(stringResource(R.string.hermesp_search_skills), fontSize = 13.sp) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.hermesp_clear), modifier = Modifier.size(18.dp))
                         }
                     }
                 },
@@ -606,22 +605,22 @@ private fun SkillsTab(modifier: Modifier = Modifier) {
             )
             Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(SKILL_SOURCES) { (value, label) ->
+                items(SKILL_SOURCES) { (value, labelRes) ->
                     FilterChip(
                         selected = source == value,
                         onClick = { source = value },
-                        label = { Text(label, fontSize = 12.sp) },
+                        label = { Text(stringResource(labelRes), fontSize = 12.sp) },
                     )
                 }
             }
             Spacer(Modifier.height(8.dp))
             when {
                 query.isBlank() -> CenteredMessage(
-                    "Type a term to search the official registry, skills.sh, GitHub and ClawHub."
+                    stringResource(R.string.hermesp_search_hint)
                 )
-                searching && results.isEmpty() -> CenteredLoader("Searching…")
+                searching && results.isEmpty() -> CenteredLoader(stringResource(R.string.hermesp_searching))
                 searchError != null -> CenteredMessage(searchError!!, isError = true)
-                results.isEmpty() -> CenteredMessage("No skill matches '$query'.")
+                results.isEmpty() -> CenteredMessage(stringResource(R.string.hermesp_no_skill_matches, query))
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -662,12 +661,12 @@ private fun SkillsTab(modifier: Modifier = Modifier) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (busy == skill.name) {
                                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    Text("Installing…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                    Text(stringResource(R.string.hermesp_installing), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                                 } else if (alreadyInstalled) {
-                                    Text("Installed", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                                    Text(stringResource(R.string.hermesp_installed), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                                 } else {
                                     ActionText(
-                                        "Install",
+                                        stringResource(R.string.hermesp_install),
                                         primary = true,
                                         onClick = { run(skill.name) { HermesPluginsClient.installSkill(skill.identifier.ifBlank { skill.name }) } },
                                     )
@@ -693,17 +692,17 @@ private fun InstalledSkillCard(
     if (confirmUninstall) {
         AlertDialog(
             onDismissRequest = { confirmUninstall = false },
-            title = { Text("Uninstall ${skill.name}?") },
-            text = { Text("The skill directory is deleted from ~/.hermes/skills. You can install it again later.") },
+            title = { Text(stringResource(R.string.hermesp_uninstall_skill_title, skill.name)) },
+            text = { Text(stringResource(R.string.hermesp_uninstall_skill_text)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         confirmUninstall = false
                         onUninstall()
                     },
-                ) { Text("Uninstall", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
+                ) { Text(stringResource(R.string.hermesp_uninstall), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
             },
-            dismissButton = { TextButton(onClick = { confirmUninstall = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmUninstall = false }) { Text(stringResource(R.string.hermesp_cancel)) } },
         )
     }
 
@@ -712,7 +711,7 @@ private fun InstalledSkillCard(
             Column(Modifier.weight(1f)) {
                 Text(skill.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    text = skill.category.ifBlank { "skill" },
+                    text = skill.category.ifBlank { stringResource(R.string.hermesp_skill_label) },
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     maxLines = 1,
@@ -733,8 +732,8 @@ private fun InstalledSkillCard(
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ActionText("Inspect", primary = true, enabled = !busy, onClick = onInspect)
-            ActionText("Uninstall", primary = false, enabled = !busy, onClick = { confirmUninstall = true })
+            ActionText(stringResource(R.string.hermesp_inspect), primary = true, enabled = !busy, onClick = onInspect)
+            ActionText(stringResource(R.string.hermesp_uninstall), primary = false, enabled = !busy, onClick = { confirmUninstall = true })
         }
     }
 }
