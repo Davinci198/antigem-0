@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.res.stringResource
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.theme.ClaudeTerracotta
 
@@ -170,7 +171,7 @@ Available slash commands: /goal, /schedule, /browser, /plan, /grill-me, /teamwor
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Chat System Prompt",
+                            text = stringResource(R.string.sysprompt_title),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -183,13 +184,13 @@ Available slash commands: /goal, /schedule, /browser, /plan, /grill-me, /teamwor
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 val clip = ClipData.newPlainText("Antigravity System Prompt", defaultSystemPrompt)
                                 clipboard.setPrimaryClip(clip)
-                                Toast.makeText(context, "System prompt copied to clipboard", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.sysprompt_copy_toast), Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ContentCopy,
-                                contentDescription = "Copy Prompt",
+                                contentDescription = stringResource(R.string.sysprompt_copy),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -210,7 +211,7 @@ Available slash commands: /goal, /schedule, /browser, /plan, /grill-me, /teamwor
                         onClick = { selectedTab = 0 },
                         text = {
                             Text(
-                                text = "🧠 Active Prompt",
+                                text = stringResource(R.string.sysprompt_tab_active),
                                 fontSize = 12.5.sp,
                                 fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
                             )
@@ -221,7 +222,7 @@ Available slash commands: /goal, /schedule, /browser, /plan, /grill-me, /teamwor
                         onClick = { selectedTab = 1 },
                         text = {
                             Text(
-                                text = "✍️ Custom Override",
+                                text = stringResource(R.string.sysprompt_tab_custom),
                                 fontSize = 12.5.sp,
                                 fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
                             )
@@ -265,7 +266,7 @@ Available slash commands: /goal, /schedule, /browser, /plan, /grill-me, /teamwor
                         onValueChange = { promptText = it },
                         placeholder = {
                             Text(
-                                text = "e.g. You are an expert Android Kotlin engineer. Write clean Compose code with 0 bugs...",
+                                text = stringResource(R.string.sysprompt_placeholder),
                                 fontSize = 12.5.sp,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                             )
@@ -297,12 +298,12 @@ Available slash commands: /goal, /schedule, /browser, /plan, /grill-me, /teamwor
                         TextButton(onClick = { promptText = "" }) {
                             Icon(
                                 imageVector = Icons.Outlined.RestartAlt,
-                                contentDescription = "Clear",
+                                contentDescription = stringResource(R.string.sysprompt_clear),
                                 modifier = Modifier.size(16.dp),
                                 tint = MaterialTheme.colorScheme.error
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Reset", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.error)
+                            Text(stringResource(R.string.sysprompt_reset), fontSize = 12.5.sp, color = MaterialTheme.colorScheme.error)
                         }
                     } else {
                         Spacer(modifier = Modifier.width(8.dp))
@@ -310,7 +311,7 @@ Available slash commands: /goal, /schedule, /browser, /plan, /grill-me, /teamwor
 
                     Row {
                         TextButton(onClick = onDismiss) {
-                            Text("Close", fontSize = 13.sp)
+                            Text(stringResource(R.string.sysprompt_close), fontSize = 13.sp)
                         }
                         if (selectedTab == 1) {
                             Spacer(modifier = Modifier.width(6.dp))
@@ -322,7 +323,7 @@ Available slash commands: /goal, /schedule, /browser, /plan, /grill-me, /teamwor
                                 colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Text("Save Prompt", fontSize = 13.sp, color = Color.White)
+                                Text(stringResource(R.string.sysprompt_save), fontSize = 13.sp, color = Color.White)
                             }
                         }
                     }

@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
@@ -60,17 +61,17 @@ import com.example.gemini.ui.claude.SettingsGroupHeader
 import com.example.gemini.ui.components.FileManagerDialog
 import com.example.gemini.ui.components.accent
 
-private data class AgentInfo(val kind: AgentKind, val title: String, val description: String)
+private data class AgentInfo(val kind: AgentKind, val title: String, @StringRes val descriptionRes: Int)
 
-/** A row in Settings → Agents that opens a shared workspace path (a directory, or the common prompt file). */
-private data class WorkspaceEntry(val label: String, val path: String, val isFile: Boolean = false)
+/** Workspace and shared prompt paths shown in Settings → Agents. */
+private data class WorkspaceEntry(@StringRes val labelRes: Int, val path: String, val isFile: Boolean = false)
 
 private val AGENT_INFO = listOf(
-    AgentInfo(AgentKind.AGY, "Antigravity", "Google's coding agent through the agy hub: Gemini and Claude models on your Google plan."),
-    AgentInfo(AgentKind.CLAUDE, "Claude Code", "Anthropic's Claude Code CLI on this device: your Claude subscription or Anthropic Console account."),
-    AgentInfo(AgentKind.HERMES, "Hermes Agent", "Nous Research's autonomous agent with local toolset, skills, and persistent memory."),
-    AgentInfo(AgentKind.OPENCODE, "OpenCode", "Open-source coding agent: 200+ providers with your own keys, any OpenAI-compatible API, and free models."),
-    AgentInfo(AgentKind.DEEPSEEK_HARNESS, "DeepSeek Harness", "DeepSeek's own coding harness: a session SDK with tool calls, plans and approvals, installed as an npm payload in the container.")
+    AgentInfo(AgentKind.AGY, "Antigravity", R.string.agentsetup_agent_desc_antigravity),
+    AgentInfo(AgentKind.CLAUDE, "Claude Code", R.string.agentsetup_agent_desc_claude),
+    AgentInfo(AgentKind.HERMES, "Hermes Agent", R.string.agentsetup_agent_desc_hermes),
+    AgentInfo(AgentKind.OPENCODE, "OpenCode", R.string.agentsetup_agent_desc_opencode),
+    AgentInfo(AgentKind.DEEPSEEK_HARNESS, "DeepSeek Harness", R.string.agentsetup_agent_desc_deepseek)
 )
 
 /** One independent on/off switch per agent; at least one agent always stays on. */
@@ -102,7 +103,7 @@ fun AgentSelector(selected: Set<AgentKind>, onSelect: (Set<AgentKind>) -> Unit, 
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(info.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text(info.description, fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f))
+                            Text(stringResource(info.descriptionRes), fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f))
                         }
                     }
                     Spacer(Modifier.width(10.dp))
@@ -144,10 +145,10 @@ fun AgentChoiceDialog(onConfirm: (Set<AgentKind>) -> Unit) {
                     AgentMark(AgentKind.OPENCODE, size = 36.dp, modifier = Modifier.offset(x = 60.dp, y = 18.dp))
                 }
                 Spacer(Modifier.height(14.dp))
-                Text("Choose your agent", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.agentsetup_choose_agent), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "The app runs only the agents you pick. You can change this later in Settings → Agents.",
+                    stringResource(R.string.agentsetup_choose_agent_desc),
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                     textAlign = TextAlign.Center,
@@ -161,7 +162,7 @@ fun AgentChoiceDialog(onConfirm: (Set<AgentKind>) -> Unit) {
                     shape = RoundedCornerShape(14.dp),
                     contentPadding = PaddingValues(vertical = 12.dp),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Continue", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text(stringResource(R.string.agentsetup_continue), fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
     }
@@ -186,7 +187,7 @@ fun AgentsSettingsPage(
     val context = LocalContext.current
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(
-            "Agents you turn off do not run at all: the local server starts without them and their settings and chats are hidden (chats stay on disk).",
+            stringResource(R.string.agentsetup_agents_off_desc),
             fontSize = 12.5.sp,
             lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
@@ -195,13 +196,13 @@ fun AgentsSettingsPage(
         AgentSelector(selected, { selected = it })
         Spacer(Modifier.height(18.dp))
 
-        SettingsGroupHeader("Workspace & prompt comun", MaterialTheme.colorScheme.primary, "Directories and shared prompt for all agents")
+        SettingsGroupHeader(stringResource(R.string.agentsetup_workspace_prompt_header), MaterialTheme.colorScheme.primary, stringResource(R.string.agentsetup_workspace_paths_desc))
         // Paths stay in "~" form: the bridge expands them inside its own home, which the app cannot know.
         val workspacePaths = listOf(
-            WorkspaceEntry("Workspace (repo)", "~/dev/antigem/workspace"),
-            WorkspaceEntry("Tmp (repo)", "~/dev/antigem/tmp"),
-            WorkspaceEntry("Tmp (global)", "~/dev/tmp"),
-            WorkspaceEntry("Prompt comun (CONTEXT.md)", "~/dev/antigem/CONTEXT.md", isFile = true)
+            WorkspaceEntry(R.string.agentsetup_workspace_repo, "~/dev/antigem/workspace"),
+            WorkspaceEntry(R.string.agentsetup_tmp_repo, "~/dev/antigem/tmp"),
+            WorkspaceEntry(R.string.agentsetup_tmp_global, "~/dev/tmp"),
+            WorkspaceEntry(R.string.agentsetup_prompt_comun, "~/dev/antigem/CONTEXT.md", isFile = true)
         )
         workspacePaths.forEach { entry ->
             Surface(
@@ -220,10 +221,10 @@ fun AgentsSettingsPage(
             ) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(entry.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(entry.labelRes), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Text(entry.path, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     }
-                    Text(if (entry.isFile) "Edit" else "Open", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                    Text(if (entry.isFile) stringResource(R.string.agentsetup_edit) else stringResource(R.string.agentsetup_open), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -254,20 +255,19 @@ fun AgentsSettingsPage(
             if (isApplying) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
                 Spacer(Modifier.width(10.dp))
-                Text("Starting agents…")
+                Text(stringResource(R.string.agentsetup_starting_agents))
             } else {
-                Text(if (selected == enabled) "No changes" else "Apply agents", fontWeight = FontWeight.SemiBold)
+                Text(if (selected == enabled) stringResource(R.string.agentsetup_no_changes) else stringResource(R.string.agentsetup_apply_agents), fontWeight = FontWeight.SemiBold)
             }
         }
     }
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Apply agent changes?", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.agentsetup_apply_changes_title), fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "The local server restarts with the new agents, so a turned-off agent stops running at once. " +
-                        "Replies in progress stop, and a chat of a turned-off agent is closed. This can take up to a minute.",
+                    stringResource(R.string.agentsetup_apply_changes_desc),
                     fontSize = 13.5.sp
                 )
             },
@@ -275,9 +275,9 @@ fun AgentsSettingsPage(
                 Button(onClick = {
                     confirm = false
                     onApply(selected)
-                }) { Text("Apply") }
+                }) { Text(stringResource(R.string.agentsetup_apply)) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.agentsetup_cancel)) } }
         )
     }
     browsePath?.let { path ->
@@ -290,7 +290,7 @@ fun AgentsSettingsPage(
                     if (res == null) {
                         android.widget.Toast.makeText(
                             context,
-                            "Cannot open '$name'. IDE Bridge is offline or file is unreachable.",
+                            context.getString(R.string.agentsetup_cannot_open, name),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     } else {
@@ -316,10 +316,10 @@ fun AgentsSettingsPage(
             val synced = runCatching { lastSynced.takeIf { it.exists() }?.readText() }.getOrNull()
             if (edited != null && synced != null && edited != synced && edited.isNotBlank()) {
                 if (IdeApiClient.saveFile(filePath, edited, force = true)) {
-                    syncedNote = "Saved your CONTEXT.md edits to the workspace."
+                    syncedNote = context.getString(R.string.agentsetup_saved_context)
                 } else {
                     // Keep the edit instead of silently replacing it with the workspace version.
-                    failure = "Could not save your CONTEXT.md edits: IDE Bridge is offline. Your edit is kept locally."
+                    failure = context.getString(R.string.agentsetup_save_failed)
                 }
             }
 
@@ -330,7 +330,7 @@ fun AgentsSettingsPage(
                 if (res == null) {
                     android.widget.Toast.makeText(
                         context,
-                        "Cannot open CONTEXT.md: IDE Bridge is offline.",
+                        context.getString(R.string.agentsetup_cannot_open_offline),
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                 } else {
@@ -351,7 +351,7 @@ fun AgentsSettingsPage(
                     } catch (e: Exception) {
                         android.widget.Toast.makeText(
                             context,
-                            "Cannot open CONTEXT.md: ${e.message}",
+                            context.getString(R.string.agentsetup_cannot_open_error, e.message),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     }
@@ -371,10 +371,9 @@ fun AgentsApplyingDialog() {
                 CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text("Applying agents", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(stringResource(R.string.agentsetup_applying_agents), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     Text(
-                        "Starting the agents you enabled. A cold start can take up to a minute — Hermes and OpenCode " +
-                            "have to boot, so the screen may look stuck. The selection is already saved.",
+                        stringResource(R.string.agentsetup_applying_desc),
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )

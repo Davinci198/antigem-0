@@ -1,0 +1,94 @@
+<resources>
+    <!-- Agents setup screen -->
+    <string name="agentsetup_choose_agent">Choose your agent</string>
+    <string name="agentsetup_choose_agent_desc">The app runs only the agents you pick. You can change this later in Settings → Agents.</string>
+    <string name="agentsetup_continue">Continue</string>
+    <string name="agentsetup_agents_off_desc">Agents you turn off do not run at all: the local server starts without them and their settings and chats are hidden (chats stay on disk).</string>
+    <string name="agentsetup_workspace_prompt_header">Workspace &amp; prompt comun</string>
+    <string name="agentsetup_workspace_paths_desc">Directories and shared prompt for all agents</string>
+    <string name="agentsetup_workspace_repo">Workspace (repo)</string>
+    <string name="agentsetup_tmp_repo">Tmp (repo)</string>
+    <string name="agentsetup_tmp_global">Tmp (global)</string>
+    <string name="agentsetup_prompt_comun">Prompt comun (CONTEXT.md)</string>
+    <string name="agentsetup_open">Open</string>
+    <string name="agentsetup_edit">Edit</string>
+    <string name="agentsetup_starting_agents">Starting agents…</string>
+    <string name="agentsetup_no_changes">No changes</string>
+    <string name="agentsetup_apply_agents">Apply agents</string>
+    <string name="agentsetup_apply_changes_title">Apply agent changes?</string>
+    <string name="agentsetup_apply_changes_desc">The local server restarts with the new agents, so a turned-off agent stops running at once. Replies in progress stop, and a chat of a turned-off agent is closed. This can take up to a minute.</string>
+    <string name="agentsetup_apply">Apply</string>
+    <string name="agentsetup_cancel">Cancel</string>
+    <string name="agentsetup_cannot_open">Cannot open \'%1$s\'. IDE Bridge is offline or file is unreachable.</string>
+    <string name="agentsetup_saved_context">Saved your CONTEXT.md edits to the workspace.</string>
+    <string name="agentsetup_save_failed">Could not save your CONTEXT.md edits: IDE Bridge is offline. Your edit is kept locally.</string>
+    <string name="agentsetup_cannot_open_offline">Cannot open CONTEXT.md: IDE Bridge is offline.</string>
+    <string name="agentsetup_cannot_open_error">Cannot open CONTEXT.md: %1$s</string>
+    <string name="agentsetup_applying_agents">Applying agents</string>
+    <string name="agentsetup_applying_desc">Starting the agents you enabled. A cold start can take up to a minute — Hermes and OpenCode have to boot, so the screen may look stuck. The selection is already saved.</string>
+    <string name="agentsetup_agent_desc_antigravity">Google\'s coding agent through the agy hub: Gemini and Claude models on your Google plan.</string>
+    <string name="agentsetup_agent_desc_claude">Anthropic\'s Claude Code CLI on this device: your Claude subscription or Anthropic Console account.</string>
+    <string name="agentsetup_agent_desc_hermes">Nous Research\'s autonomous agent with local toolset, skills, and persistent memory.</string>
+    <string name="agentsetup_agent_desc_opencode">Open-source coding agent: 200+ providers with your own keys, any OpenAI-compatible API, and free models.</string>
+    <string name="agentsetup_agent_desc_deepseek">DeepSeek\'s own coding harness: a session SDK with tool calls, plans and approvals, installed as an npm payload in the container.</string>
+
+    <!-- Android Automation screen -->
+    <string name="androidauto_status_allowed">Allowed</string>
+    <string name="androidauto_status_not_running">Not running</string>
+    <string name="androidauto_status_not_allowed">Not allowed</string>
+    <string name="androidauto_status_required">Required</string>
+    <string name="androidauto_status_connected">Connected</string>
+    <string name="androidauto_status_optional">Optional</string>
+    <string name="androidauto_status_allowed_desc">Agents with the Android Automation MCP can control this phone</string>
+    <string name="androidauto_status_not_running_desc">The service is on but Android hasn\'t started it. Turn it off and on again.</string>
+    <string name="androidauto_status_not_allowed_desc">Grant the permissions below to use it</string>
+    <string name="androidauto_warning">This gives AI agents full control of your phone: they can read everything on screen (including messages and passwords you can see), tap, type and open or uninstall apps. Only allow it if you trust the agents you connect, and review what they do.</string>
+    <string name="androidauto_step_accessibility">Accessibility service</string>
+    <string name="androidauto_hint_accessibility">Reads the screen, taps, swipes, types and takes screenshots. In Accessibility settings, open \"AntiGem Android Automation\" (it may be under Installed apps or Downloaded apps) and turn it on.</string>
+    <string name="androidauto_checkrow_accessibility">AntiGem Android Automation</string>
+    <string name="androidauto_open_accessibility">Open Accessibility</string>
+    <string name="androidauto_turning_on">Turning on…</string>
+    <string name="androidauto_turn_on_adb">Turn on with ADB</string>
+    <string name="androidauto_restricted_title">Switch greyed out, or \"Restricted setting\"?</string>
+    <string name="androidauto_restricted_desc">Android 13+ blocks this for apps installed from a file. Open App info, tap ⋮ (top right) → Allow restricted settings, then turn the service on. Or connect ADB and use Turn on with ADB.</string>
+    <string name="androidauto_open_app_info">Open App info</string>
+    <string name="androidauto_turn_off_accessibility">Turn off in Accessibility</string>
+    <string name="androidauto_step_screenshots">Screenshots</string>
+    <string name="androidauto_hint_screenshots_included">Included with the accessibility service. Apps that block screenshots (banking, DRM video) show up black.</string>
+    <string name="androidauto_hint_screenshots_older">Android 10 and older can\'t take screenshots through accessibility; connect ADB below to allow them.</string>
+    <string name="androidauto_step_adb">ADB (optional)</string>
+    <string name="androidauto_hint_adb">Adds what accessibility can\'t do: pressing any key, installing, uninstalling and force-stopping apps, and running adb shell commands.</string>
+    <string name="androidauto_checkrow_adb">ADB connected</string>
+    <string name="androidauto_open_adb_connect">Open ADB Connect</string>
+    <string name="androidauto_then_add_mcp">Then add the MCP</string>
+    <string name="androidauto_hint_mcp">In Settings → MCP Servers (Antigravity) or Claude Code → MCP servers, tap the \"Android Automation\" preset. Until the accessibility service is allowed here, the server refuses to connect and the agent is told what\'s missing.</string>
+
+    <!-- Profile detail dialog -->
+    <string name="profile_close">Close</string>
+    <string name="profile_avatar">Profile Picture</string>
+    <string name="profile_pro_fallback">Pro</string>
+    <string name="profile_prompt_credits">Prompt Credits</string>
+    <string name="profile_flow_credits">Flow Credits</string>
+    <string name="profile_available">%1$d Available</string>
+    <string name="profile_email">Email</string>
+    <string name="profile_account_email">Account Email</string>
+    <string name="profile_status">Status</string>
+    <string name="profile_status_offline">Connected (Offline verification)</string>
+    <string name="profile_status_active">Active &amp; Authenticated (AGY RPC)</string>
+    <string name="profile_upgrade">Upgrade</string>
+    <string name="profile_subscription">Subscription</string>
+    <string name="profile_manage_upgrade">Manage / Upgrade Plan</string>
+    <string name="profile_sign_out">Sign Out</string>
+
+    <!-- Custom system prompt dialog -->
+    <string name="sysprompt_title">Chat System Prompt</string>
+    <string name="sysprompt_copy_toast">System prompt copied to clipboard</string>
+    <string name="sysprompt_placeholder">e.g. You are an expert Android Kotlin engineer. Write clean Compose code with 0 bugs...</string>
+    <string name="sysprompt_tab_active">🧠 Active Prompt</string>
+    <string name="sysprompt_tab_custom">✍️ Custom Override</string>
+    <string name="sysprompt_reset">Reset</string>
+    <string name="sysprompt_clear">Clear</string>
+    <string name="sysprompt_close">Close</string>
+    <string name="sysprompt_copy">Copy Prompt</string>
+    <string name="sysprompt_save">Save Prompt</string>
+</resources>

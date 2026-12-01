@@ -1,0 +1,94 @@
+<resources>
+    <!-- Ecranul de configurare agenți -->
+    <string name="agentsetup_choose_agent">Alege-ți agentul</string>
+    <string name="agentsetup_choose_agent_desc">Aplicația rulează doar agenții pe care îi selectezi. Poți modifica asta mai târziu în Setări → Agenți.</string>
+    <string name="agentsetup_continue">Continuă</string>
+    <string name="agentsetup_agents_off_desc">Agenții pe care îi dezactivezi nu rulează deloc: serverul local pornește fără ei, iar setările și conversațiile lor sunt ascunse (conversațiile rămân pe disc).</string>
+    <string name="agentsetup_workspace_prompt_header">Spațiu de lucru &amp; prompt comun</string>
+    <string name="agentsetup_workspace_paths_desc">Directoare și prompt comun pentru toți agenții</string>
+    <string name="agentsetup_workspace_repo">Spațiu de lucru (repo)</string>
+    <string name="agentsetup_tmp_repo">Tmp (repo)</string>
+    <string name="agentsetup_tmp_global">Tmp (global)</string>
+    <string name="agentsetup_prompt_comun">Prompt comun (CONTEXT.md)</string>
+    <string name="agentsetup_open">Deschide</string>
+    <string name="agentsetup_edit">Editează</string>
+    <string name="agentsetup_starting_agents">Se pornesc agenții…</string>
+    <string name="agentsetup_no_changes">Nicio modificare</string>
+    <string name="agentsetup_apply_agents">Aplică agenții</string>
+    <string name="agentsetup_apply_changes_title">Aplici modificările agenților?</string>
+    <string name="agentsetup_apply_changes_desc">Serverul local se repornește cu noii agenți, deci un agent dezactivat se oprește imediat. Răspunsurile în curs se opresc, iar o conversație a unui agent dezactivat se închide. Poate dura până la un minut.</string>
+    <string name="agentsetup_apply">Aplică</string>
+    <string name="agentsetup_cancel">Anulează</string>
+    <string name="agentsetup_cannot_open">Nu se poate deschide \'%1$s\': IDE Bridge este offline sau fișierul inaccesibil.</string>
+    <string name="agentsetup_saved_context">Modificarile tale din CONTEXT.md au fost salvate în spațiul de lucru.</string>
+    <string name="agentsetup_save_failed">Nu s-au putut salva modificările din CONTEXT.md: IDE Bridge este offline. Editarea este păstrată local.</string>
+    <string name="agentsetup_cannot_open_offline">Nu se poate deschide CONTEXT.md: IDE Bridge este offline.</string>
+    <string name="agentsetup_cannot_open_error">Nu se poate deschide CONTEXT.md: %1$s</string>
+    <string name="agentsetup_applying_agents">Se aplică agenții</string>
+    <string name="agentsetup_applying_desc">Se pornesc agenții pe care i-ai activat. O pornire la rece poate dura până la un minut — Hermes și OpenCode trebuie să pornească, deci ecranul poate părea blocat. Selecia este deja salvată.</string>
+    <string name="agentsetup_agent_desc_antigravity">Agentul de codare Google prin hub-ul agy: modele Gemini și Claude pe planul tău Google.</string>
+    <string name="agentsetup_agent_desc_claude">CLI-ul Claude Code de la Anthropic pe acest dispozitiv: abonamentul tău Claude sau contul Anthropic Console.</string>
+    <string name="agentsetup_agent_desc_hermes">Agentul autonom Nous Research cu set de instrumente local, skilluri și memorie persistentă.</string>
+    <string name="agentsetup_agent_desc_opencode">Agent de codare open-source: 200+ de furnizori cu cheile proprii, orice API compatibil OpenAI și modele gratuite.</string>
+    <string name="agentsetup_agent_desc_deepseek">Harness-ul de codare propriu DeepSeek: un SDK de sesiune cu apeluri de instrumente, planuri și aprobări, instalat ca payload npm în container.</string>
+
+    <!-- Ecranul Android Automation -->
+    <string name="androidauto_status_allowed">Permis</string>
+    <string name="androidauto_status_not_running">Nu rulează</string>
+    <string name="androidauto_status_not_allowed">Nepermis</string>
+    <string name="androidauto_status_required">Necesar</string>
+    <string name="androidauto_status_connected">Conectat</string>
+    <string name="androidauto_status_optional">Opțional</string>
+    <string name="androidauto_status_allowed_desc">Agenții cu MCP-ul Android Automation pot controla acest telefon</string>
+    <string name="androidauto_status_not_running_desc">Serviciul este activat dar Android nu l-a pornit. Oprește-l și aprinde-l din nou.</string>
+    <string name="androidauto_status_not_allowed_desc">Acordă permisiunile de mai jos pentru a-l folosi</string>
+    <string name="androidauto_warning">Aceasta le dă agenților de AI control complet asupra telefonului: pot citi tot ce apare pe ecran (inclusiv mesaje și parole pe care le vezi tu), apela, tasta și deschide sau dezinstala aplicații. Permite-le doar dacă ai încredere în agenții pe care îi conectezi și verifică ce fac.</string>
+    <string name="androidauto_step_accessibility">Serviciu Accessibility</string>
+    <string name="androidauto_hint_accessibility">Citește ecranul, apelează, glisează, tastează și face capturi de ecran. În Setări Accessibility, deschide \"AntiGem Android Automation\" (poate fi sub Aplicații instalate sau Aplicații descărcate) și activează-l.</string>
+    <string name="androidauto_checkrow_accessibility">AntiGem Android Automation</string>
+    <string name="androidauto_open_accessibility">Deschide Accessibility</string>
+    <string name="androidauto_turning_on">Se activează…</string>
+    <string name="androidauto_turn_on_adb">Activează cu ADB</string>
+    <string name="androidauto_restricted_title">Comutator gri, sau \"Setare restricționată\"?</string>
+    <string name="androidauto_restricted_desc">Android 13+ blochează asta pentru aplicații instalate dintr-un fișier. Deschide Info aplicație, atinge ⋮ (sus dreapta) → Permite setări restricționate, apoi activează serviciul. Sau conectează ADB și folosește Activează cu ADB.</string>
+    <string name="androidauto_open_app_info">Deschide Info aplicație</string>
+    <string name="androidauto_turn_off_accessibility">Oprește în Accessibility</string>
+    <string name="androidauto_step_screenshots">Capturi de ecran</string>
+    <string name="androidauto_hint_screenshots_included">Incluse cu serviciul Accessibility. Aplicațiile care blochează capturile de ecran (bănci, video DRM) apar negre.</string>
+    <string name="androidauto_hint_screenshots_older">Android 10 și versiuni mai vechi nu pot face capturi de ecran prin Accessibility; conectează ADB mai jos pentru a le permite.</string>
+    <string name="androidauto_step_adb">ADB (opțional)</string>
+    <string name="androidauto_hint_adb">Adaugă ceea ce accessibility nu poate face: apasarea oricărei taste, instalarea, dezinstalarea și oprirea forțată a aplicațiilor, și rularea comenzilor adb shell.</string>
+    <string name="androidauto_checkrow_adb">ADB conectat</string>
+    <string name="androidauto_open_adb_connect">Deschide Conectare ADB</string>
+    <string name="androidauto_then_add_mcp">Apoi adaugă MCP-ul</string>
+    <string name="androidauto_hint_mcp">În Setări → Servere MCP (Antigravity) sau Claude Code → Servere MCP, atinge presetarea \"Android Automation\". Până când serviciul Accessibility este permis aici, serverul refuză să se conecteze și agentului i se spune ce lipsește.</string>
+
+    <!-- Dialog detaliu profil -->
+    <string name="profile_close">Închide</string>
+    <string name="profile_avatar">Poză de profil</string>
+    <string name="profile_pro_fallback">Pro</string>
+    <string name="profile_prompt_credits">Credite prompt</string>
+    <string name="profile_flow_credits">Credite flux</string>
+    <string name="profile_available">%1$d disponibile</string>
+    <string name="profile_email">Email</string>
+    <string name="profile_account_email">Email cont</string>
+    <string name="profile_status">Stare</string>
+    <string name="profile_status_offline">Conectat (verificare offline)</string>
+    <string name="profile_status_active">Activ &amp; Autentificat (AGY RPC)</string>
+    <string name="profile_upgrade">Actualizare</string>
+    <string name="profile_subscription">Abonament</string>
+    <string name="profile_manage_upgrade">Gestionează / Actualizează planul</string>
+    <string name="profile_sign_out">Deconectare</string>
+
+    <!-- Dialog sistem personalizat de prompt -->
+    <string name="sysprompt_title">Prompt de sistem chat</string>
+    <string name="sysprompt_copy_toast">Prompt de sistem copiat în clipboard</string>
+    <string name="sysprompt_placeholder">ex. Ești un inginer Android Kotlin expert. Scrie cod Compose curat cu 0 bug-uri...</string>
+    <string name="sysprompt_tab_active">🧠 Prompt activ</string>
+    <string name="sysprompt_tab_custom">✍️ Suprascriere personalizată</string>
+    <string name="sysprompt_reset">Resetează</string>
+    <string name="sysprompt_clear">Șterge</string>
+    <string name="sysprompt_close">Închide</string>
+    <string name="sysprompt_copy">Copiază promptul</string>
+    <string name="sysprompt_save">Salvează promptul</string>
+</resources>
