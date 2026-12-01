@@ -1,16 +1,13 @@
 {
-  "version_code": 129,
-  "version_name": "1.2.5",
+  "version_code": 130,
+  "version_name": "1.2.6",
   "min_supported_version_code": 1,
   "changelog": [
-    "A chat turn that times out after the harness accepted it is no longer re-run on the SDK path: that fallback answered the same message twice, with two sets of tool calls",
-    "The harness page recovers from a dead WebView renderer instead of staying white until the app is restarted",
-    "Switching conversation or model while an answer is streaming no longer cuts the answer off",
-    "A message sent from the harness page no longer boots a second SDK process behind it, and the page's profile change is applied while it is hidden, so coming back to the page is instant",
-    "A planned harness restart is no longer mistaken for a crash, and every harness stop logs the reason that asked for it",
-    "Sessions deleted from the page's own list stop answering immediately",
-    "The harness agent can now open a link in the browser, copy text to the clipboard, and report battery, storage, network and screen state in one call",
-    "Romanian is complete for every string the app already translated, and the space manager and schedules screens take their labels from resources instead of hardcoded text"
+    "Private Space: an encrypted vault for logins, API keys, SSH keys, cards and notes, opened only by you — fingerprint or PIN through the phone's Keystore, auto-lock when you leave, clipboard wiped on a timer, and no route at all for an agent to reach it",
+    "The vault's screens are translated in English and Romanian, and it opens from the floating switcher (a shield entry) or from the switcher settings",
+    "Its crypto is tested on every build: an Argon2id parameter change or a renamed AAD string would make every existing vault unreadable, silently",
+    "A chat turn that times out after the harness accepted it is no longer re-run, a dead WebView renderer recovers instead of leaving the page white, and switching model mid-answer no longer cuts the answer off",
+    "The harness agent can open a link, copy text to the clipboard, and report battery, storage, network and screen state in one call"
   ],
   "is_critical": false
 }
