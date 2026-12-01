@@ -51,11 +51,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.data.agent.opencode.OpenCodeBridgeClient
 import com.example.gemini.data.agent.opencode.OpenCodeChatBackend
 import com.example.gemini.data.agent.opencode.a
@@ -142,16 +144,16 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend) {
     val bridge = com.example.gemini.data.remote.AndroidLocalBridgeServer
     fun local(name: String, path: String) = McpDraft(name = name, url = "http://127.0.0.1:${bridge.DEFAULT_PORT}$path", headers = lines(deviceHeaders))
     val presets = listOf(
-        OpenCodeMcpPreset("Custom Plugin MCP", "Pick an installed plugin", Icons.Outlined.Extension, ClaudeTerracotta, null),
-        OpenCodeMcpPreset("Plugin Developer", "Build & test AntiGem plugins", Icons.Outlined.DeveloperMode, GeminiPurple, local(bridge.DEVELOPER_MCP_NAME, "/extension_developer")),
-        OpenCodeMcpPreset("Browser", "Control the in-app browser", Icons.Outlined.Language, GeminiBlue, local("browser_mcp", "/browser")),
-        OpenCodeMcpPreset("Terminal", "Run commands in the terminal", Icons.Outlined.Terminal, QuotaGreen, local("terminal_mcp", "/terminal")),
-        OpenCodeMcpPreset("Android", "Tap, type & read this phone", Icons.Outlined.PhoneAndroid, com.example.gemini.theme.AppColors.accentTeal, local(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
-        OpenCodeMcpPreset("Notes & To-dos", "Read & edit your notes", Icons.Outlined.EditNote, com.example.gemini.theme.AppColors.warning, local(bridge.NOTES_MCP_NAME, "/notes")),
-        OpenCodeMcpPreset("Themes", "Change the app's colours", Icons.Outlined.Palette, Color(0xFF7C3AED), local(bridge.THEME_MCP_NAME, "/theme")),
-        OpenCodeMcpPreset("Stitch", "Google Stitch UI design · API key", Icons.Outlined.Palette, com.example.gemini.theme.AppColors.accentPink,
+        OpenCodeMcpPreset(stringResource(R.string.ocmcp_preset_plugin), stringResource(R.string.ocmcp_preset_plugin_sub), Icons.Outlined.Extension, ClaudeTerracotta, null),
+        OpenCodeMcpPreset(stringResource(R.string.ocmcp_preset_developer), stringResource(R.string.ocmcp_preset_developer_sub), Icons.Outlined.DeveloperMode, GeminiPurple, local(bridge.DEVELOPER_MCP_NAME, "/extension_developer")),
+        OpenCodeMcpPreset(stringResource(R.string.ocmcp_preset_browser), stringResource(R.string.ocmcp_preset_browser_sub), Icons.Outlined.Language, GeminiBlue, local("browser_mcp", "/browser")),
+        OpenCodeMcpPreset(stringResource(R.string.ocmcp_preset_terminal), stringResource(R.string.ocmcp_preset_terminal_sub), Icons.Outlined.Terminal, QuotaGreen, local("terminal_mcp", "/terminal")),
+        OpenCodeMcpPreset(stringResource(R.string.ocmcp_preset_android), stringResource(R.string.ocmcp_preset_android_sub), Icons.Outlined.PhoneAndroid, com.example.gemini.theme.AppColors.accentTeal, local(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
+        OpenCodeMcpPreset(stringResource(R.string.ocmcp_preset_notes), stringResource(R.string.ocmcp_preset_notes_sub), Icons.Outlined.EditNote, com.example.gemini.theme.AppColors.warning, local(bridge.NOTES_MCP_NAME, "/notes")),
+        OpenCodeMcpPreset(stringResource(R.string.ocmcp_preset_themes), stringResource(R.string.ocmcp_preset_themes_sub), Icons.Outlined.Palette, Color(0xFF7C3AED), local(bridge.THEME_MCP_NAME, "/theme")),
+        OpenCodeMcpPreset(stringResource(R.string.ocmcp_preset_stitch), stringResource(R.string.ocmcp_preset_stitch_sub), Icons.Outlined.Palette, com.example.gemini.theme.AppColors.accentPink,
             McpDraft(name = "stitch", url = "https://stitch.googleapis.com/mcp", headers = "X-Goog-Api-Key: ")),
-        OpenCodeMcpPreset("Custom server", "Any remote (HTTP) or local (command) server", Icons.Outlined.Add, OpenCodeAccent, McpDraft())
+        OpenCodeMcpPreset(stringResource(R.string.ocmcp_preset_custom), stringResource(R.string.ocmcp_preset_custom_sub), Icons.Outlined.Add, OpenCodeAccent, McpDraft())
     ).filterNotNull()
     if (choosePlugin) com.example.gemini.ui.settings.WebViewExtensionMcpPicker(onDismiss = { choosePlugin = false }) { extension ->
         val m = com.example.gemini.ui.browser.BrowserExtensionManager.instance
@@ -162,17 +164,17 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend) {
     ClaudeCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Tools OpenCode can call", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(stringResource(R.string.ocmcp_title), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
-                    "Servers added here work in every OpenCode chat and survive restarts. They connect when a chat starts.",
+                    stringResource(R.string.ocmcp_subtitle),
                     fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
             }
             if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = OpenCodeAccent)
-            else IconButton(onClick = { scope.launch { reload() } }) { Icon(Icons.Outlined.Refresh, "Refresh") }
+            else IconButton(onClick = { scope.launch { reload() } }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.ocmcp_refresh)) }
         }
         Spacer(Modifier.height(10.dp))
-        Text("Quick presets", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        Text(stringResource(R.string.ocmcp_quick_presets), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
         Spacer(Modifier.height(6.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             presets.chunked(2).forEach { row ->
@@ -183,7 +185,7 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend) {
                         val added = name.isNotBlank() && servers.any { it.name == name || (bridge.isDeveloperMcpName(name) && bridge.isDeveloperMcpName(it.name)) }
                         com.example.gemini.ui.settings.McpPresetTile(
                             name = p.name, subtitle = p.subtitle, icon = p.icon, accent = p.accent,
-                            added = added, addedLabel = "Added",
+                            added = added, addedLabel = stringResource(R.string.ocmcp_added),
                             enabled = !added,
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         ) {
@@ -200,20 +202,20 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend) {
     }
 
     ClaudeCard {
-        Text("Servers (${servers.size})", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(stringResource(R.string.ocmcp_servers_count, servers.size), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         error?.let { Text(it, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp)) }
         if (servers.isEmpty() && error == null) {
-            Text("None yet. Add one from the presets above.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
+            Text(stringResource(R.string.ocmcp_servers_empty), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp))
         }
         servers.forEachIndexed { i, srv ->
             if (i > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
             val (label, color) = when (srv.status) {
-                "connected" -> "Connected" to OpenCodeAccent
-                "failed" -> "Failed" to MaterialTheme.colorScheme.error
-                "disabled" -> "Disabled" to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                "needs_auth", "needs_client_registration" -> "Needs sign-in" to com.example.gemini.theme.AppColors.warning
-                "pending" -> "Connecting…" to com.example.gemini.theme.AppColors.warning
-                null -> "Connects with the next chat" to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                "connected" -> stringResource(R.string.ocmcp_status_connected) to OpenCodeAccent
+                "failed" -> stringResource(R.string.ocmcp_status_failed) to MaterialTheme.colorScheme.error
+                "disabled" -> stringResource(R.string.ocmcp_status_disabled) to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                "needs_auth", "needs_client_registration" -> stringResource(R.string.ocmcp_status_needs_auth) to com.example.gemini.theme.AppColors.warning
+                "pending" -> stringResource(R.string.ocmcp_status_pending) to com.example.gemini.theme.AppColors.warning
+                null -> stringResource(R.string.ocmcp_status_unknown) to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 else -> srv.status to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             }
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -224,7 +226,7 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend) {
                     val where = srv.config?.let { c -> c.str("url") ?: c.a("command")?.joinToString(" ") { (it as? JsonPrimitive)?.content.orEmpty() } }
                     where?.let { Text(it, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     Text(
-                        label + if (!srv.saved) " · from your OpenCode config" else "",
+                        if (!srv.saved) stringResource(R.string.ocmcp_status_from_config, label) else label,
                         fontSize = 11.sp, color = color
                     )
                     srv.error?.let { Text(it, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.error, maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -242,15 +244,15 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend) {
                             headers = c.o("headers")?.entries?.joinToString("\n") { "${it.key}: ${(it.value as? JsonPrimitive)?.content.orEmpty()}" }.orEmpty(),
                             isNew = false
                         )
-                    }) { Text("Edit") }
+                    }) { Text(stringResource(R.string.ocmcp_edit)) }
                     IconButton(onClick = {
                         scope.launch {
                             backend.client.removeMcp(srv.name)
-                                .onSuccess { AppToastHelper.showToast("${srv.name} removed", ChatToastType.SUCCESS) }
-                                .onFailure { AppToastHelper.showToast("Could not remove: ${it.message}", ChatToastType.ERROR) }
+                                .onSuccess { AppToastHelper.showToast(context.getString(R.string.ocmcp_removed, srv.name), ChatToastType.SUCCESS) }
+                                .onFailure { AppToastHelper.showToast(context.getString(R.string.ocmcp_remove_failed, it.message ?: ""), ChatToastType.ERROR) }
                             reload()
                         }
-                    }) { Icon(Icons.Outlined.Delete, "Remove", tint = MaterialTheme.colorScheme.error) }
+                    }) { Icon(Icons.Outlined.Delete, stringResource(R.string.ocmcp_remove), tint = MaterialTheme.colorScheme.error) }
                 }
             }
         }
@@ -262,10 +264,10 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend) {
                 val r = if (saved.remote) backend.client.addRemoteMcp(saved.name.trim(), saved.url.trim(), parsePairs(saved.headers, ':'))
                 else backend.client.addLocalMcp(saved.name.trim(), splitCommand(saved.command), parsePairs(saved.env, '='))
                 r.onSuccess {
-                    AppToastHelper.showToast("${saved.name.trim()} saved", ChatToastType.SUCCESS)
+                    AppToastHelper.showToast(context.getString(R.string.ocmcp_saved, saved.name.trim()), ChatToastType.SUCCESS)
                     draft = null
                     reload()
-                }.onFailure { AppToastHelper.showToast("Could not save: ${it.message}", ChatToastType.ERROR) }
+                }.onFailure { AppToastHelper.showToast(context.getString(R.string.ocmcp_save_failed, it.message ?: ""), ChatToastType.ERROR) }
                 done()
             }
         }
@@ -280,38 +282,38 @@ private fun McpServerDialog(initial: McpDraft, onDismiss: () -> Unit, onSave: (M
     val ok = nameOk && if (d.remote) d.url.trim().let { it.startsWith("http://") || it.startsWith("https://") } else splitCommand(d.command).isNotEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial.isNew) "Add an MCP server" else "Edit ${initial.name}", fontWeight = FontWeight.Bold) },
+        title = { Text(if (initial.isNew) stringResource(R.string.ocmcp_dialog_add_title) else stringResource(R.string.ocmcp_dialog_edit_title, initial.name), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
-                    d.name, { d = d.copy(name = it) }, label = { Text("Name") }, singleLine = true, enabled = initial.isNew,
+                    d.name, { d = d.copy(name = it) }, label = { Text(stringResource(R.string.ocmcp_name)) }, singleLine = true, enabled = initial.isNew,
                     isError = d.name.isNotBlank() && !nameOk, modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = d.remote, onClick = { d = d.copy(remote = true) }, label = { Text("Remote (HTTP)") })
-                    FilterChip(selected = !d.remote, onClick = { d = d.copy(remote = false) }, label = { Text("Local (command)") })
+                    FilterChip(selected = d.remote, onClick = { d = d.copy(remote = true) }, label = { Text(stringResource(R.string.ocmcp_remote)) })
+                    FilterChip(selected = !d.remote, onClick = { d = d.copy(remote = false) }, label = { Text(stringResource(R.string.ocmcp_local)) })
                 }
                 Spacer(Modifier.height(4.dp))
                 if (d.remote) {
-                    OutlinedTextField(d.url, { d = d.copy(url = it) }, label = { Text("URL") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    OutlinedTextField(d.url, { d = d.copy(url = it) }, label = { Text(stringResource(R.string.ocmcp_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("https://example.com/mcp") })
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(d.headers, { d = d.copy(headers = it) }, label = { Text("Headers (one per line, Name: value)") },
+                    OutlinedTextField(d.headers, { d = d.copy(headers = it) }, label = { Text(stringResource(R.string.ocmcp_headers)) },
                         minLines = 2, modifier = Modifier.fillMaxWidth())
                 } else {
-                    OutlinedTextField(d.command, { d = d.copy(command = it) }, label = { Text("Command") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    OutlinedTextField(d.command, { d = d.copy(command = it) }, label = { Text(stringResource(R.string.ocmcp_command)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text("npx -y @modelcontextprotocol/server-filesystem ~/projects") })
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(d.env, { d = d.copy(env = it) }, label = { Text("Environment (one per line, KEY=value)") },
+                    OutlinedTextField(d.env, { d = d.copy(env = it) }, label = { Text(stringResource(R.string.ocmcp_env)) },
                         minLines = 2, modifier = Modifier.fillMaxWidth())
-                    Text("It runs on the server, in OpenCode's environment.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                    Text(stringResource(R.string.ocmcp_env_hint), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { saving = true; onSave(d) { saving = false } }, enabled = ok && !saving) { Text(if (saving) "Saving…" else "Save") }
+            Button(onClick = { saving = true; onSave(d) { saving = false } }, enabled = ok && !saving) { Text(if (saving) stringResource(R.string.ocmcp_saving) else stringResource(R.string.ocmcp_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ocmcp_cancel)) } }
     )
 }
