@@ -1419,13 +1419,15 @@ private fun RawResponseDialog(raw: ClaudeFetchRaw, onDismiss: () -> Unit) {
         raw.kept < raw.entries -> stringResource(R.string.providers_raw_kept, raw.entries, raw.kept)
         else -> stringResource(R.string.providers_raw_all, raw.entries)
     }
+    val getLine = stringResource(R.string.providers_raw_get, raw.url)
+    val cutLabel = stringResource(R.string.providers_raw_cut)
     val text = buildString {
-        appendLine("GET ${raw.url}")
+        appendLine(getLine)
         raw.request_headers.forEach { appendLine(it) }
         appendLine()
         appendLine("HTTP ${raw.status}")
         append(raw.body)
-        if (raw.truncated) append("\n… (cut)")
+        if (raw.truncated) append(cutLabel)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1582,7 +1584,7 @@ private fun ModelsMappingDialog(
                 OutlinedTextField(
                     m.strip_prefix, { m = m.copy(strip_prefix = it) },
                     label = { Text(stringResource(R.string.providers_strip_prefix)) },
-                    singleLine = true, placeholder = { Text("e.g. models/") }, modifier = Modifier.fillMaxWidth()
+                    singleLine = true, placeholder = { Text(stringResource(R.string.claudepx_strip_prefix_placeholder)) }, modifier = Modifier.fillMaxWidth()
                 )
 
                 Text(stringResource(R.string.providers_pagination), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)

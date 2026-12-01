@@ -130,36 +130,36 @@ fun AgentToolCallCard(
     val isFailed = toolCall.status == "FAILED" || (toolCall.exitCode != null && toolCall.exitCode != 0 && !isTerminated && !isRejected)
 
     val actionPrefix = when {
-        isPendingApproval && isMcp -> "Approve MCP:"
-        isPendingApproval -> "Approve Command:"
-        isRunning && isSearch -> "Searching web..."
-        isRunning && isReader -> "Fetching page..."
-        isRunning && isMath -> "Evaluating math..."
-        isRunning && isViewFile -> "Reading file..."
-        isRunning && isEditFile -> "Editing file..."
-        isRunning && isListDir -> "Listing directory..."
-        isRunning && (isFind || isGrep) -> "Searching code..."
-        isRunning && isGenImg -> "Generating image..."
-        isRunning && isMcp -> "Executing MCP tool..."
-        isRunning && isSystemNotice -> "System event..."
-        isRunning -> "Executing in Termux..."
+        isPendingApproval && isMcp -> stringResource(R.string.toolcard_approve_mcp)
+        isPendingApproval -> stringResource(R.string.toolcard_approve_command)
+        isRunning && isSearch -> stringResource(R.string.toolcard_searching_web)
+        isRunning && isReader -> stringResource(R.string.toolcard_fetching_page)
+        isRunning && isMath -> stringResource(R.string.toolcard_evaluating_math)
+        isRunning && isViewFile -> stringResource(R.string.toolcard_reading_file)
+        isRunning && isEditFile -> stringResource(R.string.toolcard_editing_file)
+        isRunning && isListDir -> stringResource(R.string.toolcard_listing_dir)
+        isRunning && (isFind || isGrep) -> stringResource(R.string.toolcard_searching_code)
+        isRunning && isGenImg -> stringResource(R.string.toolcard_generating_image)
+        isRunning && isMcp -> stringResource(R.string.toolcard_executing_mcp)
+        isRunning && isSystemNotice -> stringResource(R.string.toolcard_system_event)
+        isRunning -> stringResource(R.string.toolcard_executing_termux)
 
-        isSuccess && isSystemNotice -> "System:"
-        isSuccess && isSearch -> "Web search"
-        isSuccess && isReader -> "Read page"
-        isSuccess && isMath -> "Math evaluated"
-        isSuccess && isViewFile -> "Read file"
-        isSuccess && isEditFile -> "Edited file"
-        isSuccess && isListDir -> "Listed directory"
-        isSuccess && (isFind || isGrep) -> "Searched code"
-        isSuccess && isGenImg -> "Generated image"
-        isSuccess && isMcp -> "MCP tool"
-        isSuccess -> "Ran bash"
+        isSuccess && isSystemNotice -> stringResource(R.string.toolcard_system)
+        isSuccess && isSearch -> stringResource(R.string.toolcard_web_search)
+        isSuccess && isReader -> stringResource(R.string.toolcard_read_page)
+        isSuccess && isMath -> stringResource(R.string.toolcard_math_evaluated)
+        isSuccess && isViewFile -> stringResource(R.string.toolcard_read_file)
+        isSuccess && isEditFile -> stringResource(R.string.toolcard_edited_file)
+        isSuccess && isListDir -> stringResource(R.string.toolcard_listed_dir)
+        isSuccess && (isFind || isGrep) -> stringResource(R.string.toolcard_searched_code)
+        isSuccess && isGenImg -> stringResource(R.string.toolcard_generated_image)
+        isSuccess && isMcp -> stringResource(R.string.toolcard_mcp_tool)
+        isSuccess -> stringResource(R.string.toolcard_ran_bash)
 
-        isTerminated -> "Stopped:"
-        isRejected -> "Rejected:"
-        isFailed -> "Failed:"
-        else -> "Tool:"
+        isTerminated -> stringResource(R.string.toolcard_stopped)
+        isRejected -> stringResource(R.string.toolcard_rejected)
+        isFailed -> stringResource(R.string.toolcard_failed)
+        else -> stringResource(R.string.toolcard_tool)
     }
 
     val actionColor = when {
@@ -257,7 +257,7 @@ fun AgentToolCallCard(
             } else if (isFailed) {
                 Icon(
                     imageVector = Icons.Default.Warning,
-                    contentDescription = "Failed",
+                    contentDescription = stringResource(R.string.toolcard_failed_cd),
                     tint = Color.Red,
                     modifier = Modifier.size(14.dp)
                 )
@@ -302,7 +302,7 @@ fun AgentToolCallCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Stop,
-                        contentDescription = "Stop command",
+                        contentDescription = stringResource(R.string.toolcard_stop_command),
                         tint = Color(0xFFEF4444),
                         modifier = Modifier.size(12.dp)
                     )
@@ -330,7 +330,7 @@ fun AgentToolCallCard(
                         .padding(horizontal = 4.dp, vertical = 1.dp)
                 ) {
                     Text(
-                        text = "stopped",
+                        text = stringResource(R.string.toolcard_stopped_badge),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.Red
@@ -344,7 +344,7 @@ fun AgentToolCallCard(
                         .padding(horizontal = 4.dp, vertical = 1.dp)
                 ) {
                     Text(
-                        text = "exit ${toolCall.exitCode}",
+                        text = stringResource(R.string.toolcard_exit_code, toolCall.exitCode ?: 0),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isSuccess) QuotaGreen else Color.Red
@@ -411,7 +411,7 @@ fun AgentToolCallCard(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "Loading image...",
+                                        text = stringResource(R.string.toolcard_loading_image),
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -439,7 +439,7 @@ fun AgentToolCallCard(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Tap image to enlarge • Double-tap zoom",
+                                text = stringResource(R.string.toolcard_image_zoom_hint),
                                 fontSize = 11.sp,
                                 color = Color.Gray,
                                 modifier = Modifier.weight(1f)
@@ -451,7 +451,7 @@ fun AgentToolCallCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Fullscreen,
-                                    contentDescription = "Full view",
+                                    contentDescription = stringResource(R.string.toolcard_full_view),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -473,7 +473,7 @@ fun AgentToolCallCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Download,
-                                    contentDescription = "Download Image",
+                                    contentDescription = stringResource(R.string.toolcard_download_image),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -508,18 +508,18 @@ fun AgentToolCallCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val commandPrefix = when {
-                            isSystemNotice -> "Notification: ${toolCall.command}"
-                            isSearch -> "Search Query: \"${toolCall.command}\""
-                            isReader -> "URL: ${toolCall.command}"
-                            isMath -> "CAS Expr: ${toolCall.command}"
-                            isViewFile -> "File: ${toolCall.command}"
-                            isEditFile -> "File: ${toolCall.command}"
-                            isListDir -> "Directory: ${toolCall.command}"
-                            isGrep -> "Grep: ${toolCall.command}"
-                            isFind -> "Find: ${toolCall.command}"
-                            isGenImg -> "Prompt: ${toolCall.command}"
-                            isMcp -> "MCP: ${toolCall.command}"
-                            else -> if (isBash) "$ ${toolCall.command}" else toolCall.command
+                            isSystemNotice -> stringResource(R.string.toolcard_notification_prefix, toolCall.command)
+                            isSearch -> stringResource(R.string.toolcard_search_query_prefix, toolCall.command)
+                            isReader -> stringResource(R.string.toolcard_url_prefix, toolCall.command)
+                            isMath -> stringResource(R.string.toolcard_cas_expr_prefix, toolCall.command)
+                            isViewFile -> stringResource(R.string.toolcard_file_prefix, toolCall.command)
+                            isEditFile -> stringResource(R.string.toolcard_file_prefix, toolCall.command)
+                            isListDir -> stringResource(R.string.toolcard_directory_prefix, toolCall.command)
+                            isGrep -> stringResource(R.string.toolcard_grep_prefix, toolCall.command)
+                            isFind -> stringResource(R.string.toolcard_find_prefix, toolCall.command)
+                            isGenImg -> stringResource(R.string.toolcard_prompt_prefix, toolCall.command)
+                            isMcp -> stringResource(R.string.toolcard_mcp_prefix, toolCall.command)
+                            else -> if (isBash) stringResource(R.string.toolcard_bash_prefix, toolCall.command) else toolCall.command
                         }
                         Text(
                             text = commandPrefix,
@@ -532,7 +532,7 @@ fun AgentToolCallCard(
 
                         if (toolCall.durationMs != null && toolCall.durationMs > 0) {
                             Text(
-                                text = "⏱️ ${formatDuration(toolCall.durationMs)}",
+                                text = stringResource(R.string.toolcard_duration, formatDuration(toolCall.durationMs ?: 0)),
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
@@ -545,13 +545,13 @@ fun AgentToolCallCard(
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 val clip = ClipData.newPlainText("Tool Output", toolCall.output)
                                 clipboard.setPrimaryClip(clip)
-                                Toast.makeText(context, "Output copied", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, stringResource(R.string.toolcard_output_copied), Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.size(24.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ContentCopy,
-                                contentDescription = "Copy Output",
+                                contentDescription = stringResource(R.string.toolcard_copy_output),
                                 tint = Color.Gray,
                                 modifier = Modifier.size(13.dp)
                             )
@@ -562,22 +562,22 @@ fun AgentToolCallCard(
 
                     if (toolCall.output.isEmpty()) {
                         val emptyMessage = when {
-                            isRunning && isViewFile -> "Reading file contents..."
-                            isRunning && isEditFile -> "Applying file modifications..."
-                            isRunning && isListDir -> "Scanning directory..."
-                            isRunning && (isFind || isGrep) -> "Searching..."
-                            isRunning && isGenImg -> "Generating image..."
-                            isRunning && isMcp -> "Executing MCP tool..."
-                            isRunning && isBash -> "Running in Termux..."
-                            isRunning -> "Processing..."
-                            isPendingApproval -> "(Waiting for approval)"
-                            isViewFile -> "(File inspected by model)"
-                            isEditFile -> "(File modification completed)"
-                            isListDir -> "(Directory contents scanned)"
-                            isFind || isGrep -> "(Search completed - no output)"
-                            isGenImg -> "(Image generation completed)"
-                            isMcp -> "(MCP tool executed - no output)"
-                            else -> "(No output returned)"
+                            isRunning && isViewFile -> stringResource(R.string.toolcard_reading_file_contents)
+                            isRunning && isEditFile -> stringResource(R.string.toolcard_applying_modifications)
+                            isRunning && isListDir -> stringResource(R.string.toolcard_scanning_directory)
+                            isRunning && (isFind || isGrep) -> stringResource(R.string.toolcard_searching)
+                            isRunning && isGenImg -> stringResource(R.string.toolcard_generating_image)
+                            isRunning && isMcp -> stringResource(R.string.toolcard_executing_mcp)
+                            isRunning && isBash -> stringResource(R.string.toolcard_running_termux)
+                            isRunning -> stringResource(R.string.toolcard_processing)
+                            isPendingApproval -> stringResource(R.string.toolcard_waiting_approval)
+                            isViewFile -> stringResource(R.string.toolcard_file_inspected)
+                            isEditFile -> stringResource(R.string.toolcard_file_modification_completed)
+                            isListDir -> stringResource(R.string.toolcard_directory_scanned)
+                            isFind || isGrep -> stringResource(R.string.toolcard_search_no_output)
+                            isGenImg -> stringResource(R.string.toolcard_image_generation_completed)
+                            isMcp -> stringResource(R.string.toolcard_mcp_no_output)
+                            else -> stringResource(R.string.toolcard_no_output)
                         }
                         Text(
                             text = emptyMessage,

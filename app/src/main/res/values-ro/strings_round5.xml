@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NotesScreen -->
+    <string name="notesx_back">Înapoi</string>
+    <string name="notesx_clear_search">Șterge căutarea</string>
+    <string name="notesx_search_cd">Caută</string>
+    <string name="notesx_new_cd">Nou</string>
+    <string name="notesx_pinned_cd">Fixat</string>
+    <string name="notesx_more_items">+%1$d în plus</string>
+    <string name="notesx_todo_progress">%1$d/%2$d făcute</string>
+    <string name="notesx_more_options">Mai multe</string>
+    <string name="notesx_remove_item">Elimină elementul</string>
+    <string name="notesx_done_of_total">%1$d din %2$d făcute</string>
+    <string name="notesx_filter_count">%1$s %2$d</string>
+
+    <!-- ClaudeProvidersPage -->
+    <string name="claudepx_strip_prefix_placeholder">ex. models/</string>
+
+    <!-- AgentToolCallCard -->
+    <string name="toolcard_approve_mcp">Aprobă MCP:</string>
+    <string name="toolcard_approve_command">Aprobă comanda:</string>
+    <string name="toolcard_searching_web">Caut pe web...</string>
+    <string name="toolcard_fetching_page">Descarc pagina...</string>
+    <string name="toolcard_evaluating_math">Evaluez matematica...</string>
+    <string name="toolcard_reading_file">Citesc fișierul...</string>
+    <string name="toolcard_editing_file">Editez fișierul...</string>
+    <string name="toolcard_listing_dir">Listez dosarul...</string>
+    <string name="toolcard_searching_code">Caut în cod...</string>
+    <string name="toolcard_generating_image">Generez imaginea...</string>
+    <string name="toolcard_executing_mcp">Execut unealta MCP...</string>
+    <string name="toolcard_system_event">Eveniment de sistem...</string>
+    <string name="toolcard_executing_termux">Execut în Termux...</string>
+    <string name="toolcard_system">Sistem:</string>
+    <string name="toolcard_web_search">Căutare web</string>
+    <string name="toolcard_read_page">Pagină citită</string>
+    <string name="toolcard_math_evaluated">Matematică evaluată</string>
+    <string name="toolcard_read_file">Fișier citit</string>
+    <string name="toolcard_edited_file">Fișier editat</string>
+    <string name="toolcard_listed_dir">Dosar listat</string>
+    <string name="toolcard_searched_code">Cod căutat</string>
+    <string name="toolcard_generated_image">Imagine generată</string>
+    <string name="toolcard_mcp_tool">Unealtă MCP</string>
+    <string name="toolcard_ran_bash">Bash rulat</string>
+    <string name="toolcard_stopped">Oprit:</string>
+    <string name="toolcard_stopped_badge">oprit</string>
+    <string name="toolcard_rejected">Respins:</string>
+    <string name="toolcard_failed">Eșuat:</string>
+    <string name="toolcard_tool">Unealtă:</string>
+    <string name="toolcard_exit_code">ieșire %1$d</string>
+    <string name="toolcard_loading_image">Se încarcă imaginea...</string>
+    <string name="toolcard_image_zoom_hint">Atinge imaginea pentru mărire • Dublu-tap pentru zoom</string>
+    <string name="toolcard_full_view">Vedere completă</string>
+    <string name="toolcard_download_image">Descarcă imaginea</string>
+    <string name="toolcard_failed_cd">Eșuat</string>
+    <string name="toolcard_stop_command">Oprește comanda</string>
+    <string name="toolcard_copy_output">Copiază rezultatul</string>
+    <string name="toolcard_notification_prefix">Notificare: %1$s</string>
+    <string name="toolcard_search_query_prefix">Interogare căutare: \"%1$s\"</string>
+    <string name="toolcard_url_prefix">URL: %1$s</string>
+    <string name="toolcard_cas_expr_prefix">Expresie CAS: %1$s</string>
+    <string name="toolcard_file_prefix">Fișier: %1$s</string>
+    <string name="toolcard_directory_prefix">Dosar: %1$s</string>
+    <string name="toolcard_grep_prefix">Grep: %1$s</string>
+    <string name="toolcard_find_prefix">Găsire: %1$s</string>
+    <string name="toolcard_prompt_prefix">Prompt: %1$s</string>
+    <string name="toolcard_mcp_prefix">MCP: %1$s</string>
+    <string name="toolcard_bash_prefix">$ %1$s</string>
+    <string name="toolcard_duration">⏱️ %1$s</string>
+    <string name="toolcard_output_copied">Rezultat copiat</string>
+    <string name="toolcard_reading_file_contents">Se citesc conținuturile fișierului...</string>
+    <string name="toolcard_applying_modifications">Se aplică modificările fișierului...</string>
+    <string name="toolcard_scanning_directory">Se scanează dosarul...</string>
+    <string name="toolcard_searching">Se caută...</string>
+    <string name="toolcard_running_termux">Se rulează în Termux...</string>
+    <string name="toolcard_processing">Se procesează...</string>
+    <string name="toolcard_waiting_approval">(Se așteaptă aprobarea)</string>
+    <string name="toolcard_file_inspected">(Fișier inspectat de model)</string>
+    <string name="toolcard_file_modification_completed">(Modificarea fișierului finalizată)</string>
+    <string name="toolcard_directory_scanned">(Conținutul dosarului scanat)</string>
+    <string name="toolcard_search_no_output">(Căutare finalizată - fără rezultat)</string>
+    <string name="toolcard_image_generation_completed">(Generarea imaginii finalizată)</string>
+    <string name="toolcard_mcp_no_output">(Unealtă MCP executată - fără rezultat)</string>
+    <string name="toolcard_no_output">(Niciun rezultat returnat)</string>
+
+    <!-- InteractiveUiView -->
+    <string name="interactive_screenshot_saved">Captura de ecran salvată în Descărcări</string>
+    <string name="interactive_screenshot_failed">Nu s\'a putut salva captura: %1$s</string>
+    <string name="interactive_app_title">Aplicație interactivă</string>
+    <string name="interactive_tab_app">Aplicație</string>
+    <string name="interactive_tab_code">Cod</string>
+    <string name="interactive_restart_app">Repornește aplicația</string>
+    <string name="interactive_open_fullscreen">Deschide pe tot ecranul</string>
+    <string name="interactive_nothing_to_capture">Nimic de capturat încă</string>
+    <string name="interactive_screenshot_attached">Captură atașată la chat</string>
+    <string name="interactive_capture_screenshot">Capturează ecranul</string>
+    <string name="interactive_exit_fullscreen">Ieși din ecran complet</string>
+    <string name="interactive_copied_to_clipboard">Copiat în clipboard</string>
+</resources>
