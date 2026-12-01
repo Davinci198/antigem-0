@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ import coil.compose.AsyncImage
 import android.net.Uri
 import android.content.Intent
 import java.io.File
+import com.example.gemini.R
 import com.example.gemini.data.remote.HubMediaResolver
 import kotlinx.coroutines.launch
 import com.example.gemini.domain.model.ChatMessage
@@ -167,16 +169,16 @@ fun MessageBubble(
                         IconButton(
                             onClick = {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = ClipData.newPlainText("Copied Prompt", message.content)
+                                val clip = ClipData.newPlainText(context.getString(R.string.msg_clipboard_prompt), message.content)
                                 clipboard.setPrimaryClip(clip)
-                                Toast.makeText(context, "Copied prompt", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.msg_prompt_copied), Toast.LENGTH_SHORT).show()
                                 showUserActions = false
                             },
                             modifier = Modifier.size(28.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ContentCopy,
-                                contentDescription = "Copy",
+                                contentDescription = stringResource(R.string.msg_copy),
                                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                                 modifier = Modifier.size(15.dp)
                             )
@@ -194,7 +196,7 @@ fun MessageBubble(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Edit prompt",
+                                contentDescription = stringResource(R.string.msg_edit_prompt),
                                 tint = ClaudeTerracotta,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -212,7 +214,7 @@ fun MessageBubble(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
-                                contentDescription = "Retry prompt",
+                                contentDescription = stringResource(R.string.msg_retry_prompt),
                                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                                 modifier = Modifier.size(16.dp)
                             )
@@ -230,7 +232,7 @@ fun MessageBubble(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.DataObject,
-                                    contentDescription = "View Raw Request Payload",
+                                    contentDescription = stringResource(R.string.msg_view_raw_payload),
                                     tint = Color(0xFF8BE9FD),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -286,15 +288,15 @@ fun MessageBubble(
                             IconButton(
                                 onClick = {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = ClipData.newPlainText("Copied Response", message.content)
+                                    val clip = ClipData.newPlainText(context.getString(R.string.msg_clipboard_response), message.content)
                                     clipboard.setPrimaryClip(clip)
-                                    Toast.makeText(context, "Copied response", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, context.getString(R.string.msg_response_copied), Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.size(28.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.ContentCopy,
-                                    contentDescription = "Copy message",
+                                    contentDescription = stringResource(R.string.msg_copy_message),
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
                                     modifier = Modifier.size(15.dp)
                                 )
@@ -308,7 +310,7 @@ fun MessageBubble(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Refresh,
-                                    contentDescription = "Regenerate response",
+                                    contentDescription = stringResource(R.string.msg_regenerate_response),
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -323,7 +325,7 @@ fun MessageBubble(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.DataObject,
-                                        contentDescription = "View Raw Request Payload",
+                                        contentDescription = stringResource(R.string.msg_view_raw_payload),
                                         tint = Color(0xFF8BE9FD),
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -338,7 +340,7 @@ fun MessageBubble(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Layers,
-                                        contentDescription = "View Artifacts ($artifactsCount)",
+                                        contentDescription = stringResource(R.string.msg_view_artifacts, artifactsCount),
                                         tint = ClaudeTerracotta,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -369,7 +371,7 @@ fun UserMessageBubble(
     if (previewImageUrl != null) {
         FullScreenImageDialog(
             imageUrl = previewImageUrl!!,
-            title = "Image Preview",
+            title = stringResource(R.string.msg_image_preview),
             onDismiss = { previewImageUrl = null }
         )
     }
@@ -486,7 +488,7 @@ fun UserMessageBubble(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = if (isTextExpanded) "Show less ▲" else "Show more (${lineCount} lines) ▼",
+                                    text = if (isTextExpanded) stringResource(R.string.msg_show_less) else stringResource(R.string.msg_show_more, lineCount),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = ClaudeTerracotta
@@ -513,16 +515,16 @@ fun UserMessageBubble(
                 IconButton(
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = ClipData.newPlainText("Copied Prompt", message.content)
+                        val clip = ClipData.newPlainText(context.getString(R.string.msg_clipboard_prompt), message.content)
                         clipboard.setPrimaryClip(clip)
-                        Toast.makeText(context, "Copied prompt", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.msg_prompt_copied), Toast.LENGTH_SHORT).show()
                         showUserActions = false
                     },
                     modifier = Modifier.size(28.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = "Copy",
+                        contentDescription = stringResource(R.string.msg_copy),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                         modifier = Modifier.size(15.dp)
                     )
@@ -539,7 +541,7 @@ fun UserMessageBubble(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
-                        contentDescription = "Undo and edit prompt",
+                        contentDescription = stringResource(R.string.msg_undo_edit_prompt),
                         tint = ClaudeTerracotta,
                         modifier = Modifier.size(15.dp)
                     )
@@ -557,7 +559,7 @@ fun UserMessageBubble(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.DataObject,
-                            contentDescription = "View Raw Request Payload",
+                            contentDescription = stringResource(R.string.msg_view_raw_payload),
                             tint = Color(0xFF8BE9FD),
                             modifier = Modifier.size(16.dp)
                         )
@@ -604,15 +606,15 @@ fun AssistantMessageFooter(
             IconButton(
                 onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    val clip = ClipData.newPlainText("Copied Response", message.content)
+                    val clip = ClipData.newPlainText(context.getString(R.string.msg_clipboard_response), message.content)
                     clipboard.setPrimaryClip(clip)
-                    Toast.makeText(context, "Copied response", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.msg_response_copied), Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier.size(28.dp)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.ContentCopy,
-                    contentDescription = "Copy message",
+                    contentDescription = stringResource(R.string.msg_copy_message),
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
                     modifier = Modifier.size(15.dp)
                 )
@@ -628,7 +630,7 @@ fun AssistantMessageFooter(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.SelectAll,
-                    contentDescription = "Select text",
+                    contentDescription = stringResource(R.string.msg_select_text),
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
                     modifier = Modifier.size(16.dp)
                 )
@@ -647,7 +649,7 @@ fun AssistantMessageFooter(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Refresh,
-                    contentDescription = "Regenerate response",
+                    contentDescription = stringResource(R.string.msg_regenerate_response),
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
                     modifier = Modifier.size(16.dp)
                 )
@@ -655,10 +657,10 @@ fun AssistantMessageFooter(
             if (confirmRetry) {
                 AlertDialog(
                     onDismissRequest = { confirmRetry = false },
-                    title = { Text("Regenerate response?", fontWeight = FontWeight.Bold) },
+                    title = { Text(stringResource(R.string.msg_regenerate_title), fontWeight = FontWeight.Bold) },
                     text = {
                         Text(
-                            "The same message is sent again and this reply is replaced by a new one.",
+                            stringResource(R.string.msg_regenerate_body),
                             fontSize = 14.sp
                         )
                     },
@@ -666,9 +668,9 @@ fun AssistantMessageFooter(
                         TextButton(onClick = {
                             confirmRetry = false
                             onRetry(message)
-                        }) { Text("Regenerate", color = ClaudeTerracotta, fontWeight = FontWeight.Bold) }
+                        }) { Text(stringResource(R.string.msg_regenerate), color = ClaudeTerracotta, fontWeight = FontWeight.Bold) }
                     },
-                    dismissButton = { TextButton(onClick = { confirmRetry = false }) { Text("Cancel") } }
+                    dismissButton = { TextButton(onClick = { confirmRetry = false }) { Text(stringResource(R.string.msg_cancel)) } }
                 )
             }
 
@@ -681,7 +683,7 @@ fun AssistantMessageFooter(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DataObject,
-                        contentDescription = "View Raw Request Payload",
+                        contentDescription = stringResource(R.string.msg_view_raw_payload),
                         tint = Color(0xFF8BE9FD),
                         modifier = Modifier.size(16.dp)
                     )
@@ -696,7 +698,7 @@ fun AssistantMessageFooter(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Layers,
-                        contentDescription = "View Artifacts ($artifactsCount)",
+                        contentDescription = stringResource(R.string.msg_view_artifacts, artifactsCount),
                         tint = ClaudeTerracotta,
                         modifier = Modifier.size(16.dp)
                     )
@@ -707,15 +709,15 @@ fun AssistantMessageFooter(
 }
 
 private val WAITING_PHRASES = listOf(
-    "Consulting AGY",
-    "Cooking response",
-    "Crafting answer",
-    "Gathering context",
-    "Working on it",
-    "Synthesizing",
-    "Connecting dots",
-    "Analyzing request",
-    "Formulating response"
+    R.string.msg_wait_consulting,
+    R.string.msg_wait_cooking,
+    R.string.msg_wait_crafting,
+    R.string.msg_wait_gathering,
+    R.string.msg_wait_working,
+    R.string.msg_wait_synthesizing,
+    R.string.msg_wait_connecting,
+    R.string.msg_wait_analyzing,
+    R.string.msg_wait_formulating
 )
 
 @Composable
@@ -733,7 +735,7 @@ fun ModelTypingIndicator(
         }
     }
 
-    val phrase = WAITING_PHRASES.getOrElse(phraseIndex) { WAITING_PHRASES[0] }
+    val phrase = stringResource(id = WAITING_PHRASES.getOrElse(phraseIndex) { WAITING_PHRASES[0] })
 
     Surface(
         modifier = modifier,
@@ -820,14 +822,14 @@ fun TokenUsageTelemetryPill(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                text = "📥 ${formatCompactTokens(usage.promptTokens)}",
+                text = stringResource(R.string.msg_tokens_input, formatCompactTokens(usage.promptTokens)),
                 fontSize = 10.5.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.SemiBold,
                 color = inputColor
             )
             Text(
-                text = "📤 ${formatCompactTokens(usage.outputTokens)}",
+                text = stringResource(R.string.msg_tokens_output, formatCompactTokens(usage.outputTokens)),
                 fontSize = 10.5.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.SemiBold,
@@ -835,7 +837,7 @@ fun TokenUsageTelemetryPill(
             )
             if (usage.cachedTokens > 0) {
                 Text(
-                    text = "⚡ ${formatCompactTokens(usage.cachedTokens)} ($cachePct%)",
+                    text = stringResource(R.string.msg_tokens_cache, formatCompactTokens(usage.cachedTokens), cachePct),
                     fontSize = 10.5.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
@@ -844,7 +846,7 @@ fun TokenUsageTelemetryPill(
             }
             if (usage.durationMs > 0) {
                 Text(
-                    text = "⏱️ ${formatDuration(usage.durationMs)}",
+                    text = stringResource(R.string.msg_tokens_duration, formatDuration(usage.durationMs)),
                     fontSize = 10.5.sp,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -860,7 +862,7 @@ fun TokenUsageTelemetryPill(
             }
             if (usage.isEstimated) {
                 Text(
-                    text = "(est.)",
+                    text = stringResource(R.string.msg_estimated),
                     fontSize = 9.5.sp,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -893,14 +895,14 @@ fun ContextSummaryCheckpointBanner(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "🧠 Context Compacted (History Summarized)",
+                    text = stringResource(R.string.msg_context_compacted),
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = ClaudeTerracotta,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = if (expanded) "Hide ▲" else "Show Details ▼",
+                    text = if (expanded) stringResource(R.string.msg_hide) else stringResource(R.string.msg_show_details),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
@@ -1110,7 +1112,7 @@ private fun UserMessageDocumentItem(
                     scope.launch {
                         val file = HubMediaResolver.downloadBridgeFile(context, bridgeUrl, attachment.name)
                         if (file == null) {
-                            Toast.makeText(context, "${attachment.name} is no longer available", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.msg_file_unavailable, attachment.name), Toast.LENGTH_SHORT).show()
                         } else if (isText) {
                             fileLinkHandler.onOpenFile(file.absolutePath)
                         } else {
@@ -1120,9 +1122,9 @@ private fun UserMessageDocumentItem(
                                     setDataAndType(uri, attachment.mimeType ?: "*/*")
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
-                                context.startActivity(Intent.createChooser(intent, "Open ${attachment.name}"))
+                                context.startActivity(Intent.createChooser(intent, context.getString(R.string.msg_open_file, attachment.name)))
                             } catch (e: Exception) {
-                                Toast.makeText(context, "Cannot open: ${e.message}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.msg_cannot_open, e.message), Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -1154,12 +1156,12 @@ private fun UserMessageDocumentItem(
                                 setDataAndType(uri, attachment.mimeType ?: "*/*")
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
-                            context.startActivity(Intent.createChooser(intent, "Open ${attachment.name}"))
+                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.msg_open_file, attachment.name)))
                         } else {
                             Toast.makeText(context, attachment.name, Toast.LENGTH_SHORT).show()
                         }
                     } catch (e: Exception) {
-                        Toast.makeText(context, "Cannot open: ${e.message}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.msg_cannot_open, e.message), Toast.LENGTH_SHORT).show()
                     }
                 }
             }

@@ -71,6 +71,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -95,6 +96,7 @@ import androidx.compose.material.icons.filled.BrokenImage
 import coil.compose.AsyncImage
 import coil.decode.SvgDecoder
 import coil.request.ImageRequest
+import com.example.gemini.R
 import com.example.gemini.data.remote.HubMediaResolver
 import com.example.gemini.data.security.ExternalLinks
 import com.example.gemini.data.security.LinkOrigin
@@ -310,7 +312,7 @@ fun MarkdownBlockView(
             ) {
                 Icon(
                     imageVector = if (block.isChecked) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
-                    contentDescription = if (block.isChecked) "Completed" else "Incomplete",
+                    contentDescription = if (block.isChecked) stringResource(R.string.md_task_completed) else stringResource(R.string.md_task_incomplete),
                     tint = if (block.isChecked) QuotaGreen else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                     modifier = Modifier
                         .padding(top = 1.5.dp, end = 6.dp)
@@ -388,35 +390,35 @@ fun MarkdownAlertView(
             accentColor = Color(0xFF3B82F6),
             lightBg = Color(0xFFEFF6FF),
             darkBg = Color(0x223B82F6),
-            defaultTitle = "Note",
+            defaultTitle = stringResource(R.string.md_alert_note),
             icon = Icons.Outlined.Info
         )
         AlertType.TIP -> AlertStyle(
             accentColor = Color(0xFF10B981),
             lightBg = Color(0xFFECFDF5),
             darkBg = Color(0x2210B981),
-            defaultTitle = "Tip",
+            defaultTitle = stringResource(R.string.md_alert_tip),
             icon = Icons.Outlined.Lightbulb
         )
         AlertType.IMPORTANT -> AlertStyle(
             accentColor = Color(0xFF8B5CF6),
             lightBg = Color(0xFFF5F3FF),
             darkBg = Color(0x228B5CF6),
-            defaultTitle = "Important",
+            defaultTitle = stringResource(R.string.md_alert_important),
             icon = Icons.Outlined.PriorityHigh
         )
         AlertType.WARNING -> AlertStyle(
             accentColor = Color(0xFFF59E0B),
             lightBg = Color(0xFFFFFBEB),
             darkBg = Color(0x22F59E0B),
-            defaultTitle = "Warning",
+            defaultTitle = stringResource(R.string.md_alert_warning),
             icon = Icons.Outlined.Warning
         )
         AlertType.CAUTION -> AlertStyle(
             accentColor = Color(0xFFEF4444),
             lightBg = Color(0xFFFEF2F2),
             darkBg = Color(0x22EF4444),
-            defaultTitle = "Caution",
+            defaultTitle = stringResource(R.string.md_alert_caution),
             icon = Icons.Outlined.Report
         )
     }
@@ -727,7 +729,7 @@ fun MermaidDiagramView(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "MERMAID DIAGRAM",
+                    text = stringResource(R.string.md_mermaid_header),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = ClaudeTerracotta,
@@ -751,7 +753,7 @@ fun MermaidDiagramView(
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text = "Diagram",
+                            text = stringResource(R.string.md_tab_diagram),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (selectedTab == 0) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -766,7 +768,7 @@ fun MermaidDiagramView(
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
-                            text = "Code",
+                            text = stringResource(R.string.md_tab_code),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (selectedTab == 1) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -779,24 +781,24 @@ fun MermaidDiagramView(
                 IconButton(
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = ClipData.newPlainText("Mermaid Diagram", code)
+                        val clip = ClipData.newPlainText(context.getString(R.string.md_clipboard_mermaid), code)
                         clipboard.setPrimaryClip(clip)
                         isCopied = true
-                        Toast.makeText(context, "Diagram code copied", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.md_diagram_code_copied), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.size(28.dp)
                 ) {
                     if (isCopied) {
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = "Copied",
+                            contentDescription = stringResource(R.string.md_copied),
                             tint = QuotaGreen,
                             modifier = Modifier.size(15.dp)
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Outlined.ContentCopy,
-                            contentDescription = "Copy",
+                            contentDescription = stringResource(R.string.md_copy),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             modifier = Modifier.size(15.dp)
                         )
@@ -811,7 +813,7 @@ fun MermaidDiagramView(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.OpenInFull,
-                        contentDescription = "Expand",
+                        contentDescription = stringResource(R.string.md_expand),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         modifier = Modifier.size(15.dp)
                     )
@@ -925,7 +927,7 @@ fun MermaidFullscreenDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.md_close),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -933,7 +935,7 @@ fun MermaidFullscreenDialog(
                     Spacer(modifier = Modifier.width(6.dp))
 
                     Text(
-                        text = "Mermaid Diagram",
+                        text = stringResource(R.string.md_clipboard_mermaid),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -956,7 +958,7 @@ fun MermaidFullscreenDialog(
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                text = "Diagram",
+                                text = stringResource(R.string.md_tab_diagram),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (selectedTab == 0) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -971,7 +973,7 @@ fun MermaidFullscreenDialog(
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                text = "Code",
+                                text = stringResource(R.string.md_tab_code),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (selectedTab == 1) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -989,7 +991,7 @@ fun MermaidFullscreenDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ZoomOut,
-                                contentDescription = "Zoom Out",
+                                contentDescription = stringResource(R.string.md_zoom_out),
                                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1001,7 +1003,7 @@ fun MermaidFullscreenDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ZoomIn,
-                                contentDescription = "Zoom In",
+                                contentDescription = stringResource(R.string.md_zoom_in),
                                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1015,7 +1017,7 @@ fun MermaidFullscreenDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.RestartAlt,
-                                contentDescription = "Reset Zoom",
+                                contentDescription = stringResource(R.string.md_reset_zoom),
                                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1028,24 +1030,24 @@ fun MermaidFullscreenDialog(
                     IconButton(
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            val clip = ClipData.newPlainText("Mermaid Diagram", code)
+                            val clip = ClipData.newPlainText(context.getString(R.string.md_clipboard_mermaid), code)
                             clipboard.setPrimaryClip(clip)
                             isCopied = true
-                            Toast.makeText(context, "Diagram code copied", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.md_diagram_code_copied), Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.size(36.dp)
                     ) {
                         if (isCopied) {
                             Icon(
                                 imageVector = Icons.Default.Check,
-                                contentDescription = "Copied",
+                                contentDescription = stringResource(R.string.md_copied),
                                 tint = QuotaGreen,
                                 modifier = Modifier.size(18.dp)
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Outlined.ContentCopy,
-                                contentDescription = "Copy",
+                                contentDescription = stringResource(R.string.md_copy),
                                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1298,7 +1300,7 @@ fun MarkdownDetailsView(
             ) {
                 Icon(
                     imageVector = Icons.Default.ExpandMore,
-                    contentDescription = if (isExpanded) "Collapse" else "Expand",
+                    contentDescription = if (isExpanded) stringResource(R.string.md_collapse) else stringResource(R.string.md_expand),
                     tint = ClaudeTerracotta,
                     modifier = Modifier
                         .size(20.dp)
@@ -1373,13 +1375,13 @@ fun AgentErrorCard(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.ErrorOutline,
-                    contentDescription = "Error",
+                    contentDescription = stringResource(R.string.md_error),
                     tint = errorColor,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = error.title.ifBlank { "Agent Execution Error" },
+                    text = error.title.ifBlank { stringResource(R.string.md_error_title) },
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = errorColor
@@ -1391,7 +1393,7 @@ fun AgentErrorCard(
                         color = errorColor.copy(alpha = 0.15f)
                     ) {
                         Text(
-                            text = "Code: ${error.errorCode}",
+                            text = stringResource(R.string.md_error_code, error.errorCode),
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = errorColor,
@@ -1405,23 +1407,23 @@ fun AgentErrorCard(
                     onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         val copyText = buildString {
-                            appendLine("Error: ${error.title}")
-                            if (error.userMessage.isNotBlank()) appendLine("Message: ${error.userMessage}")
-                            if (error.shortError.isNotBlank()) appendLine("Detail: ${error.shortError}")
-                            if (error.errorCode != null) appendLine("Code: ${error.errorCode}")
-                            if (error.errorId.isNotBlank()) appendLine("ID: ${error.errorId}")
-                            if (error.fullError.isNotBlank()) appendLine("\nFull Trace:\n${error.fullError}")
-                            if (error.rawJson.isNotBlank()) appendLine("\nRaw JSON:\n${error.rawJson}")
+                            appendLine(context.getString(R.string.md_copy_error_line, error.title))
+                            if (error.userMessage.isNotBlank()) appendLine(context.getString(R.string.md_copy_message_line, error.userMessage))
+                            if (error.shortError.isNotBlank()) appendLine(context.getString(R.string.md_copy_detail_line, error.shortError))
+                            if (error.errorCode != null) appendLine(context.getString(R.string.md_error_code, error.errorCode))
+                            if (error.errorId.isNotBlank()) appendLine(context.getString(R.string.md_copy_id_line, error.errorId))
+                            if (error.fullError.isNotBlank()) appendLine(context.getString(R.string.md_copy_full_trace, error.fullError))
+                            if (error.rawJson.isNotBlank()) appendLine(context.getString(R.string.md_copy_raw_json, error.rawJson))
                         }.trim()
-                        val clip = ClipData.newPlainText("Error Details", copyText)
+                        val clip = ClipData.newPlainText(context.getString(R.string.md_clipboard_error), copyText)
                         clipboard.setPrimaryClip(clip)
-                        Toast.makeText(context, "Error details copied to clipboard", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.md_error_copied), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.size(24.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = "Copy Error Details",
+                        contentDescription = stringResource(R.string.md_copy_error_details),
                         tint = errorColor.copy(alpha = 0.7f),
                         modifier = Modifier.size(14.dp)
                     )
@@ -1464,7 +1466,7 @@ fun AgentErrorCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.ExpandMore,
-                        contentDescription = if (isExpanded) "Collapse" else "Expand",
+                        contentDescription = if (isExpanded) stringResource(R.string.md_collapse) else stringResource(R.string.md_expand),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         modifier = Modifier
                             .size(16.dp)
@@ -1472,7 +1474,7 @@ fun AgentErrorCard(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (isExpanded) "Hide Error Details & Stack Trace" else "View Error Details & Stack Trace",
+                        text = if (isExpanded) stringResource(R.string.md_hide_error_details) else stringResource(R.string.md_view_error_details),
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
@@ -1494,7 +1496,7 @@ fun AgentErrorCard(
                     ) {
                         if (error.errorId.isNotBlank()) {
                             Text(
-                                text = "Error ID: ${error.errorId}",
+                                text = stringResource(R.string.md_error_id, error.errorId),
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
@@ -1603,13 +1605,13 @@ fun MarkdownImageView(
                     ) {
                         Icon(
                             imageVector = Icons.Default.BrokenImage,
-                            contentDescription = "Failed to load image",
+                            contentDescription = stringResource(R.string.md_image_load_failed),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(32.dp)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = image.alt.ifBlank { "Image could not be loaded" },
+                            text = image.alt.ifBlank { stringResource(R.string.md_image_unavailable) },
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1756,13 +1758,13 @@ fun MarkdownVideoView(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ErrorOutline,
-                        contentDescription = "Failed to load video",
+                        contentDescription = stringResource(R.string.md_video_load_failed),
                         tint = Color.White.copy(alpha = 0.7f),
                         modifier = Modifier.size(32.dp)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = video.alt.ifBlank { "Video could not be loaded" },
+                        text = video.alt.ifBlank { stringResource(R.string.md_video_unavailable) },
                         fontSize = 11.sp,
                         color = Color.White.copy(alpha = 0.7f)
                     )
@@ -1772,7 +1774,7 @@ fun MarkdownVideoView(
                     thumbnail?.let { bitmap ->
                         Image(
                             bitmap = bitmap.asImageBitmap(),
-                            contentDescription = video.alt.ifBlank { "Video preview" },
+                            contentDescription = video.alt.ifBlank { stringResource(R.string.md_video_preview) },
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -1823,7 +1825,7 @@ fun MarkdownVideoView(
                             if (!playbackRequested || isPrepared) {
                                 Icon(
                                     imageVector = Icons.Filled.PlayArrow,
-                                    contentDescription = "Play",
+                                    contentDescription = stringResource(R.string.md_play),
                                     tint = Color.White,
                                     modifier = Modifier.size(32.dp)
                                 )
@@ -1850,7 +1852,7 @@ fun MarkdownVideoView(
                 IconButton(onClick = togglePlayback, modifier = Modifier.size(32.dp)) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
+                        contentDescription = if (isPlaying) stringResource(R.string.md_pause) else stringResource(R.string.md_play),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -1868,7 +1870,7 @@ fun MarkdownVideoView(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "${formatVideoTime(positionMs)} / ${formatVideoTime(durationMs)}",
+                    text = stringResource(R.string.md_video_time, formatVideoTime(positionMs), formatVideoTime(durationMs)),
                     fontSize = 10.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     modifier = Modifier.padding(start = 6.dp)
@@ -1879,7 +1881,7 @@ fun MarkdownVideoView(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Download,
-                        contentDescription = "Download video",
+                        contentDescription = stringResource(R.string.md_download_video),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                         modifier = Modifier.size(20.dp)
                     )
@@ -2053,7 +2055,7 @@ fun YouTubeVideoView(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = video.title?.takeIf { it.isNotBlank() } ?: "YouTube Video",
+                        text = video.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.md_youtube_video),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -2072,7 +2074,7 @@ fun YouTubeVideoView(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = "Close Player",
+                                contentDescription = stringResource(R.string.md_close_player),
                                 tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
                                 modifier = Modifier.size(16.dp)
                             )
@@ -2091,7 +2093,7 @@ fun YouTubeVideoView(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.OpenInNew,
-                            contentDescription = "Open in YouTube",
+                            contentDescription = stringResource(R.string.md_open_in_youtube),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                             modifier = Modifier.size(16.dp)
                         )
@@ -2112,7 +2114,7 @@ fun YouTubeVideoView(
                     // Thumbnail Preview
                     AsyncImage(
                         model = thumbnailRequest,
-                        contentDescription = video.title ?: "YouTube Video Thumbnail",
+                        contentDescription = video.title ?: stringResource(R.string.md_youtube_thumbnail),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
@@ -2145,7 +2147,7 @@ fun YouTubeVideoView(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = "Play Video",
+                                contentDescription = stringResource(R.string.md_play_video),
                                 tint = Color.White,
                                 modifier = Modifier.size(26.dp)
                             )

@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.gemini.R
 import com.example.gemini.theme.ClaudeTerracotta
 import com.example.gemini.theme.GeminiBlue
 import java.io.File
@@ -63,7 +65,7 @@ data class FileDetailsInfo(
     val isMarkdown: Boolean
 )
 
-fun extractFileDetails(rawPath: String): FileDetailsInfo {
+fun extractFileDetails(rawPath: String, context: Context): FileDetailsInfo {
     val cleanPath = rawPath.removePrefix("file://").substringBefore("#")
     val file = File(cleanPath)
     val name = file.name.ifBlank { cleanPath.substringAfterLast('/') }
@@ -72,7 +74,7 @@ fun extractFileDetails(rawPath: String): FileDetailsInfo {
 
     var lineCount: Int? = null
     var size = 0L
-    var lastModStr = "Unknown"
+    var lastModStr = context.getString(R.string.flink_unknown)
     val exists = file.exists()
 
     if (exists) {
@@ -108,7 +110,7 @@ fun FileDetailsDialog(
     onOpenMarkdownViewer: (path: String) -> Unit
 ) {
     val context = LocalContext.current
-    val details = remember(filePath) { extractFileDetails(filePath) }
+    val details = remember(filePath) { extractFileDetails(filePath, context) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -138,7 +140,7 @@ fun FileDetailsDialog(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (details.extension.isNotBlank()) ".${details.extension} file" else "File reference",
+                        text = if (details.extension.isNotBlank()) stringResource(R.string.flink_file_type, details.extension) else stringResource(R.string.flink_file_reference),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -154,7 +156,7 @@ fun FileDetailsDialog(
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
                         Text(
-                            text = "Full Path:",
+                            text = stringResource(R.string.flink_full_path),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -176,7 +178,7 @@ fun FileDetailsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text("Size", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.flink_size), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             text = formatFileSize(details.sizeBytes),
                             fontSize = 13.sp,
@@ -185,16 +187,16 @@ fun FileDetailsDialog(
                     }
                     if (details.lineCount != null) {
                         Column {
-                            Text("Lines", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.flink_lines), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                text = "${details.lineCount} lines",
+                                text = stringResource(R.string.flink_line_count, details.lineCount),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
                     }
                     Column {
-                        Text("Modified", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.flink_modified), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
                             text = details.lastModified.take(12),
                             fontSize = 13.sp,
@@ -209,13 +211,13 @@ fun FileDetailsDialog(
                 TextButton(
                     onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("File Path", details.fullPath))
-                        Toast.makeText(context, "Path copied to clipboard", Toast.LENGTH_SHORT).show()
+                        cm.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.flink_clipboard_path), details.fullPath))
+                        Toast.makeText(context, context.getString(R.string.flink_path_copied), Toast.LENGTH_SHORT).show()
                     }
                 ) {
                     Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Copy Path")
+                    Text(stringResource(R.string.flink_copy_path))
                 }
                 Spacer(modifier = Modifier.width(4.dp))
                 Button(
@@ -235,13 +237,13 @@ fun FileDetailsDialog(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (details.isMarkdown) "Read Markdown" else "Open in IDE")
+                    Text(if (details.isMarkdown) stringResource(R.string.flink_read_markdown) else stringResource(R.string.flink_open_in_ide))
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.flink_close))
             }
         }
     )
@@ -294,18 +296,18 @@ fun MarkdownDocViewerModal(
                     },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Close")
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.flink_close))
                         }
                     },
                     actions = {
                         IconButton(
                             onClick = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("Markdown Content", content))
-                                Toast.makeText(context, "Markdown content copied", Toast.LENGTH_SHORT).show()
+                                cm.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.flink_clipboard_markdown), content))
+                                Toast.makeText(context, context.getString(R.string.flink_markdown_copied), Toast.LENGTH_SHORT).show()
                             }
                         ) {
-                            Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy Content")
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.flink_copy_content))
                         }
                         IconButton(
                             onClick = {
@@ -315,7 +317,7 @@ fun MarkdownDocViewerModal(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Edit in IDE",
+                                contentDescription = stringResource(R.string.flink_edit_in_ide),
                                 tint = ClaudeTerracotta
                             )
                         }
