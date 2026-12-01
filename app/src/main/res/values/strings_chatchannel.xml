@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chat channel: the only way to reach a conversation from a Termux shell. -->
+<resources>
+    <string name="chatchan_title">Chat channel (Termux)</string>
+    <string name="chatchan_subtitle">Send a message from a Termux shell into the open AGY conversation and read the transcript back. Nothing leaves the phone: the bridge only listens on 127.0.0.1.</string>
+    <string name="chatchan_port">Port: %1$d</string>
+    <string name="chatchan_token_label">Token (new on every launch)</string>
+    <string name="chatchan_show">Show the token</string>
+    <string name="chatchan_hide">Hide the token</string>
+    <string name="chatchan_copy">Copy the token</string>
+    <string name="chatchan_copied">Token copied</string>
+    <string name="chatchan_example">curl -s -X POST http://127.0.0.1:%1$d/chat -H &quot;X-Chat-Token: &lt;token&gt;&quot; -H &apos;Content-Type: application/json&apos; -d &apos;{&quot;text&quot;:&quot;hello&quot;}&apos;</string>
+    <string name="chatchan_empty_hint">The channel writes the conversation that is open in the app, and only when its agent is AGY. Messages the app injects as context and the assistant&apos;s internal markers are left out of the transcript.</string>
+</resources>

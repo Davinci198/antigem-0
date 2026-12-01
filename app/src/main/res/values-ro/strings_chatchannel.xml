@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Canalul de chat: singurul mod de a ajunge într-o conversație dintr-un shell Termux. -->
+<resources>
+    <string name="chatchan_title">Canal de chat (Termux)</string>
+    <string name="chatchan_subtitle">Trimite un mesaj dintr-un shell Termux în conversația AGY deschisă și citește transcriptul înapoi. Nimic nu pleacă din telefon: bridge-ul ascultă doar pe 127.0.0.1.</string>
+    <string name="chatchan_port">Port: %1$d</string>
+    <string name="chatchan_token_label">Token (nou la fiecare pornire)</string>
+    <string name="chatchan_show">Arată tokenul</string>
+    <string name="chatchan_hide">Ascunde tokenul</string>
+    <string name="chatchan_copy">Copiază tokenul</string>
+    <string name="chatchan_copied">Token copiat</string>
+    <string name="chatchan_example">curl -s -X POST http://127.0.0.1:%1$d/chat -H &quot;X-Chat-Token: &lt;token&gt;&quot; -H &apos;Content-Type: application/json&apos; -d &apos;{&quot;text&quot;:&quot;salut&quot;}&apos;</string>
+    <string name="chatchan_empty_hint">Canalul scrie în conversația deschisă în aplicație, și doar când agentul ei este AGY. Mesajele pe care aplicația le injectează ca context și marcajele interne ale asistentului sunt scoase din transcript.</string>
+</resources>

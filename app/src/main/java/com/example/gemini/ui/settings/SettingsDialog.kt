@@ -6,6 +6,8 @@ import com.example.gemini.R
 import com.example.gemini.ui.claude.SettingsGroupHeader
 import com.example.gemini.ui.components.ClaudeAccent
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -8490,6 +8492,118 @@ private fun DiagnosticsSubScreen(
                     }
                 }
             }
+        }
+
+        ChatChannelCard(cardBg = cardBg, cardBorder = cardBorder)
+    }
+}
+
+/**
+ * The chat channel, where the token can actually be read.
+ *
+ * The token used to live only in logcat, which made the channel useless without adb: it is a
+ * per-launch secret, so a restart wiped the only copy. Here it can be revealed and copied, and
+ * the card states the two limits that are easy to forget — the channel writes the conversation
+ * the app has open, and only when its agent is AGY.
+ */
+@Composable
+private fun ChatChannelCard(cardBg: Color, cardBorder: BorderStroke) {
+    val context = LocalContext.current
+    val bridge = com.example.gemini.data.remote.AndroidLocalBridgeServer.instance
+    val port = bridge.boundPort.takeIf { it > 0 } ?: com.example.gemini.data.remote.AndroidLocalBridgeServer.DEFAULT_PORT
+    val token = bridge.chatToken()
+    var revealed by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        border = cardBorder,
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.chatchan_title),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.chatchan_subtitle),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = stringResource(R.string.chatchan_port, port),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.chatchan_token_label),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = if (revealed) token else token.take(4) + "•".repeat(12),
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                IconButton(
+                    onClick = { revealed = !revealed },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = if (revealed) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = stringResource(if (revealed) R.string.chatchan_hide else R.string.chatchan_show),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("X-Chat-Token", token))
+                        Toast.makeText(context, context.getString(R.string.chatchan_copied), Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ContentCopy,
+                        contentDescription = stringResource(R.string.chatchan_copy),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(R.string.chatchan_example, port),
+                    fontSize = 10.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    modifier = Modifier.padding(8.dp)
+                )
+            }
+            Text(
+                text = stringResource(R.string.chatchan_empty_hint),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

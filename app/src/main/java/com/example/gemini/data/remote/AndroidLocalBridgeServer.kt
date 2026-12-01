@@ -125,7 +125,9 @@ class AndroidLocalBridgeServer private constructor() {
                 serverSocket = socket ?: ServerSocket(0, 50, bindAddr).also { boundPort = it.localPort }
                 isRunning = true
                 Log.i(TAG, "Bridge MCP / REST Server running on http://127.0.0.1:$boundPort")
-                Log.i(TAG, "Chat channel ready: curl -H \"X-Chat-Token: $chatKey\" ...  (POST /chat, GET /chat/{conversationId})")
+                // The token is deliberately not logged: it is a per-launch secret, and Settings → Diagnostics
+                // shows it (with a copy action) to whoever owns the phone.
+                Log.i(TAG, "Chat channel ready on /chat (X-Chat-Token: ${chatKey.take(4)}…, full value in Settings → Diagnostics)")
                 // a server (Remote mode) reaches this MCP server through an SSH reverse tunnel: point it at the bound port
                 com.example.gemini.data.remote.RemoteServerManager.resyncTunnels()
 
@@ -1641,10 +1643,18 @@ class AndroidLocalBridgeServer private constructor() {
         val last = query.split("&").firstOrNull { it.startsWith("last=") }
             ?.substringAfter("=")?.toIntOrNull()?.coerceIn(1, 500) ?: 50
         val messages = JSONArray()
-        for (message in store.messages.value.filter { it.conversationId == conversationId }.takeLast(last)) {
+        // The transcript as a client should see it: the context the app injects as a user message is not
+        // something the caller wrote, and the assistant's thought/tool markers are internal notes. Both used to
+        // come back on every read, so a token holder could read the user's own instructions.
+        for (message in store.messages.value
+            .filter { it.conversationId == conversationId }
+            .filterNot { it.content.trimStart().startsWith("<antigem-expansion") }
+            .takeLast(last)) {
+            val text = chatVisibleText(message.content)
+            if (text.isEmpty()) continue
             messages.put(JSONObject().apply {
                 put("role", message.role.name.lowercase())
-                put("text", message.content)
+                put("text", text)
                 put("createdAt", message.createdAt)
             })
         }
@@ -1654,4 +1664,12 @@ class AndroidLocalBridgeServer private constructor() {
             put("messages", messages)
         }.toString())
     }
+
+    /** Strips the assistant's internal markers (`<!-- thought:1 -->`, `<!-- tool_call:2 -->`) and the blank runs they leave. */
+    private fun chatVisibleText(content: String): String =
+        content
+            .replace(Regex("<!--\\s*(?:thought|tool_call|tool_result)\\s*:[^>]*-->"), " ")
+            .replace(Regex("[ \\t]+\\n"), "\n")
+            .replace(Regex("\\n{3,}"), "\n\n")
+            .trim()
 }
