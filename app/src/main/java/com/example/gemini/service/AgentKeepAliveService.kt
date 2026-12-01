@@ -35,11 +35,37 @@ class AgentKeepAliveService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            stopForegroundCompat()
             stopSelf()
             return START_NOT_STICKY
         }
         startForeground(NOTIFICATION_ID, notification())
         return START_STICKY
+    }
+
+    /**
+     * A foreground-service notification carries NO_CLEAR, so if the service goes away without
+     * taking it back the user is left with an "agent active" banner they cannot swipe until the
+     * process dies. Seen on device on 2026-12-02: no service running, the notification still in
+     * the shade. Both the destroy path and [stop] from the companion remove it explicitly.
+     */
+    override fun onDestroy() {
+        stopForegroundCompat()
+        super.onDestroy()
+    }
+
+    private fun stopForegroundCompat() {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
+        }
+        runCatching {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION_ID)
+        }
     }
 
     private fun notification(): android.app.Notification {
@@ -79,6 +105,12 @@ class AgentKeepAliveService : Service() {
 
         fun stop(context: Context) {
             runCatching { context.stopService(Intent(context, AgentKeepAliveService::class.java)) }
+            // The service may already be gone while its NO_CLEAR notification stayed behind, so
+            // cancel it here too: stopping the turn must always clear the banner.
+            runCatching {
+                val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                manager.cancel(NOTIFICATION_ID)
+            }
         }
     }
 }
