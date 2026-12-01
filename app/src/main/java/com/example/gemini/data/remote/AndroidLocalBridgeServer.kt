@@ -77,7 +77,19 @@ class AndroidLocalBridgeServer private constructor() {
     @Volatile
     private var launchKey: String = ""
 
+    /**
+     * Minted with [launchKey], for the chat channel only (`X-Chat-Token`).
+     *
+     * The channel writes into the conversation on screen, so it gets its own secret instead of reusing the bridge
+     * key every configured client already holds: it dies with the process, like [launchKey].
+     */
+    @Volatile
+    private var chatKey: String = ""
+
     fun sessionKey(): String = launchKey
+
+    /** The token the chat channel accepts as `X-Chat-Token`; printed at launch so a Termux session can find it. */
+    fun chatToken(): String = chatKey
     var boundPort: Int = DEFAULT_PORT
         private set
 
@@ -88,6 +100,7 @@ class AndroidLocalBridgeServer private constructor() {
             android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: ""
         } catch (_: Exception) { "" }
         launchKey = java.util.UUID.randomUUID().toString().replace("-", "")
+        chatKey = java.util.UUID.randomUUID().toString().replace("-", "")
         BrowserSessionManager.instance.init(context)
         LocalTerminalBridge.instance.init(context)
         com.example.gemini.ui.browser.BrowserExtensionManager.instance.init(context)
@@ -112,6 +125,7 @@ class AndroidLocalBridgeServer private constructor() {
                 serverSocket = socket ?: ServerSocket(0, 50, bindAddr).also { boundPort = it.localPort }
                 isRunning = true
                 Log.i(TAG, "Bridge MCP / REST Server running on http://127.0.0.1:$boundPort")
+                Log.i(TAG, "Chat channel ready: curl -H \"X-Chat-Token: $chatKey\" ...  (POST /chat, GET /chat/{conversationId})")
                 // a server (Remote mode) reaches this MCP server through an SSH reverse tunnel: point it at the bound port
                 com.example.gemini.data.remote.RemoteServerManager.resyncTunnels()
 
@@ -296,6 +310,9 @@ class AndroidLocalBridgeServer private constructor() {
                     path.startsWith("/api/terminal/") -> {
                         handleTerminalRest(path.removePrefix("/api/terminal/"), method, body, queryString, out)
                     }
+                    path == "/chat" || path.startsWith("/chat/") -> {
+                        handleChatChannel(path, method, body, queryString, headers, out)
+                    }
                     else -> {
                         sendResponse(out, 404, "application/json", "{\"error\": \"Not Found\"}")
                     }
@@ -400,7 +417,9 @@ class AndroidLocalBridgeServer private constructor() {
             401 -> "Unauthorized"
             404 -> "Not Found"
             405 -> "Method Not Allowed"
+            409 -> "Conflict"
             500 -> "Internal Server Error"
+            503 -> "Service Unavailable"
             else -> "OK"
         }
         val header = "HTTP/1.1 $statusCode $statusText\r\n" +
@@ -1513,5 +1532,117 @@ class AndroidLocalBridgeServer private constructor() {
                 sendResponse(out, 404, "application/json", "{\"error\": \"Unknown terminal API\"}")
             }
         }
+    }
+
+    // ==========================================
+    // CHAT CHANNEL
+    // ==========================================
+
+    /** The chat token is valid, and was minted for this launch. */
+    private fun chatTokenMatches(provided: String?): Boolean =
+        !provided.isNullOrBlank() && chatKey.isNotEmpty() && provided == chatKey
+
+    /**
+     * The local chat channel: a message can be sent from Termux with curl and the transcript read back.
+     *
+     *   POST /chat  {"text": "..."}
+     *     -> 200 {"ok":true,"conversationId":"<id>","messageId":"<id>"}
+     *   GET /chat/{conversationId}?last=50
+     *     -> 200 {"ok":true,"conversationId":"<id>","messages":[
+     *              {"role":"user","text":"...","createdAt":1690000000000}, ...]}    newest last, `last` defaults to 50
+     *
+     * Errors keep the bridge's shape, `{"error":"..."}`, with 400 (bad body), 401 (bad token), 404 (a conversation
+     * that is not the open one), 405 (wrong method), 409 (nothing open / not the shared store) and 503 (chat never
+     * loaded).
+     *
+     * Auth: [handleClient] has already applied the device check; this adds the per-launch [chatKey] and does it
+     * before any store access, so an unauthenticated caller can never write to the chat.
+     *
+     * This is the channel, not the agent: no model turn is run from here. Phase 6 (the orchestrator runner) is
+     * where a message becomes execution — a message appended here only shows up in the conversation.
+     *
+     * It lands in the shared in-memory store, so a reload of the chat from the hub drops it until phase 6 also
+     * writes it to the transcript the agent owns.
+     */
+    private fun handleChatChannel(
+        path: String,
+        method: String,
+        body: String,
+        query: String,
+        headers: Map<String, String>,
+        out: OutputStream
+    ) {
+        if (!chatTokenMatches(headers["x-chat-token"])) {
+            Log.w(TAG, "Blocked unauthorized chat request to $path (missing or invalid X-Chat-Token header)")
+            sendResponse(out, 401, "application/json", JSONObject().put("error", "Unauthorized: Invalid or missing X-Chat-Token header").toString())
+            return
+        }
+        val store = com.example.gemini.data.agent.ChatSessionStore.current()
+        if (store == null) {
+            sendResponse(out, 503, "application/json", JSONObject().put("error", "Chat is not loaded yet: open the app once").toString())
+            return
+        }
+
+        if (path == "/chat") {
+            if (method != "POST") {
+                sendResponse(out, 405, "application/json", JSONObject().put("error", "Use POST /chat with {\"text\": \"...\"}").toString(), allow = "POST, OPTIONS")
+                return
+            }
+            val text = runCatching { JSONObject(body).optString("text") }.getOrNull()?.trim().orEmpty()
+            if (text.isEmpty()) {
+                sendResponse(out, 400, "application/json", JSONObject().put("error", "Missing or empty \"text\"").toString())
+                return
+            }
+            val conversation = store.currentConversation.value
+            if (conversation == null) {
+                sendResponse(out, 409, "application/json", JSONObject().put("error", "No conversation is open: open one in the app first").toString())
+                return
+            }
+            // The shared store is the conversation the chat screen renders. Claude/Hermes/OpenCode/DSH keep their
+            // transcripts in their own backends, so writing here would be invisible; phase 6 routes those.
+            if (conversation.agent != com.example.gemini.domain.model.AgentKind.AGY) {
+                sendResponse(out, 409, "application/json", JSONObject().put("error", "The open conversation belongs to ${conversation.agent}; the chat channel writes the shared store only (phase 6)").toString())
+                return
+            }
+            val message = store.appendUserMessage(text)
+            if (message == null) {
+                sendResponse(out, 409, "application/json", JSONObject().put("error", "No conversation is open: open one in the app first").toString())
+                return
+            }
+            Log.i(TAG, "chat channel: appended user message ${message.id} to conversation ${conversation.id}")
+            sendResponse(out, 200, "application/json", JSONObject().apply {
+                put("ok", true)
+                put("conversationId", conversation.id)
+                put("messageId", message.id)
+            }.toString())
+            return
+        }
+
+        // GET /chat/{conversationId}: only the conversation the store holds in memory can be read back.
+        if (method != "GET") {
+            sendResponse(out, 405, "application/json", JSONObject().put("error", "Use GET /chat/{conversationId}?last=N").toString(), allow = "GET, OPTIONS")
+            return
+        }
+        val conversationId = path.removePrefix("/chat/").trim('/')
+        val conversation = store.currentConversation.value
+        if (conversationId.isEmpty() || conversation == null || conversation.id != conversationId) {
+            sendResponse(out, 404, "application/json", JSONObject().put("error", "No conversation open with id \"$conversationId\"").toString())
+            return
+        }
+        val last = query.split("&").firstOrNull { it.startsWith("last=") }
+            ?.substringAfter("=")?.toIntOrNull()?.coerceIn(1, 500) ?: 50
+        val messages = JSONArray()
+        for (message in store.messages.value.filter { it.conversationId == conversationId }.takeLast(last)) {
+            messages.put(JSONObject().apply {
+                put("role", message.role.name.lowercase())
+                put("text", message.content)
+                put("createdAt", message.createdAt)
+            })
+        }
+        sendResponse(out, 200, "application/json", JSONObject().apply {
+            put("ok", true)
+            put("conversationId", conversationId)
+            put("messages", messages)
+        }.toString())
     }
 }
