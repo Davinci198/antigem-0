@@ -8,6 +8,7 @@ import com.example.gemini.data.adb.AdbConnectManager
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.data.updater.PluginUpdateCheckWorker
 import com.example.gemini.data.updater.UpdateCheckWorker
+import com.example.gemini.ui.privatespace.L
 import com.telemetrydeck.sdk.TelemetryDeck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,8 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // init the Private Space string resources before any screen reads them
+        L.init(this)
         // a crash opens the crash screen (with the report) instead of the app just vanishing
         com.example.gemini.crash.CrashHandler.install(this)
         // the crash screen's own process needs none of the startup below
