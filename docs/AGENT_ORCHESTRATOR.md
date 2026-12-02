@@ -1,10 +1,26 @@
 # Agent orchestrator — the feature behind the crew
 
-What we already have, and what is missing.
+What exists, what is missing, and where each part lives.
 
-Today the app can run OpenCode agents (the configured subagents), the DSH harness, and the
-MCP bridge, but a person still plays the orchestrator by hand: spawn an agent, read its
-report, run CI, merge, repeat. The proposal is to make that loop a screen.
+Status on 2026-12-02: the loop below is built and used. Five states, gates at every transition, a
+runner that drives a task to `review`, a board on the phone, and a fan-out path with a harvest step.
+What is still missing is listed at the end, not woven into the description as if nothing worked.
+
+## Where each part lives
+
+| part | where | what it does | status |
+| --- | --- | --- | --- |
+| task protocol | `docs/TASK_PROTOCOL.md`, `~/dev/orchestrator/orch` | record fields, the five states, the legal transitions and their exit codes | done |
+| worktree manager | `orch claim` / `orch fanout` | one worktree and branch per task or candidate; refuses overlapping scope or an existing branch | done |
+| runner | `~/dev/orchestrator/orch-runner` | claims, feeds the lane prompt, kills on budget or silence, lets `orch finish` decide | done |
+| board | the app: Settings → Utilitare → Sarcini | rows by state, report per task, PASS/FAIL with the ciRunId gate, Retry on failed | done |
+| review notification | `OrchReviewNotifier` + `OrchWorker` | one notification when a task reaches `review`; tapping it opens the board | done |
+| fan-out and harvest | `orch fanout` / `orch harvest` | N candidates in parallel, one harvested branch, candidates kept for reference | done, hunk picking is manual |
+| crew roster | `~/dev/fanout/README.md` | which model plays which role, measured | done |
+
+The protocol is enforced by the CLI, not by convention: an illegal transition exits 5, PASS without a
+recorded CI run exits 4, a finish without a report or a diff exits 3. That is why the runner cannot
+merge - it never calls `verdict`.
 
 ## The crew
 
@@ -46,17 +62,15 @@ from colliding: separate worktrees, and a separate `strings_<domain>.xml` per ag
 5. A red CI returns to the same specialist with the failing log, once; a second failure
    escalates to the lead instead of looping.
 
-## What the app must add
+## What remains
 
-- **Worktree manager**: create/branch/clean per task, and refuse two tasks on one path.
-- **Task protocol**: a small JSON file per task (the same shape today's `TASK.txt` has)
-  written by the lead, read by the runner.
-- **Runner**: starts the agent (subagent API where available, tmux pane for CLIs without
-  one), captures the log, detects "idle", enforces the budget, kills stragglers.
-- **Board UI**: tasks as cards (queued, running, review, merged, failed), live log tail,
-  diff viewer, approve/reject with a rubric, and the CI status of each branch.
-- **Model per role**: lead on a strong model, mechanical work on the cheapest one that
-  passes review. The pool already exists; the crew just names who plays what.
+- **Picking hunks in a harvest**: the CLI applies candidates whole. Choosing half of one and half of
+  another is a human review step; the protocol describes it and the tool does not pretend to guess it.
+- **Drafting tasks from one sentence**: the lead still writes the task record (`orch new`) by hand. The
+  fields are the contract; a generator would have to fill them honestly or not at all.
+- **Per-role model selection from the app**: the crew is chosen in the fan-out tooling, not from a screen.
+- **A CI red that returns to the same specialist automatically**: `orch fail --reason reviewer` and
+  `orch retry` exist, but the loop that decides to use them is still a person reading the board.
 
 ## Failure modes to design for, not discover
 
@@ -70,7 +84,11 @@ from colliding: separate worktrees, and a separate `strings_<domain>.xml` per ag
 
 ## MVP, in order
 
-1. Lead + 2 specialists + Reviewer, worktrees, task files, CI gate, and a plain board list.
-2. Diff viewer with approve/reject, and the retry-on-red-CI path.
-3. A fourth specialist and per-role model selection from the app.
-4. Drafting the tasks by the lead from a single sentence, with the person approving the plan.
+1. ~~Lead + 2 specialists + Reviewer, worktrees, task files, CI gate, and a plain board list.~~ done:
+   `orch new`/`claim`/`finish`/`ci`/`verdict`, and the board on the phone.
+2. ~~Diff viewer with approve/reject, and the retry-on-red-CI path.~~ done: the board reads the report
+   and answers PASS/FAIL; `orch retry` puts a failed task back to `queued` from the phone.
+3. A fourth specialist and per-role model selection from the app - partially: fan-out runs any number of
+   candidates, the roles live in `~/dev/fanout/README.md`, not in a screen.
+4. Drafting the tasks by the lead from a single sentence, with the person approving the plan - not done.
+
