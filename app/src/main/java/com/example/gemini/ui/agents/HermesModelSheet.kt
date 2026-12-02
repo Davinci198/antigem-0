@@ -67,12 +67,6 @@ import com.example.gemini.ui.components.scanKindOf
 import com.example.gemini.domain.model.AgentKind
 import com.example.gemini.ui.components.accent
 
-private val FilterLabels = mapOf(
-    ScanFilter.ALL to "Toate",
-    ScanFilter.WORKING to "Funcționale",
-    ScanFilter.BROKEN to "Defecte",
-)
-
 /**
  * Hermes' model picker with the availability scan: the gateway's presets plus
  * the app's custom providers, a search box, Funcționale/Defecte filters and a
@@ -223,7 +217,7 @@ fun HermesModelSheet(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     IconButton(onClick = { closeSheet() }) {
                         Icon(
-                            Icons.Default.Close, "Close",
+                            Icons.Default.Close, stringResource(R.string.agui_close),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                             modifier = Modifier.size(20.dp)
                         )
@@ -245,7 +239,7 @@ fun HermesModelSheet(
                                 Text(stringResource(R.string.l4_nous_connect_hint), fontSize = 11.sp)
                             }
                             TextButton(onClick = { backend.startNousLogin() }, enabled = !nousLoginBusy) {
-                                Text(if (nousLoginBusy) "Pornire…" else "Conectare", color = accent)
+                                Text(if (nousLoginBusy) stringResource(R.string.agui_starting) else stringResource(R.string.agui_connect), color = accent)
                             }
                         }
                     }
@@ -255,10 +249,10 @@ fun HermesModelSheet(
                         Text(stringResource(R.string.l4_available_models), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(
                             when {
-                                scanning -> "${progress.first} of ${progress.second} testate"
-                                rows.isEmpty() -> "niciun model încărcat"
-                                okCount + brokenCount == 0 -> "${rows.size} modele · netestate"
-                                else -> "$okCount funcționale · $brokenCount defecte"
+                                scanning -> stringResource(R.string.agui_scan_progress, progress.first, progress.second)
+                                rows.isEmpty() -> stringResource(R.string.agui_no_models_loaded)
+                                okCount + brokenCount == 0 -> stringResource(R.string.agui_models_unmeasured, rows.size)
+                                else -> stringResource(R.string.agui_models_ok_broken, okCount, brokenCount)
                             },
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
@@ -272,7 +266,7 @@ fun HermesModelSheet(
                     query = search,
                     onQueryChange = { search = it },
                     accent = accent,
-                    placeholder = "Caută model",
+                    placeholder = stringResource(R.string.agui_search_model),
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 )
                 ScanFilterChips(
@@ -284,7 +278,6 @@ fun HermesModelSheet(
                     ),
                     accent = accent,
                     onFilterChange = { filter = it },
-                    labels = FilterLabels,
                     modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
                 )
                 if (filteredEntries.isEmpty()) {
@@ -294,10 +287,10 @@ fun HermesModelSheet(
                     ) {
                         Text(
                             when {
-                                rows.isEmpty() -> "niciun model încărcat"
-                                search.isNotBlank() -> "niciun model pentru \"$search\""
-                                filter == ScanFilter.BROKEN -> "niciun model defect"
-                                else -> "niciun model funcțional"
+                                rows.isEmpty() -> stringResource(R.string.agui_no_models_loaded)
+                                search.isNotBlank() -> stringResource(R.string.agui_no_model_for_search, search)
+                                filter == ScanFilter.BROKEN -> stringResource(R.string.agui_no_broken_models)
+                                else -> stringResource(R.string.agui_no_working_models)
                             },
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
@@ -318,12 +311,12 @@ fun HermesModelSheet(
                                     trailing = when {
                                         scanning &&
                                             (scanningProvider == null || scanningProvider == providerId) &&
-                                            entries.any { health[it.key] == null } -> "measuring…"
-                                        groupOk + groupBroken == 0 -> "${entries.size} modele"
+                                            entries.any { health[it.key] == null } -> stringResource(R.string.agui_measuring)
+                                        groupOk + groupBroken == 0 -> stringResource(R.string.agui_models_count, entries.size)
                                         else -> listOfNotNull(
-                                            groupOk.takeIf { it > 0 }?.let { "$it funcționale" },
-                                            groupUnmeasured.takeIf { it > 0 }?.let { "$it nemăsurate" },
-                                            groupBroken.takeIf { it > 0 }?.let { "$it defecte" },
+                                            groupOk.takeIf { it > 0 }?.let { stringResource(R.string.agui_working_count, it) },
+                                            groupUnmeasured.takeIf { it > 0 }?.let { stringResource(R.string.agui_unmeasured_count, it) },
+                                            groupBroken.takeIf { it > 0 }?.let { stringResource(R.string.agui_broken_count, it) },
                                         ).joinToString(" · ")
                                     },
                                     expanded = providerId !in collapsedProviders,
@@ -339,7 +332,7 @@ fun HermesModelSheet(
                                         // one provider per batch, so this checks NVIDIA's
                                         // catalog without waiting for every other provider.
                                         Text(
-                                            "Testează",
+                                            stringResource(R.string.agui_test),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (scanning) accent.copy(alpha = 0.35f) else accent,
@@ -385,7 +378,7 @@ fun HermesModelSheet(
                                                 Text(e.label, fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
                                                 Text(
                                                     "${e.providerLabel} · ${e.modelId}" +
-                                                        if (e.needsCredits) " · necesită credite" else "",
+                                                        if (e.needsCredits) stringResource(R.string.agui_needs_credits_suffix) else "",
                                                     fontSize = 11.sp,
                                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                                                     maxLines = 1,
@@ -393,7 +386,7 @@ fun HermesModelSheet(
                                             }
                                             v?.let { r ->
                                                 Text(
-                                                    if (r.ok) "%.1fs".format(r.latencyMs / 1000.0) else "failed",
+                                                    if (r.ok) "%.1fs".format(r.latencyMs / 1000.0) else stringResource(R.string.agui_failed),
                                                     fontSize = 11.sp,
                                                     color = if (r.ok) ScanGreen else ScanRed,
                                                 )

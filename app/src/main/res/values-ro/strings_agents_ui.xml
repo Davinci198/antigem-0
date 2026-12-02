@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AccountsUi.kt -->
+    <string name="agui_sign_in">Conectare</string>
+    <string name="agui_sign_out">Deconectare</string>
+    <string name="agui_account">Cont</string>
+    <string name="agui_accounts">Conturi</string>
+    <string name="agui_close">Închide</string>
+    <string name="agui_cancel">Anulează</string>
+    <string name="agui_each_agent_signs_in">Fiecare agent se conectează separat.</string>
+    <string name="agui_manage_plan">Gestionează planul</string>
+    <string name="agui_claude_settings">Setări Claude</string>
+    <string name="agui_opencode_no_signin">Fără conectare: fiecare furnizor folosește propria cheie API (modelele gratuite nu au nevoie de una).</string>
+    <string name="agui_providers_settings">Furnizori și setări</string>
+    <string name="agui_opencode_settings">Setări OpenCode</string>
+    <string name="agui_saved_accounts">Conturi salvate</string>
+    <string name="agui_refresh_saved_accounts">Reîmprospătează conturile salvate</string>
+    <string name="agui_no_saved_accounts">Contul în care ești conectat nu este încă salvat. Salvează-l ca să revii la el mai târziu.</string>
+    <string name="agui_working">Se lucrează…</string>
+    <string name="agui_save_current_account">Salvează contul curent</string>
+    <string name="agui_add_account">Adaugă cont</string>
+    <string name="agui_switch_blocked">Schimbarea este dezactivată cât timp AGY răspunde.</string>
+    <string name="agui_sign_in_again">Conectează-te din nou pentru acest cont</string>
+    <string name="agui_out_of_credits">Fără credite de prompt</string>
+    <string name="agui_credits_left">%1$d credite de prompt rămase</string>
+    <string name="agui_credits_unchecked">Creditele nu au fost verificate încă</string>
+    <string name="agui_active">Activ</string>
+    <string name="agui_rename_account_cd">Redenumește %1$s</string>
+    <string name="agui_switch_to_account_cd">Comută la %1$s</string>
+    <string name="agui_remove_account_cd">Elimină %1$s</string>
+    <string name="agui_claude_account">Cont Claude</string>
+    <string name="agui_anthropic_console">Anthropic Console</string>
+    <string name="agui_cli_version">CLI %1$s</string>
+
+    <!-- AgentApprovalPanel.kt -->
+    <string name="agui_agents_header">AGENȚI</string>
+    <string name="agui_deny">Refuză</string>
+    <string name="agui_allow">Permite</string>
+    <string name="agui_deny_placeholder">Spune-i agentului ce să facă în schimb (opțional)</string>
+
+    <!-- AgentStatusUi.kt -->
+    <string name="agui_restarting">Se repornește…</string>
+    <string name="agui_local_server_restarting">Serverul local se repornește.</string>
+    <string name="agui_signing_in">Se conectează…</string>
+    <string name="agui_finish_google">Finalizează conectarea cu Google în browser.</string>
+    <string name="agui_check">Verifică</string>
+    <string name="agui_starting">Se pornește…</string>
+    <string name="agui_starting_local_server">Se pornește serverul local.</string>
+    <string name="agui_offline">Deconectat</string>
+    <string name="agui_agy_hub_stopped">Hubul Antigravity este oprit.</string>
+    <string name="agui_agy_hub_starting">Hubul Antigravity pornește.</string>
+    <string name="agui_connecting">Se conectează…</string>
+    <string name="agui_session_token">Se obține un token de sesiune de la hub.</string>
+    <string name="agui_checking_signin">Se verifică conectarea…</string>
+    <string name="agui_sign_in_required">Conectare necesară</string>
+    <string name="agui_sign_in_google_agy">Conectează-te cu Google pentru a discuta cu Antigravity.</string>
+    <string name="agui_ready">Pregătit</string>
+    <string name="agui_error">Eroare</string>
+    <string name="agui_start">Pornește</string>
+    <string name="agui_restart">Repornește</string>
+    <string name="agui_retry">Reîncearcă</string>
+    <string name="agui_looking_claude">Se caută CLI-ul Claude Code și conectarea lui.</string>
+    <string name="agui_server_not_running">Serverul local nu rulează.</string>
+    <string name="agui_claude_not_installed">CLI-ul claude nu este instalat pe acest dispozitiv.</string>
+    <string name="agui_set_up">Configurează</string>
+    <string name="agui_claude_signin_hint">Conectează-te cu abonamentul Claude sau cu un cont Anthropic Console.</string>
+    <string name="agui_finish_browser">Finalizează conectarea în browser.</string>
+    <string name="agui_open">Deschide</string>
+    <string name="agui_hermes_active">CLI-ul Hermes Agent este instalat și activ.</string>
+    <string name="agui_opencode_waiting">Se pornește… se așteaptă serverul.</string>
+    <string name="agui_opencode_version">OpenCode %1$s</string>
+    <string name="agui_running">rulează</string>
+    <string name="agui_starts_first_message">pornește la primul mesaj</string>
+    <string name="agui_opencode_not_installed">OpenCode nu este încă instalat. Aplicația îl poate instala pentru tine.</string>
+    <string name="agui_install">Instalează</string>
+    <string name="agui_opencode_disabled">Serverul a fost pornit cu OpenCode dezactivat.</string>
+    <string name="agui_opencode_outdated">Acest server nu are încă suport OpenCode. Actualizează-l.</string>
+
+    <!-- AgyApprovals.kt -->
+    <string name="agui_run_command">Rulezi o comandă?</string>
+    <string name="agui_edit_file">Editezi un fișier?</string>
+    <string name="agui_read_files">Citești fișiere?</string>
+    <string name="agui_search_web">Cauți pe web?</string>
+    <string name="agui_open_web_page">Deschizi o pagină web?</string>
+    <string name="agui_generate_image">Generezi o imagine?</string>
+    <string name="agui_use_tool">Folosești %1$s?</string>
+    <string name="agui_allow_tool">Permiți %1$s?</string>
+    <string name="agui_scope_conversation">Pentru această conversație</string>
+    <string name="agui_scope_conversation_desc">Nu mai întreba în acest chat</string>
+    <string name="agui_scope_workspace">În acest spațiu de lucru</string>
+    <string name="agui_scope_workspace_desc">Nu mai întreba în acest proiect</string>
+    <string name="agui_scope_everywhere">Peste tot</string>
+    <string name="agui_scope_everywhere_desc">Nu mai întreba nicăieri</string>
+    <string name="agui_agy_deny_placeholder">Spune-i lui Antigravity ce să facă în schimb (opțional)</string>
+
+    <!-- DshApprovals.kt -->
+    <string name="agui_dsh_tool">Permiți instrumentul harness-ului?</string>
+    <string name="agui_dsh_deny_placeholder">Spune-i lui DeepSeek Harness ce să facă în schimb (opțional)</string>
+
+    <!-- HermesModelSheet.kt -->
+    <string name="agui_connect">Conectare</string>
+    <string name="agui_scan_progress">%1$d din %2$d testate</string>
+    <string name="agui_no_models_loaded">niciun model încărcat</string>
+    <string name="agui_models_unmeasured">%1$d modele · netestate</string>
+    <string name="agui_models_ok_broken">%1$d funcționale · %2$d defecte</string>
+    <string name="agui_search_model">Caută model</string>
+    <string name="agui_no_model_for_search">niciun model pentru „%1$s”</string>
+    <string name="agui_no_broken_models">niciun model defect</string>
+    <string name="agui_no_working_models">niciun model funcțional</string>
+    <string name="agui_measuring">se măsoară…</string>
+    <string name="agui_models_count">%1$d modele</string>
+    <string name="agui_working_count">%1$d funcționale</string>
+    <string name="agui_unmeasured_count">%1$d nemăsurate</string>
+    <string name="agui_broken_count">%1$d defecte</string>
+    <string name="agui_test">Testează</string>
+    <string name="agui_needs_credits_suffix"> · necesită credite</string>
+    <string name="agui_failed">eșuat</string>
+</resources>
