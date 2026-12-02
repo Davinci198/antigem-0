@@ -202,6 +202,29 @@ object OrchTaskRepository {
     }
 
     /**
+     * `orch retry <id>`: failed -> queued, the transition protocol 1.2 lets the lead make.
+     *
+     * The CLI clears the run's evidence and increments retryCount; nothing is invented here, and a
+     * task in another state is refused by the CLI with exit 5, which surfaces as [OrchResult.Refused].
+     */
+    suspend fun retry(context: Context, taskId: String): OrchResult<String> {
+        val root = when (val probed = resolveRoot(context)) {
+            is OrchResult.Ok -> probed.value
+            is OrchResult.Refused -> return OrchResult.Unavailable(probed.message)
+            is OrchResult.Unavailable -> return probed
+        }
+        if (!isSafeId(taskId)) return OrchResult.Refused("bad task id")
+        val result = exec(context, "python3 \"${root.orchCli}\" retry \"$taskId\"", VERDICT_TIMEOUT_SECONDS)
+            ?: return OrchResult.Unavailable("the retry command could not be started")
+        if (result.exitCode == TIMEOUT_EXIT || result.exitCode == MISSING_EXIT) {
+            return OrchResult.Unavailable("orch retry could not run (exit ${result.exitCode}): ${result.output.take(200)}")
+        }
+        val headline = result.output.trim().lineSequence().lastOrNull { it.isNotBlank() }.orEmpty()
+        if (result.exitCode == 0) return OrchResult.Ok(headline.ifBlank { "requeued" })
+        return OrchResult.Refused(headline.ifBlank { "orch retry exited ${result.exitCode}" })
+    }
+
+    /**
      * `orch verdict <id> --verdict PASS|FAIL --reason …`.
      *
      * PASS is refused by `orch` itself (exit 4) when the record has no `ciRunId`; the screen disables the button
