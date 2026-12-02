@@ -14,7 +14,7 @@ What is still missing is listed at the end, not woven into the description as if
 | worktree manager | `orch claim` / `orch fanout` | one worktree and branch per task or candidate; refuses overlapping scope or an existing branch | done |
 | runner | `~/dev/orchestrator/orch-runner` | claims, feeds the lane prompt, kills on budget or silence, lets `orch finish` decide | done |
 | board | the app: Settings → Utilitare → Sarcini | rows by state, report per task, PASS/FAIL with the ciRunId gate, Retry on failed | done |
-| review notification | `OrchReviewNotifier` + `OrchWorker` | one notification when a task reaches `review`; tapping it opens the board | done |
+| review notification | `OrchReviewNotifier` + `OrchReviewWorker` | one notification when a task reaches `review`; tapping it opens the board | done |
 | fan-out and harvest | `orch fanout` / `orch harvest` | N candidates in parallel, one harvested branch, candidates kept for reference | done, hunk picking is manual |
 | crew roster | `~/dev/fanout/README.md` | which model plays which role, measured | done |
 

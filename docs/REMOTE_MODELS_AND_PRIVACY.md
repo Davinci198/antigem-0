@@ -29,8 +29,8 @@ From `coarena.ai/privacy`:
 
 The free public sample tier publishes **task prompts**, blind preference outcomes, the first three
 actions of each run, and which agent ran and how it ended. Retention: "most categories are kept
-indefinitely". There is no opt-out: "There is no 'Do Not Sell or Share My Personal Information' link or
-opt-out setting yet; email us, or withdraw".
+indefinitely (section 4)". There is no opt-out: "There is no 'Do Not Sell or Share My Personal
+Information' link or opt-out setting yet; email us, or withdraw (section 9.2)."
 
 So a task sent there is public and licensed, and cannot be taken back. The limit request opened that day
 (`lrq_tM4Ruzwu04A9dZ2Re50Fd7Bc`, 60 requests/minute) was withdrawn rather than used.
