@@ -70,6 +70,21 @@ data class BrowserConsoleMessage(
 /**
  * Diagnostic Network/Navigation Error entry captured from WebViewClient.
  */
+/**
+ * A Context for the strings a tab needs before the manager is initialised.
+ *
+ * Tabs are created in the manager's constructor, which runs before `init(context)` sets [appContext],
+ * so the tab cannot hold a Context and must not capture one at creation. The manager installs this
+ * provider in `init`, and every message keeps an English fallback for the window where it is null.
+ */
+internal object BrowserStrings {
+    @Volatile
+    var context: android.content.Context? = null
+
+    fun get(id: Int, fallback: String): String =
+        context?.getString(id) ?: fallback
+}
+
 data class BrowserNetworkError(
     val timestamp: Long = System.currentTimeMillis(),
     val url: String,
@@ -156,7 +171,10 @@ class BrowserTabSession(
                     lastError = BrowserNetworkError(
                         url = url,
                         errorCode = -1001,
-                        description = "Page load timed out (took longer than ${timeoutMs / 1000}s). The web server or host might be unreachable or stalled."
+                        description = BrowserStrings.get(
+                            R.string.misc_browser_page_load_timeout,
+                            "Page load timed out (took longer than ${timeoutMs / 1000}s)"
+                        ) + ". The web server or host might be unreachable or stalled."
                     )
                 }
             }
@@ -549,6 +567,7 @@ class BrowserSessionManager private constructor() {
 
     fun init(context: Context) {
         appContext = context.applicationContext
+        BrowserStrings.context = context.applicationContext
         WebView.setWebContentsDebuggingEnabled(true)
         loadShortcutsIfNeeded(context)
     }
@@ -790,7 +809,7 @@ class BrowserSessionManager private constructor() {
                 tab.lastError = BrowserNetworkError(
                     url = effectiveUrl,
                     errorCode = -999,
-                    description = "Failed to load page: ${e.message ?: "Unknown WebView Error"}"
+                    description = BrowserStrings.get(R.string.misc_browser_failed_load, "Failed to load page") + ": ${e.message ?: "Unknown WebView Error"}"
                 )
             }
         }
@@ -1004,7 +1023,7 @@ class BrowserSessionManager private constructor() {
                     val desc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         val descriptionStr = error?.description?.toString() ?: ""
                         if (descriptionStr.isNotBlank()) descriptionStr else "Network Error (${error?.errorCode})"
-                    } else "Network Connection Failure"
+                    } else BrowserStrings.get(R.string.misc_browser_network_failure, "Network Connection Failure")
                     val reqUrl = request?.url?.toString() ?: tab.url
                     val isMain = request?.isForMainFrame ?: true
 
@@ -1032,7 +1051,7 @@ class BrowserSessionManager private constructor() {
                     val err = BrowserNetworkError(
                         url = reqUrl,
                         errorCode = status,
-                        description = "HTTP $status: $reason",
+                        description = BrowserStrings.get(R.string.misc_browser_http_error, "HTTP") + " $status: $reason",
                         isMainFrame = isMain
                     )
                     tab.addNetworkError(err)
