@@ -1,7 +1,14 @@
 # i18n plan — English default + full Romanian
 
-Status: step 1 is done (the 14 missing Romanian keys and the two hardcoded manifest labels).
-Everything below is the plan for the rest; it is deliberately ordered by risk.
+Status (2026-12-01): steps 1-3 are done, 108 keys on top of the original 27.
+  - step 1 — the 14 missing Romanian keys and the two hardcoded manifest labels;
+  - step 2 — leaf components: CodeBlock, ContextSummaryCard, AgentToolCallCard (24 keys);
+  - step 3 — small screens: CrashActivity, AgentMemoryScreen (19), DshSettingsScreen (31),
+    AppUpdateDialog (14), NotesScreen (34, plus the filter enum now carries a string resource
+    and relativeTime stays pure);
+  - generic Cancel/Save/Clear/Close live in `common_*` and are reused instead of re-invented.
+Next: AdbConnectScreen (~35 strings, several with interpolation), CustomSlashCommandsScreen
+(19), then the big ones — SettingsDialog and the IDE — section by section, one commit each.
 
 Repo: /data/data/com.termux/files/home/dev/antigem (Compose, minSdk 24, targetSdk 28 — app/build.gradle.kts:26-27)
 
