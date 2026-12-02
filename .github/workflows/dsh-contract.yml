@@ -1,0 +1,39 @@
+name: DSH contract probe
+
+# The app writes into the DeepSeek Harness page with the harness's own cookie and envelope. Those are
+# internals of an npm package, so a version bump can break the feature silently. This job installs the
+# version pinned in AgentProvisioner.kt and fails when a literal the app depends on disappears.
+#
+# It runs when the pin, the bridge or the page changes, on demand, and once a week: a weekly run is
+# what catches a dependency that moved under an unchanged version range.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'app/src/main/java/com/example/gemini/data/local/AgentProvisioner.kt'
+      - 'app/src/main/java/com/example/gemini/data/agent/dsh/DshWebBridge.kt'
+      - 'app/src/main/java/com/example/gemini/ui/dsh/DshWebScreen.kt'
+      - 'ci/dsh-contract.sh'
+      - '.github/workflows/dsh-contract.yml'
+  schedule:
+    - cron: '0 5 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+
+      - name: Probe the pinned harness version
+        run: bash ci/dsh-contract.sh
