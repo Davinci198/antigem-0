@@ -114,7 +114,7 @@ private fun permissionTitle(action: String, context: android.content.Context): P
     "read", "list", "glob", "grep" -> Icons.Outlined.FolderOpen to context.getString(R.string.prov_permission_read_this)
     "external_directory" -> Icons.Outlined.FolderOpen to context.getString(R.string.prov_permission_work_outside)
     "skill" -> Icons.Outlined.Extension to context.getString(R.string.prov_permission_use_skill)
-    else -> Icons.Outlined.Shield to stringResource(R.string.prov_permission_allow_action, action)
+    else -> Icons.Outlined.Shield to context.getString(R.string.prov_permission_allow_action, action)
 }
 
 fun openCodeModeLabel(mode: String, context: android.content.Context): String = when (mode) {
