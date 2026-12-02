@@ -88,14 +88,14 @@ fun openCodeApprovalItems(
             primary = ApprovalChoice(context.getString(R.string.prov_permission_allow)) { backend.replyPermission(p.id, "once") },
             always = if (p.save.isEmpty()) {
                 listOf(
-                    ApprovalChoice(stringResource(R.string.prov_permission_allow_all_multiple, p.action)) {
+                    ApprovalChoice(context.getString(R.string.prov_permission_allow_all_multiple, p.action)) {
                         backend.replyPermission(p.id, "always")
                     }
                 )
             } else {
                 listOf(
                     ApprovalChoice(
-                        stringResource(R.string.prov_permission_allow_all_multiple, p.save.joinToString(", ")),
+                        context.getString(R.string.prov_permission_allow_all_multiple, p.save.joinToString(", ")),
                         context.getString(R.string.prov_permission_saved_note)
                     ) { backend.replyPermission(p.id, "always") }
                 )
