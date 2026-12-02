@@ -39,9 +39,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 
 /** Which verdicts a model list shows. */
 enum class ScanFilter(val label: String) {
@@ -281,7 +283,7 @@ fun ModelScanPage(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
-            placeholder = { Text("Search models", fontSize = 13.sp) },
+            placeholder = { Text(stringResource(R.string.l4_search_models), fontSize = 13.sp) },
             leadingIcon = { Icon(Icons.Default.Search, null, Modifier.size(18.dp)) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
@@ -360,7 +362,7 @@ fun ModelScanPage(
                                     )
                                     if (row.value == fastestValue && v?.ok == true) {
                                         Spacer(Modifier.width(6.dp))
-                                        Text("fastest", fontSize = 10.sp, color = ScanGreen, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.l4_fastest), fontSize = 10.sp, color = ScanGreen, fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 Text(

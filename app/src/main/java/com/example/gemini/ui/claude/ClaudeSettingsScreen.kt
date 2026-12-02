@@ -264,7 +264,7 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
 
     ClaudeCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Claude Code CLI", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.l4_claude_code_cli), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             IconButton(onClick = { deps.account.refreshStatus() }) {
                 Icon(Icons.Outlined.Refresh, stringResource(R.string.providers_refresh))
             }

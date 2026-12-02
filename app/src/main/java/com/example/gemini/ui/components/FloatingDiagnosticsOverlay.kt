@@ -27,7 +27,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.zIndex
+import com.example.gemini.R
 import com.example.gemini.data.remote.core.AntiGemLiveDiagnostics
 import kotlin.math.roundToInt
 
@@ -222,7 +224,7 @@ fun FloatingDiagnosticsOverlay(
                                     },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
-                                    Text("Hide HUD", fontSize = 10.sp, color = Color(0xFFEF5350))
+                                    Text(stringResource(R.string.l4_hide_hud), fontSize = 10.sp, color = Color(0xFFEF5350))
                                 }
                             }
                         }

@@ -44,10 +44,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.data.agent.claude.ClaudeCliStatus
 import com.example.gemini.data.agent.claude.ClaudeStatus
 import com.example.gemini.data.agent.opencode.OpenCodeState
@@ -166,6 +168,7 @@ fun claudePlanLabel(raw: String): String = when (raw.lowercase()) {
 }
 
 /** Hermes' status: the app never starts or stops its process (the bridge does), so it is ready when the server is. */
+@Composable
 fun hermesStatusEntry(
     serverRestarting: Boolean = false,
     onRestartServer: () -> Unit = {}
@@ -175,7 +178,7 @@ fun hermesStatusEntry(
     }
     return AgentStatusEntry(
         agent = AgentKind.HERMES,
-        label = "Ready",
+        label = stringResource(R.string.l4_ready),
         color = Color(0xFF10B981),
         detail = "Hermes Agent CLI installed and active.",
         action = null,
@@ -396,7 +399,7 @@ fun AgentStatusIndicator(
             ) {
                 Icon(Icons.Outlined.Terminal, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Server logs", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.l4_server_logs), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), modifier = Modifier.size(18.dp))
             }
             if (onRestartServer != null) {
@@ -412,7 +415,7 @@ fun AgentStatusIndicator(
                 ) {
                     Icon(Icons.Outlined.RestartAlt, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text("Restart server", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.l4_restart_server), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                 }
             }
         }

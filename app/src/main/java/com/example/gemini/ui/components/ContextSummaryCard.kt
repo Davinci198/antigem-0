@@ -294,7 +294,7 @@ fun ContextSummarizeAlertBanner(
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Summarize", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.l4_summarize), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -342,7 +342,7 @@ fun LiveSummarizingCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Summarizing context with $modelName...",
+                    text = stringResource(R.string.l4_summarizing_with, modelName),
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface
@@ -352,7 +352,11 @@ fun LiveSummarizingCard(
             if (!pendingQueuedMessage.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "⏳ Queued: \"${pendingQueuedMessage.take(80)}\"${if (pendingQueuedMessage.length > 80) "..." else ""} (will send immediately after summary)",
+                    text = stringResource(
+                        R.string.l4_queued_after_summary,
+                        pendingQueuedMessage.take(80),
+                        if (pendingQueuedMessage.length > 80) "..." else ""
+                    ),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -395,7 +399,7 @@ fun EditSummaryDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Edit Context Memory",
+                        text = stringResource(R.string.l4_edit_context_memory),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -404,7 +408,7 @@ fun EditSummaryDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Modify or add custom notes to this executive summary. The AI will use this as its permanent context.",
+                    text = stringResource(R.string.l4_edit_context_hint),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -432,7 +436,7 @@ fun EditSummaryDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.l4_cancel))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -440,7 +444,7 @@ fun EditSummaryDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text("Save Summary")
+                        Text(stringResource(R.string.l4_save_summary))
                     }
                 }
             }
