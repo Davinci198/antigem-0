@@ -3,6 +3,7 @@ package com.example.gemini.data.remote
 import android.content.Context
 import android.util.Log
 import android.view.KeyEvent
+import com.example.gemini.data.local.LocalEnvironmentManager
 import com.example.gemini.data.local.LocalTerminalBridge
 import com.example.gemini.data.security.ExternalLinks
 import com.example.gemini.data.security.LinkDecision
@@ -285,9 +286,12 @@ class AndroidLocalBridgeServer private constructor() {
             // store access, so nothing is weaker: a caller either knows the chat token or gets a 401 there.
             val isChatChannel = path == "/chat" || path.startsWith("/chat/")
             val chatChannelAuthorised = isChatChannel && chatTokenMatches(headers["x-chat-token"])
+            val isOrchChannel = path == "/orch/board" || path == "/orch/verdict"
+            val orchChannelAuthorised = isOrchChannel && chatTokenMatches(headers["x-chat-token"])
             val identified = (!clientDeviceId.isNullOrBlank() && clientDeviceId == cachedDeviceId) ||
                 (!clientKey.isNullOrBlank() && launchKey.isNotEmpty() && clientKey == launchKey) ||
-                chatChannelAuthorised
+                chatChannelAuthorised ||
+                orchChannelAuthorised
             if (!identified) {
                 Log.w(TAG, "Blocked unauthorized request to $path (missing or invalid X-Device-Id header)")
                 sendResponse(out, 401, "application/json", "{\"error\": \"Unauthorized: Invalid or missing X-Device-Id header\"}")
@@ -322,6 +326,9 @@ class AndroidLocalBridgeServer private constructor() {
                     }
                     path == "/chat" || path.startsWith("/chat/") -> {
                         handleChatChannel(path, method, body, queryString, headers, out)
+                    }
+                    path == "/orch/board" || path == "/orch/verdict" -> {
+                        handleOrchChannel(path, method, body, headers, out)
                     }
                     else -> {
                         sendResponse(out, 404, "application/json", "{\"error\": \"Not Found\"}")
@@ -1575,6 +1582,145 @@ class AndroidLocalBridgeServer private constructor() {
      * It lands in the shared in-memory store, so a reload of the chat from the hub drops it until phase 6 also
      * writes it to the transcript the agent owns.
      */
+    private suspend fun handleOrchChannel(
+        path: String,
+        method: String,
+        body: String,
+        headers: Map<String, String>,
+        out: OutputStream
+    ) {
+        if (!chatTokenMatches(headers["x-chat-token"])) {
+            Log.w(TAG, "Blocked unauthorized orch request to $path (missing or invalid X-Chat-Token header)")
+            sendResponse(out, 401, "application/json", JSONObject().put("error", "Unauthorized: Invalid or missing X-Chat-Token header").toString())
+            return
+        }
+        val ctx = appContext
+        if (ctx == null) {
+            sendResponse(out, 503, "application/json", JSONObject().put("error", "App context not available").toString())
+            return
+        }
+        if (!LocalEnvironmentManager.isUbuntuInstalled(ctx)) {
+            sendResponse(out, 503, "application/json", JSONObject().put("error", "Ubuntu container is not installed; orch cannot run").toString())
+            return
+        }
+
+        if (path == "/orch/board") {
+            if (method != "GET") {
+                sendResponse(out, 405, "application/json", JSONObject().put("error", "Use GET /orch/board").toString(), allow = "GET, OPTIONS")
+                return
+            }
+            val orchPath = "/root/workspace/dev/orchestrator/orch"
+            val command = buildString {
+                append("python3 - <<'PYORCH'\n")
+                append("ns={'__file__':'")
+                append(orchPath)
+                append("','__name__':'orch'}\n")
+                append("exec(compile(open('")
+                append(orchPath)
+                append("').read(),'")
+                append(orchPath)
+                append("','exec'),ns)\n")
+                append("import json, datetime\n")
+                append("tasks=sorted(ns['active_tasks'](), key=lambda t:(t.get('createdAt',0), t.get('id','')))\n")
+                append("now=ns['now_ms']()\n")
+                append("rows=[]\n")
+                append("for t in tasks:\n")
+                append("    created=t.get('createdAt', now)\n")
+                append("    budget=int(t.get('budgetMinutes',0) or 0)*60\n")
+                append("    age=max(0, int((now-created)/1000))\n")
+                append("    left=budget\n")
+                append("    if t.get('state')=='running' and isinstance(t.get('startedAt'),(int,float)):\n")
+                append("        left=max(0, int(budget-(now-t['startedAt'])/1000))\n")
+                append("    d=t.get('deliverable') if isinstance(t.get('deliverable'),dict) else {}\n")
+                append("    rows.append({\n")
+                append("      'id': t.get('id','') if isinstance(t.get('id'),str) else str(t.get('id','')),\n")
+                append("      'state': t.get('state','') if isinstance(t.get('state'),str) else '',\n")
+                append("      'goal': t.get('goal','') if isinstance(t.get('goal'),str) else '',\n")
+                append("      'owner': t.get('owner','') if isinstance(t.get('owner'),str) else '',\n")
+                append("      'lane': ns['lane_of'](t.get('owner','')),\n")
+                append("      'ageSeconds': age,\n")
+                append("      'budgetLeftSeconds': left,\n")
+                append("      'reportPath': d.get('reportPath','') if isinstance(d.get('reportPath'),str) else '',\n")
+                append("      'ciRunId': t.get('ciRunId','') if isinstance(t.get('ciRunId'),str) else '',\n")
+                append("      'verdict': t.get('verdict','') if isinstance(t.get('verdict'),str) else '',\n")
+                append("    })\n")
+                append("ms=now % 1000\n")
+                append("gen=datetime.datetime.fromtimestamp(now/1000, tz=datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.') + ('%03d' % ms) + 'Z'\n")
+                append("print(json.dumps({'generatedAt':gen,'tasks':rows}))\n")
+                append("PYORCH\n")
+            }
+            val result = LocalEnvironmentManager.executeCommand(command, ctx, timeoutSeconds = 30)
+            if (result.exitCode != 0) {
+                sendResponse(out, 503, "application/json", JSONObject().put("error", "orch board failed (exit ${result.exitCode}): ${result.output.take(500)}").toString())
+                return
+            }
+            val output = result.output.trim()
+            if (output.isEmpty()) {
+                sendResponse(out, 503, "application/json", JSONObject().put("error", "orch board produced no output").toString())
+                return
+            }
+            // validate JSON
+            try {
+                JSONObject(output)
+            } catch (_: Exception) {
+                sendResponse(out, 503, "application/json", JSONObject().put("error", "orch board produced invalid JSON: ${output.take(200)}").toString())
+                return
+            }
+            sendResponse(out, 200, "application/json", output)
+            return
+        }
+
+        if (path == "/orch/verdict") {
+            if (method != "POST") {
+                sendResponse(out, 405, "application/json", JSONObject().put("error", "Use POST /orch/verdict").toString(), allow = "POST, OPTIONS")
+                return
+            }
+            val json = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
+            val id = json.optString("id").trim()
+            val verdict = json.optString("verdict").trim().uppercase()
+            val reasonInput = json.optString("reason").trim()
+            val ciRunId = json.optString("ciRunId").trim()
+            if (id.isEmpty()) {
+                sendResponse(out, 400, "application/json", JSONObject().put("error", "Missing id").toString())
+                return
+            }
+            if (verdict != "PASS" && verdict != "FAIL") {
+                sendResponse(out, 400, "application/json", JSONObject().put("error", "verdict must be PASS or FAIL").toString())
+                return
+            }
+            val reason = if (reasonInput.isNotEmpty()) reasonInput else if (verdict == "PASS") "PASS from the phone" else ""
+            if (verdict == "FAIL" && reason.isEmpty()) {
+                sendResponse(out, 400, "application/json", JSONObject().put("error", "reason is required for FAIL").toString())
+                return
+            }
+            val orchPath = "/root/workspace/dev/orchestrator/orch"
+            // record ci run id if provided
+            if (ciRunId.isNotEmpty()) {
+                val ciCmd = "python3 $orchPath ci ${shellQuote(id)} --run ${shellQuote(ciRunId)}"
+                val ciResult = LocalEnvironmentManager.executeCommand(ciCmd, ctx, timeoutSeconds = 30)
+                if (ciResult.exitCode != 0) {
+                    sendResponse(out, 409, "application/json", JSONObject().put("error", "orch ci failed (exit ${ciResult.exitCode}): ${ciResult.output.take(500)}").toString())
+                    return
+                }
+            }
+            val verdictCmd = "python3 $orchPath verdict ${shellQuote(id)} --verdict $verdict --reason ${shellQuote(reason)}"
+            val vResult = LocalEnvironmentManager.executeCommand(verdictCmd, ctx, timeoutSeconds = 30)
+            val status = if (vResult.exitCode == 0) 200 else if (vResult.exitCode == 4) 409 else 500
+            val resp = JSONObject().apply {
+                put("ok", vResult.exitCode == 0)
+                put("exitCode", vResult.exitCode)
+                put("output", vResult.output)
+            }
+            sendResponse(out, status, "application/json", resp.toString())
+            return
+        }
+
+        sendResponse(out, 404, "application/json", JSONObject().put("error", "Not Found").toString())
+    }
+
+    private fun shellQuote(value: String): String =
+        "'" + value.replace("'", "'\\''") + "'"
+
     private fun handleChatChannel(
         path: String,
         method: String,

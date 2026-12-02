@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orch_tasks_title">Tasks</string>
+    <string name="orch_tasks_subtitle">Task orchestrator board</string>
+    <string name="orch_tasks_loading">Loading tasks…</string>
+    <string name="orch_tasks_unreachable">Orchestrator unreachable: %1$s</string>
+    <string name="orch_tasks_empty">No tasks.</string>
+    <string name="orch_tasks_refresh">Refresh</string>
+    <string name="orch_tasks_age">Age: %1$ds</string>
+    <string name="orch_tasks_budget">Budget left: %1$ds</string>
+    <string name="orch_tasks_report_path">Report: %1$s</string>
+    <string name="orch_tasks_pass">PASS</string>
+    <string name="orch_tasks_fail">FAIL</string>
+    <string name="orch_tasks_pass_needs_ci">PASS requires a CI run id</string>
+    <string name="orch_tasks_fail_reason_label">Reason</string>
+    <string name="orch_tasks_fail_reason_hint">CI red: testDebugUnitTest</string>
+    <string name="orch_tasks_cancel">Cancel</string>
+    <string name="orch_tasks_submit">Submit</string>
+    <string name="orch_tasks_detail_title">Task details</string>
+    <string name="orch_tasks_verdict_failed">Verdict failed: %1$s</string>
+    <string name="orch_tasks_verdict_ok">Verdict recorded</string>
+    <string name="orch_tasks_open_report">Open report path</string>
+</resources>

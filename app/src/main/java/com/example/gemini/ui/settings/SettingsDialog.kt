@@ -115,6 +115,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     ANDROID_DEV(R.string.settings_section_android_dev_title, R.string.settings_section_android_dev_subtitle),
     DIAGNOSTICS(R.string.settings_section_diagnostics_title, R.string.settings_section_diagnostics_subtitle),
     UTILITIES(R.string.settings_section_utilities_title, R.string.settings_section_utilities_subtitle),
+    ORCH_TASKS(R.string.orch_tasks_title, R.string.orch_tasks_subtitle),
     ADB_CONNECT(R.string.settings_section_adb_title, R.string.settings_section_adb_subtitle),
     ANDROID_AUTOMATION(R.string.settings_section_automation_title, R.string.settings_section_automation_subtitle),
     ABOUT(R.string.settings_section_about_title, R.string.settings_section_about_subtitle);
@@ -636,6 +637,8 @@ fun SettingsDialog(
                     SettingsSection.HERMES_PLUGINS -> com.example.gemini.ui.agents.HermesPluginsScreen(
                         onBack = { currentSection = SettingsSection.HERMES }
                     )
+                    SettingsSection.ORCH_TASKS -> OrchTasksScreen()
+
                     SettingsSection.UTILITIES -> UtilitiesSubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder,
@@ -1001,6 +1004,15 @@ private fun UtilitiesSubScreen(
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.ANDROID_AUTOMATION) }
+        )
+        SettingsCategoryCard(
+            icon = Icons.Outlined.Checklist,
+            iconTint = Color(0xFF3B82F6),
+            title = stringResource(R.string.orch_tasks_title),
+            subtitle = stringResource(R.string.orch_tasks_subtitle),
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = { onNavigate(SettingsSection.ORCH_TASKS) }
         )
     }
 }

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orch_tasks_title">Sarcini</string>
+    <string name="orch_tasks_subtitle">Panou orchestrator de sarcini</string>
+    <string name="orch_tasks_loading">Se încarcă sarcinile…</string>
+    <string name="orch_tasks_unreachable">Orchestrator inaccesibil: %1$s</string>
+    <string name="orch_tasks_empty">Nicio sarcină.</string>
+    <string name="orch_tasks_refresh">Reîmprospătează</string>
+    <string name="orch_tasks_age">Vechime: %1$ds</string>
+    <string name="orch_tasks_budget">Buget rămas: %1$ds</string>
+    <string name="orch_tasks_report_path">Raport: %1$s</string>
+    <string name="orch_tasks_pass">PASS</string>
+    <string name="orch_tasks_fail">FAIL</string>
+    <string name="orch_tasks_pass_needs_ci">PASS necesită un id de rulare CI</string>
+    <string name="orch_tasks_fail_reason_label">Motiv</string>
+    <string name="orch_tasks_fail_reason_hint">CI roșu: testDebugUnitTest</string>
+    <string name="orch_tasks_cancel">Anulează</string>
+    <string name="orch_tasks_submit">Trimite</string>
+    <string name="orch_tasks_detail_title">Detalii sarcină</string>
+    <string name="orch_tasks_verdict_failed">Verdict eșuat: %1$s</string>
+    <string name="orch_tasks_verdict_ok">Verdict înregistrat</string>
+    <string name="orch_tasks_open_report">Deschide calea raportului</string>
+</resources>
