@@ -11,6 +11,19 @@ on:
 permissions:
   contents: read
 
+# Cache
+# -----
+# Cached: (1) Gradle User Home (~/.gradle/caches, which holds build-cache-1), (2) the Gradle
+# configuration cache (<repo>/.gradle/configuration-cache), (3) Go modules and build output, keyed on
+# agy_ide_bridge/go.sum.
+# Who restores: this workflow restores all three, read-only. The warm state comes from the default
+# branch, where release.yml is the only writer; `cache-read-only: true` and the restore-only
+# configuration-cache step under its own gradle-cc-branch-* prefix. GitHub scopes caches per ref, so
+# a branch entry is invisible to master — two independent barriers against a branch poisoning a
+# release.
+# Deletion: nothing in this repository deletes a cache entry. There is no prune step and no
+# `actions: write` permission anywhere; only GitHub's own size-based eviction removes an entry.
+
 jobs:
   build-standard:
     runs-on: ubuntu-latest
@@ -30,6 +43,11 @@ jobs:
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version: '1.22'
+          # setup-go hashes go.sum in the repository root and warns "Restore cache failed:
+          # Dependencies file is not found" there. The only Go module is the bridge, and its go.sum
+          # is the file `go build` in :app:buildAgyIdeBridge actually reads, so pointing the cache at
+          # it changes nothing about the build output.
+          cache-dependency-path: agy_ide_bridge/go.sum
 
       # Same reasoning as the release job: the compiler's peak is what kills the runner, not the
       # average, and a swapfile turns an OOM kill into a slow build that still finishes.
@@ -46,6 +64,26 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          # Restore-only. Keeping one writer (release.yml, on the default branch) is what makes it
+          # impossible for a branch to hand a release a poisoned Gradle Home. Restores still fall
+          # back to the default branch's entries, which is what keeps a branch build warm.
+          cache-read-only: true
+
+      # setup-gradle caches Gradle User Home only; the configuration cache lives in the project
+      # directory, so it needs its own entry. A branch writes its OWN prefix (gradle-cc-branch-*),
+      # scoped by GitHub to the branch, so consecutive pushes stay warm without ever handing the
+      # release a branch-written entry. A stale entry is harmless: Gradle prints "Calculating task
+      # graph as no cached configuration is available" and rebuilds it, and the retry in the build
+      # step drops the local copy if a restored one cannot be read at all.
+      - name: Cache Gradle configuration cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .gradle/configuration-cache
+          key: gradle-cc-branch-${{ runner.os }}-${{ hashFiles('gradle.properties', 'version.json', 'settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'gradle/**') }}-${{ github.sha }}
+          restore-keys: |
+            gradle-cc-branch-${{ runner.os }}-${{ hashFiles('gradle.properties', 'version.json', 'settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'gradle/**') }}-
+            gradle-cc-branch-${{ runner.os }}-
 
       # The wrapper resolves services.gradle.org, which redirects to the GitHub
       # Releases CDN. That CDN answers 504 for minutes at a time and the wrapper
@@ -72,6 +110,13 @@ jobs:
           # invocation (Gradle resumes where it stopped).
           for attempt in 1 2 3; do
             echo "gradlew attempt $attempt"
+            if [ "$attempt" -gt 1 ]; then
+              # Unless the cause was a compile error, the likely one is a restored configuration-
+              # cache entry that this checkout cannot read. Dropping the local copy makes the retry
+              # configure from scratch, so a bad entry can never fail all three attempts. It is the
+              # workspace copy only: no stored cache entry is deleted anywhere.
+              rm -rf .gradle/configuration-cache
+            fi
             if ./gradlew --no-daemon :app:assembleStandardRelease; then
               exit 0
             fi
