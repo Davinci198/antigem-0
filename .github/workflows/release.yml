@@ -10,8 +10,20 @@ on:
 
 permissions:
   contents: write
-  # Deleting an expired Gradle cache entry is an Actions API write.
-  actions: write
+
+# Cache
+# -----
+# Cached: (1) Gradle User Home (~/.gradle/caches, which holds build-cache-1), (2) the Gradle
+# configuration cache (<repo>/.gradle/configuration-cache), (3) Go — disabled here (cache: false), so
+# this job reads no Go state at all.
+# Who writes: this job is the only writer of both Gradle caches, and it tags the configuration cache
+# with its own `gradle-cc-release-*` namespace.
+# Who restores: this job restores only entries it wrote itself, in that namespace, on the default
+# branch. build-standard.yml runs read-only, and GitHub scopes entries per ref, so a branch entry is
+# never a candidate here. Restoration is narrowed by key, never by deleting anything.
+# Deletion: nothing in this repository deletes a cache entry. The old "keep one per family" step is
+# gone and this workflow no longer asks for `actions: write`; only GitHub's size-based eviction
+# removes an entry.
 
 jobs:
   build-and-release:
@@ -47,34 +59,31 @@ jobs:
         with:
           go-version: '1.22'
           # The publish job must not read earlier CI build state (Suricode/
-          # zizmor cache-poisoning): no Go build cache for releases.
+          # zizmor cache-poisoning): no Go build cache for releases. There is no cache to key, so no
+          # cache-dependency-path either; the bridge's go.sum is only used by the build itself.
           cache: false
 
       # The release build used to run cold — no Gradle cache at all — because the publish job must
-      # not read build state an untrusted branch could have poisoned. That cost a full cold build
-      # on every release (~25 minutes). It now caches like any other build, and every third run
-      # throws the cached Gradle state away first, so nothing poisoned can survive long.
-      # Every release prunes the Gradle cache, but never to nothing: for each cache family
-      # (gradle-dependencies, gradle-transforms, gradle-wrapper-zips, ...) the newest entry is
-      # kept and the older ones are deleted. A cold build would cost the 12 minutes this whole
-      # change is about; keeping one entry per family means the build always starts warm, and no
-      # entry can survive more than three releases.
-      - name: Keep one Gradle cache per family, drop the rest
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh api --paginate "/repos/$GITHUB_REPOSITORY/actions/caches" \
-            --jq '.actions_caches[] | select(.key | startswith("gradle")) | "\(.created_at)\t\(.id)\t\(.key)"' \
-            | sort -r \
-            | awk -F'\t' '{ family = $3; sub(/-[0-9a-f]+$/, "", family); if (!(family in kept)) { kept[family] = 1; print "keeping " $3; next } print "deleting " $3 "\t" $2 }' \
-            | tee /tmp/prune.txt
-          grep '^deleting ' /tmp/prune.txt | cut -f2 \
-            | while read -r id; do
-                [ -n "$id" ] && gh api -X DELETE "/repos/$GITHUB_REPOSITORY/actions/caches/$id" >/dev/null && echo "deleted $id"
-              done
-
+      # not read build state an untrusted branch could have poisoned. It caches again, but only as a
+      # writer: this job restores what an earlier release wrote on the default branch, and every
+      # other workflow is read-only, so there is no path by which branch state reaches this build.
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-read-only: false
+
+      # setup-gradle caches Gradle User Home only; the configuration cache lives in the project
+      # directory and needs its own entry. The key is namespaced `gradle-cc-release-*`, which no
+      # other workflow writes, and the write happens at job end (actions/cache post step), after the
+      # build has populated the directory. A missing entry only costs a graph calculation.
+      - name: Cache Gradle configuration cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .gradle/configuration-cache
+          key: gradle-cc-release-${{ runner.os }}-${{ hashFiles('gradle.properties', 'version.json', 'settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'gradle/**') }}-${{ github.run_id }}
+          restore-keys: |
+            gradle-cc-release-${{ runner.os }}-${{ hashFiles('gradle.properties', 'version.json', 'settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'gradle/**') }}-
+            gradle-cc-release-${{ runner.os }}-
 
       # The wrapper resolves services.gradle.org, which redirects to the GitHub
       # Releases CDN. That CDN answers 504 for minutes at a time and the wrapper
@@ -108,6 +117,12 @@ jobs:
           # One download hiccup must not sink the job.
           for attempt in 1 2 3; do
             echo "build attempt $attempt"
+            if [ "$attempt" -gt 1 ]; then
+              # A restored configuration-cache entry this checkout cannot read must not fail all
+              # three attempts: drop the workspace copy so the retry configures from scratch. It
+              # touches .gradle/ in the checkout only; no stored cache entry is deleted.
+              rm -rf .gradle/configuration-cache
+            fi
             if ./scripts/build_all_apks.sh --release; then
               exit 0
             fi

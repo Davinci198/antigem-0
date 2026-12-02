@@ -1,11 +1,14 @@
-name: Prune caches
+name: Report caches
 
-# Caches are capped at 10 GB per repository, and every branch that builds leaves its own entries.
-# This keeps the newest entry of each cache family and deletes the older ones, so there is always
-# exactly one to restore and the budget cannot be eaten by branches that no longer exist.
-#
-# It runs with no checkout and no repository code: the token it holds can delete caches, and
-# nothing else in the job can run a line of the tree.
+# Cache
+# -----
+# This workflow reports; it never deletes. It replaced a nightly prune that deleted every cache entry
+# except the newest of each family, which threw away the Gradle state release.yml had just written and
+# forced the next release to start cold.
+# Cached state lives in: build-standard.yml (branches, read-only) and release.yml (default branch, the
+# only writer). This job lists those entries so the 10 GB repository budget stays visible, and it holds
+# `actions: read` only, so a mistake here cannot remove anything. GitHub's own least-recently-used
+# eviction is the only thing that ever drops an entry.
 
 on:
   schedule:
@@ -14,22 +17,68 @@ on:
 
 permissions:
   contents: read
-  actions: write
+  actions: read
 
 jobs:
-  prune:
+  report:
     runs-on: ubuntu-latest
     steps:
-      - name: Keep one cache per family, drop the rest
+      - name: List cache entries and totals
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUDGET_WARN_BYTES: '8589934592' # 8 GiB of the 10 GB budget: warn before GitHub evicts.
         run: |
           gh api --paginate "/repos/$GITHUB_REPOSITORY/actions/caches" \
-            --jq '.actions_caches[] | "\(.created_at)\t\(.id)\t\(.key)"' \
-            | sort -r \
-            | awk -F'\t' '{ family = $3; sub(/-[0-9a-f]+$/, "", family); if (!(family in kept)) { kept[family] = 1; print "keeping " $3; next } print "deleting " $3 "\t" $2 }' \
-            | tee /tmp/prune.txt
-          grep '^deleting ' /tmp/prune.txt | cut -f2 \
-            | while read -r id; do
-                [ -n "$id" ] && gh api -X DELETE "/repos/$GITHUB_REPOSITORY/actions/caches/$id" >/dev/null && echo "deleted $id"
-              done
+            --jq '.actions_caches[] | [.key, .size_in_bytes, .created_at, (.ref // "-")] | @tsv' > caches.tsv
+          python3 - <<'PY'
+          import os, re, sys
+
+          rows = []
+          with open("caches.tsv", encoding="utf-8") as fh:
+              for line in fh:
+                  parts = line.rstrip("\n").split("\t")
+                  if len(parts) != 4:
+                      continue
+                  key, size, created, ref = parts
+                  rows.append((key, int(size or 0), created, ref))
+
+          def family(key):
+              # gradle-cc-release-Linux-<hash>-<run id> -> gradle-cc-release
+              # gradle-dependencies-<hash>                -> gradle-dependencies
+              k = re.sub(r"-\d+$", "", key)
+              k = re.sub(r"-[0-9a-f]{8,}$", "", k)
+              k = re.sub(r"-(Linux|macOS|Windows|linux|macos|windows)$", "", k)
+              return k
+
+          total = sum(r[1] for r in rows)
+          limit = int(os.environ.get("BUDGET_WARN_BYTES", "8589934592"))
+          out = []
+          out.append("### Actions cache inventory\n")
+          out.append(f"- entries: **{len(rows)}**")
+          out.append(f"- total size: **{total / 1024 ** 3:.2f} GiB** of the 10 GB repository budget")
+          out.append("- deletion policy: nothing here deletes; GitHub evicts by size/LRU only\n")
+
+          groups = {}
+          for key, size, created, ref in rows:
+              g = groups.setdefault(family(key), {"n": 0, "bytes": 0, "newest": ""})
+              g["n"] += 1
+              g["bytes"] += size
+              g["newest"] = max(g["newest"], created)
+
+          out.append("| family | entries | size (MiB) | newest |")
+          out.append("| --- | --- | --- | --- |")
+          for name in sorted(groups, key=lambda n: -groups[n]["bytes"]):
+              g = groups[name]
+              out.append(f"| `{name}` | {g['n']} | {g['bytes'] / 1024 ** 2:.0f} | {g['newest']} |")
+          out.append("")
+
+          if total > limit:
+              out.append(f"::warning::Actions cache is at {total / 1024 ** 3:.2f} GiB, over the "
+                         f"{limit / 1024 ** 3:.0f} GiB warning line. GitHub will evict entries on its own; "
+                         "do not delete them by hand — the next release would rebuild cold.")
+
+          text = "\n".join(out)
+          print(text)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write(text + "\n")
+          PY
