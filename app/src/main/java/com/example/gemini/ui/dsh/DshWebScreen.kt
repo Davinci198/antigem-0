@@ -322,6 +322,10 @@ fun DshWebScreen(
     var instance by remember { mutableStateOf(DshWebRetained.instance?.takeIf { it.isAlive }) }
     var startFailed by remember { mutableStateOf(false) }
     var restartRequested by remember { mutableIntStateOf(0) }
+    /** Text of the chat's last turn, kept while a reload is being proven to have rendered it. */
+    var staleText by remember { mutableStateOf<String?>(null) }
+    /** True when the page still does not show the chat's last turn after a reload. */
+    var showRefresh by remember { mutableStateOf(false) }
     /** One free re-boot per visit: Android killing the harness must not leave a dead page. */
     var autoRestartUsed by remember { mutableStateOf(false) }
     /**
@@ -422,7 +426,7 @@ fun DshWebScreen(
     DisposableEffect(isVisible) {
         // A chat turn restarted the page's harness in the background and its new address is not known
         // yet: drop the dead page now, so the user sees the boot state instead of a dead-server page.
-        if (isVisible && (DshSessionOwner.pageHarnessRestarting || instance?.isAlive == false)) {
+        if (isVisible && instance?.isAlive == false) {
             DshWebRetained.dropPage()
             instance = null
         }
@@ -449,6 +453,17 @@ fun DshWebScreen(
             if (page != null) {
                 (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
                     ?.restartInput(page)
+            }
+            // The chat answered while this page was out of sight, so the page's in-memory copy is one turn
+            // behind. Reloading it here is the refresh the user used to do by hand; it happens once, on the
+            // way back in, after the page has resumed so the reload actually runs.
+            val stale = DshSessionOwner.takePageStale()
+            if (stale != null) {
+                Log.i(TAG, "the chat wrote to this conversation while the page was away; reloading it once")
+                DshWebRetained.reloadPageSession()
+                // A reload is cheap but, measured on device, it usually does not re-read the session:
+                // verify it in a moment and offer the explicit refresh (a harness boot) when it did not.
+                if (stale.isBlank()) showRefresh = true else staleText = stale
             }
             // A page that stayed loaded (a revisit, not a restore) still opens whatever conversation it
             // remembered, so entering the screen has to point it at the chat's session too.
@@ -542,6 +557,41 @@ fun DshWebScreen(
         authReloads = 0
     }
 
+    // Prove the reload: the page may still serve its in-memory copy, so look for the chat's last
+    // message and offer the explicit refresh (a harness boot) when it is missing.
+    LaunchedEffect(staleText) {
+        val text = staleText ?: return@LaunchedEffect
+        delay(2_500)
+        val page = DshWebRetained.page()
+        val needle = org.json.JSONObject.quote(text)
+        if (page == null) {
+            showRefresh = true
+            staleText = null
+            return@LaunchedEffect
+        }
+        page.evaluateJavascript(
+            "(function(){try{return (document.body && document.body.innerText || '').indexOf($needle) >= 0}catch(e){return true}})()"
+        ) { result ->
+            val present = result?.contains("true") == true
+            Log.i(TAG, "stale check: the chat's last turn is rendered=$present")
+            if (!present) showRefresh = true
+        }
+        staleText = null
+    }
+
+    // One lever for the top-bar action and the freshness chip.
+    val restartHarness: () -> Unit = {
+        autoRestartUsed = false
+        // A reason is required by the server: it is what the log says when a later boot finds the
+        // previous one gone without an idle exit.
+        DshWebServer.stopNow("the page toolbar or the freshness chip asked for a restart")
+        DshWebRetained.instance = null
+        DshWebRetained.dropPage()
+        instance = null
+        startFailed = false
+        restartRequested++
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -614,14 +664,7 @@ fun DshWebScreen(
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                IconButton(onClick = {
-                    DshWebServer.stopNow("the page toolbar was asked to restart it")
-                    DshWebRetained.instance = null
-                    DshWebRetained.dropPage()
-                    instance = null
-                    startFailed = false
-                    restartRequested++
-                }) {
+                IconButton(onClick = restartHarness) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = stringResource(R.string.dsh_web_restart),
@@ -634,6 +677,34 @@ fun DshWebScreen(
                         contentDescription = stringResource(R.string.dsh_web_close),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
+                }
+            }
+        }
+
+        // The chat answered while the page was showing this conversation and the reload did not bring
+        // it. A harness boot is the only thing that re-reads a session, so offer it as one explicit tap
+        // instead of paying it silently in the background after every turn.
+        if (showRefresh) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.dsh_stale_turn),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = {
+                        showRefresh = false
+                        restartHarness()
+                    }) { Text(stringResource(R.string.dsh_stale_turn_refresh)) }
                 }
             }
         }

@@ -94,15 +94,9 @@ class DshChatBackend(
             store.currentConversation.value?.let { mergeDiskTranscript(it) }
         }
         DshSessionOwner.registerPrewarm { prewarmForCurrentChat() }
-        // A profile change that landed while the page was open is applied the moment the page hides: the boot
-        // then overlaps with the user reading the chat instead of blocking their return to the page.
-        DshSessionOwner.registerApplyPendingRestart {
-            if (!DshSessionOwner.pageHarnessRestartPending) return@registerApplyPendingRestart
-            DshSessionOwner.pageHarnessRestartPending = false
-            backendScope.launch {
-                withContext(Dispatchers.IO) { restartPageHarnessForFreshRead("the MCP rows changed while the page was away") }
-            }
-        }
+        // A profile change that landed while the page was open is applied by the screen itself: when the page
+        // comes back it sees `pageHarnessRestartPending`, stops the stale harness and boots a fresh one. That
+        // restart used to run here, in the background, which is the silent boot this branch replaces.
         // The page opens whatever conversation it last had, which after per-chat workspaces is often another
         // chat's. The screen reads the chat's session from here and points the page at it.
         DshSessionOwner.registerActiveSession { store.currentConversation.value?.sessionId }
@@ -1107,15 +1101,11 @@ class DshChatBackend(
             finishStreaming()
             // The page's harness keeps its own copy of this conversation and a browser reload does NOT
             // make it re-read the file (verified on device: after a chat turn the reloaded page still
-            // showed the previous transcript). Restart it now, while the user is still in the chat, so
-            // the next visit finds a harness that reads the session fresh and the boot overlaps with
-            // their reading instead of blocking the page.
+            // showed the previous transcript). Do not restart it here any more: the page asks the user
+            // once (chip) and the reload is tried first. Measured on device: only a boot re-reads the
+            // session, so the chip is what makes that boot explicit instead of a silent background one.
             if (endedCleanly == true && DshWebServer.isRunning()) {
-                // The page keeps its state across chat <-> page switches: no restart, no reload, no
-                // re-pin. Measured on device: a page that opened the conversation holds it live in the
-                // harness, so its transcript is one turn behind until the user asks for a refresh with
-                // the toolbar action (a harness boot, the only thing that re-reads a session).
-                Log.i(TAG, "turn done: the page keeps its state; refresh it from the toolbar when needed")
+                DshSessionOwner.markPageStale(prompt)
             }
             // A handover that arrived mid-turn was held back so the answer could finish. Now that the turn is over,
             // the page gets the process it asked for — a second or two late instead of never.
@@ -1589,55 +1579,6 @@ class DshChatBackend(
      */
     @Volatile private var prewarmJob: kotlinx.coroutines.Job? = null
     @Volatile private var prewarmConversationId: String? = null
-
-    /**
-     * Restarts the page's harness so it reads the session from disk again.
-     *
-     * `dsh web` keeps an open session in memory and answers a browser reload from that copy, so a turn
-     * written by the chat's SDK process is invisible in the page until the profile boots again
-     * (measured on device: the reloaded page still showed the previous transcript). The restart runs
-     * while the page is away, so the boot overlaps with the user reading the chat instead of blocking
-     * their return to the page.
-     */
-    private fun restartPageHarnessForFreshRead(reason: String) {
-        if (DshSessionOwner.pageVisible) return
-        // A boot is already running: one more turn landed meanwhile, so run exactly one more pass after
-        // it instead of stacking boots (each one costs tens of seconds on this phone).
-        synchronized(pageFreshLock) {
-            if (pageFreshRestarting) {
-                pageFreshAgain = true
-                return
-            }
-            pageFreshRestarting = true
-        }
-        try {
-            do {
-                synchronized(pageFreshLock) { pageFreshAgain = false }
-                if (DshSessionOwner.pageVisible) return
-                // This boot reads the profile fresh, so the pending "MCP rows changed" restart is already
-                // covered; leaving it set cost a second full boot the next time the page was opened.
-                DshSessionOwner.pageHarnessRestartPending = false
-                DshSessionOwner.pageHarnessRestarting = true
-                try {
-                    DshWebServer.stopNow("restarting the page harness: $reason")
-                    if (DshSessionOwner.pageVisible) return
-                    // A stop that arrives during this boot makes start() kill its own fresh profile
-                    // (the epoch check), so a null here is a cancelled restart, not a boot failure.
-                    val started = DshWebServer.start(application) { line -> Log.d(TAG, line) }
-                    if (started == null) Log.w(TAG, "the planned page restart was stopped while it booted")
-                } finally {
-                    DshSessionOwner.pageHarnessRestarting = false
-                }
-                Log.i(TAG, "page harness restarted ($reason)")
-            } while (synchronized(pageFreshLock) { pageFreshAgain })
-        } finally {
-            synchronized(pageFreshLock) { pageFreshRestarting = false }
-        }
-    }
-
-    private val pageFreshLock = Any()
-    private var pageFreshRestarting = false
-    private var pageFreshAgain = false
 
     /**
      * Boots the sdk process for the current conversation without prompting, so the next chat turn reuses a live
