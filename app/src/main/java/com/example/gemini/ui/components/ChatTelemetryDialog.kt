@@ -16,10 +16,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.gemini.R
 import com.example.gemini.domain.model.ChatMessage
 import com.example.gemini.domain.model.Conversation
 import com.example.gemini.domain.model.MessageRole
@@ -77,7 +79,7 @@ fun ChatTelemetryDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Chat Telemetry & Tokens",
+                        text = stringResource(R.string.l1_chat_telemetry_title),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -86,7 +88,7 @@ fun ChatTelemetryDialog(
 
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Aggregated usage telemetry for \"${conversation?.title ?: "Current Chat"}\":",
+                    text = stringResource(R.string.l1_usage_telemetry_for, conversation?.title ?: stringResource(R.string.l1_current_chat)),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -111,14 +113,14 @@ fun ChatTelemetryDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TelemetryMetricCard(
-                            title = "Input Tokens",
+                            title = stringResource(R.string.l1_input_tokens),
                             value = numberFormat.format(totalPromptTokens),
                             icon = Icons.Outlined.ArrowDownward,
                             iconColor = inputColor,
                             modifier = Modifier.weight(1f)
                         )
                         TelemetryMetricCard(
-                            title = "Output Tokens",
+                            title = stringResource(R.string.l1_output_tokens),
                             value = numberFormat.format(totalOutputTokens),
                             icon = Icons.Outlined.ArrowUpward,
                             iconColor = outputColor,
@@ -131,14 +133,14 @@ fun ChatTelemetryDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TelemetryMetricCard(
-                            title = "Cache Read Hits",
+                            title = stringResource(R.string.l1_cache_read_hits),
                             value = if (totalCachedTokens > 0) "${numberFormat.format(totalCachedTokens)} ($cacheEfficiencyPct%)" else "0",
                             icon = Icons.Outlined.FlashOn,
                             iconColor = cacheColor,
                             modifier = Modifier.weight(1f)
                         )
                         TelemetryMetricCard(
-                            title = "Total Consumption",
+                            title = stringResource(R.string.l1_total_consumption),
                             value = numberFormat.format(totalCombinedTokens),
                             icon = Icons.Outlined.Functions,
                             iconColor = ClaudeTerracotta,
@@ -156,19 +158,19 @@ fun ChatTelemetryDialog(
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
-                                text = "Conversation Stats",
+                                text = stringResource(R.string.l1_conversation_stats),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            TelemetryRow(label = "Active Model", value = conversation?.modelId ?: "Default")
-                            TelemetryRow(label = "User Turns", value = "$userMessagesCount turns")
-                            TelemetryRow(label = "Model Responses", value = "$assistantMessagesCount responses")
-                            TelemetryRow(label = "Tools Executed", value = "$toolsExecutedCount tools")
-                            TelemetryRow(label = "Active Context Summary", value = if (!conversation?.summary.isNullOrBlank()) "Active" else "None")
-                            TelemetryRow(label = "Custom System Prompt", value = if (!conversation?.customSystemPrompt.isNullOrBlank()) "Configured" else "Default")
+                            TelemetryRow(label = stringResource(R.string.l1_active_model), value = conversation?.modelId ?: stringResource(R.string.l1_default))
+                            TelemetryRow(label = stringResource(R.string.l1_user_turns), value = stringResource(R.string.l1_turns_count, userMessagesCount))
+                            TelemetryRow(label = stringResource(R.string.l1_model_responses), value = stringResource(R.string.l1_responses_count, assistantMessagesCount))
+                            TelemetryRow(label = stringResource(R.string.l1_tools_executed), value = stringResource(R.string.l1_tools_count, toolsExecutedCount))
+                            TelemetryRow(label = stringResource(R.string.l1_active_context_summary), value = if (!conversation?.summary.isNullOrBlank()) stringResource(R.string.l1_active) else stringResource(R.string.l1_none))
+                            TelemetryRow(label = stringResource(R.string.l1_custom_system_prompt), value = if (!conversation?.customSystemPrompt.isNullOrBlank()) stringResource(R.string.l1_configured) else stringResource(R.string.l1_default))
                         }
                     }
 
@@ -195,13 +197,13 @@ fun ChatTelemetryDialog(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Chat System Prompt",
+                                    text = stringResource(R.string.l1_chat_system_prompt),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (!conversation?.customSystemPrompt.isNullOrBlank()) "Custom instructions active" else "Using default system instruction",
+                                    text = if (!conversation?.customSystemPrompt.isNullOrBlank()) stringResource(R.string.l1_custom_instructions_active) else stringResource(R.string.l1_default_system_instruction),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -213,7 +215,7 @@ fun ChatTelemetryDialog(
                                         onOpenSystemPrompt()
                                     }
                                 ) {
-                                    Text("Edit", fontSize = 12.5.sp, color = ClaudeTerracotta, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.l1_edit), fontSize = 12.5.sp, color = ClaudeTerracotta, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -228,7 +230,7 @@ fun ChatTelemetryDialog(
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Close", color = Color.White, fontSize = 13.sp)
+                    Text(stringResource(R.string.l1_close), color = Color.White, fontSize = 13.sp)
                 }
             }
         }

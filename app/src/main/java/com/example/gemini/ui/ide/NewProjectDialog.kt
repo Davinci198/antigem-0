@@ -10,22 +10,25 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 
 data class ProjectTemplate(
     val id: String,
-    val title: String,
-    val description: String,
+    @StringRes val title: Int,
+    @StringRes val description: Int,
     val icon: ImageVector
 )
 
 val PROJECT_TEMPLATES = listOf(
-    ProjectTemplate("python", "Python Project", "Main.py with starter code", Icons.Default.Code),
-    ProjectTemplate("node", "Node.js Project", "Index.js & package.json", Icons.Default.Javascript),
-    ProjectTemplate("web", "Web App (HTML/CSS/JS)", "Index.html, style.css, app.js", Icons.Default.Html),
-    ProjectTemplate("cpp", "C++ Project", "Main.cpp with iostream", Icons.Default.Terminal),
-    ProjectTemplate("blank", "Blank Project", "Empty directory with README.md", Icons.Default.FolderOpen)
+    ProjectTemplate("python", R.string.l1_tpl_python_title, R.string.l1_tpl_python_desc, Icons.Default.Code),
+    ProjectTemplate("node", R.string.l1_tpl_node_title, R.string.l1_tpl_node_desc, Icons.Default.Javascript),
+    ProjectTemplate("web", R.string.l1_tpl_web_title, R.string.l1_tpl_web_desc, Icons.Default.Html),
+    ProjectTemplate("cpp", R.string.l1_tpl_cpp_title, R.string.l1_tpl_cpp_desc, Icons.Default.Terminal),
+    ProjectTemplate("blank", R.string.l1_tpl_blank_title, R.string.l1_tpl_blank_desc, Icons.Default.FolderOpen)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,7 +43,7 @@ fun NewProjectDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Create New Project", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.l1_create_new_project), style = MaterialTheme.typography.titleLarge)
         },
         text = {
             Column(
@@ -76,7 +79,7 @@ fun NewProjectDialog(
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (projectName.isEmpty()) {
                                     Text(
-                                        text = "Project Name (e.g. my-awesome-app)",
+                                        text = stringResource(R.string.l1_project_name_hint),
                                         fontSize = 13.5.sp,
                                         lineHeight = 18.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -89,7 +92,7 @@ fun NewProjectDialog(
                 }
 
                 Text(
-                    "Choose Template",
+                    stringResource(R.string.l1_choose_template),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -126,7 +129,7 @@ fun NewProjectDialog(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = template.title,
+                                    text = stringResource(template.title),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (selectedTemplate == template.id) {
                                         MaterialTheme.colorScheme.onPrimaryContainer
@@ -135,7 +138,7 @@ fun NewProjectDialog(
                                     }
                                 )
                                 Text(
-                                    text = template.description,
+                                    text = stringResource(template.description),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -161,12 +164,12 @@ fun NewProjectDialog(
                 },
                 enabled = projectName.isNotBlank()
             ) {
-                Text("Create")
+                Text(stringResource(R.string.l1_create))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.l1_cancel))
             }
         }
     )

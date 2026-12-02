@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ChatTelemetryDialog -->
+    <string name="l1_chat_telemetry_title">Chat Telemetry &amp; Tokens</string>
+    <string name="l1_usage_telemetry_for">Aggregated usage telemetry for \"%1$s\":</string>
+    <string name="l1_current_chat">Current Chat</string>
+    <string name="l1_input_tokens">Input Tokens</string>
+    <string name="l1_output_tokens">Output Tokens</string>
+    <string name="l1_cache_read_hits">Cache Read Hits</string>
+    <string name="l1_total_consumption">Total Consumption</string>
+    <string name="l1_conversation_stats">Conversation Stats</string>
+    <string name="l1_active_model">Active Model</string>
+    <string name="l1_default">Default</string>
+    <string name="l1_user_turns">User Turns</string>
+    <string name="l1_turns_count">%1$d turns</string>
+    <string name="l1_model_responses">Model Responses</string>
+    <string name="l1_responses_count">%1$d responses</string>
+    <string name="l1_tools_executed">Tools Executed</string>
+    <string name="l1_tools_count">%1$d tools</string>
+    <string name="l1_active_context_summary">Active Context Summary</string>
+    <string name="l1_active">Active</string>
+    <string name="l1_none">None</string>
+    <string name="l1_custom_system_prompt">Custom System Prompt</string>
+    <string name="l1_configured">Configured</string>
+    <string name="l1_chat_system_prompt">Chat System Prompt</string>
+    <string name="l1_custom_instructions_active">Custom instructions active</string>
+    <string name="l1_default_system_instruction">Using default system instruction</string>
+    <string name="l1_edit">Edit</string>
+    <string name="l1_close">Close</string>
+
+    <!-- AppPermissionsDialog -->
+    <string name="l1_welcome_antigem">Welcome to AntiGem</string>
+    <string name="l1_permissions_intro">Configure your permissions to enable background execution, terminal tools, and local project storage.</string>
+    <string name="l1_perms_notifications_title">Notifications &amp; Service</string>
+    <string name="l1_required">Required</string>
+    <string name="l1_perms_notifications_desc">Required for persistent background terminal service, live status alerts, updates, and rootfs package installer progress.</string>
+    <string name="l1_perms_storage_title">Storage &amp; /sdcard</string>
+    <string name="l1_optional">Optional</string>
+    <string name="l1_perms_storage_desc">Allows AntiGem to access /sdcard to import local bootstrap packages, inspect files, and manage external code workspaces.</string>
+    <string name="l1_perms_mic_title">Microphone &amp; Voice</string>
+    <string name="l1_perms_mic_desc">Enables voice-to-text dictation and voice commands directly in chat.</string>
+    <string name="l1_enable_notifications_hint">👉 Please enable Notifications above to proceed</string>
+    <string name="l1_continue_antigem">Continue to AntiGem 🚀</string>
+    <string name="l1_notifications_required">Notifications Required to Proceed</string>
+    <string name="l1_enabled">Enabled ✓</string>
+    <string name="l1_permission_active">Permission active</string>
+    <string name="l1_grant_access">Grant Access</string>
+
+    <!-- RawPayloadDialog -->
+    <string name="l1_raw_request_payload">Raw Request Payload</string>
+    <string name="l1_wrap_on">Wrap: ON</string>
+    <string name="l1_wrap_off">Wrap: OFF</string>
+    <string name="l1_toggle_wrap">Toggle Wrap</string>
+    <string name="l1_formatted_json_payload">Formatted JSON payload transmitted to Google CloudCode API:</string>
+    <string name="l1_json_copied">Formatted JSON copied to clipboard!</string>
+    <string name="l1_copy">Copy</string>
+    <string name="l1_copy_json">Copy JSON</string>
+
+    <!-- DaemonLogsDialog -->
+    <string name="l1_daemon_status_logs">Go Daemon Status &amp; Logs</string>
+    <string name="l1_retry">Retry</string>
+    <string name="l1_live_log_output">Live Log Output:</string>
+    <string name="l1_no_log_entries">No log entries yet</string>
+
+    <!-- AttachmentSelectorBottomSheet -->
+    <string name="l1_add_to_chat">Add to Chat</string>
+    <string name="l1_photo_image">Photo / Image</string>
+    <string name="l1_attach_image_subtitle">Attach an image for multimodal vision &amp; analysis</string>
+    <string name="l1_document_file">Document / File</string>
+    <string name="l1_attach_doc_subtitle">Attach a PDF, text, or binary file from your device</string>
+
+    <!-- AgentQuestionPanel -->
+    <string name="l1_agent_has_a_question">%1$s has a question</string>
+    <string name="l1_agent_has_questions">%1$s has %2$d questions</string>
+    <string name="l1_page_of">%1$d of %2$d</string>
+    <string name="l1_dismiss_question">Dismiss question</string>
+    <string name="l1_choose_any">Choose any</string>
+    <string name="l1_choose_one">Choose one</string>
+    <string name="l1_other">Other…</string>
+    <string name="l1_your_answer">Your answer</string>
+    <string name="l1_skip_all">Skip all</string>
+    <string name="l1_skip">Skip</string>
+    <string name="l1_back">Back</string>
+    <string name="l1_next">Next</string>
+    <string name="l1_skip_question">Skip question</string>
+    <string name="l1_submit">Submit</string>
+
+    <!-- NewProjectDialog -->
+    <string name="l1_create_new_project">Create New Project</string>
+    <string name="l1_project_name_hint">Project Name (e.g. my-awesome-app)</string>
+    <string name="l1_choose_template">Choose Template</string>
+    <string name="l1_tpl_python_title">Python Project</string>
+    <string name="l1_tpl_python_desc">Main.py with starter code</string>
+    <string name="l1_tpl_node_title">Node.js Project</string>
+    <string name="l1_tpl_node_desc">Index.js &amp; package.json</string>
+    <string name="l1_tpl_web_title">Web App (HTML/CSS/JS)</string>
+    <string name="l1_tpl_web_desc">Index.html, style.css, app.js</string>
+    <string name="l1_tpl_cpp_title">C++ Project</string>
+    <string name="l1_tpl_cpp_desc">Main.cpp with iostream</string>
+    <string name="l1_tpl_blank_title">Blank Project</string>
+    <string name="l1_tpl_blank_desc">Empty directory with README.md</string>
+    <string name="l1_create">Create</string>
+    <string name="l1_cancel">Cancel</string>
+
+    <!-- HermesSettingsScreen -->
+    <string name="l1_agent_binary">Agent binary</string>
+    <string name="l1_hermes_agent">Hermes Agent</string>
+    <string name="l1_hermes_native_settings">Native settings for the Hermes Agent (Nous Research).</string>
+    <string name="l1_hermes_binary_path">Hermes Agent Binary Path</string>
+    <string name="l1_saved">Saved</string>
+    <string name="l1_save">Save</string>
+    <string name="l1_custom_providers">Custom providers</string>
+    <string name="l1_custom_providers_subtitle">Shared provider store (incl. free-pi)</string>
+    <string name="l1_mcp_servers">MCP Servers</string>
+    <string name="l1_mcp_servers_subtitle">Manage model context protocol servers</string>
+    <string name="l1_server_count">%1$d server(s)</string>
+    <string name="l1_memory">Memory</string>
+    <string name="l1_memory_subtitle">Persistent memory via the Hermes profile</string>
+    <string name="l1_plugins">Plugins</string>
+    <string name="l1_plugins_subtitle">Install and manage plugins</string>
+    <string name="l1_plugin_count">%1$d plugin(s)</string>
+
+    <!-- FullScreenImageDialog -->
+    <string name="l1_image_viewer">Image Viewer</string>
+    <string name="l1_reset_zoom">Reset Zoom</string>
+    <string name="l1_download">Download</string>
+
+    <!-- SelectTextSheet -->
+    <string name="l1_select_text">Select text</string>
+    <string name="l1_copied_response">Copied response</string>
+    <string name="l1_copy_all">Copy all</string>
+    <string name="l1_formatted">Formatted</string>
+    <string name="l1_markdown">Markdown</string>
+    <string name="l1_diagram">Diagram</string>
+
+    <!-- FloatingNetworkInspectorBubble -->
+    <string name="l1_network_inspector">Network Inspector</string>
+    <string name="l1_stream_count">%1$d stream</string>
+    <string name="l1_err_count">%1$d err</string>
+
+    <!-- ConversationExportHelper -->
+    <string name="l1_failed_load_conversation">Failed to load conversation: %1$s</string>
+    <string name="l1_no_messages_to_export">No messages to export</string>
+    <string name="l1_saved_to_exports">%1$s saved to Downloads/AntiGem/Exports</string>
+    <string name="l1_open">Open</string>
+    <string name="l1_failed_save_export">Failed to save export to Downloads</string>
+    <string name="l1_export_error">Export error: %1$s</string>
+    <string name="l1_open_exported_conversation">Open Exported Conversation</string>
+    <string name="l1_no_app_found">No app found to open file</string>
+</resources>

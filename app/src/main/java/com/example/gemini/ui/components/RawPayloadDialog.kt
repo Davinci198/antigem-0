@@ -20,11 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.gemini.R
 import com.example.gemini.theme.ClaudeTerracotta
 import org.json.JSONArray
 import org.json.JSONObject
@@ -88,7 +90,7 @@ fun RawPayloadDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Raw Request Payload",
+                            text = stringResource(R.string.l1_raw_request_payload),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -99,11 +101,11 @@ fun RawPayloadDialog(
                     FilterChip(
                         selected = wrapLines,
                         onClick = { wrapLines = !wrapLines },
-                        label = { Text(if (wrapLines) "Wrap: ON" else "Wrap: OFF", fontSize = 11.5.sp) },
+                        label = { Text(if (wrapLines) stringResource(R.string.l1_wrap_on) else stringResource(R.string.l1_wrap_off), fontSize = 11.5.sp) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.WrapText,
-                                contentDescription = "Toggle Wrap",
+                                contentDescription = stringResource(R.string.l1_toggle_wrap),
                                 modifier = Modifier.size(14.dp)
                             )
                         },
@@ -120,7 +122,7 @@ fun RawPayloadDialog(
 
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Formatted JSON payload transmitted to Google CloudCode API:",
+                    text = stringResource(R.string.l1_formatted_json_payload),
                     fontSize = 11.5.sp,
                     color = Color.White.copy(alpha = 0.6f)
                 )
@@ -173,19 +175,19 @@ fun RawPayloadDialog(
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             clipboard.setPrimaryClip(ClipData.newPlainText("Raw Payload JSON", prettyJson))
-                            Toast.makeText(context, "Formatted JSON copied to clipboard!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.l1_json_copied), Toast.LENGTH_SHORT).show()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E202E)),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.ContentCopy,
-                            contentDescription = "Copy",
+                            contentDescription = stringResource(R.string.l1_copy),
                             tint = Color.White,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Copy JSON", fontSize = 12.5.sp, color = Color.White)
+                        Text(stringResource(R.string.l1_copy_json), fontSize = 12.5.sp, color = Color.White)
                     }
 
                     Button(
@@ -193,7 +195,7 @@ fun RawPayloadDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text("Close", fontSize = 13.sp, color = Color.White)
+                        Text(stringResource(R.string.l1_close), fontSize = 13.sp, color = Color.White)
                     }
                 }
             }

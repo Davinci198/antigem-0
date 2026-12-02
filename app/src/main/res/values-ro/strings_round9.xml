@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ChatTelemetryDialog -->
+    <string name="l1_chat_telemetry_title">Telemetrie chat și tokenuri</string>
+    <string name="l1_usage_telemetry_for">Telemetrie de utilizare agregată pentru \"%1$s\":</string>
+    <string name="l1_current_chat">Chat curent</string>
+    <string name="l1_input_tokens">Tokenuri de intrare</string>
+    <string name="l1_output_tokens">Tokenuri de ieșire</string>
+    <string name="l1_cache_read_hits">Accesări cache</string>
+    <string name="l1_total_consumption">Consum total</string>
+    <string name="l1_conversation_stats">Statistici conversație</string>
+    <string name="l1_active_model">Model activ</string>
+    <string name="l1_default">Implicit</string>
+    <string name="l1_user_turns">Tururi utilizator</string>
+    <string name="l1_turns_count">%1$d tururi</string>
+    <string name="l1_model_responses">Răspunsuri model</string>
+    <string name="l1_responses_count">%1$d răspunsuri</string>
+    <string name="l1_tools_executed">Unelte executate</string>
+    <string name="l1_tools_count">%1$d unelte</string>
+    <string name="l1_active_context_summary">Rezumat context activ</string>
+    <string name="l1_active">Activ</string>
+    <string name="l1_none">Niciunul</string>
+    <string name="l1_custom_system_prompt">Prompt de sistem personalizat</string>
+    <string name="l1_configured">Configurat</string>
+    <string name="l1_chat_system_prompt">Prompt de sistem chat</string>
+    <string name="l1_custom_instructions_active">Instrucțiuni personalizate active</string>
+    <string name="l1_default_system_instruction">Se folosește instrucțiunea de sistem implicită</string>
+    <string name="l1_edit">Editează</string>
+    <string name="l1_close">Închide</string>
+
+    <!-- AppPermissionsDialog -->
+    <string name="l1_welcome_antigem">Bun venit la AntiGem</string>
+    <string name="l1_permissions_intro">Configurează permisiunile pentru a activa execuția în fundal, uneltele de terminal și stocarea locală a proiectelor.</string>
+    <string name="l1_perms_notifications_title">Notificări și serviciu</string>
+    <string name="l1_required">Obligatoriu</string>
+    <string name="l1_perms_notifications_desc">Necesar pentru serviciul de terminal persistent în fundal, alertele de stare în timp real, actualizări și progresul instalatorului de pachete rootfs.</string>
+    <string name="l1_perms_storage_title">Stocare și /sdcard</string>
+    <string name="l1_optional">Opțional</string>
+    <string name="l1_perms_storage_desc">Permite AntiGem să acceseze /sdcard pentru a importa pachete de pornire locale, a inspecta fișiere și a gestiona spații de lucru externe de cod.</string>
+    <string name="l1_perms_mic_title">Microfon și voce</string>
+    <string name="l1_perms_mic_desc">Activează dictarea voce-în-text și comenzile vocale direct în chat.</string>
+    <string name="l1_enable_notifications_hint">👉 Te rugăm să activezi Notificările de mai sus pentru a continua</string>
+    <string name="l1_continue_antigem">Continuă spre AntiGem 🚀</string>
+    <string name="l1_notifications_required">Notificările sunt obligatorii pentru a continua</string>
+    <string name="l1_enabled">Activat ✓</string>
+    <string name="l1_permission_active">Permisiune activă</string>
+    <string name="l1_grant_access">Acordă acces</string>
+
+    <!-- RawPayloadDialog -->
+    <string name="l1_raw_request_payload">Payload-ul cererii brute</string>
+    <string name="l1_wrap_on">Împăturire: PORNITĂ</string>
+    <string name="l1_wrap_off">Împăturire: OPRITĂ</string>
+    <string name="l1_toggle_wrap">Comută împăturirea</string>
+    <string name="l1_formatted_json_payload">Payload JSON formatat transmis către API-ul Google CloudCode:</string>
+    <string name="l1_json_copied">JSON formatat copiat în clipboard!</string>
+    <string name="l1_copy">Copiază</string>
+    <string name="l1_copy_json">Copiază JSON</string>
+
+    <!-- DaemonLogsDialog -->
+    <string name="l1_daemon_status_logs">Stare daemon Go și jurnale</string>
+    <string name="l1_retry">Reîncearcă</string>
+    <string name="l1_live_log_output">Ieșire jurnal în timp real:</string>
+    <string name="l1_no_log_entries">Încă nu există intrări în jurnal</string>
+
+    <!-- AttachmentSelectorBottomSheet -->
+    <string name="l1_add_to_chat">Adaugă la chat</string>
+    <string name="l1_photo_image">Foto / Imagine</string>
+    <string name="l1_attach_image_subtitle">Atașează o imagine pentru vedere și analiză multimodală</string>
+    <string name="l1_document_file">Document / Fișier</string>
+    <string name="l1_attach_doc_subtitle">Atașează un PDF, text sau fișier binar de pe dispozitiv</string>
+
+    <!-- AgentQuestionPanel -->
+    <string name="l1_agent_has_a_question">%1$s are o întrebare</string>
+    <string name="l1_agent_has_questions">%1$s are %2$d întrebări</string>
+    <string name="l1_page_of">%1$d din %2$d</string>
+    <string name="l1_dismiss_question">Închide întrebarea</string>
+    <string name="l1_choose_any">Alege oricare</string>
+    <string name="l1_choose_one">Alege una</string>
+    <string name="l1_other">Altele…</string>
+    <string name="l1_your_answer">Răspunsul tău</string>
+    <string name="l1_skip_all">Sari peste toate</string>
+    <string name="l1_skip">Sari peste</string>
+    <string name="l1_back">Înapoi</string>
+    <string name="l1_next">Înainte</string>
+    <string name="l1_skip_question">Sari peste întrebare</string>
+    <string name="l1_submit">Trimite</string>
+
+    <!-- NewProjectDialog -->
+    <string name="l1_create_new_project">Creează proiect nou</string>
+    <string name="l1_project_name_hint">Nume proiect (de ex. my-awesome-app)</string>
+    <string name="l1_choose_template">Alege șablonul</string>
+    <string name="l1_tpl_python_title">Proiect Python</string>
+    <string name="l1_tpl_python_desc">Main.py cu cod de pornire</string>
+    <string name="l1_tpl_node_title">Proiect Node.js</string>
+    <string name="l1_tpl_node_desc">Index.js și package.json</string>
+    <string name="l1_tpl_web_title">Aplicație web (HTML/CSS/JS)</string>
+    <string name="l1_tpl_web_desc">Index.html, style.css, app.js</string>
+    <string name="l1_tpl_cpp_title">Proiect C++</string>
+    <string name="l1_tpl_cpp_desc">Main.cpp cu iostream</string>
+    <string name="l1_tpl_blank_title">Proiect gol</string>
+    <string name="l1_tpl_blank_desc">Director gol cu README.md</string>
+    <string name="l1_create">Creează</string>
+    <string name="l1_cancel">Anulează</string>
+
+    <!-- HermesSettingsScreen -->
+    <string name="l1_agent_binary">Binar agent</string>
+    <string name="l1_hermes_agent">Agent Hermes</string>
+    <string name="l1_hermes_native_settings">Setări native pentru Agentul Hermes (Nous Research).</string>
+    <string name="l1_hermes_binary_path">Calea binarului agentului Hermes</string>
+    <string name="l1_saved">Salvat</string>
+    <string name="l1_save">Salvează</string>
+    <string name="l1_custom_providers">Furnizori personalizați</string>
+    <string name="l1_custom_providers_subtitle">Magazin partajat de furnizori (incl. free-pi)</string>
+    <string name="l1_mcp_servers">Servere MCP</string>
+    <string name="l1_mcp_servers_subtitle">Gestionează serverele de protocol pentru contextul modelului</string>
+    <string name="l1_server_count">%1$d server(e)</string>
+    <string name="l1_memory">Memorie</string>
+    <string name="l1_memory_subtitle">Memorie persistentă prin profilul Hermes</string>
+    <string name="l1_plugins">Pluginuri</string>
+    <string name="l1_plugins_subtitle">Instalează și gestionează pluginuri</string>
+    <string name="l1_plugin_count">%1$d plugin(uri)</string>
+
+    <!-- FullScreenImageDialog -->
+    <string name="l1_image_viewer">Vizualizator imagini</string>
+    <string name="l1_reset_zoom">Resetează zoom</string>
+    <string name="l1_download">Descarcă</string>
+
+    <!-- SelectTextSheet -->
+    <string name="l1_select_text">Selectează text</string>
+    <string name="l1_copied_response">Răspuns copiat</string>
+    <string name="l1_copy_all">Copiază tot</string>
+    <string name="l1_formatted">Formatat</string>
+    <string name="l1_markdown">Markdown</string>
+    <string name="l1_diagram">Diagramă</string>
+
+    <!-- FloatingNetworkInspectorBubble -->
+    <string name="l1_network_inspector">Inspector rețea</string>
+    <string name="l1_stream_count">%1$d fluxuri</string>
+    <string name="l1_err_count">%1$d erori</string>
+
+    <!-- ConversationExportHelper -->
+    <string name="l1_failed_load_conversation">Eroare la încărcarea conversației: %1$s</string>
+    <string name="l1_no_messages_to_export">Nu există mesaje de exportat</string>
+    <string name="l1_saved_to_exports">%1$s salvat în Downloads/AntiGem/Exports</string>
+    <string name="l1_open">Deschide</string>
+    <string name="l1_failed_save_export">Eroare la salvarea exportului în Downloads</string>
+    <string name="l1_export_error">Eroare de export: %1$s</string>
+    <string name="l1_open_exported_conversation">Deschide conversația exportată</string>
+    <string name="l1_no_app_found">Nu s-a găsit nicio aplicație pentru a deschide fișierul</string>
+</resources>

@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.gemini.R
 import com.example.gemini.theme.ClaudeTerracotta
 
 /**
@@ -63,17 +65,17 @@ fun SelectTextSheet(content: String, onDismiss: () -> Unit) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close") }
-                    Text("Select text", fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.l1_close)) }
+                    Text(stringResource(R.string.l1_select_text), fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     IconButton(onClick = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("Copied Response", content))
-                        Toast.makeText(context, "Copied response", Toast.LENGTH_SHORT).show()
-                    }) { Icon(Icons.Outlined.ContentCopy, "Copy all") }
+                        Toast.makeText(context, context.getString(R.string.l1_copied_response), Toast.LENGTH_SHORT).show()
+                    }) { Icon(Icons.Outlined.ContentCopy, stringResource(R.string.l1_copy_all)) }
                 }
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ModeChip("Formatted", selected = !markdown) { markdown = false }
-                    ModeChip("Markdown", selected = markdown) { markdown = true }
+                    ModeChip(stringResource(R.string.l1_formatted), selected = !markdown) { markdown = false }
+                    ModeChip(stringResource(R.string.l1_markdown), selected = markdown) { markdown = true }
                 }
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
@@ -101,7 +103,7 @@ private fun SelectableBlock(block: MarkdownBlock) {
         is MarkdownBlock.Image -> "[Image${block.alt.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()}]"
         is MarkdownBlock.Video -> "[Video${block.alt.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()}]"
         is MarkdownBlock.YouTubeVideo -> "[YouTube: ${block.originalUrl}]"
-        is MarkdownBlock.Mermaid -> "[Diagram]"
+        is MarkdownBlock.Mermaid -> "[${stringResource(R.string.l1_diagram)}]"
         is MarkdownBlock.InteractiveUi -> "[${block.title}]"
         is MarkdownBlock.AgentTool, is MarkdownBlock.AgentThought, is MarkdownBlock.AgentError -> return
         is MarkdownBlock.Math -> {
