@@ -9,8 +9,6 @@
     <string name="cperm_keep_planning">Continuă planificarea</string>
     <string name="cperm_plan_change_prompt">Ce ar trebui schimbat în plan?</string>
     <string name="cperm_mcp_tool">MCP · %1$s</string>
-    <string name="cperm_allow">Permite</string>
-    <string name="cperm_deny_placeholder">Spune-i lui Claude ce să facă în schimb (opțional)</string>
     <string name="cperm_run_command">Rulează o comandă?</string>
     <string name="cperm_create_file">Creează un fișier?</string>
     <string name="cperm_edit_file">Editează un fișier?</string>
@@ -19,7 +17,6 @@
     <string name="cperm_search_web">Caută pe web?</string>
     <string name="cperm_read_outside_project">Citește în afara proiectului?</string>
     <string name="cperm_use_tool">Folosește %1$s?</string>
-    <string name="cperm_allow_tool">Permite %1$s?</string>
     <string name="cperm_edits_count">%1$d modificări</string>
     <string name="cperm_scope_session">pentru această sesiune</string>
     <string name="cperm_scope_project_only_me">în acest proiect (doar eu)</string>
