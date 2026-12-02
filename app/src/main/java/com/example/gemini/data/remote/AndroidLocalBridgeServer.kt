@@ -1609,7 +1609,7 @@ class AndroidLocalBridgeServer private constructor() {
                 sendResponse(out, 405, "application/json", JSONObject().put("error", "Use GET /orch/board").toString(), allow = "GET, OPTIONS")
                 return
             }
-            val orchPath = "/root/workspace/dev/orchestrator/orch"
+            val orchPath = "/sdcard/AntiGem/orch/orch"
             val command = buildString {
                 append("python3 - <<'PYORCH'\n")
                 append("ns={'__file__':'")
@@ -1693,7 +1693,7 @@ class AndroidLocalBridgeServer private constructor() {
                 sendResponse(out, 400, "application/json", JSONObject().put("error", "reason is required for FAIL").toString())
                 return
             }
-            val orchPath = "/root/workspace/dev/orchestrator/orch"
+            val orchPath = "/sdcard/AntiGem/orch/orch"
             // record ci run id if provided
             if (ciRunId.isNotEmpty()) {
                 val ciCmd = "python3 $orchPath ci ${shellQuote(id)} --run ${shellQuote(ciRunId)}"
