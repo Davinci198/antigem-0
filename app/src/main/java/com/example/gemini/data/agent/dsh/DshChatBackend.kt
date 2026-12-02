@@ -1272,7 +1272,7 @@ class DshChatBackend(
         appendToolCall(assistantId, toolCall)
         _pendingApprovals.value = _pendingApprovals.value + DshPendingApproval(toolCall, assistantId)
         saveMessages()
-        Log.i(TAG, "approval requested for '$name'; waiting for the user")
+        Log.i(TAG, "approval requested for '${scraped.name}'; waiting for the user")
     }
 
     /** A question the harness cannot answer itself: asks it through the chat's question panel. */
