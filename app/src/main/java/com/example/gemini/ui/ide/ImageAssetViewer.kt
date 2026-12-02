@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.example.gemini.R
 import com.example.gemini.data.preferences.AuthPreferences
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -187,13 +189,13 @@ fun ImageAssetViewer(
                     ) {
                         Icon(
                             imageVector = Icons.Default.BrokenImage,
-                            contentDescription = "Failed to load image",
+                            contentDescription = stringResource(R.string.l2_failed_load_image),
                             tint = Color.Gray,
                             modifier = Modifier.size(48.dp)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Could not preview image asset",
+                            text = stringResource(R.string.l2_could_not_preview_image),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.LightGray
                         )
@@ -257,7 +259,7 @@ fun ImageAssetViewer(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Contrast,
-                            contentDescription = "Toggle Background",
+                            contentDescription = stringResource(R.string.l2_toggle_background),
                             tint = when (bgMode) {
                                 1 -> Color.White
                                 2 -> Color.DarkGray
@@ -272,7 +274,7 @@ fun ImageAssetViewer(
                     ) {
                         Icon(
                             imageVector = Icons.Default.ZoomOut,
-                            contentDescription = "Zoom Out",
+                            contentDescription = stringResource(R.string.l2_zoom_out),
                             tint = Color.LightGray,
                             modifier = Modifier.size(18.dp)
                         )
@@ -298,7 +300,7 @@ fun ImageAssetViewer(
                     ) {
                         Icon(
                             imageVector = Icons.Default.ZoomIn,
-                            contentDescription = "Zoom In",
+                            contentDescription = stringResource(R.string.l2_zoom_in),
                             tint = Color.LightGray,
                             modifier = Modifier.size(18.dp)
                         )
@@ -311,7 +313,7 @@ fun ImageAssetViewer(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Code,
-                                contentDescription = "View SVG XML Source",
+                                contentDescription = stringResource(R.string.l2_view_svg_xml_source),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )

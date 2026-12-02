@@ -18,8 +18,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.theme.ClaudeTerracotta
 import java.io.File
 
@@ -111,9 +113,9 @@ fun UnifiedDiffViewer(
                         ) {
                             Text(
                                 text = when {
-                                    commitHash != null -> "COMMIT ${commitHash.take(7)}"
-                                    isStaged -> "STAGED"
-                                    else -> "WORKING TREE"
+                                    commitHash != null -> stringResource(R.string.l2_commit_hash, commitHash.take(7))
+                                    isStaged -> stringResource(R.string.l2_staged)
+                                    else -> stringResource(R.string.l2_working_tree)
                                 },
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -159,7 +161,7 @@ fun UnifiedDiffViewer(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = "Open Current File (Editable)",
+                        contentDescription = stringResource(R.string.l2_open_current_file_editable),
                         tint = Color(0xFF81C784),
                         modifier = Modifier.size(17.dp)
                     )
@@ -172,7 +174,7 @@ fun UnifiedDiffViewer(
                 ) {
                     Icon(
                         imageVector = Icons.Default.History,
-                        contentDescription = "Open Revision File (Read-Only)",
+                        contentDescription = stringResource(R.string.l2_open_revision_file_readonly),
                         tint = ClaudeTerracotta,
                         modifier = Modifier.size(18.dp)
                     )
@@ -185,7 +187,7 @@ fun UnifiedDiffViewer(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close Diff",
+                        contentDescription = stringResource(R.string.l2_close_diff),
                         tint = Color(0xFF888888),
                         modifier = Modifier.size(18.dp)
                     )
@@ -203,7 +205,7 @@ fun UnifiedDiffViewer(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "No changes detected or binary file.",
+                    text = stringResource(R.string.l2_no_changes_or_binary),
                     color = Color.Gray,
                     fontSize = 14.sp
                 )

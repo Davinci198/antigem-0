@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NousLoginDialog -->
+    <string name="l2_nous_connect">Connect to Nous</string>
+    <string name="l2_nous_approve_connection">Approve the connection in the Nous page.</string>
+    <string name="l2_nous_your_code">Your code</string>
+    <string name="l2_nous_open_page_again">Open the page again</string>
+    <string name="l2_nous_try_again">Try again</string>
+    <string name="l2_nous_auth_status">Authentication status: %1$s</string>
+    <string name="l2_nous_auth_not_started">Nous authentication did not start.</string>
+    <string name="l2_cancel">Cancel</string>
+    <string name="l2_close">Close</string>
+
+    <!-- ThinkingAccordion -->
+    <string name="l2_thinking">Thinking</string>
+    <string name="l2_thinking_ellipsis">Thinking...</string>
+    <string name="l2_thinking_process">Thinking process</string>
+    <string name="l2_thought_for">Thought for %1$s</string>
+    <string name="l2_thought_for_timed">⏱️ Thought for %1$s</string>
+    <string name="l2_collapse">Collapse</string>
+    <string name="l2_expand">Expand</string>
+
+    <!-- ConversationLoadingSkeleton -->
+    <string name="l2_waking_up_antigravity">Waking up Antigravity...</string>
+    <string name="l2_bg_engine_starting">The background AI engine is starting up. Your chats and workspace will be ready in a moment.</string>
+    <string name="l2_chats_appear_on_connect">Your chats will appear as soon as the engine connects.</string>
+    <string name="l2_sign_in_to_antigravity">Sign in to Antigravity</string>
+    <string name="l2_sign_in_to_send_messages">Please sign in to send messages, manage chat history, and interact with your workspace.</string>
+    <string name="l2_sign_in">Sign In</string>
+    <string name="l2_you_seem_offline">You seem to be offline</string>
+    <string name="l2_no_internet_connection">No internet connection detected. You can still type your prompt below.</string>
+    <string name="l2_checking_account_status">Checking account status...</string>
+    <string name="l2_verifying_signin">Verifying your sign-in with Antigravity. You can start typing your message below anytime!</string>
+    <string name="l2_antigravity_stopped">Antigravity is stopped</string>
+    <string name="l2_local_engine_stopped">The local AI engine is currently stopped. Tap the status dot in the top header to start, restart, or stop the server and inspect live logs.</string>
+
+    <!-- FileDetailsDialog -->
+    <string name="l2_type">Type</string>
+    <string name="l2_location">Location</string>
+    <string name="l2_copy_path">Copy Path</string>
+    <string name="l2_path_copied">Path copied to clipboard</string>
+    <string name="l2_parent_directory">Parent Directory</string>
+    <string name="l2_size">Size</string>
+    <string name="l2_permissions">Permissions</string>
+    <string name="l2_last_modified">Last Modified</string>
+    <string name="l2_directory_badge">DIRECTORY</string>
+    <string name="l2_file_badge">FILE</string>
+
+    <!-- ImageDownloadHelper -->
+    <string name="l2_no_image_to_download">No image to download</string>
+    <string name="l2_image_saved">Image saved to Downloads/AntiGem</string>
+    <string name="l2_failed_save_image">Failed to save image</string>
+    <string name="l2_no_video_to_download">No video to download</string>
+    <string name="l2_video_saved">Video saved to Downloads/AntiGem</string>
+    <string name="l2_failed_save_video">Failed to save video</string>
+    <string name="l2_no_app_open_image">No app found to open image</string>
+
+    <!-- ArtifactDownloadHelper -->
+    <string name="l2_no_artifact_to_download">No artifact file to download</string>
+    <string name="l2_artifact_saved">%1$s saved to Downloads/AntiGem</string>
+    <string name="l2_failed_download_artifact">Failed to download %1$s</string>
+    <string name="l2_no_app_open_file">No app found to open file</string>
+
+    <!-- AgentApprovalPanel -->
+    <string name="l2_allow_all_count">Allow all %1$d</string>
+    <string name="l2_deny_all_count">Deny all %1$d</string>
+    <string name="l2_back">Back</string>
+    <string name="l2_always_ellipsis">Always…</string>
+    <string name="l2_one_of_count">1 of %1$d</string>
+    <string name="l2_more">More</string>
+
+    <!-- AgentsInstallScreen -->
+    <string name="l2_agent_tools">Agent tools</string>
+    <string name="l2_agents_install_description">The agy, Claude Code, OpenCode, Hermes and DeepSeek Harness CLIs run inside the app\'s Ubuntu container. A fresh install, or clearing the app\'s data, leaves them missing, and nothing else in the app can install them. Use this screen to see each agent\'s version and to install or update any of them on demand.</string>
+    <string name="l2_not_installed">Not installed</string>
+    <string name="l2_update">Update</string>
+    <string name="l2_install">Install</string>
+    <string name="l2_install_everything_missing">Install everything missing</string>
+    <string name="l2_log">Log</string>
+    <string name="l2_agents_entry_subtitle">Install or update agy, Claude Code, OpenCode, Hermes and DeepSeek Harness</string>
+
+    <!-- ImageAssetViewer -->
+    <string name="l2_failed_load_image">Failed to load image</string>
+    <string name="l2_could_not_preview_image">Could not preview image asset</string>
+    <string name="l2_toggle_background">Toggle Background</string>
+    <string name="l2_zoom_out">Zoom Out</string>
+    <string name="l2_zoom_in">Zoom In</string>
+    <string name="l2_view_svg_xml_source">View SVG XML Source</string>
+
+    <!-- UnifiedDiffViewer -->
+    <string name="l2_open_current_file_editable">Open Current File (Editable)</string>
+    <string name="l2_open_revision_file_readonly">Open Revision File (Read-Only)</string>
+    <string name="l2_close_diff">Close Diff</string>
+    <string name="l2_no_changes_or_binary">No changes detected or binary file.</string>
+    <string name="l2_commit_hash">COMMIT %1$s</string>
+    <string name="l2_staged">STAGED</string>
+    <string name="l2_working_tree">WORKING TREE</string>
+
+    <!-- GitHubScreen -->
+    <string name="l2_git">Git</string>
+</resources>

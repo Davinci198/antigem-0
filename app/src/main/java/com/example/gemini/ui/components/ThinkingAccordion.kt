@@ -21,8 +21,10 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.gemini.theme.ClaudeTerracotta
 
@@ -75,7 +77,7 @@ fun ThinkingAccordion(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                contentDescription = if (isExpanded) stringResource(R.string.l2_collapse) else stringResource(R.string.l2_expand),
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                 modifier = Modifier
                     .size(15.dp)
@@ -86,7 +88,7 @@ fun ThinkingAccordion(
 
             Icon(
                 imageVector = Icons.Outlined.Psychology,
-                contentDescription = "Thinking",
+                contentDescription = stringResource(R.string.l2_thinking),
                 tint = ClaudeTerracotta.copy(alpha = 0.85f),
                 modifier = Modifier.size(15.dp)
             )
@@ -102,13 +104,13 @@ fun ThinkingAccordion(
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
-                    text = "Thinking...",
+                    text = stringResource(R.string.l2_thinking_ellipsis),
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = ClaudeTerracotta
                 )
             } else {
-                val title = if (durationMs != null && durationMs > 0) "Thought for ${formatDuration(durationMs)}" else "Thinking process"
+                val title = if (durationMs != null && durationMs > 0) stringResource(R.string.l2_thought_for, formatDuration(durationMs)) else stringResource(R.string.l2_thinking_process)
                 Text(
                     text = title,
                     fontSize = 12.5.sp,
@@ -171,7 +173,7 @@ fun ThinkingAccordion(
                     if (!isStreaming && durationMs != null && durationMs > 0) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "⏱️ Thought for ${formatDuration(durationMs)}",
+                            text = stringResource(R.string.l2_thought_for_timed, formatDuration(durationMs)),
                             fontSize = 11.5.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Medium,

@@ -324,7 +324,7 @@ private fun GitSetupCard(state: GitHubManager.State, cardBg: Color, cardBorder: 
     var email by remember(state.gitUserEmail, account) { mutableStateOf(state.gitUserEmail ?: account?.email ?: account?.noreplyEmail.orEmpty()) }
     Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = cardBg), border = cardBorder) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Git", fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.l2_git), fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
             if (!state.gitInstalled) {
                 Text(stringResource(if (GitHubManager.remote) R.string.browser_git_not_installed_server else R.string.browser_git_not_installed_terminal),
                     fontSize = 12.5.sp, color = MaterialTheme.colorScheme.error)

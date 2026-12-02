@@ -14,6 +14,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.core.content.FileProvider
+import com.example.gemini.R
 import com.example.gemini.data.remote.HubMediaResolver
 import com.example.gemini.domain.model.ArtifactSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +35,7 @@ object ArtifactDownloadHelper {
     ) {
         val targetUri = artifact.absoluteUri.ifBlank { artifact.name }
         if (targetUri.isBlank()) {
-            Toast.makeText(context, "No artifact file to download", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.l2_no_artifact_to_download), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -46,7 +47,7 @@ object ArtifactDownloadHelper {
             if (savedUri != null) {
                 if (snackbarHostState != null) {
                     val result = snackbarHostState.showSnackbar(
-                        message = "$fileName saved to Downloads/AntiGem",
+                        message = context.getString(R.string.l2_artifact_saved, fileName),
                         actionLabel = "Open",
                         duration = SnackbarDuration.Short
                     )
@@ -54,10 +55,10 @@ object ArtifactDownloadHelper {
                         openFile(context, savedUri, mimeType)
                     }
                 } else {
-                    Toast.makeText(context, "$fileName saved to Downloads/AntiGem", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.l2_artifact_saved, fileName), Toast.LENGTH_SHORT).show()
                 }
             } else {
-                Toast.makeText(context, "Failed to download $fileName", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.l2_failed_download_artifact, fileName), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -71,7 +72,7 @@ object ArtifactDownloadHelper {
             }
             context.startActivity(Intent.createChooser(intent, "Open File"))
         } catch (e: Exception) {
-            Toast.makeText(context, "No app found to open file", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.l2_no_app_open_file), Toast.LENGTH_SHORT).show()
         }
     }
 
