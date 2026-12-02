@@ -182,6 +182,18 @@ fun OrchTasksScreen() {
         OrchReportDialog(
             task = task,
             onDismiss = { openTask = null },
+            onRetry = {
+                openTask = null
+                scope.launch {
+                    val outcome = OrchTaskRepository.retry(context, task.id)
+                    verdictNote = when (outcome) {
+                        is OrchResult.Ok -> true to outcome.value
+                        is OrchResult.Refused -> false to outcome.message
+                        is OrchResult.Unavailable -> false to outcome.reason
+                    }
+                    reload += 1
+                }
+            },
             onVerdict = { decision, reason ->
                 openTask = null
                 scope.launch {
@@ -264,6 +276,7 @@ private fun OrchTaskCard(task: OrchTaskRow, onClick: () -> Unit) {
 private fun OrchReportDialog(
     task: OrchTaskRow,
     onDismiss: () -> Unit,
+    onRetry: () -> Unit,
     onVerdict: (String, String) -> Unit
 ) {
     val context = LocalContext.current
@@ -350,6 +363,9 @@ private fun OrchReportDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        if (task.state == "failed") {
+                            TextButton(onClick = onRetry) { Text(stringResource(R.string.orch_retry_action)) }
+                        }
                         TextButton(onClick = { askingReason = true }) { Text(stringResource(R.string.orch_fail)) }
                         TextButton(
                             onClick = { onVerdict("PASS", "") },
