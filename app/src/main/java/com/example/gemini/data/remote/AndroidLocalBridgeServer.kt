@@ -89,6 +89,23 @@ class AndroidLocalBridgeServer private constructor() {
 
     fun sessionKey(): String = launchKey
 
+    /**
+     * Where `orch` may live inside the container, in the order we try them.
+     *
+     * `/sdcard/AntiGem/orch/orch` is the copy both sides share (Termux writes it, the container
+     * binds /sdcard). `/root/dev/antigem/orchestrator/orch` is a checkout inside the container
+     * itself. `/root/workspace/...` is the app's private home bind, kept last for older installs.
+     * The shell snippet sets $ORCH to the first one that exists and fails loudly with the list
+     * when none does, so the screen shows what was tried instead of a bare error.
+     */
+    private val ORCH_RESOLVE = buildString {
+        append("ORCH=\"\"\n")
+        append("for p in /sdcard/AntiGem/orch/orch /root/dev/antigem/orchestrator/orch /root/workspace/dev/orchestrator/orch; do\n")
+        append("  if [ -f \"\$p\" ]; then ORCH=\"\$p\"; break; fi\n")
+        append("done\n")
+        append("if [ -z \"\$ORCH\" ]; then echo \"orch not found. tried: /sdcard/AntiGem/orch/orch /root/dev/antigem/orchestrator/orch /root/workspace/dev/orchestrator/orch\" >&2; exit 127; fi\n")
+    }
+
     /** The token the chat channel accepts as `X-Chat-Token`; printed at launch so a Termux session can find it. */
     fun chatToken(): String = chatKey
     var boundPort: Int = DEFAULT_PORT
@@ -1609,17 +1626,13 @@ class AndroidLocalBridgeServer private constructor() {
                 sendResponse(out, 405, "application/json", JSONObject().put("error", "Use GET /orch/board").toString(), allow = "GET, OPTIONS")
                 return
             }
-            val orchPath = "/root/workspace/dev/orchestrator/orch"
             val command = buildString {
-                append("python3 - <<'PYORCH'\n")
-                append("ns={'__file__':'")
-                append(orchPath)
-                append("','__name__':'orch'}\n")
-                append("exec(compile(open('")
-                append(orchPath)
-                append("').read(),'")
-                append(orchPath)
-                append("','exec'),ns)\n")
+                append(ORCH_RESOLVE)
+                append("python3 - \"\$ORCH\" <<'PYORCH'\n")
+                append("import sys\n")
+                append("path=sys.argv[1]\n")
+                append("ns={'__file__':path,'__name__':'orch'}\n")
+                append("exec(compile(open(path).read(),path,'exec'),ns)\n")
                 append("import json, datetime\n")
                 append("tasks=sorted(ns['active_tasks'](), key=lambda t:(t.get('createdAt',0), t.get('id','')))\n")
                 append("now=ns['now_ms']()\n")
@@ -1693,17 +1706,16 @@ class AndroidLocalBridgeServer private constructor() {
                 sendResponse(out, 400, "application/json", JSONObject().put("error", "reason is required for FAIL").toString())
                 return
             }
-            val orchPath = "/root/workspace/dev/orchestrator/orch"
             // record ci run id if provided
             if (ciRunId.isNotEmpty()) {
-                val ciCmd = "python3 $orchPath ci ${shellQuote(id)} --run ${shellQuote(ciRunId)}"
+                val ciCmd = ORCH_RESOLVE + "python3 \"\$ORCH\" ci ${shellQuote(id)} --run ${shellQuote(ciRunId)}"
                 val ciResult = LocalEnvironmentManager.executeCommand(ciCmd, ctx, timeoutSeconds = 30)
                 if (ciResult.exitCode != 0) {
                     sendResponse(out, 409, "application/json", JSONObject().put("error", "orch ci failed (exit ${ciResult.exitCode}): ${ciResult.output.take(500)}").toString())
                     return
                 }
             }
-            val verdictCmd = "python3 $orchPath verdict ${shellQuote(id)} --verdict $verdict --reason ${shellQuote(reason)}"
+            val verdictCmd = ORCH_RESOLVE + "python3 \"\$ORCH\" verdict ${shellQuote(id)} --verdict $verdict --reason ${shellQuote(reason)}"
             val vResult = LocalEnvironmentManager.executeCommand(verdictCmd, ctx, timeoutSeconds = 30)
             val status = if (vResult.exitCode == 0) 200 else if (vResult.exitCode == 4) 409 else 500
             val resp = JSONObject().apply {
