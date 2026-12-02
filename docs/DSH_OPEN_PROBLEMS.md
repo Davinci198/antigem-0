@@ -137,22 +137,29 @@ Kill the logcat watcher when done. Never `adb reboot`.
   the page's list; they hold no messages. Removing them means also clearing them
   from the GUI's storage, or it creates new ones.
 
-## Approvals on a web-owned turn (open)
+## Approvals on a web-owned turn (implemented, device-confirmed)
 
 A turn started through the harness page (`dsh web`, the cookie-minted path in `DshWebBridge`) is owned
-by the page, not by the app. The app writes the prompt and reads one boolean - `accepted` - and nothing
-else: `DshWebBridge.prompt` posts to `/api/session/prompt` and never subscribes to the session's event
-stream. So when that turn asks for an approval, the request goes to the page, which answers it in its
-own UI; the app's approval panel never sees it.
+by the page, not by the app. The app writes the prompt and reads one boolean - `accepted` - so the page
+answers its own approvals; the app's panel used to never see them.
 
-What exists and is tested (`DshApprovalTest`): the app-side path for turns it owns - reading an
-`approval/request` payload into what the panel shows, and answering with `allowed-once` or a JSON-RPC
-denial that carries the user's reason.
+It does now. The harness forwards Remote Events over a WebSocket at `ws://<host:port>/api/remote.mux`,
+and the cookie `DshWebBridge` already mints is an owner peer, so no second credential is involved:
 
-What would close it: subscribe to the web session's events (the same client-connection stream the page
-uses) and feed `approval/request` into the same panel, then send the answer back on that stream rather
-than through the SDK session. That is a protocol addition on the web side, and it needs a device
-session with the page open to verify - the deterministic part is already covered by the test above.
+- `DshWebEvents.kt` opens the stream (`{"type":"open",...,"endpoint":"$events"}`), parses
+  `ready` / `waterfall: approval/request` / `cancel`, and answers with a POST to
+  `/api/$events/result` (`outcome: allowed-once` for allow, `rejected` for deny).
+- `DshChatBackend` registers a web approval like an SDK one, so both paths share the panel; if the
+  socket is not ready the prompt runs exactly as before and the page keeps answering its own.
+- Two bugs were found the hard way and are fixed: nothing sent the open frame (so the ready timeout
+  always fired and the fallback hid a dead feature), and `runWebTurn` treated the narration the harness
+  writes *before* an approval as the answer - closing the turn, and the panel, about two seconds after
+  it appeared. While a web approval is pending the turn is not over and the deadline moves with the wait.
+- Device log, 2026-12-02: `web mux socket opened, open frame sent=true`, `web approval requested for
+  'bash'`, `approval for 'bash' allowed`, `web approval answer POST HTTP 200`.
+
+Not covered: two clients may answer the same approval (first answer wins, the other gets `cancel`), and
+the deny reason is not transmitted because the protocol has no field for it.
 
 ## Slash commands on a web-owned turn (decided)
 
