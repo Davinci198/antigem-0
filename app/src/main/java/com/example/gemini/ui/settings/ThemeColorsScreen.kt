@@ -188,7 +188,7 @@ fun ThemeColorsScreen() {
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("DeepSeek Harness", color = preview.darkColors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.setui_theme_sample_title), color = preview.darkColors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text(
                 stringResource(
                     R.string.theme_contrast_body,

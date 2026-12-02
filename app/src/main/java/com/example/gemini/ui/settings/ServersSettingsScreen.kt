@@ -438,10 +438,10 @@ internal fun ServersSubScreen(
                 }
 
                 Spacer(Modifier.height(12.dp))
-                StatusLine(isServerOnline || hubTestOutcome == ToolOutcome.Success, "Hub", AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT) ?: stringResource(R.string.servers_invalid_address))
+                StatusLine(isServerOnline || hubTestOutcome == ToolOutcome.Success, stringResource(R.string.setui_servers_hub), AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT) ?: stringResource(R.string.servers_invalid_address))
                 hubTestStatus?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (hubTestOutcome == ToolOutcome.Success) QuotaGreen else Color.Red, modifier = Modifier.padding(top = 4.dp)) }
                 Spacer(Modifier.height(6.dp))
-                StatusLine(isBridgeOnline || bridgeTestOutcome == ToolOutcome.Success, "Bridge", AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT) ?: stringResource(R.string.servers_invalid_address))
+                StatusLine(isBridgeOnline || bridgeTestOutcome == ToolOutcome.Success, stringResource(R.string.setui_servers_bridge), AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT) ?: stringResource(R.string.servers_invalid_address))
                 bridgeTestStatus?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (bridgeTestOutcome == ToolOutcome.Success) QuotaGreen else Color.Red, modifier = Modifier.padding(top = 4.dp)) }
 
                 Spacer(Modifier.height(14.dp))

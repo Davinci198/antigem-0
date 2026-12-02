@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AgentMemoryScreen.kt -->
+    <string name="setui_agent_memory_subtitle_empty">What each agent remembers between chats</string>
+    <string name="setui_agent_memory_subtitle_files">%1$d file(s) agents read on every chat</string>
+    <string name="setui_agent_memory_intro">Read at the start of a chat, so an agent remembers what it was told last time. They live inside the container and belong to the agent that writes them: edit with care, the agent keeps its own notes in there too.</string>
+    <string name="setui_agent_memory_changed">Changed %1$s</string>
+
+    <!-- DshSettingsScreen.kt -->
+    <string name="setui_dsh_route_saved">Route saved: %1$s · %2$s</string>
+    <string name="setui_dsh_harness_default">(harness default)</string>
+    <string name="setui_dsh_custom_endpoint">Custom endpoint: %1$s · %2$s</string>
+    <string name="setui_dsh_label_harness">Harness</string>
+    <string name="setui_dsh_label_profiles">Profiles</string>
+    <string name="setui_dsh_installed">installed</string>
+    <string name="setui_dsh_not_installed">not installed</string>
+
+    <!-- PluginUi.kt -->
+    <string name="setui_plugin_this_zip">This ZIP</string>
+    <string name="setui_plugin_same_version"> (same version)</string>
+    <string name="setui_plugin_newer"> (newer)</string>
+    <string name="setui_plugin_older"> (older than installed)</string>
+    <string name="setui_plugin_saved_to_downloads">%1$s saved to Downloads/AntiGem</string>
+    <string name="setui_plugin_save_failed">Could not save %1$s: %2$s</string>
+    <string name="setui_plugin_download">Download</string>
+
+    <!-- ThemeColorsScreen.kt -->
+    <string name="setui_theme_sample_title">DeepSeek Harness</string>
+
+    <!-- SettingsDialog.kt -->
+    <string name="setui_group_claude_code">Claude Code</string>
+    <string name="setui_group_opencode">OpenCode</string>
+    <string name="setui_group_hermes_agent">Hermes Agent</string>
+    <string name="setui_launcher_antiterm">AntiTerm</string>
+    <string name="setui_launcher_termux">Termux</string>
+    <string name="setui_archive_target">Target: %1$s</string>
+    <string name="setui_about_app_name">AntiGem</string>
+
+    <!-- ServersSettingsScreen.kt -->
+    <string name="setui_servers_hub">Hub</string>
+    <string name="setui_servers_bridge">Bridge</string>
+</resources>

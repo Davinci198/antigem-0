@@ -120,10 +120,10 @@ fun DshSettingsScreen() {
         // ── state ───────────────────────────────────────────────────────────
         Card {
             Text(stringResource(R.string.dsh_settings_container), fontWeight = FontWeight.SemiBold)
-            Line("Harness", if (installed) "installed${dshStatus?.version?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""}" else "not installed")
+            Line(stringResource(R.string.setui_dsh_label_harness), if (installed) stringResource(R.string.setui_dsh_installed) + (dshStatus?.version?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") else stringResource(R.string.setui_dsh_not_installed))
             Line(stringResource(R.string.dsh_settings_payload), DshGuestPaths.DSH_PAYLOAD)
             Line(stringResource(R.string.dsh_settings_workspace), DshGuestPaths.SHARED_WORKSPACE)
-            Line("Profiles", "${DshGuestPaths.DSH_HOME}/profiles/{sdk,web}")
+            Line(stringResource(R.string.setui_dsh_label_profiles), "${DshGuestPaths.DSH_HOME}/profiles/{sdk,web}")
             if (!installed) {
                 Spacer(Modifier.height(8.dp))
                 Button(
@@ -169,7 +169,8 @@ fun DshSettingsScreen() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), route.custom))
-                    report = "Route saved: ${provider.trim().ifBlank { "(harness default)" }} · ${model.trim()}"
+                    val def = context.getString(R.string.setui_dsh_harness_default)
+                    report = context.getString(R.string.setui_dsh_route_saved, provider.trim().ifBlank { def }, model.trim())
                 }) { Text(stringResource(R.string.dsh_settings_save_route)) }
                 FilledTonalButton(onClick = {
                     provider = route.provider
@@ -180,7 +181,7 @@ fun DshSettingsScreen() {
             if (route.custom != null) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Custom endpoint: ${route.custom?.name} · ${route.custom?.baseUrl}",
+                    stringResource(R.string.setui_dsh_custom_endpoint, route.custom.name, route.custom.baseUrl),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
