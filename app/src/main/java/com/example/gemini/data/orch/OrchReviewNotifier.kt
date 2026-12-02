@@ -13,7 +13,6 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.example.gemini.MainActivity
 import com.example.gemini.R
 import java.util.concurrent.TimeUnit
 
@@ -82,7 +81,9 @@ object OrchReviewNotifier {
             .build()
 
     private fun openTasks(context: Context): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).apply {
+        // The board itself, not the last screen: a notification that says a task waits for a verdict
+        // must land on that task, and MainActivity would drop the user back into whatever chat was open.
+        val intent = Intent(context, com.example.gemini.ui.orch.OrchTasksActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         return PendingIntent.getActivity(
