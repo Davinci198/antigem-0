@@ -22,4 +22,8 @@
     <string name="misc_ide_ide_name">antiGem IDE</string>
     <string name="misc_ide_running">Rulează</string>
     <string name="misc_ide_finished">Terminat / Ieșit</string>
+    <string name="misc_browser_page_load_timeout">Încărcarea paginii a expirat</string>
+    <string name="misc_browser_failed_load">Pagina nu s-a putut încărca</string>
+    <string name="misc_browser_network_failure">Eroare de conexiune la rețea</string>
+    <string name="misc_browser_http_error">HTTP</string>
 </resources>
