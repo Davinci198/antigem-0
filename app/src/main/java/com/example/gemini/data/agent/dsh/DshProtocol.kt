@@ -39,6 +39,33 @@ import kotlinx.serialization.json.put
  * This file is deliberately free of Android and org.json types so the contract
  * is unit-testable on the JVM.
  */
+/** What an `approval/request` names: the tool, the detail to show, and whether it runs a command. */
+internal data class ScrapedApproval(val name: String, val detail: String, val isCommand: Boolean)
+
+/**
+ * Reads an `approval/request` payload into what the approval panel shows.
+ *
+ * The harness's payload is not fixed: the same request may name the tool as `tool`, `toolName`, `name`,
+ * `method` or `verb`, and the detail may be a command, a path, a URL or a free-form input. This is a
+ * pure function so the shapes can be tested without a device, a harness or a session.
+ */
+internal fun scrapeApproval(params: JsonObject?): ScrapedApproval {
+    if (params == null) return ScrapedApproval("harness", "The harness asked to run a tool.", false)
+    fun str(vararg keys: String): String? =
+        keys.firstNotNullOfOrNull { key -> params[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } }
+    val name = str("tool", "toolName", "name", "method", "verb") ?: "tool"
+    val command = str("command", "cmd")
+    val body = listOfNotNull(
+        command,
+        str("path", "file", "filePath", "url", "target", "cwd"),
+        str("detail", "input", "arguments", "commandPreview"),
+        str("reason", "description", "why", "message")?.let { "Reason: $it" },
+    ).joinToString("\n").ifBlank {
+        runCatching { params.toString() }.getOrDefault("").take(800)
+    }
+    return ScrapedApproval(name, body, command != null)
+}
+
 object DshProtocol {
 
     const val INITIALIZE_ID = 1
@@ -113,6 +140,9 @@ object DshProtocol {
      * is required to stop waiting on it, so the turn fails instead of hanging — without guessing what an
      * "outcome" field the harness may not know would mean.
      */
+    /** Allows one request: the same payload shape the harness has answered to. */
+    fun serverApproved(id: JsonElement): String = serverReply(id, buildJsonObject { put("outcome", "allowed-once") })
+
     fun serverDenied(id: JsonElement, method: String, reason: String? = null): String = buildJsonObject {
         put("jsonrpc", "2.0")
         put("id", id)
