@@ -28,6 +28,9 @@ permissions:
 jobs:
   build-standard:
     runs-on: ubuntu-latest
+    # A hung Gradle build must fail in under an hour, with logs, instead of holding the job
+    # (and the release queue behind it) for the six-hour default.
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -140,6 +143,7 @@ jobs:
           keytool -list -keystore app/release.jks -storepass 123456 | grep -E "antigem|Your keystore"
 
       - name: Build signed standard release APK
+        timeout-minutes: 30
         run: |
           chmod +x gradlew
           # One wrapper download hiccup must not sink the job: retry the whole

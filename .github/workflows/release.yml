@@ -28,6 +28,8 @@ permissions:
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
+    # Same reason as the branch workflow: a hung build should fail inside the hour, not sit for six.
+    timeout-minutes: 45
 
     steps:
       - name: Checkout Code
@@ -108,6 +110,7 @@ jobs:
           echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > app/release.jks
 
       - name: Build Release APKs
+        timeout-minutes: 30
         run: |
           chmod +x gradlew scripts/build_all_apks.sh
           # One download hiccup must not sink the job.
