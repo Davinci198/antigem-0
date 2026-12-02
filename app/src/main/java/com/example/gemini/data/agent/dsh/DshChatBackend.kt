@@ -1260,20 +1260,19 @@ class DshChatBackend(
 
     /** The harness is blocked on an approval: show it in the chat instead of auto-allowing it. */
     private fun registerApproval(assistantId: String, event: DshEvent.ServerRequest) {
-        val (name, detail) = scrapeApproval(event.params)
-        val hasCommand = event.params?.get("command") != null || event.params?.get("cmd") != null
+        val scraped = scrapeApproval(event.params)
         val toolCall = ToolCall(
             id = "dsh-approval-${UUID.randomUUID()}",
-            name = name,
-            toolType = if (hasCommand) ToolType.BASH else ToolType.UNKNOWN,
-            command = detail,
+            name = scraped.name,
+            toolType = if (scraped.isCommand) ToolType.BASH else ToolType.UNKNOWN,
+            command = scraped.detail,
             status = "PENDING_APPROVAL",
         )
         pendingServerRequests[toolCall.id] = PendingServerRequest(event.id, event.method)
         appendToolCall(assistantId, toolCall)
         _pendingApprovals.value = _pendingApprovals.value + DshPendingApproval(toolCall, assistantId)
         saveMessages()
-        Log.i(TAG, "approval requested for '$name'; waiting for the user")
+        Log.i(TAG, "approval requested for '${scraped.name}'; waiting for the user")
     }
 
     /** A question the harness cannot answer itself: asks it through the chat's question panel. */
@@ -1315,8 +1314,7 @@ class DshChatBackend(
                     return@launch
                 }
                 val frame = if (approved) {
-                    // The one payload shape the harness has answered to so far: the same one this app used to send blindly.
-                    DshProtocol.serverReply(pending.serverRequestId, buildJsonObject { put("outcome", "allowed-once") })
+                    DshProtocol.serverApproved(pending.serverRequestId)
                 } else {
                     DshProtocol.serverDenied(pending.serverRequestId, pending.method, feedback)
                 }
@@ -1404,21 +1402,6 @@ class DshChatBackend(
             }))
         }
 
-    private fun scrapeApproval(params: JsonObject?): Pair<String, String> {
-        if (params == null) return "harness" to "The harness asked to run a tool."
-        fun str(vararg keys: String): String? =
-            keys.firstNotNullOfOrNull { key -> params[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } }
-        val name = str("tool", "toolName", "name", "method", "verb") ?: "tool"
-        val body = listOfNotNull(
-            str("command", "cmd"),
-            str("path", "file", "filePath", "url", "target", "cwd"),
-            str("detail", "input", "arguments", "commandPreview"),
-            str("reason", "description", "why", "message")?.let { "Reason: $it" },
-        ).joinToString("\n").ifBlank {
-            runCatching { params.toString() }.getOrDefault("").take(800)
-        }
-        return name to body
-    }
 
     private fun firstString(obj: JsonObject?, vararg keys: String): String? =
         obj?.let { o -> keys.firstNotNullOfOrNull { k -> o[k]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } } }

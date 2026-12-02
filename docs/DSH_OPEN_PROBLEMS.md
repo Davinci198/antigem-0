@@ -136,3 +136,20 @@ Kill the logcat watcher when done. Never `adb reboot`.
   own (`session-<uuid>` in `--root-workspace--`). Those show up in the journal and
   the page's list; they hold no messages. Removing them means also clearing them
   from the GUI's storage, or it creates new ones.
+
+## Approvals on a web-owned turn (open)
+
+A turn started through the harness page (`dsh web`, the cookie-minted path in `DshWebBridge`) is owned
+by the page, not by the app. The app writes the prompt and reads one boolean - `accepted` - and nothing
+else: `DshWebBridge.prompt` posts to `/api/session/prompt` and never subscribes to the session's event
+stream. So when that turn asks for an approval, the request goes to the page, which answers it in its
+own UI; the app's approval panel never sees it.
+
+What exists and is tested (`DshApprovalTest`): the app-side path for turns it owns - reading an
+`approval/request` payload into what the panel shows, and answering with `allowed-once` or a JSON-RPC
+denial that carries the user's reason.
+
+What would close it: subscribe to the web session's events (the same client-connection stream the page
+uses) and feed `approval/request` into the same panel, then send the answer back on that stream rather
+than through the SDK session. That is a protocol addition on the web side, and it needs a device
+session with the page open to verify - the deterministic part is already covered by the test above.
