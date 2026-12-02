@@ -1,5 +1,7 @@
 package com.example.gemini.ui.components
 
+import com.example.gemini.R
+
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -232,9 +234,9 @@ object ConversationShareHelper {
     /**
      * Parses an incoming .antigem or .jsonl stream into SharedConversationData.
      */
-    fun parseSharedConversation(inputStream: InputStream): SharedConversationData {
+    fun parseSharedConversation(inputStream: InputStream, context: Context): SharedConversationData {
         val reader = BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8))
-        var title = "Shared Conversation"
+        var title = context.getString(R.string.l5_shared_conversation)
         var conversationId = "shared_${System.currentTimeMillis()}"
         var exportedAt = ""
         val steps = mutableListOf<Step>()

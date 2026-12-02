@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Titlul de rezervă al unei conversații importate dintr-un fișier partajat. -->
+    <string name="l5_shared_conversation">Conversație partajată</string>
+</resources>
