@@ -17,7 +17,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "AppUpdateManager"
-private const val DEFAULT_VERSION_URL = "https://raw.githubusercontent.com/santoshkurmi/antigem/master/version.json"
+private const val DEFAULT_VERSION_URL = "https://raw.githubusercontent.com/Davinci198/antigem-0/master/version.json"
 
 data class AppUpdateInfo(
     val versionCode: Int,
@@ -101,9 +101,12 @@ class AppUpdateManager(private val context: Context) {
                 currentPkg == "com.termux" -> "termux"
                 else -> "standard"
             }
-            val downloadUrl = "https://github.com/santoshkurmi/antigem/releases/download/v$remoteVersionName/antiGem-$flavorType-v$remoteVersionName-release.apk"
+            val downloadUrl = "https://github.com/Davinci198/antigem-0/releases/download/v$remoteVersionName/antiGem-$flavorType-v$remoteVersionName-release.apk"
 
-            if (remoteVersionCode > BuildConfig.VERSION_CODE && downloadUrl.isNotBlank()) {
+            // Compare against the version this build was compiled from, not the installability floor:
+            // a branch APK takes the release's code so it can be installed over it, and comparing the
+            // two would tell that build it is already current while its code is older.
+            if (remoteVersionCode > BuildConfig.SOURCE_VERSION_CODE && downloadUrl.isNotBlank()) {
                 // Verify that the APK asset is actually published and downloadable on GitHub
                 val probeRequest = Request.Builder()
                     .url(downloadUrl)
