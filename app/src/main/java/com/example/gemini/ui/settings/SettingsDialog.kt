@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.gemini.domain.model.AiModel
 import com.example.gemini.domain.model.ModelQuota
+import com.example.gemini.domain.model.ToolOutcome
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.data.local.LocalEnvironmentManager
 import com.example.gemini.theme.*
@@ -3512,6 +3513,7 @@ private fun TerminalSubScreen(
     var passState by remember { mutableStateOf(sshPass) }
     var isTestingSsh by remember { mutableStateOf(false) }
     var sshTestStatus by remember { mutableStateOf<String?>(null) }
+    var sshTestOutcome by remember { mutableStateOf(ToolOutcome.Unknown) }
     var sshSaveFeedback by remember { mutableStateOf<String?>(null) }
 
     var fontSizeState by remember { mutableIntStateOf(terminalFontSize) }
@@ -3595,6 +3597,7 @@ private fun TerminalSubScreen(
                             onValueChange = {
                                 hostState = it
                                 sshTestStatus = null
+                                sshTestOutcome = ToolOutcome.Unknown
                                 sshSaveFeedback = null
                             },
                             label = { Text(stringResource(R.string.settings_ssh_host)) },
@@ -3607,6 +3610,7 @@ private fun TerminalSubScreen(
                             onValueChange = {
                                 portState = it
                                 sshTestStatus = null
+                                sshTestOutcome = ToolOutcome.Unknown
                                 sshSaveFeedback = null
                             },
                             label = { Text(stringResource(R.string.settings_port)) },
@@ -3624,6 +3628,7 @@ private fun TerminalSubScreen(
                             onValueChange = {
                                 userState = it
                                 sshTestStatus = null
+                                sshTestOutcome = ToolOutcome.Unknown
                                 sshSaveFeedback = null
                             },
                             label = { Text(stringResource(R.string.settings_user)) },
@@ -3636,6 +3641,7 @@ private fun TerminalSubScreen(
                             onValueChange = {
                                 passState = it
                                 sshTestStatus = null
+                                sshTestOutcome = ToolOutcome.Unknown
                                 sshSaveFeedback = null
                             },
                             label = { Text(stringResource(R.string.settings_password)) },
@@ -3651,7 +3657,7 @@ private fun TerminalSubScreen(
                             text = sshTestStatus ?: "",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (sshTestStatus?.startsWith("✓") == true) QuotaGreen else Color.Red
+                            color = if (sshTestOutcome == ToolOutcome.Success) QuotaGreen else Color.Red
                         )
                     }
 
@@ -3661,6 +3667,7 @@ private fun TerminalSubScreen(
                         onClick = {
                             isTestingSsh = true
                             sshTestStatus = context.getString(R.string.settings_ssh_testing, hostState)
+                            sshTestOutcome = ToolOutcome.Unknown
                             coroutineScope.launch {
                                 val res = com.example.gemini.data.ssh.TermuxSshManager.testConnection(
                                     host = hostState.trim(),
@@ -3670,6 +3677,7 @@ private fun TerminalSubScreen(
                                 )
                                 isTestingSsh = false
                                 sshTestStatus = if (res.isSuccess) context.getString(R.string.settings_ssh_success) else context.getString(R.string.settings_ssh_failed, res.exceptionOrNull()?.localizedMessage ?: context.getString(R.string.settings_connection_refused))
+                                sshTestOutcome = if (res.isSuccess) ToolOutcome.Success else ToolOutcome.Failure
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
