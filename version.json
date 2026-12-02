@@ -1,10 +1,11 @@
 {
-  "version_code": 138,
-  "version_name": "1.3.3",
+  "version_code": 139,
+  "version_name": "1.3.4",
   "min_supported_version_code": 1,
   "changelog": [
-    "The chat channel example in Settings → Diagnostics is now a command that actually runs: Android was stripping the double quotes out of the string resource, so the card showed -H X-Chat-Token: <token> without the quotes curl needs",
-    "The chat channel no longer hands out what the app injects as context or the assistant's internal thought/tool markers, so reading a transcript from outside shows the conversation, not the plumbing"
+    "The \"agent active\" banner now leaves with the turn. It is a foreground-service notification, and Android makes those non-dismissable, so it used to sit in the shade after the agent had already finished",
+    "A red or green status colour no longer depends on the translated text starting with a tick: the outcome is typed, so switching to Romanian cannot repaint a success as a failure",
+    "docs/TASK_PROTOCOL.md: the orchestrator's task record, states and done gates, written down so the next step is code and not opinion"
   ],
   "is_critical": false
 }
