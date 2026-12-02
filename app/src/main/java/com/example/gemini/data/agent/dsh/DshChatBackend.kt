@@ -43,6 +43,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.io.File
+import java.net.URL
 import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -176,7 +177,15 @@ class DshChatBackend(
      * A `approval/request` the user has not answered yet. Keyed by our own tool call id, which the
      * approval panel uses; the harness's request id travels in [PendingServerRequest] and never reaches the UI.
      */
-    private data class PendingServerRequest(val serverRequestId: JsonElement, val method: String)
+    private data class PendingServerRequest(
+        val serverRequestId: JsonElement,
+        val method: String,
+        /**
+         * When set, this approval belongs to a page-owned turn answered over the web subscriber's mux
+         * socket rather than the SDK session: (clientId, eventId) from the `ready`/`waterfall` frames.
+         */
+        val webEvent: Pair<String, String>? = null,
+    )
 
     /** What the harness is blocked on right now, oldest first. */
     private val _pendingApprovals = MutableStateFlow<List<DshPendingApproval>>(emptyList())
@@ -184,6 +193,9 @@ class DshChatBackend(
 
     /** The harness's own request id per tool call, so an answer routes back to the right request. */
     private val pendingServerRequests = ConcurrentHashMap<String, PendingServerRequest>()
+
+    /** The page-owned turn's approval subscriber, while a turn runs through the harness page. Null otherwise. */
+    @Volatile private var webSubscriber: DshWebEventSubscriber? = null
 
     /** Watches the harness's session store in the guest, so page-side turns merge without a foreground. */
     private var diskWatcher: FileObserver? = null
@@ -684,31 +696,41 @@ class DshChatBackend(
      * The page's process owns the session, so it runs the turn; the chat reads the result from the same
      * session file it already merges. The SDK process is closed first (one writer per session).
      */
-    private suspend fun runWebTurn(conversation: Conversation, prompt: String, baseUrl: String): WebTurn {
+    private suspend fun runWebTurn(conversation: Conversation, prompt: String, baseUrl: String, assistantId: String): WebTurn {
         val before = runCatching {
             DshDiskSessions.transcript(application, conversation.sessionId).size
         }.getOrDefault(0)
         // One writer per session: let go of the chat's SDK process before the page takes it. Off the main
         // thread - the close waits for the guest to acknowledge, up to eight seconds.
         withContext(Dispatchers.IO) { closeWarmNow("web-turn") }
-        if (!DshWebBridge.prompt(application, baseUrl, conversation.sessionId, prompt)) return WebTurn.NotAdmitted
-        Log.i(TAG, "web turn admitted by the page harness; waiting for the answer on disk")
-        val deadline = System.currentTimeMillis() + WEB_TURN_TIMEOUT_MS
-        var lastSize = before
-        var stable = 0
-        while (System.currentTimeMillis() < deadline) {
-            delay(2_000)
-            val disk = runCatching {
-                DshDiskSessions.transcript(application, conversation.sessionId)
-            }.getOrDefault(emptyList())
-            if (disk.size == lastSize) stable++ else { lastSize = disk.size; stable = 0 }
-            val tail = disk.lastOrNull()
-            // Two equal polls after the user+assistant pair: the file is not being appended any more.
-            if (stable >= 1 && disk.size > before && tail != null && tail.role == "assistant" && tail.text.isNotBlank()) {
-                return WebTurn.Answered(tail.text)
+        // This turn is owned by the page, so its approval/request events arrive over the page's mux socket
+        // rather than the (now closed) SDK session. Open the subscriber before prompting so those events
+        // reach this app's panel; if it cannot connect or is not ready, the page answers its own approvals
+        // exactly as before and nothing regresses.
+        val subscriber = openWebSubscriber(assistantId, baseUrl)
+        if (subscriber != null) webSubscriber = subscriber
+        try {
+            if (!DshWebBridge.prompt(application, baseUrl, conversation.sessionId, prompt)) return WebTurn.NotAdmitted
+            Log.i(TAG, "web turn admitted by the page harness; waiting for the answer on disk")
+            val deadline = System.currentTimeMillis() + WEB_TURN_TIMEOUT_MS
+            var lastSize = before
+            var stable = 0
+            while (System.currentTimeMillis() < deadline) {
+                delay(2_000)
+                val disk = runCatching {
+                    DshDiskSessions.transcript(application, conversation.sessionId)
+                }.getOrDefault(emptyList())
+                if (disk.size == lastSize) stable++ else { lastSize = disk.size; stable = 0 }
+                val tail = disk.lastOrNull()
+                // Two equal polls after the user+assistant pair: the file is not being appended any more.
+                if (stable >= 1 && disk.size > before && tail != null && tail.role == "assistant" && tail.text.isNotBlank()) {
+                    return WebTurn.Answered(tail.text)
+                }
             }
+            return WebTurn.TimedOut
+        } finally {
+            closeWebSubscriber(subscriber)
         }
-        return WebTurn.TimedOut
     }
 
     private suspend fun runTurn(conversation: Conversation, prompt: String, assistantId: String) {
@@ -768,7 +790,7 @@ class DshChatBackend(
                     Log.i(TAG, "turn: waited for the booting page harness (url=${pageUrl != null})")
                 }
                 if (pageUrl == null || DshSessionOwner.activeSessionId() != conversation.sessionId) return@run
-                when (val web = runWebTurn(conversation, prompt, pageUrl)) {
+                when (val web = runWebTurn(conversation, prompt, pageUrl, assistantId)) {
                     is WebTurn.Answered -> {
                         appendText(assistantId, web.text)
                         endedCleanly = true
@@ -1275,6 +1297,77 @@ class DshChatBackend(
         Log.i(TAG, "approval requested for '${scraped.name}'; waiting for the user")
     }
 
+    /**
+     * A page-owned turn's approval arrived over the subscriber's mux socket (there is no SDK session to
+     * answer). Mirrors [registerApproval] but records the web clientId/eventId so [resolveApproval] can
+     * route the answer back to the page instead of the closed session.
+     */
+    private fun registerWebApproval(assistantId: String, clientId: String, eventId: String, params: JsonObject?) {
+        val scraped = scrapeApproval(params)
+        val toolCall = ToolCall(
+            id = "dsh-approval-${UUID.randomUUID()}",
+            name = scraped.name,
+            toolType = if (scraped.isCommand) ToolType.BASH else ToolType.UNKNOWN,
+            command = scraped.detail,
+            status = "PENDING_APPROVAL",
+        )
+        pendingServerRequests[toolCall.id] =
+            PendingServerRequest(JsonPrimitive(eventId), "approval/request", webEvent = clientId to eventId)
+        appendToolCall(assistantId, toolCall)
+        _pendingApprovals.value = _pendingApprovals.value + DshPendingApproval(toolCall, assistantId)
+        saveMessages()
+        Log.i(TAG, "web approval requested for '${scraped.name}'; waiting for the user")
+    }
+
+    /** A stale web approval was dismissed by the page: drop it from the panel as cancelled. */
+    private fun dismissWebApproval(eventId: String) {
+        val toolCallId = pendingServerRequests.entries.firstOrNull { it.value.webEvent?.second == eventId }?.key
+            ?: run {
+                Log.i(TAG, "web cancel for unknown event $eventId")
+                return
+            }
+        pendingServerRequests.remove(toolCallId)
+        markToolCall(toolCallId, "REJECTED", "Cancelled by the page")
+        _pendingApprovals.value = _pendingApprovals.value.filterNot { it.toolCall.id == toolCallId }
+        saveMessages()
+    }
+
+    /**
+     * Opens the web approval subscriber for a page-owned turn. Returns null (and the turn falls through
+     * to the prompt as if nothing changed) when the page is unreachable or does not answer `ready` in
+     * time — in that case the page answers its own approvals exactly as before this bridge existed.
+     */
+    private suspend fun openWebSubscriber(assistantId: String, baseUrl: String): DshWebEventSubscriber? {
+        val origin = runCatching { URL(baseUrl) }.getOrNull() ?: return null
+        val authority = "${origin.host}:${origin.port}"
+        val cookie = DshWebBridge.cookieFor(application, authority) ?: run {
+            Log.w(TAG, "no signing secret for $authority; cannot open the web approval stream")
+            return null
+        }
+        lateinit var subscriber: DshWebEventSubscriber
+        subscriber = DshWebEventSubscriber(object : DshWebEventSubscriber.Callbacks {
+            override fun onApproval(eventId: String, agentId: String?, params: JsonObject?) {
+                val clientId = subscriber.currentClientId ?: return
+                registerWebApproval(assistantId, clientId, eventId, params)
+            }
+
+            override fun onCancel(eventId: String) = dismissWebApproval(eventId)
+        })
+        val ready = runCatching { subscriber.start(authority, cookie) }.getOrDefault(false)
+        if (!ready) {
+            Log.w(TAG, "web approval stream not ready; the page will answer its own approvals")
+            subscriber.close()
+            return null
+        }
+        return subscriber
+    }
+
+    private fun closeWebSubscriber(subscriber: DshWebEventSubscriber?) {
+        if (subscriber == null) return
+        if (webSubscriber === subscriber) webSubscriber = null
+        runCatching { subscriber.close() }
+    }
+
     /** A question the harness cannot answer itself: asks it through the chat's question panel. */
     private fun registerQuestion(assistantId: String, event: DshEvent.ServerRequest) {
         val questionnaire = synthesizeQuestionnaire(event.params)
@@ -1307,19 +1400,33 @@ class DshChatBackend(
         if (pending == null) {
             Log.w(TAG, "approval ${toolCall.id} is no longer pending")
         } else {
-            val session = activeSession ?: warm?.session
-            backendScope.launch {
-                if (session == null) {
-                    Log.w(TAG, "the harness session is gone; the answer is dropped")
-                    return@launch
-                }
-                val frame = if (approved) {
-                    DshProtocol.serverApproved(pending.serverRequestId)
+            val web = pending.webEvent
+            if (web != null) {
+                // Page-owned turn: there is no SDK session to answer (it was released to the page). Route
+                // the user's decision back over the subscriber's mux socket instead.
+                val (clientId, eventId) = web
+                val subscriber = webSubscriber
+                if (subscriber == null) {
+                    Log.w(TAG, "web approval ${toolCall.id} has no subscriber; the answer is dropped")
                 } else {
-                    DshProtocol.serverDenied(pending.serverRequestId, pending.method, feedback)
+                    runCatching { subscriber.answer(clientId, eventId, approved, feedback) }
+                        .onFailure { Log.w(TAG, "could not answer the web approval: ${it.message}") }
                 }
-                runCatching { session.send(frame) }
-                    .onFailure { Log.w(TAG, "could not answer the harness: ${it.message}") }
+            } else {
+                val session = activeSession ?: warm?.session
+                backendScope.launch {
+                    if (session == null) {
+                        Log.w(TAG, "the harness session is gone; the answer is dropped")
+                        return@launch
+                    }
+                    val frame = if (approved) {
+                        DshProtocol.serverApproved(pending.serverRequestId)
+                    } else {
+                        DshProtocol.serverDenied(pending.serverRequestId, pending.method, feedback)
+                    }
+                    runCatching { session.send(frame) }
+                        .onFailure { Log.w(TAG, "could not answer the harness: ${it.message}") }
+                }
             }
         }
         markToolCall(
