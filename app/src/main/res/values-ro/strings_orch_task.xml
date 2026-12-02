@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ecranul Orchestrator Tasks (orch board / orch verdict) -->
+    <string name="orch_tasks_title">Sarcini</string>
+    <string name="orch_tasks_subtitle">Tabloul orchestratorului</string>
+    <string name="orch_section_title">Sarcini orchestrator</string>
+    <string name="orch_section_subtitle">Benzi în așteptare, în lucru și în recenzie</string>
+
+    <string name="orch_refresh">Reîmprospătează</string>
+    <string name="orch_loading">Se citește tabloul…</string>
+    <string name="orch_empty">Nicio sarcină activă pe tablou.</string>
+    <string name="orch_generated_at">reîmprospătat %1$s</string>
+
+    <string name="orch_unreachable">Orchestratorul nu este accesibil din această aplicație.\n\n%1$s</string>
+    <string name="orch_state_queued">în așteptare</string>
+    <string name="orch_state_running">în lucru</string>
+    <string name="orch_state_review">în recenzie</string>
+    <string name="orch_state_merged">unite</string>
+    <string name="orch_state_failed">eșuate</string>
+
+    <string name="orch_age">vârstă %1$s</string>
+    <string name="orch_budget_left">buget %1$s rămas</string>
+    <string name="orch_age_days_hours">%1$dz %2$dh</string>
+    <string name="orch_age_hours_minutes">%1$dh %2$dm</string>
+    <string name="orch_age_minutes">%1$dm</string>
+    <string name="orch_age_seconds">%1$ds</string>
+    <string name="orch_no_goal">(niciun obiectiv înregistrat)</string>
+
+    <string name="orch_report_title">Raport</string>
+    <string name="orch_report_missing">Raportul nu a fost scris încă.</string>
+    <string name="orch_report_loading">Se citește raportul…</string>
+
+    <string name="orch_pass">PASS</string>
+    <string name="orch_fail">FAIL</string>
+    <string name="orch_pass_needs_ci">PASS necesită un id de rulare CI înregistrat</string>
+    <string name="orch_fail_reason_title">Motivul pentru FAIL</string>
+    <string name="orch_fail_reason_hint">Ce este greșit la diff</string>
+    <string name="orch_close">Închide</string>
+    <string name="orch_cancel">Anulează</string>
+    <string name="orch_send">Trimite</string>
+    <string name="orch_verdict_recorded">Verdict înregistrat: %1$s</string>
+    <string name="orch_verdict_refused">Refuzat: %1$s</string>
+</resources>

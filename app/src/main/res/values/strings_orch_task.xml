@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Orchestrator Tasks screen (orch board / orch verdict) -->
+    <string name="orch_tasks_title">Tasks</string>
+    <string name="orch_tasks_subtitle">Orchestrator board</string>
+    <string name="orch_section_title">Orchestrator tasks</string>
+    <string name="orch_section_subtitle">Queued, running and review lanes</string>
+
+    <string name="orch_refresh">Refresh</string>
+    <string name="orch_loading">Reading the board…</string>
+    <string name="orch_empty">No live tasks on the board.</string>
+    <string name="orch_generated_at">refreshed %1$s</string>
+
+    <string name="orch_unreachable">The orchestrator is not reachable from this app.\n\n%1$s</string>
+    <string name="orch_state_queued">queued</string>
+    <string name="orch_state_running">running</string>
+    <string name="orch_state_review">review</string>
+    <string name="orch_state_merged">merged</string>
+    <string name="orch_state_failed">failed</string>
+
+    <string name="orch_age">age %1$s</string>
+    <string name="orch_budget_left">budget %1$s left</string>
+    <string name="orch_age_days_hours">%1$dd %2$dh</string>
+    <string name="orch_age_hours_minutes">%1$dh %2$dm</string>
+    <string name="orch_age_minutes">%1$dm</string>
+    <string name="orch_age_seconds">%1$ds</string>
+    <string name="orch_no_goal">(no goal recorded)</string>
+
+    <string name="orch_report_title">Report</string>
+    <string name="orch_report_missing">The report has not been written yet.</string>
+    <string name="orch_report_loading">Reading the report…</string>
+
+    <string name="orch_pass">PASS</string>
+    <string name="orch_fail">FAIL</string>
+    <string name="orch_pass_needs_ci">PASS needs a recorded CI run id</string>
+    <string name="orch_fail_reason_title">Reason for FAIL</string>
+    <string name="orch_fail_reason_hint">What is wrong with the diff</string>
+    <string name="orch_close">Close</string>
+    <string name="orch_cancel">Cancel</string>
+    <string name="orch_send">Send</string>
+    <string name="orch_verdict_recorded">Verdict recorded: %1$s</string>
+    <string name="orch_verdict_refused">Refused: %1$s</string>
+</resources>

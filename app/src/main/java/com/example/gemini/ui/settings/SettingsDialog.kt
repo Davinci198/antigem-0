@@ -117,6 +117,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     UTILITIES(R.string.settings_section_utilities_title, R.string.settings_section_utilities_subtitle),
     ADB_CONNECT(R.string.settings_section_adb_title, R.string.settings_section_adb_subtitle),
     ANDROID_AUTOMATION(R.string.settings_section_automation_title, R.string.settings_section_automation_subtitle),
+    ORCH_TASKS(R.string.orch_section_title, R.string.orch_section_subtitle),
     ABOUT(R.string.settings_section_about_title, R.string.settings_section_about_subtitle);
 
     /** Where Back goes from this section. */
@@ -650,6 +651,7 @@ fun SettingsDialog(
                         cardBorder = cardBorder,
                         onOpenAdbConnect = { currentSection = SettingsSection.ADB_CONNECT }
                     )
+                    SettingsSection.ORCH_TASKS -> com.example.gemini.ui.orch.OrchTasksScreen()
                     SettingsSection.ABOUT -> AboutSubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder
@@ -1001,6 +1003,17 @@ private fun UtilitiesSubScreen(
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.ANDROID_AUTOMATION) }
+        )
+        // The orchestrator's task board: rows, reports and the two verdicts. It reads the board from the plugin
+        // CLI in the app's own command environment, so it is here with the other on-device tools.
+        SettingsCategoryCard(
+            icon = Icons.Outlined.Checklist,
+            iconTint = Color(0xFF0288D1),
+            title = stringResource(R.string.orch_section_title),
+            subtitle = stringResource(R.string.orch_section_subtitle),
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = { onNavigate(SettingsSection.ORCH_TASKS) }
         )
     }
 }

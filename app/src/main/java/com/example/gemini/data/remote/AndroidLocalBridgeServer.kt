@@ -285,9 +285,12 @@ class AndroidLocalBridgeServer private constructor() {
             // store access, so nothing is weaker: a caller either knows the chat token or gets a 401 there.
             val isChatChannel = path == "/chat" || path.startsWith("/chat/")
             val chatChannelAuthorised = isChatChannel && chatTokenMatches(headers["x-chat-token"])
+            val isOrchChannel = path == "/orch/board" || path == "/orch/verdict"
+            val orchChannelAuthorised = isOrchChannel && chatTokenMatches(headers["x-chat-token"])
             val identified = (!clientDeviceId.isNullOrBlank() && clientDeviceId == cachedDeviceId) ||
                 (!clientKey.isNullOrBlank() && launchKey.isNotEmpty() && clientKey == launchKey) ||
-                chatChannelAuthorised
+                chatChannelAuthorised ||
+                orchChannelAuthorised
             if (!identified) {
                 Log.w(TAG, "Blocked unauthorized request to $path (missing or invalid X-Device-Id header)")
                 sendResponse(out, 401, "application/json", "{\"error\": \"Unauthorized: Invalid or missing X-Device-Id header\"}")
@@ -322,6 +325,9 @@ class AndroidLocalBridgeServer private constructor() {
                     }
                     path == "/chat" || path.startsWith("/chat/") -> {
                         handleChatChannel(path, method, body, queryString, headers, out)
+                    }
+                    path == "/orch/board" || path == "/orch/verdict" -> {
+                        handleOrchChannel(path, method, body, headers, out)
                     }
                     else -> {
                         sendResponse(out, 404, "application/json", "{\"error\": \"Not Found\"}")
@@ -1663,6 +1669,112 @@ class AndroidLocalBridgeServer private constructor() {
             put("conversationId", conversationId)
             put("messages", messages)
         }.toString())
+    }
+
+    // ==========================================
+    // ORCHESTRATOR CHANNEL
+    // ==========================================
+
+    /**
+     * The orchestrator's two calls: the task board, and one verdict for a task in `review`.
+     *
+     *   GET  /orch/board   -> 200 {"generatedAt":"…","tasks":[{…ten fields…}]}
+     *   POST /orch/verdict {"id":"<uuid>","verdict":"PASS"|"FAIL","reason":"…"}
+     *                      -> 200 {"ok":true,"summary":"…"}
+     *
+     * Both run the plugin's own CLI (`dsh-orch-plugin/bin/orch-mobile.mjs`) through the app's existing command
+     * environment ([com.example.gemini.data.orch.OrchTaskRepository] -> LocalEnvironmentManager.executeCommand):
+     * no second server, no port, no daemon, and no cached board — every call re-reads the task records under
+     * `workspace/tasks`.
+     *
+     * Errors keep the bridge's shape `{"error":"…"}`: 401 for a bad/missing token, 400 for a bad body, 405 for a
+     * wrong method, 409 when `orch` itself refuses (its rule is in the message), and 503 when the CLI cannot be run
+     * at all — with the paths that were tried, never an invented board.
+     */
+    private suspend fun handleOrchChannel(
+        path: String,
+        method: String,
+        body: String,
+        headers: Map<String, String>,
+        out: OutputStream
+    ) {
+        if (!chatTokenMatches(headers["x-chat-token"])) {
+            Log.w(TAG, "Blocked unauthorized orch request to $path (missing or invalid X-Chat-Token header)")
+            sendResponse(out, 401, "application/json", JSONObject().put("error", "Unauthorized: Invalid or missing X-Chat-Token header").toString())
+            return
+        }
+        val context = appContext
+        if (context == null) {
+            sendResponse(out, 503, "application/json", JSONObject().put("error", "The bridge has no app context yet: open the app once").toString())
+            return
+        }
+
+        if (path == "/orch/board") {
+            if (method != "GET") {
+                sendResponse(out, 405, "application/json", JSONObject().put("error", "Use GET /orch/board").toString(), allow = "GET, OPTIONS")
+                return
+            }
+            when (val result = com.example.gemini.data.orch.OrchTaskRepository.board(context)) {
+                is com.example.gemini.data.orch.OrchResult.Ok -> {
+                    val tasks = JSONArray()
+                    for (task in result.value.tasks) {
+                        tasks.put(JSONObject().apply {
+                            put("id", task.id)
+                            put("state", task.state)
+                            put("goal", task.goal)
+                            put("owner", task.owner)
+                            put("lane", task.lane)
+                            put("ageSeconds", task.ageSeconds)
+                            put("budgetLeftSeconds", task.budgetLeftSeconds)
+                            put("reportPath", task.reportPath)
+                            put("ciRunId", task.ciRunId)
+                            put("verdict", task.verdict)
+                        })
+                    }
+                    sendResponse(out, 200, "application/json", JSONObject().apply {
+                        put("generatedAt", result.value.generatedAt)
+                        put("tasks", tasks)
+                    }.toString())
+                }
+                is com.example.gemini.data.orch.OrchResult.Refused ->
+                    sendResponse(out, 409, "application/json", JSONObject().put("error", result.message).toString())
+                is com.example.gemini.data.orch.OrchResult.Unavailable ->
+                    sendResponse(out, 503, "application/json", JSONObject().put("error", "The orchestrator is unreachable: ${result.reason}").toString())
+            }
+            return
+        }
+
+        if (method != "POST") {
+            sendResponse(out, 405, "application/json", JSONObject().put("error", "Use POST /orch/verdict with {\"id\":\"…\",\"verdict\":\"PASS\"|\"FAIL\",\"reason\":\"…\"}").toString(), allow = "POST, OPTIONS")
+            return
+        }
+        val request = runCatching { JSONObject(body) }.getOrNull()
+        if (request == null) {
+            sendResponse(out, 400, "application/json", JSONObject().put("error", "Body is not a JSON object").toString())
+            return
+        }
+        val taskId = request.optString("id").trim()
+        val decision = request.optString("verdict").trim().uppercase()
+        val reason = request.optString("reason").trim()
+        if (taskId.isEmpty() || (decision != "PASS" && decision != "FAIL")) {
+            sendResponse(out, 400, "application/json", JSONObject().put("error", "\"id\" and \"verdict\" (PASS or FAIL) are required").toString())
+            return
+        }
+        if (decision == "FAIL" && reason.isEmpty()) {
+            sendResponse(out, 400, "application/json", JSONObject().put("error", "FAIL needs a reason").toString())
+            return
+        }
+        when (val result = com.example.gemini.data.orch.OrchTaskRepository.verdict(context, taskId, decision, reason)) {
+            is com.example.gemini.data.orch.OrchResult.Ok ->
+                sendResponse(out, 200, "application/json", JSONObject().apply {
+                    put("ok", true)
+                    put("summary", result.value)
+                }.toString())
+            is com.example.gemini.data.orch.OrchResult.Refused ->
+                sendResponse(out, 409, "application/json", JSONObject().put("error", result.message).toString())
+            is com.example.gemini.data.orch.OrchResult.Unavailable ->
+                sendResponse(out, 503, "application/json", JSONObject().put("error", "The orchestrator is unreachable: ${result.reason}").toString())
+        }
     }
 
     /** Strips the assistant's internal markers (`<!-- thought:1 -->`, `<!-- tool_call:2 -->`) and the blank runs they leave. */
