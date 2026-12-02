@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -140,32 +141,65 @@ fun ColorPicker(
     onColorChange: (Color) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val hsv = color.toHsv()
-    var hue by remember(color) { mutableStateOf(hsv.h) }
-    var hexText by remember(color) { mutableStateOf(color.toHexString()) }
+    // The picker owns hue/saturation/brightness; a colour that arrives from outside (a preset, a hex
+    // typed in) replaces them, but a colour this picker just emitted must not. `remember(color)` reset
+    // the hue on every emitted colour, so dragging onto white or black - where the hue of the resulting
+    // colour is meaningless - silently snapped it to 0 and the next drag produced red.
+    val incoming = color.toHsv()
+    var hue by remember { mutableStateOf(incoming.h) }
+    var saturation by remember { mutableStateOf(incoming.s) }
+    var brightness by remember { mutableStateOf(incoming.v) }
+    var hexText by remember { mutableStateOf(color.toHexString()) }
+    var emitted by remember { mutableStateOf<Color?>(null) }
+
+    fun emit(h: Float, s: Float, v: Float) {
+        val next = hsvToColor(h, s, v)
+        hue = h
+        saturation = s
+        brightness = v
+        hexText = next.toHexString()
+        emitted = next
+        onColorChange(next)
+    }
+
+    fun adopt(next: Color) {
+        val values = next.toHsv()
+        hue = values.h
+        saturation = values.s
+        brightness = values.v
+        hexText = next.toHexString()
+        emitted = next
+        onColorChange(next)
+    }
+
+    LaunchedEffect(color) {
+        if (emitted == color) {
+            emitted = null
+        } else {
+            val values = color.toHsv()
+            hue = values.h
+            saturation = values.s
+            brightness = values.v
+            hexText = color.toHexString()
+        }
+    }
 
     Column(modifier.fillMaxWidth()) {
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
         SaturationValueField(
             hue = hue,
-            saturation = hsv.s,
-            value = hsv.v,
-            onSaturationValueChange = { s, v ->
-                val next = hsvToColor(hue, s, v)
-                onColorChange(next)
-                hexText = next.toHexString()
-            },
+            saturation = saturation,
+            value = brightness,
+            onSaturationValueChange = { s, v -> emit(hue, s, v) },
         )
         Spacer(Modifier.height(10.dp))
         HueStrip(
             hue = hue,
             onHueChange = { next ->
-                hue = next
-                // A grey colour has no hue to show, so the strip lifts it slightly instead of doing nothing.
-                val updated = hsvToColor(next, hsv.s.coerceAtLeast(0.05f), hsv.v)
-                onColorChange(updated)
-                hexText = updated.toHexString()
+                // A grey colour has no hue to show, so the strip lifts the saturation slightly instead
+                // of changing nothing; the brightness the user chose is kept.
+                emit(next, saturation.coerceAtLeast(0.05f), brightness)
             },
         )
         Spacer(Modifier.height(10.dp))
@@ -181,7 +215,7 @@ fun ColorPicker(
                 onValueChange = { raw ->
                     val next = raw.filter { it.isDigit() || it in 'A'..'F' || it in 'a'..'f' }.uppercase().take(6)
                     hexText = next
-                    parseHexColor(next)?.let { onColorChange(it) }
+                    parseHexColor(next)?.let { adopt(it) }
                 },
                 singleLine = true,
                 prefix = { Text("#", color = MaterialTheme.colorScheme.onSurfaceVariant) },
