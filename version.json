@@ -1,6 +1,6 @@
 {
-  "version_code": 145,
-  "version_name": "1.4.0",
+  "version_code": 146,
+  "version_name": "1.4.1",
   "min_supported_version_code": 1,
   "changelog": [
     "A Tasks screen for the orchestrator: the app lists queued, running, review, merged and failed tasks with their age and remaining budget, opens a task's report path, and sends a verdict from the phone",
