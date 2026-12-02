@@ -482,7 +482,7 @@ private fun ProviderCard(
             if (p.extra_env.isNotEmpty()) Badge(stringResource(R.string.providers_env_count, p.extra_env.size))
             if (p.timeout_sec > 0) Badge(stringResource(R.string.providers_timeout_count, p.timeout_sec))
             if (p.disable_betas) Badge(stringResource(R.string.providers_no_betas))
-            if (p.openai_style) Badge("OpenAI")
+            if (p.openai_style) Badge(stringResource(R.string.prov_openai_chip))
         }
         Spacer(Modifier.size(8.dp))
 
@@ -1654,7 +1654,7 @@ private fun ModelsMappingDialog(
                         OutlinedTextField(
                             m.limit_param, { m = m.copy(limit_param = it) },
                             label = { Text(stringResource(R.string.providers_limit_param)) },
-                            singleLine = true, placeholder = { Text("limit") }, modifier = Modifier.fillMaxWidth()
+                            singleLine = true, placeholder = { Text(stringResource(R.string.prov_limit_context)) }, modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }

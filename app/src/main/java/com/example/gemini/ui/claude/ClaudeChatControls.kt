@@ -150,7 +150,7 @@ fun ClaudeControlsStrip(
     ) {
         // permission mode
         ControlChip(
-            text = permissionModeLabel(mode),
+            text = permissionModeLabel(mode, LocalContext.current),
             icon = permissionModeIcon(mode),
             color = permissionModeColor(mode),
             highlighted = mode != "default",
@@ -162,7 +162,7 @@ fun ClaudeControlsStrip(
         if (levels.isNotEmpty()) {
             ControlChip(
                 // "Default" shows the level the process really runs when the CLI reported it
-                text = stringResource(R.string.ccontrol_effort, effortLabel(effort)) + if (effort == null && appliedEffort != null) stringResource(R.string.ccontrol_effort_applied, effortLabel(appliedEffort)) else "",
+                text = stringResource(R.string.ccontrol_effort, effortLabel(effort, LocalContext.current)) + if (effort == null && appliedEffort != null) stringResource(R.string.ccontrol_effort_applied, effortLabel(appliedEffort, LocalContext.current)) else "",
                 icon = Icons.Outlined.Speed,
                 color = if (effort != null) ClaudeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                 highlighted = effort != null,
@@ -675,7 +675,10 @@ fun ClaudeModelSheet(
                 item(key = "effort") {
                     SheetSectionLabel(stringResource(R.string.ccontrol_effort_section), trailing = stringResource(R.string.ccontrol_effort_trailing))
                     SegmentedSelector(
-                        options = (listOf<String?>(null) + levels).map { it to effortLabel(it).replace("Extra high", "X-high") },
+                        options = run {
+                            val effortContext = LocalContext.current
+                            (listOf<String?>(null) + levels).map { it to effortLabel(it, effortContext).replace("Extra high", "X-high") }
+                        },
                         selected = effort,
                         accent = ClaudeAccent,
                         onSelect = { backend.setEffort(it) }

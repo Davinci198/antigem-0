@@ -87,7 +87,7 @@ fun OpenCodeModelSheet(backend: OpenCodeChatBackend, onOpenSettings: () -> Unit,
             AgentSheetHeader(
                 AgentKind.OPENCODE,
                 title = stringResource(R.string.l6_select_model),
-                detail = if (models.isNotEmpty()) "${models.size} models" else null,
+                detail = if (models.isNotEmpty()) stringResource(R.string.prov_model_count, models.size) else null,
                 refreshing = refreshing,
                 onRefresh = { backend.refreshModels() }
             )
@@ -130,11 +130,11 @@ fun OpenCodeModelSheet(backend: OpenCodeChatBackend, onOpenSettings: () -> Unit,
                             Spacer(Modifier.width(8.dp))
                             when {
                                 scanProvider == pid -> Text(
-                                    "Testing ${scanProgress.first}/${scanProgress.second}…",
+                                    stringResource(R.string.prov_model_testing, scanProgress.first, scanProgress.second),
                                     fontSize = 10.5.sp, color = OpenCodeAccent, fontWeight = FontWeight.Medium
                                 )
                                 verdicts.isNotEmpty() -> Text(
-                                    "$working working · $broken broken",
+                                    stringResource(R.string.prov_model_verdicts, working, broken),
                                     fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                                 )
                             }
@@ -144,7 +144,7 @@ fun OpenCodeModelSheet(backend: OpenCodeChatBackend, onOpenSettings: () -> Unit,
                                 enabled = !scanning,
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                             ) {
-                                Text(if (verdicts.isNotEmpty()) "Retest" else "Test", fontSize = 11.sp)
+                                Text(stringResource(if (verdicts.isNotEmpty()) R.string.prov_model_retest else R.string.prov_model_test), fontSize = 11.sp)
                             }
                         }
                     }
@@ -166,7 +166,7 @@ fun OpenCodeModelSheet(backend: OpenCodeChatBackend, onOpenSettings: () -> Unit,
                                 Column(Modifier.weight(1f)) {
                                     Text(m.displayName, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        m.description + if (m.isDefault) " · default" else "",
+                                        m.description + if (m.isDefault) stringResource(R.string.prov_model_default_suffix) else "",
                                         fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), maxLines = 1, overflow = TextOverflow.Ellipsis
                                     )
                                 }

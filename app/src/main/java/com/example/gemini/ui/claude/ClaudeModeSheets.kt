@@ -39,9 +39,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
+import com.example.gemini.R
 import com.example.gemini.domain.model.AgentKind
 import com.example.gemini.ui.agents.AgentSheetHeader
 import com.example.gemini.ui.components.ClaudeAccent
@@ -127,6 +131,7 @@ internal fun PickerOption(
 }
 
 /** How Claude asks before acting in this chat. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClaudePermissionModeSheet(
     current: String,
@@ -135,11 +140,11 @@ fun ClaudePermissionModeSheet(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    ClaudePickerSheet("Permission mode", "how Claude asks before acting", onDismiss) {
+    ClaudePickerSheet(stringResource(R.string.prov_permission_mode_title), stringResource(R.string.prov_permission_mode_detail), onDismiss) {
         modes.forEach { (value, label) ->
             PickerOption(
                 title = label,
-                description = permissionModeDescription(value),
+                description = permissionModeDescription(value, LocalContext.current),
                 color = permissionModeColor(value).takeIf { value != "default" } ?: ClaudeAccent,
                 selected = value == current,
                 icon = permissionModeIcon(value),
@@ -159,13 +164,13 @@ fun ClaudePermissionModeSheet(
     }
 }
 
-private fun effortDescription(level: String?): String = when (level) {
-    null -> "The model's own default"
-    "low" -> "Quick answers with light reasoning"
-    "medium" -> "Balanced speed and depth"
-    "high" -> "Thorough work on hard tasks"
-    "xhigh" -> "Extra depth for complex changes"
-    "max" -> "Most thorough; uses plan limits fastest"
+private fun effortDescription(level: String?, context: android.content.Context): String = when (level) {
+    null -> context.getString(R.string.prov_effort_default)
+    "low" -> context.getString(R.string.prov_effort_light)
+    "medium" -> context.getString(R.string.prov_effort_balanced)
+    "high" -> context.getString(R.string.prov_effort_thorough)
+    "xhigh" -> context.getString(R.string.prov_effort_extra)
+    "max" -> context.getString(R.string.prov_effort_maximum)
     else -> ""
 }
 
@@ -188,11 +193,11 @@ private fun EffortBars(filled: Int, total: Int, color: Color) {
 /** How much work Claude puts into each reply. */
 @Composable
 fun ClaudeEffortSheet(levels: List<String>, current: String?, onSelect: (String?) -> Unit, onDismiss: () -> Unit) {
-    ClaudePickerSheet("Effort", "how much work Claude puts into each reply", onDismiss) {
+    ClaudePickerSheet(stringResource(R.string.prov_effort_title), stringResource(R.string.prov_effort_detail), onDismiss) {
         (listOf<String?>(null) + levels).forEachIndexed { index, level ->
             PickerOption(
-                title = effortLabel(level),
-                description = effortDescription(level),
+                title = effortLabel(level, LocalContext.current),
+                description = effortDescription(level, LocalContext.current),
                 color = ClaudeAccent,
                 selected = level == current,
                 leading = {

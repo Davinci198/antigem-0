@@ -129,7 +129,7 @@ fun OpenCodeSettingsGroup(backend: OpenCodeChatBackend, cardBg: Color, onOpen: (
                 if (state == OpenCodeState.READY) status?.version ?: state.label else state.label,
                 if (state == OpenCodeState.READY) OpenCodeAccent else MaterialTheme.colorScheme.error)),
             listOf(
-                row(OpenCodeSettingsPage.DEFAULTS, Icons.Outlined.Tune, openCodeModeLabel(mode)),
+                row(OpenCodeSettingsPage.DEFAULTS, Icons.Outlined.Tune, openCodeModeLabel(mode, LocalContext.current)),
                 row(OpenCodeSettingsPage.PROVIDERS, Icons.Outlined.Cloud,
                     (connected.size + (endpoints ?: 0)).takeIf { it > 0 }
                         ?.let { stringResource(R.string.providers_oc_connected_badge, it) }
@@ -205,7 +205,7 @@ fun OpenCodeSettingsScreen(
                 com.example.gemini.ui.agents.AgentMark(com.example.gemini.domain.model.AgentKind.OPENCODE, size = 40.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("OpenCode", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(stringResource(R.string.prov_opencode_title), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(
                         listOfNotNull(
                             state.label, status?.version,
@@ -328,8 +328,8 @@ fun OpenCodeSettingsScreen(
                 ) {
                     RadioButton(selected = mode == m, onClick = { backend.setPermissionMode(m) })
                     Column {
-                        Text(openCodeModeLabel(m), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                        Text(openCodeModeDescription(m), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        Text(openCodeModeLabel(m, LocalContext.current), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                        Text(openCodeModeDescription(m, LocalContext.current), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     }
                 }
             }
@@ -373,10 +373,11 @@ fun OpenCodeSettingsScreen(
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(p.name, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                        val kindChip = if (p.kind == "anthropic") stringResource(R.string.prov_anthropic_chip) else stringResource(R.string.prov_openai_chip)
                         Text(
                             stringResource(
                                 R.string.providers_oc_compatible_count,
-                                if (p.kind == "anthropic") "Anthropic" else "OpenAI",
+                                kindChip,
                                 p.models.size,
                                 stringResource(if (p.models.size == 1) R.string.providers_oc_model_one else R.string.providers_oc_model_many)
                             ) + (p.api_key_hint?.let { stringResource(R.string.providers_oc_key_hint, it) }
@@ -471,7 +472,7 @@ private fun CustomProviderDialog(backend: OpenCodeChatBackend, initial: OpenCode
                         selected = kind == "openai", onClick = { kind = "openai" },
                         label = { Text(stringResource(R.string.providers_oc_openai_chip)) }
                     )
-                    FilterChip(selected = kind == "anthropic", onClick = { kind = "anthropic" }, label = { Text("Anthropic") })
+                    FilterChip(selected = kind == "anthropic", onClick = { kind = "anthropic" }, label = { Text(stringResource(R.string.prov_anthropic_chip)) })
                 }
                 Spacer(Modifier.height(4.dp))
                 OutlinedTextField(
