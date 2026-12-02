@@ -178,10 +178,11 @@ fun DshSettingsScreen() {
                     apiKey = route.apiKey
                 }) { Text(stringResource(R.string.dsh_settings_reset)) }
             }
-            if (route.custom != null) {
+            val customRoute = route.custom
+            if (customRoute != null) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    stringResource(R.string.setui_dsh_custom_endpoint, route.custom.name, route.custom.baseUrl),
+                    stringResource(R.string.setui_dsh_custom_endpoint, customRoute.name, customRoute.baseUrl),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
