@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -64,7 +65,7 @@ import kotlinx.coroutines.launch
  * Nothing here starts an agent, runs CI or merges: it calls `orch`, which only records.
  */
 @Composable
-fun OrchTasksScreen() {
+fun OrchTasksScreen(onClose: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var reload by remember { mutableStateOf(0) }
@@ -102,6 +103,15 @@ fun OrchTasksScreen() {
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (onClose != null) {
+                IconButton(onClick = onClose) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        stringResource(R.string.orch_close),
+                        Modifier.size(20.dp)
+                    )
+                }
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     stringResource(R.string.orch_tasks_title),
