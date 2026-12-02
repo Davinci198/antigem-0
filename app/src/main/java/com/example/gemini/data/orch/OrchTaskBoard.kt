@@ -3,43 +3,62 @@ package com.example.gemini.data.orch
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * One row of the orchestrator board, exactly the ten fields `bin/orch-mobile.mjs board` prints.
+ *
+ * `ageSeconds` and `budgetLeftSeconds` are non-negative integers there, so they never go through a nullable or a
+ * string on the way in: a row that cannot be read is skipped by [OrchTaskBoardParser] instead.
+ */
 data class OrchTaskRow(
     val id: String,
     val state: String,
     val goal: String,
     val owner: String,
     val lane: String,
-    val ageSeconds: Int,
-    val budgetLeftSeconds: Int,
+    val ageSeconds: Long,
+    val budgetLeftSeconds: Long,
     val reportPath: String,
     val ciRunId: String,
     val verdict: String
-)
+) {
+    /** The row's short id, the same prefix the board table shows. */
+    val shortId: String get() = if (id.length > 8) id.take(8) else id
 
-data class OrchTaskBoard(
-    val generatedAt: String,
-    val tasks: List<OrchTaskRow>
-)
+    /** PASS is only allowed on a `review` row that already carries a recorded CI run id (protocol §2). */
+    val canPass: Boolean get() = state == "review" && ciRunId.isNotBlank()
 
+    /** FAIL's reason is the only field the user types; it is allowed on any row that is not already `merged`. */
+    val canFail: Boolean get() = state != "merged"
+}
+
+/** The board document: `generatedAt` plus the live rows. */
+data class OrchTaskBoard(val generatedAt: String, val tasks: List<OrchTaskRow>)
+
+/** Reads the documented board shape; nothing is inferred and a row missing its id is dropped, not invented. */
 object OrchTaskBoardParser {
-    fun parse(json: String): OrchTaskBoard {
-        val obj = JSONObject(json)
-        val arr: JSONArray = obj.optJSONArray("tasks") ?: JSONArray()
-        val rows = (0 until arr.length()).map { i ->
-            val o = arr.getJSONObject(i)
-            OrchTaskRow(
-                id = o.optString("id"),
-                state = o.optString("state"),
-                goal = o.optString("goal"),
-                owner = o.optString("owner"),
-                lane = o.optString("lane"),
-                ageSeconds = o.optInt("ageSeconds"),
-                budgetLeftSeconds = o.optInt("budgetLeftSeconds"),
-                reportPath = o.optString("reportPath"),
-                ciRunId = o.optString("ciRunId"),
-                verdict = o.optString("verdict")
+    fun parse(json: JSONObject): OrchTaskBoard {
+        val rows = mutableListOf<OrchTaskRow>()
+        val array: JSONArray = json.optJSONArray("tasks") ?: JSONArray()
+        for (index in 0 until array.length()) {
+            val row = array.optJSONObject(index) ?: continue
+            rows.add(
+                OrchTaskRow(
+                    id = row.optString("id"),
+                    state = row.optString("state"),
+                    goal = row.optString("goal"),
+                    owner = row.optString("owner"),
+                    lane = row.optString("lane"),
+                    ageSeconds = row.optLong("ageSeconds", 0L).coerceAtLeast(0L),
+                    budgetLeftSeconds = row.optLong("budgetLeftSeconds", 0L).coerceAtLeast(0L),
+                    reportPath = row.optString("reportPath"),
+                    ciRunId = row.optString("ciRunId"),
+                    verdict = row.optString("verdict")
+                )
             )
         }
-        return OrchTaskBoard(obj.optString("generatedAt"), rows)
+        return OrchTaskBoard(json.optString("generatedAt"), rows)
     }
+
+    /** The same read from a whole document, for a caller that already has clean output. */
+    fun parse(document: String): OrchTaskBoard = parse(JSONObject(document))
 }

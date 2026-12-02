@@ -98,14 +98,6 @@ class AndroidLocalBridgeServer private constructor() {
      * The shell snippet sets $ORCH to the first one that exists and fails loudly with the list
      * when none does, so the screen shows what was tried instead of a bare error.
      */
-    private val ORCH_RESOLVE = buildString {
-        append("ORCH=\"\"\n")
-        append("for p in /sdcard/AntiGem/orch/orch /root/dev/antigem/orchestrator/orch /root/workspace/dev/orchestrator/orch; do\n")
-        append("  if [ -f \"\$p\" ]; then ORCH=\"\$p\"; break; fi\n")
-        append("done\n")
-        append("if [ -z \"\$ORCH\" ]; then echo \"orch not found. tried: /sdcard/AntiGem/orch/orch /root/dev/antigem/orchestrator/orch /root/workspace/dev/orchestrator/orch\" >&2; exit 127; fi\n")
-    }
-
     /** The token the chat channel accepts as `X-Chat-Token`; printed at launch so a Termux session can find it. */
     fun chatToken(): String = chatKey
     var boundPort: Int = DEFAULT_PORT
@@ -1626,60 +1618,36 @@ class AndroidLocalBridgeServer private constructor() {
                 sendResponse(out, 405, "application/json", JSONObject().put("error", "Use GET /orch/board").toString(), allow = "GET, OPTIONS")
                 return
             }
-            val command = buildString {
-                append(ORCH_RESOLVE)
-                append("python3 - \"\$ORCH\" <<'PYORCH'\n")
-                append("import sys\n")
-                append("path=sys.argv[1]\n")
-                append("ns={'__file__':path,'__name__':'orch'}\n")
-                append("exec(compile(open(path).read(),path,'exec'),ns)\n")
-                append("import json, datetime\n")
-                append("tasks=sorted(ns['active_tasks'](), key=lambda t:(t.get('createdAt',0), t.get('id','')))\n")
-                append("now=ns['now_ms']()\n")
-                append("rows=[]\n")
-                append("for t in tasks:\n")
-                append("    created=t.get('createdAt', now)\n")
-                append("    budget=int(t.get('budgetMinutes',0) or 0)*60\n")
-                append("    age=max(0, int((now-created)/1000))\n")
-                append("    left=budget\n")
-                append("    if t.get('state')=='running' and isinstance(t.get('startedAt'),(int,float)):\n")
-                append("        left=max(0, int(budget-(now-t['startedAt'])/1000))\n")
-                append("    d=t.get('deliverable') if isinstance(t.get('deliverable'),dict) else {}\n")
-                append("    rows.append({\n")
-                append("      'id': t.get('id','') if isinstance(t.get('id'),str) else str(t.get('id','')),\n")
-                append("      'state': t.get('state','') if isinstance(t.get('state'),str) else '',\n")
-                append("      'goal': t.get('goal','') if isinstance(t.get('goal'),str) else '',\n")
-                append("      'owner': t.get('owner','') if isinstance(t.get('owner'),str) else '',\n")
-                append("      'lane': ns['lane_of'](t.get('owner','')),\n")
-                append("      'ageSeconds': age,\n")
-                append("      'budgetLeftSeconds': left,\n")
-                append("      'reportPath': d.get('reportPath','') if isinstance(d.get('reportPath'),str) else '',\n")
-                append("      'ciRunId': t.get('ciRunId','') if isinstance(t.get('ciRunId'),str) else '',\n")
-                append("      'verdict': t.get('verdict','') if isinstance(t.get('verdict'),str) else '',\n")
-                append("    })\n")
-                append("ms=now % 1000\n")
-                append("gen=datetime.datetime.fromtimestamp(now/1000, tz=datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.') + ('%03d' % ms) + 'Z'\n")
-                append("print(json.dumps({'generatedAt':gen,'tasks':rows}))\n")
-                append("PYORCH\n")
+            when (val board = com.example.gemini.data.orch.OrchTaskRepository.board(ctx)) {
+                is com.example.gemini.data.orch.OrchResult.Ok -> {
+                    val document = JSONObject().apply {
+                        put("generatedAt", board.value.generatedAt)
+                        put("tasks", JSONArray().apply {
+                            board.value.tasks.forEach { row ->
+                                put(JSONObject().apply {
+                                    put("id", row.id)
+                                    put("state", row.state)
+                                    put("goal", row.goal)
+                                    put("owner", row.owner)
+                                    put("lane", row.lane)
+                                    put("ageSeconds", row.ageSeconds)
+                                    put("budgetLeftSeconds", row.budgetLeftSeconds)
+                                    put("reportPath", row.reportPath)
+                                    put("ciRunId", row.ciRunId)
+                                    put("verdict", row.verdict)
+                                })
+                            }
+                        })
+                    }
+                    sendResponse(out, 200, "application/json", document.toString())
+                }
+                is com.example.gemini.data.orch.OrchResult.Refused -> {
+                    sendResponse(out, 503, "application/json", JSONObject().put("error", "orch board refused: ${board.message.take(500)}").toString())
+                }
+                is com.example.gemini.data.orch.OrchResult.Unavailable -> {
+                    sendResponse(out, 503, "application/json", JSONObject().put("error", board.reason.take(500)).toString())
+                }
             }
-            val result = LocalEnvironmentManager.executeCommand(command, ctx, timeoutSeconds = 30)
-            if (result.exitCode != 0) {
-                sendResponse(out, 503, "application/json", JSONObject().put("error", "orch board failed (exit ${result.exitCode}): ${result.output.take(500)}").toString())
-                return
-            }
-            val output = result.output.trim()
-            if (output.isEmpty()) {
-                sendResponse(out, 503, "application/json", JSONObject().put("error", "orch board produced no output").toString())
-                return
-            }
-            // validate JSON
-            try {
-                JSONObject(output)
-            } catch (_: Exception) {
-                sendResponse(out, 503, "application/json", JSONObject().put("error", "orch board produced invalid JSON: ${output.take(200)}").toString())
-                return
-            }
-            sendResponse(out, 200, "application/json", output)
             return
         }
 
@@ -1706,32 +1674,34 @@ class AndroidLocalBridgeServer private constructor() {
                 sendResponse(out, 400, "application/json", JSONObject().put("error", "reason is required for FAIL").toString())
                 return
             }
-            // record ci run id if provided
             if (ciRunId.isNotEmpty()) {
-                val ciCmd = ORCH_RESOLVE + "python3 \"\$ORCH\" ci ${shellQuote(id)} --run ${shellQuote(ciRunId)}"
-                val ciResult = LocalEnvironmentManager.executeCommand(ciCmd, ctx, timeoutSeconds = 30)
-                if (ciResult.exitCode != 0) {
-                    sendResponse(out, 409, "application/json", JSONObject().put("error", "orch ci failed (exit ${ciResult.exitCode}): ${ciResult.output.take(500)}").toString())
-                    return
+                // The ci run id is recorded first: orch refuses PASS (exit 4) when the record carries none, and the
+                // phone must not send a verdict the protocol will reject for a reason it could have fixed.
+                when (val recorded = com.example.gemini.data.orch.OrchTaskRepository.recordCi(ctx, id, ciRunId)) {
+                    is com.example.gemini.data.orch.OrchResult.Ok -> Unit
+                    is com.example.gemini.data.orch.OrchResult.Refused -> {
+                        sendResponse(out, 409, "application/json", JSONObject().put("error", "orch ci refused: ${recorded.message.take(500)}").toString())
+                        return
+                    }
+                    is com.example.gemini.data.orch.OrchResult.Unavailable -> {
+                        sendResponse(out, 503, "application/json", JSONObject().put("error", recorded.reason.take(500)).toString())
+                        return
+                    }
                 }
             }
-            val verdictCmd = ORCH_RESOLVE + "python3 \"\$ORCH\" verdict ${shellQuote(id)} --verdict $verdict --reason ${shellQuote(reason)}"
-            val vResult = LocalEnvironmentManager.executeCommand(verdictCmd, ctx, timeoutSeconds = 30)
-            val status = if (vResult.exitCode == 0) 200 else if (vResult.exitCode == 4) 409 else 500
-            val resp = JSONObject().apply {
-                put("ok", vResult.exitCode == 0)
-                put("exitCode", vResult.exitCode)
-                put("output", vResult.output)
+            when (val outcome = com.example.gemini.data.orch.OrchTaskRepository.verdict(ctx, id, verdict, reason)) {
+                is com.example.gemini.data.orch.OrchResult.Ok ->
+                    sendResponse(out, 200, "application/json", JSONObject().put("ok", true).put("summary", outcome.value).toString())
+                is com.example.gemini.data.orch.OrchResult.Refused ->
+                    sendResponse(out, 409, "application/json", JSONObject().put("ok", false).put("error", outcome.message.take(500)).toString())
+                is com.example.gemini.data.orch.OrchResult.Unavailable ->
+                    sendResponse(out, 503, "application/json", JSONObject().put("error", outcome.reason.take(500)).toString())
             }
-            sendResponse(out, status, "application/json", resp.toString())
             return
         }
 
         sendResponse(out, 404, "application/json", JSONObject().put("error", "Not Found").toString())
     }
-
-    private fun shellQuote(value: String): String =
-        "'" + value.replace("'", "'\\''") + "'"
 
     private fun handleChatChannel(
         path: String,
