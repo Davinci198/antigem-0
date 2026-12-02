@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- lane3-beam round14 -->
+    <string name="l6_accounts">Accounts</string>
+    <string name="l6_rename_account">Rename account</string>
+    <string name="l6_name">Name</string>
+    <string name="l6_save">Save</string>
+    <string name="l6_cancel">Cancel</string>
+    <string name="l6_new_tab">New Tab</string>
+    <string name="l6_run_in_terminal">Run in terminal</string>
+    <string name="l6_run_in_terminal_hint">Opens a new terminal session. Edit the command if needed.</string>
+    <string name="l6_run">Run</string>
+    <string name="l6_bridge_status">Bridge Status</string>
+    <string name="l6_status_value">Status: %1$s</string>
+    <string name="l6_endpoint_value">Endpoint: %1$s</string>
+    <string name="l6_active_worker_instances">Active Worker Instances (%1$d):</string>
+    <string name="l6_no_active_warm_processes">No active warm processes in RAM.</string>
+    <string name="l6_pid">PID: %1$d</string>
+    <string name="l6_chat_uptime">Chat: %1$s... | Uptime: %2$ds</string>
+    <string name="l6_reconnect">Reconnect</string>
+    <string name="l6_close">Close</string>
+    <string name="l6_collapse">Collapse</string>
+    <string name="l6_stop_and_close">Stop &amp; Close</string>
+    <string name="l6_copy_log">Copy log</string>
+    <string name="l6_restart_server">Restart Server</string>
+    <string name="l6_stop_server">Stop Server</string>
+    <string name="l6_no_bridge_process">No bridge process running.\nTap \'Restart\' above to run agy_ide_bridge</string>
+    <string name="l6_select_workspace">Select Workspace</string>
+    <string name="l6_available_workspace">%1$d available workspace</string>
+    <string name="l6_available_workspaces">%1$d available workspaces</string>
+    <string name="l6_refresh">Refresh</string>
+    <string name="l6_general_no_workspace">General (No Workspace)</string>
+    <string name="l6_active">Active</string>
+    <string name="l6_chat_without_directory">Chat without attaching to a directory</string>
+    <string name="l6_selected">Selected</string>
+    <string name="l6_use_git_repository">Use Git Repository...</string>
+    <string name="l6_browse_other_folder">Browse or Open Other Folder...</string>
+    <string name="l6_speech_to_text">Speech to Text</string>
+    <string name="l6_select_speech_method">Select speech recognition method</string>
+    <string name="l6_auto_transcribe">Auto Transcribe</string>
+    <string name="l6_auto_transcribe_subtitle">Record a voice clip and convert it into text using AGY transcription</string>
+    <string name="l6_live_dictation">Live Dictation</string>
+    <string name="l6_live_dictation_subtitle">Stream words in real-time as you speak directly into the chat prompt</string>
+    <string name="l6_artifacts">Artifacts</string>
+    <string name="l6_generated_files_plans_media">Generated files, plans &amp; media</string>
+    <string name="l6_no_artifacts_yet">No artifacts generated yet</string>
+    <string name="l6_plans_walkthroughs_images">Plans, walkthroughs, and generated images will appear here.</string>
+    <string name="l6_download_to_downloads">Download to Downloads/AntiGem</string>
+    <string name="l6_select_model">Select model</string>
+    <string name="l6_search_models_providers">Search models or providers</string>
+    <string name="l6_scan_value">Scan: %1$s</string>
+    <string name="l6_connect_providers_endpoint">Connect providers or add an OpenAI-compatible endpoint</string>
+    <string name="l6_installed_version_change">Installed: %1$s  →  %2$s: %3$s%4$s</string>
+    <string name="l6_downloads_path">Downloads: %1$s</string>
+</resources>

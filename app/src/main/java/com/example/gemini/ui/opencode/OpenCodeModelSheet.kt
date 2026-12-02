@@ -1,4 +1,6 @@
 package com.example.gemini.ui.opencode
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -84,7 +86,7 @@ fun OpenCodeModelSheet(backend: OpenCodeChatBackend, onOpenSettings: () -> Unit,
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 16.dp).navigationBarsPadding()) {
             AgentSheetHeader(
                 AgentKind.OPENCODE,
-                title = "Select model",
+                title = stringResource(R.string.l6_select_model),
                 detail = if (models.isNotEmpty()) "${models.size} models" else null,
                 refreshing = refreshing,
                 onRefresh = { backend.refreshModels() }
@@ -93,14 +95,14 @@ fun OpenCodeModelSheet(backend: OpenCodeChatBackend, onOpenSettings: () -> Unit,
             if (models.size > 8) {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
-                    leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text("Search models or providers") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text(stringResource(R.string.l6_search_models_providers)) },
                     shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
             }
             error?.let { Text(it, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 6.dp)) }
             scanError?.let {
-                Text("Scan: $it", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 6.dp))
+                Text(stringResource(R.string.l6_scan_value, it), fontSize = 12.5.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 6.dp))
             }
             val shown = models.filter {
                 query.isBlank() || it.displayName.contains(query, true) || it.id.contains(query, true) || it.description.contains(query, true)
@@ -191,7 +193,7 @@ fun OpenCodeModelSheet(backend: OpenCodeChatBackend, onOpenSettings: () -> Unit,
             TextButton(onClick = { onDismiss(); onOpenSettings() }) {
                 Icon(Icons.Outlined.Settings, null, Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Connect providers or add an OpenAI-compatible endpoint")
+                Text(stringResource(R.string.l6_connect_providers_endpoint))
             }
         }
     }

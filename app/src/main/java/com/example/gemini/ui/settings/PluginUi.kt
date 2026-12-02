@@ -1,4 +1,6 @@
 package com.example.gemini.ui.settings
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 
 import android.content.ContentValues
 import android.content.Context
@@ -66,7 +68,7 @@ fun VersionChange(installed: String, incoming: String, incomingLabel: String = "
         in 1..Int.MAX_VALUE -> " (newer)"
         else -> " (older than installed)"
     }
-    Text("Installed: ${PluginVersions.label(installed)}  →  $incomingLabel: ${PluginVersions.label(incoming)}$hint", style = MaterialTheme.typography.bodySmall,
+    Text(stringResource(R.string.l6_installed_version_change, PluginVersions.label(installed), incomingLabel, PluginVersions.label(incoming), hint), style = MaterialTheme.typography.bodySmall,
         color = if (hint.startsWith(" (older")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -135,7 +137,7 @@ fun MarkdownViewerDialog(title: String, markdown: String, fileName: String, onDi
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 8.dp))
                     IconButton(onClick = { scope.launch { saveToDownloads(context, fileName, markdown) } }) { Icon(Icons.Outlined.Download, "Download") }
-                    TextButton(onClick = onDismiss) { Text("Close") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.l6_close)) }
                 }
                 HorizontalDivider()
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) { MarkdownContent(content = markdown) }

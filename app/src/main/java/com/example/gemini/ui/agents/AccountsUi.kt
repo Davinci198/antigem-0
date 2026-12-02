@@ -1,4 +1,6 @@
 package com.example.gemini.ui.agents
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 
 import android.content.Intent
 import android.net.Uri
@@ -214,7 +216,7 @@ fun AccountsDialog(
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Accounts", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.l6_accounts), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
                         Icon(Icons.Outlined.Close, "Close", tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     }
@@ -465,7 +467,7 @@ private fun AgyAccountsList(
     renameTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("Rename account", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(R.string.l6_rename_account), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
             text = {
                 Column {
                     Text(target.email, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
@@ -474,7 +476,7 @@ private fun AgyAccountsList(
                         value = renameText,
                         onValueChange = { renameText = it },
                         singleLine = true,
-                        label = { Text("Name") },
+                        label = { Text(stringResource(R.string.l6_name)) },
                         placeholder = { Text(target.email) },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -484,10 +486,10 @@ private fun AgyAccountsList(
                 TextButton(onClick = {
                     onRename(target, renameText.trim())
                     renameTarget = null
-                }) { Text("Save") }
+                }) { Text(stringResource(R.string.l6_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { renameTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { renameTarget = null }) { Text(stringResource(R.string.l6_cancel)) }
             }
         )
     }

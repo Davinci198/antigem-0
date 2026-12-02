@@ -1,4 +1,6 @@
 package com.example.gemini.ui.components
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -183,7 +185,7 @@ fun LocalServerOutputDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ContentCopy,
-                                contentDescription = "Copy log",
+                                contentDescription = stringResource(R.string.l6_copy_log),
                                 tint = textPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -197,7 +199,7 @@ fun LocalServerOutputDialog(
                         ) {
                             Icon(
                                 imageVector = if (status is LocalServerStatus.Running) Icons.Default.Refresh else Icons.Default.PlayArrow,
-                                contentDescription = "Restart Server",
+                                contentDescription = stringResource(R.string.l6_restart_server),
                                 tint = if (status is LocalServerStatus.Stopping) Color.Gray else ClaudeTerracotta,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -211,7 +213,7 @@ fun LocalServerOutputDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Stop,
-                                    contentDescription = "Stop Server",
+                                    contentDescription = stringResource(R.string.l6_stop_server),
                                     tint = Color(0xFFEF4444),
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -225,7 +227,7 @@ fun LocalServerOutputDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Close",
+                                contentDescription = stringResource(R.string.l6_close),
                                 tint = textPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -358,7 +360,7 @@ fun LocalServerOutputDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "No bridge process running.\nTap 'Restart' above to run agy_ide_bridge",
+                                text = stringResource(R.string.l6_no_bridge_process),
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 12.sp,
                                 color = Color(0xFF71717A),

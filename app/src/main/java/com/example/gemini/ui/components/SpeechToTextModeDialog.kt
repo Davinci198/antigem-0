@@ -1,4 +1,6 @@
 package com.example.gemini.ui.components
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -50,14 +52,14 @@ fun SpeechToTextModeDialog(
                 ) {
                     Column {
                         Text(
-                            text = "Speech to Text",
+                            text = stringResource(R.string.l6_speech_to_text),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Select speech recognition method",
+                            text = stringResource(R.string.l6_select_speech_method),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
@@ -69,7 +71,7 @@ fun SpeechToTextModeDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.l6_close),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             modifier = Modifier.size(16.dp)
                         )
@@ -80,8 +82,8 @@ fun SpeechToTextModeDialog(
 
                 // Option 1: Auto Transcribe (Record & Transcribe via AGY Hub)
                 SpeechModeOptionCard(
-                    title = "Auto Transcribe",
-                    subtitle = "Record a voice clip and convert it into text using AGY transcription",
+                    title = stringResource(R.string.l6_auto_transcribe),
+                    subtitle = stringResource(R.string.l6_auto_transcribe_subtitle),
                     icon = Icons.Rounded.GraphicEq,
                     accentColor = ClaudeTerracotta,
                     onClick = onSelectAutoTranscribe
@@ -91,8 +93,8 @@ fun SpeechToTextModeDialog(
 
                 // Option 2: Live Dictation (Real-Time Speech-to-Text)
                 SpeechModeOptionCard(
-                    title = "Live Dictation",
-                    subtitle = "Stream words in real-time as you speak directly into the chat prompt",
+                    title = stringResource(R.string.l6_live_dictation),
+                    subtitle = stringResource(R.string.l6_live_dictation_subtitle),
                     icon = Icons.Rounded.Mic,
                     accentColor = GeminiBlue,
                     onClick = onSelectLiveDictation
@@ -106,7 +108,7 @@ fun SpeechToTextModeDialog(
                     modifier = Modifier.align(Alignment.End)
                 ) {
                     Text(
-                        text = "Cancel",
+                        text = stringResource(R.string.l6_cancel),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         fontSize = 13.sp
                     )

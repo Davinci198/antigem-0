@@ -1,4 +1,6 @@
 package com.example.gemini.ui.components
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -117,13 +119,13 @@ fun ProjectPickerDialog(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Select Workspace",
+                                text = stringResource(R.string.l6_select_workspace),
                                 fontSize = 16.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "${projects.size} available workspace${if (projects.size == 1) "" else "s"}",
+                                text = if (projects.size == 1) stringResource(R.string.l6_available_workspace, projects.size) else stringResource(R.string.l6_available_workspaces, projects.size),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
@@ -138,7 +140,7 @@ fun ProjectPickerDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
-                                    contentDescription = "Refresh",
+                                    contentDescription = stringResource(R.string.l6_refresh),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -151,7 +153,7 @@ fun ProjectPickerDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
-                                contentDescription = "Close",
+                                contentDescription = stringResource(R.string.l6_close),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -209,7 +211,7 @@ fun ProjectPickerDialog(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = "General (No Workspace)",
+                                            text = stringResource(R.string.l6_general_no_workspace),
                                             fontSize = 13.5.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.onSurface
@@ -221,7 +223,7 @@ fun ProjectPickerDialog(
                                                 color = ClaudeTerracotta.copy(alpha = 0.2f)
                                             ) {
                                                 Text(
-                                                    text = "Active",
+                                                    text = stringResource(R.string.l6_active),
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = ClaudeTerracotta,
@@ -231,7 +233,7 @@ fun ProjectPickerDialog(
                                         }
                                     }
                                     Text(
-                                        text = "Chat without attaching to a directory",
+                                        text = stringResource(R.string.l6_chat_without_directory),
                                         fontSize = 11.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
                                     )
@@ -246,7 +248,7 @@ fun ProjectPickerDialog(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Check,
-                                            contentDescription = "Selected",
+                                            contentDescription = stringResource(R.string.l6_selected),
                                             tint = Color.White,
                                             modifier = Modifier.size(15.dp)
                                         )
@@ -312,7 +314,7 @@ fun ProjectPickerDialog(
                                                 color = ClaudeTerracotta.copy(alpha = 0.2f)
                                             ) {
                                                 Text(
-                                                    text = "Active",
+                                                    text = stringResource(R.string.l6_active),
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = ClaudeTerracotta,
@@ -339,7 +341,7 @@ fun ProjectPickerDialog(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Check,
-                                            contentDescription = "Selected",
+                                            contentDescription = stringResource(R.string.l6_selected),
                                             tint = Color.White,
                                             modifier = Modifier.size(15.dp)
                                         )
@@ -373,7 +375,7 @@ fun ProjectPickerDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Use Git Repository...",
+                            text = stringResource(R.string.l6_use_git_repository),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = ClaudeTerracotta
@@ -402,7 +404,7 @@ fun ProjectPickerDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Browse or Open Other Folder...",
+                        text = stringResource(R.string.l6_browse_other_folder),
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold
                     )
