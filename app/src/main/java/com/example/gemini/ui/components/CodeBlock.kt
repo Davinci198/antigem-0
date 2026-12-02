@@ -225,7 +225,7 @@ fun CodeBlock(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = language.ifEmpty { "code" }.uppercase(),
+                    text = language.ifEmpty { stringResource(R.string.comp_language_code) }.uppercase(),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = ClaudeTerracotta,
@@ -469,7 +469,7 @@ fun CodeBlock(
                     ) {
                         val hiddenLines = (lineCount - CODE_PREVIEW_LINES).coerceAtLeast(1)
                         Text(
-                            text = if (isExpanded) "Collapse code block ▲" else "Show all $lineCount lines ($hiddenLines more) ▼",
+                            text = if (isExpanded) stringResource(R.string.comp_collapse_code_block) else stringResource(R.string.comp_show_all_lines, lineCount, hiddenLines),
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = ClaudeTerracotta
@@ -512,14 +512,14 @@ fun CodeBlock(
                         title = {
                             Column {
                                 Text(
-                                    text = if (selectedTab == 1 && isPreviewable) "Preview: ${language.uppercase()}" else language.ifEmpty { "Code" }.uppercase(),
+                                    text = if (selectedTab == 1 && isPreviewable) stringResource(R.string.comp_preview_language, language.uppercase()) else language.ifEmpty { stringResource(R.string.comp_language_code) }.uppercase(),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (selectedTab == 1 && isPreviewable) "Interactive Artifact" else "$lineCount lines",
+                                    text = if (selectedTab == 1 && isPreviewable) stringResource(R.string.comp_interactive_artifact) else stringResource(R.string.comp_line_count, lineCount),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,

@@ -141,19 +141,19 @@ fun LocalServerOutputDialog(
 
                         Column {
                             Text(
-                                text = if (AuthPreferences.currentRemoteMode) "Server Logs (SSH)" else "Local Server Logs",
+                                text = if (AuthPreferences.currentRemoteMode) stringResource(R.string.comp_server_logs_ssh) else stringResource(R.string.comp_local_server_logs),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = textPrimary
                             )
 
                             val statusText = when (val s = status) {
-                                is LocalServerStatus.Running -> "Running"
-                                is LocalServerStatus.Starting -> "Starting..."
-                                is LocalServerStatus.Stopping -> "Stopping..."
-                                is LocalServerStatus.Stopped -> "Stopped"
-                                is LocalServerStatus.Error -> "Error: ${s.message.take(25)}"
-                                is LocalServerStatus.Idle -> "Idle"
+                                is LocalServerStatus.Running -> stringResource(R.string.comp_status_running)
+                                is LocalServerStatus.Starting -> stringResource(R.string.comp_status_starting)
+                                is LocalServerStatus.Stopping -> stringResource(R.string.comp_status_stopping)
+                                is LocalServerStatus.Stopped -> stringResource(R.string.comp_status_stopped)
+                                is LocalServerStatus.Error -> stringResource(R.string.comp_status_error, s.message.take(25))
+                                is LocalServerStatus.Idle -> stringResource(R.string.comp_status_idle)
                             }
 
                             Text(
@@ -174,11 +174,11 @@ fun LocalServerOutputDialog(
                             onClick = {
                                 val text = serverSession?.terminalSession?.emulator?.screen?.getTranscriptText() ?: ""
                                 if (text.isBlank()) {
-                                    AppToastHelper.showToast("The log is empty", ChatToastType.INFO)
+                                    AppToastHelper.showToast(context.getString(R.string.comp_log_empty), ChatToastType.INFO)
                                 } else {
                                     val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                                     clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Server log", text))
-                                    AppToastHelper.showToast("Log copied", ChatToastType.SUCCESS)
+                                    AppToastHelper.showToast(context.getString(R.string.comp_log_copied), ChatToastType.SUCCESS)
                                 }
                             },
                             modifier = Modifier.size(34.dp)
@@ -344,7 +344,7 @@ fun LocalServerOutputDialog(
                                 .verticalScroll(androidx.compose.foundation.rememberScrollState(), reverseScrolling = true)
                         ) {
                             Text(
-                                text = remoteLog.ifBlank { "SSH: ${sshState.message}\n\nNo log yet. Tap 'Restart' above to start the bridge on the server." },
+                                text = remoteLog.ifBlank { stringResource(R.string.comp_ssh_no_log, sshState.message) },
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 10.sp,
                                 lineHeight = 13.sp,

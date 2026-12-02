@@ -1,0 +1,138 @@
+<resources>
+    <!-- ConnectionStatusBadge.kt -->
+    <string name="comp_bridge_ready">Bridge Ready</string>
+    <string name="comp_generating">Generating...</string>
+    <string name="comp_warming_instance">Warming Instance...</string>
+    <string name="comp_connecting">Connecting...</string>
+    <string name="comp_reconnecting">Reconnecting...</string>
+    <string name="comp_bridge_offline">Bridge Offline</string>
+
+    <!-- CodeBlock.kt -->
+    <string name="comp_collapse_code_block">Collapse code block ▲</string>
+    <string name="comp_show_all_lines">Show all %1$d lines (%2$d more) ▼</string>
+    <string name="comp_preview_language">Preview: %1$s</string>
+    <string name="comp_language_code">code</string>
+    <string name="comp_interactive_artifact">Interactive Artifact</string>
+    <string name="comp_line_count">%1$d lines</string>
+
+    <!-- ConversationExportHelper.kt -->
+    <string name="comp_format_markdown">Markdown (.md)</string>
+    <string name="comp_format_html">Standalone HTML (.html)</string>
+
+    <!-- ConversationShareHelper.kt -->
+    <string name="comp_failed_load_conversation">Failed to load conversation: %1$s</string>
+    <string name="comp_no_messages_to_share">No messages to share</string>
+    <string name="comp_share_error">Share error: %1$s</string>
+    <string name="comp_saved_to_exports">%1$s saved to Downloads/AntiGem/Exports</string>
+    <string name="comp_trajectory_subject">%1$s (AntiGem Trajectory)</string>
+    <string name="comp_trajectory_text">AntiGem Chat Trajectory: %1$s</string>
+    <string name="comp_share_chat">Share AntiGem Chat</string>
+    <string name="comp_share_chooser_error">Could not open share chooser</string>
+
+    <!-- FileDetailsDialog.kt -->
+    <string name="comp_yes">Yes</string>
+    <string name="comp_no">No</string>
+    <string name="comp_read_write_access">Read/Write Access (Bridge Managed)</string>
+    <string name="comp_permissions_format">%1$s%2$s%3$s (Read: %4$s, Write: %5$s, Exec: %6$s)</string>
+    <string name="comp_type_folder">Folder (Directory)</string>
+    <string name="comp_type_kotlin">Kotlin Source File (.%1$s)</string>
+    <string name="comp_type_java">Java Source File (.java)</string>
+    <string name="comp_type_python">Python Script (.py)</string>
+    <string name="comp_type_javascript">JavaScript File (.js)</string>
+    <string name="comp_type_typescript">TypeScript File (.ts)</string>
+    <string name="comp_type_react">React Component (.%1$s)</string>
+    <string name="comp_type_html">HTML Document (.%1$s)</string>
+    <string name="comp_type_stylesheet">Stylesheet (.%1$s)</string>
+    <string name="comp_type_json">JSON Data (.json)</string>
+    <string name="comp_type_xml">XML Document (.xml)</string>
+    <string name="comp_type_yaml">YAML Configuration (.%1$s)</string>
+    <string name="comp_type_toml">TOML Configuration (.toml)</string>
+    <string name="comp_type_markdown">Markdown Document (.%1$s)</string>
+    <string name="comp_type_text">Text Document (.%1$s)</string>
+    <string name="comp_type_shell">Shell Script (.%1$s)</string>
+    <string name="comp_type_cpp">C/C++ Source (.%1$s)</string>
+    <string name="comp_type_go">Go Source File (.go)</string>
+    <string name="comp_type_rust">Rust Source File (.rs)</string>
+    <string name="comp_type_image">Image Asset (.%1$s)</string>
+    <string name="comp_type_archive">Archive File (.%1$s)</string>
+    <string name="comp_type_file">File</string>
+    <string name="comp_type_generic">%1$s File (.%2$s)</string>
+    <string name="comp_items_count">%1$d items</string>
+    <string name="comp_directory">Directory</string>
+    <string name="comp_bytes">bytes</string>
+    <string name="comp_zero_bytes">0 B (0 bytes)</string>
+
+    <!-- FloatingSwitcherWidget.kt -->
+    <string name="comp_switcher_chat">Chat</string>
+    <string name="comp_switcher_ide">IDE</string>
+    <string name="comp_switcher_terminal">Terminal</string>
+    <string name="comp_switcher_browser">Browser</string>
+    <string name="comp_switcher_notes">Notes</string>
+    <string name="comp_switcher_private">Private Space</string>
+
+    <!-- LocalServerOutputDialog.kt -->
+    <string name="comp_server_logs_ssh">Server Logs (SSH)</string>
+    <string name="comp_local_server_logs">Local Server Logs</string>
+    <string name="comp_status_running">Running</string>
+    <string name="comp_status_starting">Starting...</string>
+    <string name="comp_status_stopping">Stopping...</string>
+    <string name="comp_status_stopped">Stopped</string>
+    <string name="comp_status_error">Error: %1$s</string>
+    <string name="comp_status_idle">Idle</string>
+    <string name="comp_log_empty">The log is empty</string>
+    <string name="comp_log_copied">Log copied</string>
+    <string name="comp_ssh_no_log">SSH: %1$s\n\nNo log yet. Tap \'Restart\' above to start the bridge on the server.</string>
+
+    <!-- ModelScanSheet.kt -->
+    <string name="comp_filter_all">All</string>
+    <string name="comp_filter_working">Working</string>
+    <string name="comp_filter_broken">Broken</string>
+    <string name="comp_scan_results">scan results</string>
+    <string name="comp_scan_progress">%1$d of %2$d checked · each probe times a real answer</string>
+    <string name="comp_scan_models_hint">%1$d models · run a check to see which answer and how fast</string>
+    <string name="comp_scan_summary_working">%1$d working · %2$d broken</string>
+    <string name="comp_scan_throttled"> · %1$d throttled (429)</string>
+    <string name="comp_scan_unpaid"> · %1$d unpaid (402)</string>
+    <string name="comp_scan_slow"> · %1$d slow</string>
+    <string name="comp_check">Check</string>
+    <string name="comp_recheck">Re-check</string>
+    <string name="comp_no_models">No models yet. Load them, then scan.</string>
+    <string name="comp_zero_answered">0 of %1$d answered. Switch to All to see them.</string>
+    <string name="comp_nothing_broken">Nothing is broken. Switch to All to see the working models.</string>
+    <string name="comp_no_match">No model matches \"%1$s\".</string>
+    <string name="comp_nothing_filter">Nothing matches this filter.</string>
+    <string name="comp_search_models">Search models</string>
+    <string name="comp_back">Back</string>
+    <string name="comp_close">Close</string>
+    <string name="comp_clear">Clear</string>
+
+    <!-- SharedChatViewerModal.kt -->
+    <string name="comp_shared_conversation">Shared Conversation</string>
+
+    <!-- ArtifactDownloadHelper.kt / ImageDownloadHelper.kt -->
+    <string name="comp_open">Open</string>
+    <string name="comp_open_file">Open File</string>
+    <string name="comp_open_image">Open Image</string>
+
+    <!-- ChatCommandRunDialog.kt -->
+    <string name="comp_run_hint_enter">Press Enter to run · closing the terminal stops everything in it</string>
+    <string name="comp_run_hint_shift">Shift+Enter or Run to start · closing the terminal stops everything in it</string>
+
+    <!-- ChatAudioPlayer.kt -->
+    <string name="comp_pause">Pause</string>
+    <string name="comp_play">Play</string>
+    <string name="comp_voice_note">Voice Note</string>
+
+    <!-- ChatInputBar.kt -->
+    <string name="comp_offline_message">Server is offline. Start the server to send messages.</string>
+    <string name="comp_voice_note_name">Voice Note (%1$s)</string>
+
+    <!-- ChoiceQuestionnaireCard.kt -->
+    <string name="comp_q">Q:</string>
+    <string name="comp_a">↳ A:</string>
+    <string name="comp_submit_all">Submit All</string>
+    <string name="comp_submit">Submit</string>
+    <string name="comp_waiting_answer">Waiting for your answer</string>
+    <string name="comp_answer_sent">Answer sent</string>
+    <string name="comp_question_dismissed">Question dismissed</string>
+</resources>

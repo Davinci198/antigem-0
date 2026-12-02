@@ -9,6 +9,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -30,9 +31,9 @@ import java.util.Locale
 object ConversationExportHelper {
     private const val TAG = "ConversationExport"
 
-    enum class ExportFormat(val extension: String, val mimeType: String, val displayName: String) {
-        MARKDOWN("md", "text/markdown", "Markdown (.md)"),
-        HTML("html", "text/html", "Standalone HTML (.html)")
+    enum class ExportFormat(val extension: String, val mimeType: String, @StringRes val labelRes: Int) {
+        MARKDOWN("md", "text/markdown", R.string.comp_format_markdown),
+        HTML("html", "text/html", R.string.comp_format_html)
     }
 
     /**

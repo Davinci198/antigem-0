@@ -1,5 +1,6 @@
 package com.example.gemini.ui.components
 
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -71,44 +72,44 @@ fun FileDetailsDialog(
                 val r = if (localFile.canRead()) "r" else "-"
                 val w = if (localFile.canWrite()) "w" else "-"
                 val x = if (localFile.canExecute()) "x" else "-"
-                val readStr = if (localFile.canRead()) "Yes" else "No"
-                val writeStr = if (localFile.canWrite()) "Yes" else "No"
-                val execStr = if (localFile.canExecute()) "Yes" else "No"
-                "$r$w$x (Read: $readStr, Write: $writeStr, Exec: $execStr)"
+                val readStr = if (localFile.canRead()) context.getString(R.string.comp_yes) else context.getString(R.string.comp_no)
+                val writeStr = if (localFile.canWrite()) context.getString(R.string.comp_yes) else context.getString(R.string.comp_no)
+                val execStr = if (localFile.canExecute()) context.getString(R.string.comp_yes) else context.getString(R.string.comp_no)
+                context.getString(R.string.comp_permissions_format, r, w, x, readStr, writeStr, execStr)
             } catch (_: Exception) {
-                "Read/Write Access (Bridge Managed)"
+                context.getString(R.string.comp_read_write_access)
             }
         } else {
-            "Read/Write Access (Bridge Managed)"
+            context.getString(R.string.comp_read_write_access)
         }
     }
 
     val ext = remember(name) { name.substringAfterLast('.', "").lowercase() }
     val typeName = remember(isDir, ext) {
-        if (isDir) "Folder (Directory)"
+        if (isDir) context.getString(R.string.comp_type_folder)
         else when (ext) {
-            "kt", "kts" -> "Kotlin Source File (.${ext})"
-            "java" -> "Java Source File (.java)"
-            "py" -> "Python Script (.py)"
-            "js" -> "JavaScript File (.js)"
-            "ts" -> "TypeScript File (.ts)"
-            "jsx", "tsx" -> "React Component (.${ext})"
-            "html", "htm" -> "HTML Document (.${ext})"
-            "css", "scss", "sass" -> "Stylesheet (.${ext})"
-            "json" -> "JSON Data (.json)"
-            "xml" -> "XML Document (.xml)"
-            "yaml", "yml" -> "YAML Configuration (.${ext})"
-            "toml" -> "TOML Configuration (.toml)"
-            "md", "markdown" -> "Markdown Document (.${ext})"
-            "txt", "log" -> "Text Document (.${ext})"
-            "sh", "bash", "zsh" -> "Shell Script (.${ext})"
-            "c", "cpp", "h", "hpp" -> "C/C++ Source (.${ext})"
-            "go" -> "Go Source File (.go)"
-            "rs" -> "Rust Source File (.rs)"
-            "png", "jpg", "jpeg", "webp", "gif", "svg" -> "Image Asset (.${ext})"
-            "zip", "tar", "gz", "rar" -> "Archive File (.${ext})"
-            "" -> "File"
-            else -> "${ext.uppercase()} File (.$ext)"
+            "kt", "kts" -> context.getString(R.string.comp_type_kotlin, ".$ext")
+            "java" -> context.getString(R.string.comp_type_java)
+            "py" -> context.getString(R.string.comp_type_python)
+            "js" -> context.getString(R.string.comp_type_javascript)
+            "ts" -> context.getString(R.string.comp_type_typescript)
+            "jsx", "tsx" -> context.getString(R.string.comp_type_react, ".$ext")
+            "html", "htm" -> context.getString(R.string.comp_type_html, ".$ext")
+            "css", "scss", "sass" -> context.getString(R.string.comp_type_stylesheet, ".$ext")
+            "json" -> context.getString(R.string.comp_type_json)
+            "xml" -> context.getString(R.string.comp_type_xml)
+            "yaml", "yml" -> context.getString(R.string.comp_type_yaml, ".$ext")
+            "toml" -> context.getString(R.string.comp_type_toml)
+            "md", "markdown" -> context.getString(R.string.comp_type_markdown, ".$ext")
+            "txt", "log" -> context.getString(R.string.comp_type_text, ".$ext")
+            "sh", "bash", "zsh" -> context.getString(R.string.comp_type_shell, ".$ext")
+            "c", "cpp", "h", "hpp" -> context.getString(R.string.comp_type_cpp, ".$ext")
+            "go" -> context.getString(R.string.comp_type_go)
+            "rs" -> context.getString(R.string.comp_type_rust)
+            "png", "jpg", "jpeg", "webp", "gif", "svg" -> context.getString(R.string.comp_type_image, ".$ext")
+            "zip", "tar", "gz", "rar" -> context.getString(R.string.comp_type_archive, ".$ext")
+            "" -> context.getString(R.string.comp_type_file)
+            else -> context.getString(R.string.comp_type_generic, ext.uppercase(), ".$ext")
         }
     }
 
@@ -217,11 +218,11 @@ fun FileDetailsDialog(
 
                 val sizeText = remember(isDir, resolvedSize, childCount) {
                     if (isDir) {
-                        if (childCount != null) "$childCount items"
-                        else if (resolvedSize > 0) formatDetailedFileSize(resolvedSize)
-                        else "Directory"
+                        if (childCount != null) context.getString(R.string.comp_items_count, childCount)
+                        else if (resolvedSize > 0) formatDetailedFileSize(context, resolvedSize)
+                        else context.getString(R.string.comp_directory)
                     } else {
-                        formatDetailedFileSize(resolvedSize)
+                        formatDetailedFileSize(context, resolvedSize)
                     }
                 }
                 DetailRow(
@@ -330,11 +331,12 @@ private fun DetailRow(
     }
 }
 
-fun formatDetailedFileSize(size: Long): String {
-    if (size <= 0) return "0 B (0 bytes)"
+fun formatDetailedFileSize(context: Context, size: Long): String {
+    if (size <= 0) return context.getString(R.string.comp_zero_bytes)
     val units = arrayOf("B", "KB", "MB", "GB", "TB")
     val digitGroups = (Math.log10(size.toDouble()) / Math.log10(1024.0)).toInt().coerceIn(0, units.size - 1)
     val formattedVal = DecimalFormat("#,##0.#").format(size / Math.pow(1024.0, digitGroups.toDouble()))
     val rawFormatted = NumberFormat.getNumberInstance(Locale.getDefault()).format(size)
-    return if (digitGroups == 0) "$rawFormatted bytes" else "$formattedVal ${units[digitGroups]} ($rawFormatted bytes)"
+    val bytesLabel = context.getString(R.string.comp_bytes)
+    return if (digitGroups == 0) "$rawFormatted $bytesLabel" else "$formattedVal ${units[digitGroups]} ($rawFormatted $bytesLabel)"
 }

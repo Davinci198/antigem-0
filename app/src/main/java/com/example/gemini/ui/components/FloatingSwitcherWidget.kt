@@ -283,12 +283,12 @@ fun FloatingSwitcherWidget(
                                 }
 
                                 val contentDesc = when (itemId.lowercase()) {
-                                    "chat" -> "Chat"
-                                    "ide" -> "IDE"
-                                    "terminal" -> "Terminal"
-                                    "browser" -> "Browser"
-                                    "notes" -> "Notes"
-                                    "private" -> "Private Space"
+                                    "chat" -> stringResource(R.string.comp_switcher_chat)
+                                    "ide" -> stringResource(R.string.comp_switcher_ide)
+                                    "terminal" -> stringResource(R.string.comp_switcher_terminal)
+                                    "browser" -> stringResource(R.string.comp_switcher_browser)
+                                    "notes" -> stringResource(R.string.comp_switcher_notes)
+                                    "private" -> stringResource(R.string.comp_switcher_private)
                                     else -> itemId
                                 }
 
@@ -340,12 +340,12 @@ fun FloatingSwitcherWidget(
                                 }
 
                                 val contentDesc = when (itemId.lowercase()) {
-                                    "chat" -> "Chat"
-                                    "ide" -> "IDE"
-                                    "terminal" -> "Terminal"
-                                    "browser" -> "Browser"
-                                    "notes" -> "Notes"
-                                    "private" -> "Private Space"
+                                    "chat" -> stringResource(R.string.comp_switcher_chat)
+                                    "ide" -> stringResource(R.string.comp_switcher_ide)
+                                    "terminal" -> stringResource(R.string.comp_switcher_terminal)
+                                    "browser" -> stringResource(R.string.comp_switcher_browser)
+                                    "notes" -> stringResource(R.string.comp_switcher_notes)
+                                    "private" -> stringResource(R.string.comp_switcher_private)
                                     else -> itemId
                                 }
 

@@ -158,7 +158,7 @@ fun ChoiceQuestionnaireCard(
                                 verticalAlignment = Alignment.Top
                             ) {
                                 Text(
-                                    text = "Q:",
+                                    text = stringResource(R.string.comp_q),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF93C5FD),
@@ -182,7 +182,7 @@ fun ChoiceQuestionnaireCard(
                                 verticalAlignment = Alignment.Top
                             ) {
                                 Text(
-                                    text = "↳ A:",
+                                    text = stringResource(R.string.comp_a),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = QuotaGreen,
@@ -352,7 +352,7 @@ fun ChoiceQuestionnaireCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (questionnaire.questions.size > 1) "Submit All" else "Submit",
+                                text = if (questionnaire.questions.size > 1) stringResource(R.string.comp_submit_all) else stringResource(R.string.comp_submit),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -708,9 +708,9 @@ private fun parseAnswerSummary(output: String, questionnaire: ChoiceQuestionnair
 private fun QuestionPanelStatusRow(toolCall: ToolCall, questionnaire: ChoiceQuestionnaire, modifier: Modifier) {
     val waiting = toolCall.status == "AWAITING_CHOICE"
     val (title, tint) = when {
-        waiting -> "Waiting for your answer" to ClaudeTerracotta
-        toolCall.status == "RUNNING" -> "Answer sent" to QuotaGreen
-        else -> "Question dismissed" to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+        waiting -> stringResource(R.string.comp_waiting_answer) to ClaudeTerracotta
+        toolCall.status == "RUNNING" -> stringResource(R.string.comp_answer_sent) to QuotaGreen
+        else -> stringResource(R.string.comp_question_dismissed) to MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
     }
     Surface(
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
