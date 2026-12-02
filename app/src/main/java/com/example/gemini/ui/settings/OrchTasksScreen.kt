@@ -139,11 +139,11 @@ fun OrchTasksScreen() {
                                         postVerdict(port, token, row.id, "PASS", "PASS from the phone", row.ciRunId)
                                     }
                                     if (res.first) {
-                                        toast = androidx.compose.ui.res.stringResource(com.example.gemini.R.string.orch_tasks_verdict_ok)
+                                        toast = context.getString(com.example.gemini.R.string.orch_tasks_verdict_ok)
                                         selected = null
                                         fetchBoard()
                                     } else {
-                                        toast = androidx.compose.ui.res.stringResource(com.example.gemini.R.string.orch_tasks_verdict_failed, res.second)
+                                        toast = context.getString(com.example.gemini.R.string.orch_tasks_verdict_failed, res.second)
                                     }
                                 } finally {
                                     submitting = false
@@ -163,12 +163,12 @@ fun OrchTasksScreen() {
                                         postVerdict(port, token, row.id, "FAIL", reasonText, row.ciRunId)
                                     }
                                     if (res.first) {
-                                        toast = androidx.compose.ui.res.stringResource(com.example.gemini.R.string.orch_tasks_verdict_ok)
+                                        toast = context.getString(com.example.gemini.R.string.orch_tasks_verdict_ok)
                                         selected = null
                                         reasonText = ""
                                         fetchBoard()
                                     } else {
-                                        toast = androidx.compose.ui.res.stringResource(com.example.gemini.R.string.orch_tasks_verdict_failed, res.second)
+                                        toast = context.getString(com.example.gemini.R.string.orch_tasks_verdict_failed, res.second)
                                     }
                                 } finally {
                                     submitting = false
