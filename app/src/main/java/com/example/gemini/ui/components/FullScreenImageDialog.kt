@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import com.example.gemini.R
 import coil.compose.AsyncImage
 import coil.decode.SvgDecoder
 import coil.request.ImageRequest
@@ -174,7 +176,7 @@ fun FullScreenImageDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
+                        contentDescription = stringResource(R.string.l1_close),
                         tint = Color.White
                     )
                 }
@@ -182,7 +184,7 @@ fun FullScreenImageDialog(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Text(
-                    text = title.ifBlank { "Image Viewer" },
+                    text = title.ifBlank { stringResource(R.string.l1_image_viewer) },
                     color = Color.White,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
@@ -204,7 +206,7 @@ fun FullScreenImageDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Reset Zoom",
+                            contentDescription = stringResource(R.string.l1_reset_zoom),
                             tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
@@ -229,7 +231,7 @@ fun FullScreenImageDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Download,
-                        contentDescription = "Download",
+                        contentDescription = stringResource(R.string.l1_download),
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )

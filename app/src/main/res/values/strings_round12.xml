@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AgentStatusUi -->
+    <string name="l4_ready">Ready</string>
+    <string name="l4_server_logs">Server logs</string>
+    <string name="l4_restart_server">Restart server</string>
+
+    <!-- HermesModelSheet -->
+    <string name="l4_available_models">Available models</string>
+    <string name="l4_nous_free">Nous Research · free</string>
+    <string name="l4_nous_connect_hint">Connect your Nous account to use the models.</string>
+    <string name="l4_scan">Scan</string>
+
+    <!-- ClaudeSettingsScreen -->
+    <string name="l4_claude_code_cli">Claude Code CLI</string>
+
+    <!-- ChoiceQuestionnaireCard -->
+    <string name="l4_questionnaire">Questionnaire</string>
+    <string name="l4_preferences_submitted">Preferences Submitted</string>
+    <string name="l4_cancel">Cancel</string>
+    <string name="l4_skip">Skip</string>
+    <string name="l4_multi_select">Multi-select</string>
+    <string name="l4_question_progress">%1$d of %2$d</string>
+    <string name="l4_other_answer">Other (write your answer)</string>
+    <string name="l4_custom_answer_hint">Type your custom answer here...</string>
+    <string name="l4_more_count">+%1$d more</string>
+    <string name="l4_answer_in_panel">Answer in the panel above the message box.</string>
+
+    <!-- CodeBlock -->
+    <string name="l4_line_count">•  %1$d lines</string>
+    <string name="l4_code">Code</string>
+    <string name="l4_preview">Preview</string>
+    <string name="l4_copied">Copied</string>
+    <string name="l4_copy_code">Copy code</string>
+    <string name="l4_run_in_terminal">Run in terminal</string>
+    <string name="l4_close">Close</string>
+    <string name="l4_reload">Reload</string>
+
+    <!-- ContextSummaryCard -->
+    <string name="l4_summarize">Summarize</string>
+    <string name="l4_summarizing_with">Summarizing context with %1$s...</string>
+    <string name="l4_queued_after_summary">⏳ Queued: \"%1$s\"%2$s (will send immediately after summary)</string>
+    <string name="l4_edit_context_memory">Edit Context Memory</string>
+    <string name="l4_edit_context_hint">Modify or add custom notes to this executive summary. The AI will use this as its permanent context.</string>
+    <string name="l4_save_summary">Save Summary</string>
+
+    <!-- FloatingDiagnosticsOverlay -->
+    <string name="l4_hide_hud">Hide HUD</string>
+
+    <!-- FloatingSwitcherWidget -->
+    <string name="l4_expand_switcher">Expand Switcher</string>
+    <string name="l4_collapse_switcher">Collapse Switcher</string>
+
+    <!-- ModelScanSheet -->
+    <string name="l4_search_models">Search models</string>
+    <string name="l4_fastest">fastest</string>
+
+    <!-- SharedChatViewerModal -->
+    <string name="l4_read_only">READ-ONLY</string>
+    <string name="l4_shared_trajectory">%1$d messages · AntiGem Shared Trajectory</string>
+    <string name="l4_no_messages">No messages found in this trajectory</string>
+    <string name="l4_opening_shared_chat">Opening Shared Chat</string>
+    <string name="l4_reading_trajectory">Reading trajectory steps and conversation messages...</string>
+    <string name="l4_dont_open">Don\'t Open</string>
+
+    <!-- SummaryModelPickerDialog -->
+    <string name="l4_summarize_conversation">Summarize Conversation</string>
+    <string name="l4_select_summary_model">Select model for summarization:</string>
+    <string name="l4_failed_with_reason">Failed: %1$s</string>
+    <string name="l4_start_summarize">Start Summarize</string>
+
+    <!-- IdeExecutionRunner -->
+    <string name="l4_restart">Restart</string>
+    <string name="l4_stop">Stop</string>
+    <string name="l4_clear">Clear</string>
+</resources>

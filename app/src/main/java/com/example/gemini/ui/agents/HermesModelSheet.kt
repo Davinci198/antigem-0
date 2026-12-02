@@ -47,10 +47,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import com.example.gemini.R
 import com.example.gemini.data.agent.hermes.HermesChatBackend
 import com.example.gemini.data.agent.hermes.HermesModelEntry
 import com.example.gemini.data.agent.hermes.HermesModelHealth
@@ -185,7 +187,7 @@ fun HermesModelSheet(
     ) {
         if (scanning_models) {
             ModelScanPage(
-                title = "Modele disponibile",
+                title = stringResource(R.string.l4_available_models),
                 subtitle = message,
                 accent = accent,
                 rows = rows,
@@ -239,8 +241,8 @@ fun HermesModelSheet(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("Nous Research · gratuit", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text("Conectează contul Nous pentru a folosi modelele.", fontSize = 11.sp)
+                                Text(stringResource(R.string.l4_nous_free), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text(stringResource(R.string.l4_nous_connect_hint), fontSize = 11.sp)
                             }
                             TextButton(onClick = { backend.startNousLogin() }, enabled = !nousLoginBusy) {
                                 Text(if (nousLoginBusy) "Pornire…" else "Conectare", color = accent)
@@ -250,7 +252,7 @@ fun HermesModelSheet(
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Modele disponibile", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.l4_available_models), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(
                             when {
                                 scanning -> "${progress.first} of ${progress.second} testate"
@@ -263,7 +265,7 @@ fun HermesModelSheet(
                         )
                     }
                     TextButton(onClick = { scanning_models = true }) {
-                        Text("Scanare", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.l4_scan), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 ModelSearchField(

@@ -14,6 +14,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.content.FileProvider
+import com.example.gemini.R
 import com.example.gemini.data.remote.HubMediaResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,7 @@ object ImageDownloadHelper {
         snackbarHostState: SnackbarHostState? = null
     ) {
         if (imageSource.isBlank()) {
-            Toast.makeText(context, "No image to download", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.l2_no_image_to_download), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -50,7 +51,7 @@ object ImageDownloadHelper {
             if (savedUri != null) {
                 if (snackbarHostState != null) {
                     val result = snackbarHostState.showSnackbar(
-                        message = "Image saved to Downloads/AntiGem",
+                        message = context.getString(R.string.l2_image_saved),
                         actionLabel = "Open",
                         duration = SnackbarDuration.Short
                     )
@@ -58,10 +59,10 @@ object ImageDownloadHelper {
                         openImage(context, savedUri, mimeType)
                     }
                 } else {
-                    Toast.makeText(context, "Image saved to Downloads/AntiGem", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.l2_image_saved), Toast.LENGTH_SHORT).show()
                 }
             } else {
-                Toast.makeText(context, "Failed to save image", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.l2_failed_save_image), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -71,15 +72,15 @@ object ImageDownloadHelper {
      */
     fun downloadVideo(context: Context, videoSource: String, title: String, coroutineScope: CoroutineScope) {
         if (videoSource.isBlank()) {
-            Toast.makeText(context, "No video to download", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.l2_no_video_to_download), Toast.LENGTH_SHORT).show()
             return
         }
         coroutineScope.launch {
             val saved = withContext(Dispatchers.IO) { saveVideoToDownloads(context, videoSource, title) }
             if (saved != null) {
-                Toast.makeText(context, "Video saved to Downloads/AntiGem", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.l2_video_saved), Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(context, "Failed to save video", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.l2_failed_save_video), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -144,7 +145,7 @@ object ImageDownloadHelper {
             }
             context.startActivity(Intent.createChooser(intent, "Open Image"))
         } catch (e: Exception) {
-            Toast.makeText(context, "No app found to open image", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.l2_no_app_open_image), Toast.LENGTH_SHORT).show()
         }
     }
 

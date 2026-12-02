@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AgentStatusUi -->
+    <string name="l4_ready">Gata</string>
+    <string name="l4_server_logs">Jurnalele serverului</string>
+    <string name="l4_restart_server">Repornește serverul</string>
+
+    <!-- HermesModelSheet -->
+    <string name="l4_available_models">Modele disponibile</string>
+    <string name="l4_nous_free">Nous Research · gratuit</string>
+    <string name="l4_nous_connect_hint">Conectează contul Nous pentru a folosi modelele.</string>
+    <string name="l4_scan">Scanare</string>
+
+    <!-- ClaudeSettingsScreen -->
+    <string name="l4_claude_code_cli">Claude Code CLI</string>
+
+    <!-- ChoiceQuestionnaireCard -->
+    <string name="l4_questionnaire">Chestionar</string>
+    <string name="l4_preferences_submitted">Preferințe trimise</string>
+    <string name="l4_cancel">Anulează</string>
+    <string name="l4_skip">Sare peste</string>
+    <string name="l4_multi_select">Selecție multiplă</string>
+    <string name="l4_question_progress">%1$d din %2$d</string>
+    <string name="l4_other_answer">Altul (scrie răspunsul)</string>
+    <string name="l4_custom_answer_hint">Scrie răspunsul personalizat aici...</string>
+    <string name="l4_more_count">încă %1$d</string>
+    <string name="l4_answer_in_panel">Răspunde în panoul de deasupra casetei de mesaj.</string>
+
+    <!-- CodeBlock -->
+    <string name="l4_line_count">•  %1$d linii</string>
+    <string name="l4_code">Cod</string>
+    <string name="l4_preview">Previzualizare</string>
+    <string name="l4_copied">Copiat</string>
+    <string name="l4_copy_code">Copiază codul</string>
+    <string name="l4_run_in_terminal">Rulează în terminal</string>
+    <string name="l4_close">Închide</string>
+    <string name="l4_reload">Reîncarcă</string>
+
+    <!-- ContextSummaryCard -->
+    <string name="l4_summarize">Rezumă</string>
+    <string name="l4_summarizing_with">Rezum contextul cu %1$s...</string>
+    <string name="l4_queued_after_summary">⏳ În coadă: \"%1$s\"%2$s (va fi trimis imediat după rezumare)</string>
+    <string name="l4_edit_context_memory">Editează memoria contextului</string>
+    <string name="l4_edit_context_hint">Modifică sau adaugă note personalizate la acest rezumat executiv. AI-ul le va folosi ca context permanent.</string>
+    <string name="l4_save_summary">Salvează rezumatul</string>
+
+    <!-- FloatingDiagnosticsOverlay -->
+    <string name="l4_hide_hud">Ascunde HUD-ul</string>
+
+    <!-- FloatingSwitcherWidget -->
+    <string name="l4_expand_switcher">Extinde comutatorul</string>
+    <string name="l4_collapse_switcher">Restrânge comutatorul</string>
+
+    <!-- ModelScanSheet -->
+    <string name="l4_search_models">Caută modele</string>
+    <string name="l4_fastest">cel mai rapid</string>
+
+    <!-- SharedChatViewerModal -->
+    <string name="l4_read_only">DOAR CITIRE</string>
+    <string name="l4_shared_trajectory">%1$d mesaje · Traiectorie partajată AntiGem</string>
+    <string name="l4_no_messages">Niciun mesaj găsit în această traiectorie</string>
+    <string name="l4_opening_shared_chat">Deschid chatul partajat</string>
+    <string name="l4_reading_trajectory">Citesc pașii traiectoriei și mesajele conversației...</string>
+    <string name="l4_dont_open">Nu deschide</string>
+
+    <!-- SummaryModelPickerDialog -->
+    <string name="l4_summarize_conversation">Rezumă conversația</string>
+    <string name="l4_select_summary_model">Selectează modelul pentru rezumare:</string>
+    <string name="l4_failed_with_reason">Eșec: %1$s</string>
+    <string name="l4_start_summarize">Începe rezumarea</string>
+
+    <!-- IdeExecutionRunner -->
+    <string name="l4_restart">Repornește</string>
+    <string name="l4_stop">Oprește</string>
+    <string name="l4_clear">Șterge</string>
+</resources>

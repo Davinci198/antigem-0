@@ -15,9 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.theme.ClaudeTerracotta
 import com.example.gemini.theme.GeminiBlue
 
@@ -43,7 +45,7 @@ fun AttachmentSelectorBottomSheet(
                 .padding(bottom = 24.dp)
         ) {
             Text(
-                text = "Add to Chat",
+                text = stringResource(R.string.l1_add_to_chat),
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -53,8 +55,8 @@ fun AttachmentSelectorBottomSheet(
             AttachmentOptionRow(
                 icon = Icons.Outlined.Image,
                 iconColor = ClaudeTerracotta,
-                title = "Photo / Image",
-                subtitle = "Attach an image for multimodal vision & analysis",
+                title = stringResource(R.string.l1_photo_image),
+                subtitle = stringResource(R.string.l1_attach_image_subtitle),
                 onClick = {
                     onDismiss()
                     onPickImage()
@@ -66,8 +68,8 @@ fun AttachmentSelectorBottomSheet(
             AttachmentOptionRow(
                 icon = Icons.Outlined.Description,
                 iconColor = GeminiBlue,
-                title = "Document / File",
-                subtitle = "Attach a PDF, text, or binary file from your device",
+                title = stringResource(R.string.l1_document_file),
+                subtitle = stringResource(R.string.l1_attach_doc_subtitle),
                 onClick = {
                     onDismiss()
                     onPickFile()

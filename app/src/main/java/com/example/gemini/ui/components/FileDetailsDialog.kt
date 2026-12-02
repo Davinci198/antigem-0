@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.gemini.R
 import java.io.File
 import java.text.DecimalFormat
 import java.text.NumberFormat
@@ -164,7 +166,7 @@ fun FileDetailsDialog(
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                         ) {
                             Text(
-                                text = if (isDir) "DIRECTORY" else "FILE",
+                                text = if (isDir) stringResource(R.string.l2_directory_badge) else stringResource(R.string.l2_file_badge),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -182,7 +184,7 @@ fun FileDetailsDialog(
                 // Detail Items
                 DetailRow(
                     icon = Icons.Outlined.Category,
-                    label = "Type",
+                    label = stringResource(R.string.l2_type),
                     value = typeName
                 )
 
@@ -190,14 +192,14 @@ fun FileDetailsDialog(
 
                 DetailRow(
                     icon = Icons.Outlined.FolderOpen,
-                    label = "Location",
+                    label = stringResource(R.string.l2_location),
                     value = path,
                     isMonospace = true,
                     actionIcon = Icons.Default.ContentCopy,
-                    actionDescription = "Copy Path",
+                    actionDescription = stringResource(R.string.l2_copy_path),
                     onActionClick = {
                         clipboardManager.setText(AnnotatedString(path))
-                        Toast.makeText(context, "Path copied to clipboard", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.l2_path_copied), Toast.LENGTH_SHORT).show()
                     }
                 )
 
@@ -206,7 +208,7 @@ fun FileDetailsDialog(
                 val parentPath = remember(path) { File(path).parent ?: "/" }
                 DetailRow(
                     icon = Icons.Outlined.DriveFileMove,
-                    label = "Parent Directory",
+                    label = stringResource(R.string.l2_parent_directory),
                     value = parentPath,
                     isMonospace = true
                 )
@@ -224,7 +226,7 @@ fun FileDetailsDialog(
                 }
                 DetailRow(
                     icon = Icons.Outlined.DataUsage,
-                    label = "Size",
+                    label = stringResource(R.string.l2_size),
                     value = sizeText
                 )
 
@@ -232,7 +234,7 @@ fun FileDetailsDialog(
 
                 DetailRow(
                     icon = Icons.Outlined.Security,
-                    label = "Permissions",
+                    label = stringResource(R.string.l2_permissions),
                     value = permissionsInfo,
                     isMonospace = true
                 )
@@ -242,7 +244,7 @@ fun FileDetailsDialog(
                     val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy · hh:mm:ss a", Locale.getDefault()) }
                     DetailRow(
                         icon = Icons.Outlined.Schedule,
-                        label = "Last Modified",
+                        label = stringResource(R.string.l2_last_modified),
                         value = dateFormat.format(Date(resolvedModTime))
                     )
                 }
@@ -255,7 +257,7 @@ fun FileDetailsDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Close", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.l2_close), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

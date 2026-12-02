@@ -13,6 +13,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.core.content.FileProvider
+import com.example.gemini.R
 import com.example.gemini.data.remote.AgyHubClient
 import com.example.gemini.domain.chat.TrajectoryEngine
 import com.example.gemini.domain.model.ChatMessage
@@ -57,7 +58,7 @@ object ConversationExportHelper {
                     engine.ingestStepsDirect(stepsRes.getOrThrow(), conversationId)
                 } else {
                     withContext(Dispatchers.Main) {
-                        AppToastHelper.showToast("Failed to load conversation: ${stepsRes.exceptionOrNull()?.message}", ChatToastType.ERROR)
+                        AppToastHelper.showToast(context.getString(R.string.l1_failed_load_conversation, stepsRes.exceptionOrNull()?.message), ChatToastType.ERROR)
                     }
                     return@withContext
                 }
@@ -65,7 +66,7 @@ object ConversationExportHelper {
 
             if (messages.isEmpty()) {
                 withContext(Dispatchers.Main) {
-                    AppToastHelper.showToast("No messages to export", ChatToastType.INFO)
+                    AppToastHelper.showToast(context.getString(R.string.l1_no_messages_to_export), ChatToastType.INFO)
                 }
                 return@withContext
             }
@@ -86,25 +87,25 @@ object ConversationExportHelper {
                 if (savedUri != null) {
                     if (snackbarHostState != null) {
                         val result = snackbarHostState.showSnackbar(
-                            message = "$savedFileName saved to Downloads/AntiGem/Exports",
-                            actionLabel = "Open",
+                            message = context.getString(R.string.l1_saved_to_exports, savedFileName),
+                            actionLabel = context.getString(R.string.l1_open),
                             duration = SnackbarDuration.Short
                         )
                         if (result == SnackbarResult.ActionPerformed) {
                             openFile(context, savedUri, mimeType)
                         }
                     } else {
-                        AppToastHelper.showToast("$savedFileName saved to Downloads/AntiGem/Exports", ChatToastType.SUCCESS)
+                        AppToastHelper.showToast(context.getString(R.string.l1_saved_to_exports, savedFileName), ChatToastType.SUCCESS)
                         openFile(context, savedUri, mimeType)
                     }
                 } else {
-                    AppToastHelper.showToast("Failed to save export to Downloads", ChatToastType.ERROR)
+                    AppToastHelper.showToast(context.getString(R.string.l1_failed_save_export), ChatToastType.ERROR)
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Export failed: ${e.message}", e)
             withContext(Dispatchers.Main) {
-                AppToastHelper.showToast("Export error: ${e.message}", ChatToastType.ERROR)
+                AppToastHelper.showToast(context.getString(R.string.l1_export_error, e.message), ChatToastType.ERROR)
             }
         }
     }
@@ -116,14 +117,14 @@ object ConversationExportHelper {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            val chooser = Intent.createChooser(intent, "Open Exported Conversation").apply {
+            val chooser = Intent.createChooser(intent, context.getString(R.string.l1_open_exported_conversation)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(chooser)
         } catch (e: Exception) {
             Log.w(TAG, "No default app to open file: ${e.message}")
             try {
-                Toast.makeText(context, "No app found to open file", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.l1_no_app_found), Toast.LENGTH_SHORT).show()
             } catch (_: Exception) {}
         }
     }

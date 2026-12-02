@@ -36,10 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.data.local.AgentProvisioner
 
 /** Settings → Agents → Agent tools: install or update the CLIs inside the Ubuntu container. */
@@ -69,14 +71,11 @@ fun AgentsInstallScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            "Agent tools",
+            stringResource(R.string.l2_agent_tools),
             style = MaterialTheme.typography.headlineMedium,
         )
         Text(
-            "The agy, Claude Code, OpenCode, Hermes and DeepSeek Harness CLIs run inside the app's " +
-                "Ubuntu container. A fresh install, or clearing the app's data, leaves them missing, " +
-                "and nothing else in the app can install them. Use this screen to see each agent's " +
-                "version and to install or update any of them on demand.",
+            stringResource(R.string.l2_agents_install_description),
             fontSize = 12.5.sp,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
             lineHeight = 18.sp,
@@ -99,7 +98,7 @@ fun AgentsInstallScreen() {
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            status.version ?: "Not installed",
+                            status.version ?: stringResource(R.string.l2_not_installed),
                             fontSize = 12.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -118,7 +117,7 @@ fun AgentsInstallScreen() {
                             },
                             enabled = busy == null,
                         ) {
-                            Text(if (status.installed) "Update" else "Install")
+                            Text(if (status.installed) stringResource(R.string.l2_update) else stringResource(R.string.l2_install))
                         }
                     }
                 }
@@ -132,11 +131,11 @@ fun AgentsInstallScreen() {
             enabled = busy == null,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Install everything missing")
+            Text(stringResource(R.string.l2_install_everything_missing))
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "Log",
+            stringResource(R.string.l2_log),
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -180,9 +179,9 @@ fun AgentToolsEntryRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
             ) { Icon(Icons.Outlined.Build, null, tint = MaterialTheme.colorScheme.primary) }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("Agent tools", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.l2_agent_tools), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Install or update agy, Claude Code, OpenCode, Hermes and DeepSeek Harness",
+                    stringResource(R.string.l2_agents_entry_subtitle),
                     fontSize = 12.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

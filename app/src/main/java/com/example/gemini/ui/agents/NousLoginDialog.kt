@@ -25,8 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.data.agent.hermes.NousLogin
 
 @Composable
@@ -49,7 +51,7 @@ fun NousLoginDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(18.dp),
-        title = { Text("Conectare la Nous", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.l2_nous_connect), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (login.state) {
@@ -57,28 +59,28 @@ fun NousLoginDialog(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(10.dp))
-                            Text("Aprobă conectarea în pagina Nous.", fontSize = 13.sp)
+                            Text(stringResource(R.string.l2_nous_approve_connection), fontSize = 13.sp)
                         }
-                        Text("Codul tău", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.l2_nous_your_code), fontWeight = FontWeight.SemiBold)
                         Text(login.code, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         OutlinedButton(onClick = { open(login.url) }, modifier = Modifier.fillMaxWidth()) {
                             androidx.compose.material3.Icon(Icons.Outlined.OpenInBrowser, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Deschide din nou pagina")
+                            Text(stringResource(R.string.l2_nous_open_page_again))
                         }
                     }
                     "error" -> {
-                        Text(login.error ?: "Autentificarea Nous nu a pornit.", fontSize = 13.sp)
-                        Button(onClick = onRetry, enabled = !busy) { Text("Încearcă din nou") }
+                        Text(login.error ?: stringResource(R.string.l2_nous_auth_not_started), fontSize = 13.sp)
+                        Button(onClick = onRetry, enabled = !busy) { Text(stringResource(R.string.l2_nous_try_again)) }
                     }
-                    else -> Text("Stare autentificare: ${login.state}")
+                    else -> Text(stringResource(R.string.l2_nous_auth_status, login.state))
                 }
             }
         },
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = if (login.state == "pending") onCancel else onDismiss) {
-                Text(if (login.state == "pending") "Anulează" else "Închide")
+                Text(if (login.state == "pending") stringResource(R.string.l2_cancel) else stringResource(R.string.l2_close))
             }
         },
     )

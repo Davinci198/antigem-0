@@ -19,12 +19,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gemini.data.remote.dto.AskQuestionOptionDto
 import com.example.gemini.data.remote.dto.AskQuestionResponseItemDto
+import com.example.gemini.R
 import com.example.gemini.domain.model.*
 import com.example.gemini.theme.ClaudeTerracotta
 import com.example.gemini.theme.QuotaGreen
@@ -64,7 +66,7 @@ fun ChoiceQuestionnaireCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Questionnaire",
+                        text = stringResource(R.string.l4_questionnaire),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFE5E7EB)
@@ -126,7 +128,7 @@ fun ChoiceQuestionnaireCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Preferences Submitted",
+                        text = stringResource(R.string.l4_preferences_submitted),
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFE5E7EB)
@@ -267,7 +269,7 @@ fun ChoiceQuestionnaireCard(
                         modifier = Modifier.height(32.dp)
                     ) {
                         Text(
-                            text = "Cancel",
+                            text = stringResource(R.string.l4_cancel),
                             fontSize = 12.5.sp,
                             color = Color(0xFF9CA3AF)
                         )
@@ -291,7 +293,7 @@ fun ChoiceQuestionnaireCard(
                             modifier = Modifier.height(32.dp)
                         ) {
                             Text(
-                                text = "Skip",
+                                text = stringResource(R.string.l4_skip),
                                 fontSize = 12.5.sp,
                                 color = Color(0xFF9CA3AF)
                             )
@@ -407,7 +409,7 @@ private fun QuestionBlockView(
                     modifier = Modifier.padding(start = 4.dp)
                 ) {
                     Text(
-                        text = "Multi-select",
+                        text = stringResource(R.string.l4_multi_select),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFF9CA3AF),
@@ -422,7 +424,7 @@ private fun QuestionBlockView(
                     modifier = Modifier.padding(start = 4.dp)
                 ) {
                     Text(
-                        text = "$questionNumber of $totalQuestions",
+                        text = stringResource(R.string.l4_question_progress, questionNumber, totalQuestions),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFF9CA3AF),
@@ -466,7 +468,7 @@ private fun QuestionBlockView(
             val otherIndex = question.options.size + 1
             OptionRow(
                 index = otherIndex,
-                label = "Other (write your answer)",
+                label = stringResource(R.string.l4_other_answer),
                 description = null,
                 isSelected = isOtherChecked,
                 isMultiSelect = question.isMultiSelect,
@@ -489,7 +491,7 @@ private fun QuestionBlockView(
                         onValueChange = onCustomTextChanged,
                         placeholder = {
                             Text(
-                                text = "Type your custom answer here...",
+                                text = stringResource(R.string.l4_custom_answer_hint),
                                 fontSize = 12.sp,
                                 color = Color(0xFF6B7280)
                             )
@@ -736,10 +738,10 @@ private fun QuestionPanelStatusRow(toolCall: ToolCall, questionnaire: ChoiceQues
                     )
                 }
                 if (questionnaire.questions.size > 3) {
-                    Text("+${questionnaire.questions.size - 3} more", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                    Text(stringResource(R.string.l4_more_count, questionnaire.questions.size - 3), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                 }
                 if (waiting) {
-                    Text("Answer in the panel above the message box.", fontSize = 11.5.sp, color = tint, modifier = Modifier.padding(top = 4.dp))
+                    Text(stringResource(R.string.l4_answer_in_panel), fontSize = 11.5.sp, color = tint, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }

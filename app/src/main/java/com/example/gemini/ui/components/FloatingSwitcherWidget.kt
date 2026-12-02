@@ -30,12 +30,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.gemini.AppViewMode
+import com.example.gemini.R
 import com.example.gemini.theme.ClaudeTerracotta
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -222,7 +224,7 @@ fun FloatingSwitcherWidget(
                     ) {
                         Icon(
                             imageVector = expandArrowIcon,
-                            contentDescription = "Expand Switcher",
+                            contentDescription = stringResource(R.string.l4_expand_switcher),
                             tint = ClaudeTerracotta,
                             modifier = Modifier.size(20.dp)
                         )
@@ -245,7 +247,7 @@ fun FloatingSwitcherWidget(
                             ) {
                                 Icon(
                                     imageVector = collapseArrowIcon,
-                                    contentDescription = "Collapse Switcher",
+                                    contentDescription = stringResource(R.string.l4_collapse_switcher),
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -382,7 +384,7 @@ fun FloatingSwitcherWidget(
                             ) {
                                 Icon(
                                     imageVector = collapseArrowIcon,
-                                    contentDescription = "Collapse Switcher",
+                                    contentDescription = stringResource(R.string.l4_collapse_switcher),
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                                     modifier = Modifier.size(18.dp)
                                 )

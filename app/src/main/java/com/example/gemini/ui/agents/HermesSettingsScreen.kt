@@ -30,8 +30,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.ui.settings.SettingsRowItem
 import com.example.gemini.ui.settings.SettingsRowList
 
@@ -50,7 +52,7 @@ fun HermesSettingsGroup(
                 SettingsRowItem(
                     Icons.Outlined.Terminal,
                     MaterialTheme.colorScheme.primary,
-                    "Agent binary",
+                    stringResource(R.string.l1_agent_binary),
                     binaryPath,
                     null,
                 ) { onOpen() },
@@ -105,13 +107,13 @@ fun HermesSettingsPage(
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.l1_back))
             }
-            Text("Hermes Agent", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.l1_hermes_agent), fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            "Native settings for the Hermes Agent (Nous Research).",
+            stringResource(R.string.l1_hermes_native_settings),
             fontSize = 12.5.sp,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
         )
@@ -121,7 +123,7 @@ fun HermesSettingsPage(
                 OutlinedTextField(
                     value = path,
                     onValueChange = { path = it; saved = false },
-                    label = { Text("Hermes Agent Binary Path") },
+                    label = { Text(stringResource(R.string.l1_hermes_binary_path)) },
                     placeholder = { Text("~/.local/bin/hermes") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -134,17 +136,17 @@ fun HermesSettingsPage(
                     },
                     enabled = path.trim().isNotEmpty(),
                 ) {
-                    Text(if (saved) "Saved" else "Save")
+                    Text(if (saved) stringResource(R.string.l1_saved) else stringResource(R.string.l1_save))
                 }
             }
         }
         Spacer(Modifier.height(16.dp))
-        HermesNavRow("Custom providers", "Shared provider store (incl. free-pi)", onClick = onOpenProviders)
+        HermesNavRow(stringResource(R.string.l1_custom_providers), stringResource(R.string.l1_custom_providers_subtitle), onClick = onOpenProviders)
         Spacer(Modifier.height(10.dp))
-        HermesNavRow("MCP Servers", "Manage model context protocol servers", mcpCount?.let { "$it server(s)" }, onClick = onOpenMcp)
+        HermesNavRow(stringResource(R.string.l1_mcp_servers), stringResource(R.string.l1_mcp_servers_subtitle), mcpCount?.let { stringResource(R.string.l1_server_count, it) }, onClick = onOpenMcp)
         Spacer(Modifier.height(10.dp))
-        HermesNavRow("Memory", "Persistent memory via the Hermes profile", onClick = onOpenMemory)
+        HermesNavRow(stringResource(R.string.l1_memory), stringResource(R.string.l1_memory_subtitle), onClick = onOpenMemory)
         Spacer(Modifier.height(10.dp))
-        HermesNavRow("Plugins", "Install and manage plugins", pluginCount?.let { "$it plugin(s)" }, onClick = onOpenPlugins)
+        HermesNavRow(stringResource(R.string.l1_plugins), stringResource(R.string.l1_plugins_subtitle), pluginCount?.let { stringResource(R.string.l1_plugin_count, it) }, onClick = onOpenPlugins)
     }
 }

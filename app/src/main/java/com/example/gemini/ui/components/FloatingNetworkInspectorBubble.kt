@@ -27,12 +27,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.gemini.R
 import com.example.gemini.data.remote.inspector.NetworkInspectorManager
 import kotlin.math.roundToInt
 
@@ -94,7 +96,7 @@ fun FloatingNetworkInspectorBubble(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Language,
-                            contentDescription = "Network Inspector",
+                            contentDescription = stringResource(R.string.l1_network_inspector),
                             tint = Color(0xFF0284C7),
                             modifier = Modifier.size(14.dp)
                         )
@@ -127,7 +129,7 @@ fun FloatingNetworkInspectorBubble(
                                         .background(Color(0xFF10B981))
                                 )
                                 Text(
-                                    text = "$activeStreams stream",
+                                    text = stringResource(R.string.l1_stream_count, activeStreams),
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF10B981)
@@ -143,7 +145,7 @@ fun FloatingNetworkInspectorBubble(
                             color = Color(0xFFEF4444).copy(alpha = 0.18f)
                         ) {
                             Text(
-                                text = "$errorCount err",
+                                text = stringResource(R.string.l1_err_count, errorCount),
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFEF4444),

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NousLoginDialog -->
+    <string name="l2_nous_connect">Conectare la Nous</string>
+    <string name="l2_nous_approve_connection">Aprobă conectarea în pagina Nous.</string>
+    <string name="l2_nous_your_code">Codul tău</string>
+    <string name="l2_nous_open_page_again">Deschide din nou pagina</string>
+    <string name="l2_nous_try_again">Încearcă din nou</string>
+    <string name="l2_nous_auth_status">Stare autentificare: %1$s</string>
+    <string name="l2_nous_auth_not_started">Autentificarea Nous nu a pornit.</string>
+    <string name="l2_cancel">Anulează</string>
+    <string name="l2_close">Închide</string>
+
+    <!-- ThinkingAccordion -->
+    <string name="l2_thinking">Gândire</string>
+    <string name="l2_thinking_ellipsis">Se gândește...</string>
+    <string name="l2_thinking_process">Proces de gândire</string>
+    <string name="l2_thought_for">Gândit timp de %1$s</string>
+    <string name="l2_thought_for_timed">⏱️ Gândit timp de %1$s</string>
+    <string name="l2_collapse">Restrânge</string>
+    <string name="l2_expand">Extinde</string>
+
+    <!-- ConversationLoadingSkeleton -->
+    <string name="l2_waking_up_antigravity">Se trezește Antigravity...</string>
+    <string name="l2_bg_engine_starting">Motorul AI din fundal pornește. Chat-urile și spațiul de lucru vor fi gata într-o clipă.</string>
+    <string name="l2_chats_appear_on_connect">Chat-urile tale vor apărea de îndată ce motorul se conectează.</string>
+    <string name="l2_sign_in_to_antigravity">Autentifică-te în Antigravity</string>
+    <string name="l2_sign_in_to_send_messages">Autentifică-te pentru a trimite mesaje, a gestiona istoricul chat-urilor și a interacționa cu spațiul de lucru.</string>
+    <string name="l2_sign_in">Autentificare</string>
+    <string name="l2_you_seem_offline">Se pare că ești offline</string>
+    <string name="l2_no_internet_connection">Nu s-a detectat conexiune la internet. Poți totuși să tastezi promptul mai jos.</string>
+    <string name="l2_checking_account_status">Se verifică starea contului...</string>
+    <string name="l2_verifying_signin">Se verifică autentificarea ta în Antigravity. Poți începe să tastezi mesajul oricând!</string>
+    <string name="l2_antigravity_stopped">Antigravity este oprit</string>
+    <string name="l2_local_engine_stopped">Motorul AI local este oprit. Apasă punctul de stare din antet pentru a porni, reporni sau opri serverul și pentru a inspecta jurnalele.</string>
+
+    <!-- FileDetailsDialog -->
+    <string name="l2_type">Tip</string>
+    <string name="l2_location">Locație</string>
+    <string name="l2_copy_path">Copiază calea</string>
+    <string name="l2_path_copied">Cale copiată în clipboard</string>
+    <string name="l2_parent_directory">Director părinte</string>
+    <string name="l2_size">Dimensiune</string>
+    <string name="l2_permissions">Permisiuni</string>
+    <string name="l2_last_modified">Ultima modificare</string>
+    <string name="l2_directory_badge">DIRECTOR</string>
+    <string name="l2_file_badge">FIȘIER</string>
+
+    <!-- ImageDownloadHelper -->
+    <string name="l2_no_image_to_download">Nicio imagine de descărcat</string>
+    <string name="l2_image_saved">Imagine salvată în Downloads/AntiGem</string>
+    <string name="l2_failed_save_image">Salvarea imaginii a eșuat</string>
+    <string name="l2_no_video_to_download">Niciun videoclip de descărcat</string>
+    <string name="l2_video_saved">Videoclip salvat în Downloads/AntiGem</string>
+    <string name="l2_failed_save_video">Salvarea videoclipului a eșuat</string>
+    <string name="l2_no_app_open_image">Nicio aplicație pentru deschiderea imaginii</string>
+
+    <!-- ArtifactDownloadHelper -->
+    <string name="l2_no_artifact_to_download">Niciun fișier de artefact de descărcat</string>
+    <string name="l2_artifact_saved">%1$s salvat în Downloads/AntiGem</string>
+    <string name="l2_failed_download_artifact">Descărcarea %1$s a eșuat</string>
+    <string name="l2_no_app_open_file">Nicio aplicație pentru deschiderea fișierului</string>
+
+    <!-- AgentApprovalPanel -->
+    <string name="l2_allow_all_count">Permite toate %1$d</string>
+    <string name="l2_deny_all_count">Refuză toate %1$d</string>
+    <string name="l2_back">Înapoi</string>
+    <string name="l2_always_ellipsis">Întotdeauna…</string>
+    <string name="l2_one_of_count">1 din %1$d</string>
+    <string name="l2_more">Mai multe</string>
+
+    <!-- AgentsInstallScreen -->
+    <string name="l2_agent_tools">Instrumente agent</string>
+    <string name="l2_agents_install_description">CLI-urile agy, Claude Code, OpenCode, Hermes și DeepSeek Harness rulează în containerul Ubuntu al aplicației. O instalare nouă sau ștergerea datelor aplicației le lasă lipsă, iar nimic altceva din aplicație nu le poate instala. Folosește acest ecran pentru a vedea versiunea fiecărui agent și pentru a instala sau actualiza oricare dintre ele la cerere.</string>
+    <string name="l2_not_installed">Neinstalat</string>
+    <string name="l2_update">Actualizează</string>
+    <string name="l2_install">Instalează</string>
+    <string name="l2_install_everything_missing">Instalează tot ce lipsește</string>
+    <string name="l2_log">Jurnal</string>
+    <string name="l2_agents_entry_subtitle">Instalează sau actualizează agy, Claude Code, OpenCode, Hermes și DeepSeek Harness</string>
+
+    <!-- ImageAssetViewer -->
+    <string name="l2_failed_load_image">Încărcarea imaginii a eșuat</string>
+    <string name="l2_could_not_preview_image">Previzualizarea resursei imagine nu a fost posibilă</string>
+    <string name="l2_toggle_background">Comută fundalul</string>
+    <string name="l2_zoom_out">Micșorează</string>
+    <string name="l2_zoom_in">Mărește</string>
+    <string name="l2_view_svg_xml_source">Vezi sursa XML SVG</string>
+
+    <!-- UnifiedDiffViewer -->
+    <string name="l2_open_current_file_editable">Deschide fișierul curent (editabil)</string>
+    <string name="l2_open_revision_file_readonly">Deschide revizia (doar citire)</string>
+    <string name="l2_close_diff">Închide diff-ul</string>
+    <string name="l2_no_changes_or_binary">Nu s-au detectat modificări sau fișier binar.</string>
+    <string name="l2_commit_hash">COMMIT %1$s</string>
+    <string name="l2_staged">STAGIAT</string>
+    <string name="l2_working_tree">ARBOR DE LUCRU</string>
+
+    <!-- GitHubScreen -->
+    <string name="l2_git">Git</string>
+</resources>

@@ -23,11 +23,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.gemini.R
 import com.example.gemini.data.local.LocalPtySession
 import com.example.gemini.theme.ClaudeTerracotta
 import com.termux.terminal.TerminalSession
@@ -208,7 +210,7 @@ fun IdeExecutionRunnerSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Restart",
+                            contentDescription = stringResource(R.string.l4_restart),
                             tint = Color.LightGray,
                             modifier = Modifier.size(18.dp)
                         )
@@ -227,7 +229,7 @@ fun IdeExecutionRunnerSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Stop,
-                            contentDescription = "Stop",
+                            contentDescription = stringResource(R.string.l4_stop),
                             tint = if (!isExited) Color(0xFFEF4444) else Color.DarkGray,
                             modifier = Modifier.size(18.dp)
                         )
@@ -245,7 +247,7 @@ fun IdeExecutionRunnerSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Default.ClearAll,
-                            contentDescription = "Clear",
+                            contentDescription = stringResource(R.string.l4_clear),
                             tint = Color.LightGray,
                             modifier = Modifier.size(18.dp)
                         )
@@ -258,7 +260,7 @@ fun IdeExecutionRunnerSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.l4_close),
                             tint = Color.LightGray,
                             modifier = Modifier.size(19.dp)
                         )
