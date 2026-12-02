@@ -363,10 +363,25 @@ private fun OrchReportDialog(
     }
 }
 
-/** `2026-12-02T03:00:00.000Z` -> `03:00:00` (the board is read fresh, so only the time matters on the phone). */
+/**
+ * `2026-12-02T03:00:00.000Z` -> `05:00:00` in a UTC+2 device.
+ *
+ * The board's `generatedAt` is UTC, so slicing the string printed the UTC clock and the screen read
+ * hours behind the phone (07:03 on the status bar, 05:02 on the line). Parse it and format it in the
+ * device's zone; when the value is not a timestamp, keep the raw text rather than inventing a time.
+ */
 private fun shortStamp(iso: String): String {
-    val time = iso.substringAfter('T', "")
-    return if (time.length >= 8) time.take(8) else iso
+    val trimmed = iso.trim()
+    val withoutZulu = trimmed.removeSuffix("Z")
+    val pattern = if (withoutZulu.contains('.')) "yyyy-MM-dd'T'HH:mm:ss.SSS" else "yyyy-MM-dd'T'HH:mm:ss"
+    val parsed = try {
+        java.text.SimpleDateFormat(pattern, java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }.parse(withoutZulu)
+    } catch (_: Exception) {
+        null
+    } ?: return trimmed
+    return java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(parsed)
 }
 
 @Composable
