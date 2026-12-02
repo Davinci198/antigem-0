@@ -62,10 +62,7 @@
     <string name="l2_no_app_open_file">Nicio aplicație pentru deschiderea fișierului</string>
 
     <!-- AgentApprovalPanel -->
-    <string name="l2_allow_all_count">Permite toate %1$d</string>
-    <string name="l2_deny_all_count">Refuză toate %1$d</string>
     <string name="l2_back">Înapoi</string>
-    <string name="l2_always_ellipsis">Întotdeauna…</string>
     <string name="l2_one_of_count">1 din %1$d</string>
     <string name="l2_more">Mai multe</string>
 

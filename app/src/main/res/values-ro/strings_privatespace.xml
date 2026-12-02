@@ -87,9 +87,6 @@
     <string name="ps_privatespace_gen_use">Folosește-o</string>
     <string name="ps_privatespace_item_addfield">Adaugă câmp</string>
     <string name="ps_privatespace_item_created">Creat {date}</string>
-    <string name="ps_privatespace_item_discard">Renunță</string>
-    <string name="ps_privatespace_item_discardtext">Modificările tale la acest element nu sunt salvate încă.</string>
-    <string name="ps_privatespace_item_discardtitle">Renunți la modificări?</string>
     <string name="ps_privatespace_item_edittitle">Editează</string>
     <string name="ps_privatespace_item_fieldname">Nume câmp</string>
     <string name="ps_privatespace_item_history_one">Valoare veche ({count})</string>

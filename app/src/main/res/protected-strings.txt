@@ -45,3 +45,32 @@ ps_privatespace_backup_replace
 ps_privatespace_backup_replaceconfirmtext
 ps_privatespace_backup_replaceconfirmtitle
 ps_privatespace_backup_replaceword
+
+# Plan review and scope choices: "Approve" versus "Keep planning", and how far an "always allow"
+# reaches (this conversation, this workspace, everywhere). A mistranslation widens a grant.
+cperm_approve_auto_accept_edits
+cperm_approve_review_each_edit
+cperm_keep_planning
+cperm_plan_change_prompt
+cperm_scope_session
+cperm_scope_project_only_me
+cperm_scope_project_shared
+cperm_scope_everywhere
+cperm_always_allow_rules
+cperm_allow_access_directories
+cperm_switch_mode
+agui_scope_conversation
+agui_scope_conversation_desc
+agui_scope_workspace
+agui_scope_workspace_desc
+agui_scope_everywhere
+agui_scope_everywhere_desc
+prov_permission_deny_placeholder
+l2_allow_all_count
+l2_deny_all_count
+l2_always_ellipsis
+
+# Discarding unsaved work cannot be undone.
+ps_privatespace_item_discard
+ps_privatespace_item_discardtext
+ps_privatespace_item_discardtitle
