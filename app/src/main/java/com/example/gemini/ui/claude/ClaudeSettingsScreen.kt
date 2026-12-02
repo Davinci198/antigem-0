@@ -478,7 +478,7 @@ private fun DefaultsPage(deps: ClaudeSettingsDeps) {
                 androidx.compose.material3.RadioButton(selected = value == mode, onClick = { deps.config.setDefaultMode(value) })
                 Column {
                     Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-                    Hint(permissionModeDescription(value))
+                    Hint(permissionModeDescription(value, LocalContext.current))
                 }
             }
         }

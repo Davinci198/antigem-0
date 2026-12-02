@@ -2177,7 +2177,7 @@ fun ChatScreen(
                             onReject = { toolCall, msgId, reason -> viewModel.rejectTerminalTool(toolCall, msgId, reason) }
                         )
                     } else if (isOpenCodeChat) {
-                        com.example.gemini.ui.opencode.openCodeApprovalItems(openCodePending, openCodeBackend)
+                        com.example.gemini.ui.opencode.openCodeApprovalItems(openCodePending, openCodeBackend, context)
                     } else if (isClaudeChat) {
                         com.example.gemini.ui.claude.claudeApprovalItems(context, claudePending, claudeBackend)
                     } else {

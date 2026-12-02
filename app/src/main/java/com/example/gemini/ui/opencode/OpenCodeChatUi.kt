@@ -64,10 +64,13 @@ import kotlinx.serialization.json.contentOrNull
  * OpenCode's permission requests as approval-panel items: allow once, always allow (OpenCode remembers the pattern
  * it suggests, e.g. `git *`), or deny with an optional note for the agent.
  */
-@Composable
-fun openCodeApprovalItems(pending: List<OpenCodeTranscript.Permission>, backend: OpenCodeChatBackend): List<ApprovalItem> =
+fun openCodeApprovalItems(
+    pending: List<OpenCodeTranscript.Permission>,
+    backend: OpenCodeChatBackend,
+    context: android.content.Context
+): List<ApprovalItem> =
     pending.map { p ->
-        val (icon, title) = permissionTitle(p.action)
+        val (icon, title) = permissionTitle(p.action, context)
         val res = p.resources.joinToString("\n")
         val diff = listOf("diff", "patch").firstNotNullOfOrNull { (p.metadata[it] as? JsonPrimitive)?.contentOrNull }
         ApprovalItem(
@@ -82,7 +85,7 @@ fun openCodeApprovalItems(pending: List<OpenCodeTranscript.Permission>, backend:
                 !diff.isNullOrBlank() -> diff.lines().take(60).joinToString("\n")
                 else -> null
             },
-            primary = ApprovalChoice(stringResource(R.string.prov_permission_allow)) { backend.replyPermission(p.id, "once") },
+            primary = ApprovalChoice(context.getString(R.string.prov_permission_allow)) { backend.replyPermission(p.id, "once") },
             always = if (p.save.isEmpty()) {
                 listOf(
                     ApprovalChoice(stringResource(R.string.prov_permission_allow_all_multiple, p.action)) {
@@ -93,25 +96,24 @@ fun openCodeApprovalItems(pending: List<OpenCodeTranscript.Permission>, backend:
                 listOf(
                     ApprovalChoice(
                         stringResource(R.string.prov_permission_allow_all_multiple, p.save.joinToString(", ")),
-                        stringResource(R.string.prov_permission_saved_note)
+                        context.getString(R.string.prov_permission_saved_note)
                     ) { backend.replyPermission(p.id, "always") }
                 )
             },
-            denyPlaceholder = stringResource(R.string.prov_permission_deny_placeholder),
+            denyPlaceholder = context.getString(R.string.prov_permission_deny_placeholder),
             onDeny = { backend.replyPermission(p.id, "reject", it) }
         )
     }
 
-@Composable
-private fun permissionTitle(action: String): Pair<ImageVector, String> = when (action) {
-    "shell", "bash" -> Icons.Outlined.Terminal to stringResource(R.string.prov_permission_run_command)
-    "edit" -> Icons.Outlined.EditNote to stringResource(R.string.prov_permission_edit_file)
-    "write" -> Icons.AutoMirrored.Outlined.NoteAdd to stringResource(R.string.prov_permission_create_file)
-    "webfetch" -> Icons.Outlined.Language to stringResource(R.string.prov_permission_fetch_page)
-    "websearch" -> Icons.Outlined.TravelExplore to stringResource(R.string.prov_permission_search_web)
-    "read", "list", "glob", "grep" -> Icons.Outlined.FolderOpen to stringResource(R.string.prov_permission_read_this)
-    "external_directory" -> Icons.Outlined.FolderOpen to stringResource(R.string.prov_permission_work_outside)
-    "skill" -> Icons.Outlined.Extension to stringResource(R.string.prov_permission_use_skill)
+private fun permissionTitle(action: String, context: android.content.Context): Pair<ImageVector, String> = when (action) {
+    "shell", "bash" -> Icons.Outlined.Terminal to context.getString(R.string.prov_permission_run_command)
+    "edit" -> Icons.Outlined.EditNote to context.getString(R.string.prov_permission_edit_file)
+    "write" -> Icons.AutoMirrored.Outlined.NoteAdd to context.getString(R.string.prov_permission_create_file)
+    "webfetch" -> Icons.Outlined.Language to context.getString(R.string.prov_permission_fetch_page)
+    "websearch" -> Icons.Outlined.TravelExplore to context.getString(R.string.prov_permission_search_web)
+    "read", "list", "glob", "grep" -> Icons.Outlined.FolderOpen to context.getString(R.string.prov_permission_read_this)
+    "external_directory" -> Icons.Outlined.FolderOpen to context.getString(R.string.prov_permission_work_outside)
+    "skill" -> Icons.Outlined.Extension to context.getString(R.string.prov_permission_use_skill)
     else -> Icons.Outlined.Shield to stringResource(R.string.prov_permission_allow_action, action)
 }
 

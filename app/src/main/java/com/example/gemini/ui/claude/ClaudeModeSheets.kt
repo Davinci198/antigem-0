@@ -144,7 +144,7 @@ fun ClaudePermissionModeSheet(
         modes.forEach { (value, label) ->
             PickerOption(
                 title = label,
-                description = permissionModeDescription(value),
+                description = permissionModeDescription(value, LocalContext.current),
                 color = permissionModeColor(value).takeIf { value != "default" } ?: ClaudeAccent,
                 selected = value == current,
                 icon = permissionModeIcon(value),
