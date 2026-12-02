@@ -69,19 +69,29 @@ jobs:
 
       # A branch APK must be installable over the release that is already on the phone. The release
       # bumps version.json, a branch built before that bump carries the older code, and Android treats
-      # it as a downgrade. The floor is the latest release's code: the branch adopts it when its own is
+      # it as a downgrade. The floor is the newest release's code: the branch adopts it when its own is
       # lower, so it installs over the release, and the next release (bumped again) installs over it.
+      # This holds for the `standard` flavour (com.antigem): CI builds only that one, and both it and
+      # the release assets are signed from RELEASE_KEYSTORE_BASE64. The `termux` flavours are different
+      # packages (com.termux) with a different signature and, for termuxShared, a shared user id - they
+      # install beside it, or need an uninstall first.
       - name: Version code floor from the latest release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           have="$(python3 -c "import json;print(json.load(open('version.json'))['version_code'])")"
-          tag="$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          # Newest release, prereleases included: a build installed from a prerelease would refuse a
+          # lower code just the same. A failed lookup is a failure, not a reason to guess a lower floor -
+          # guessing is how an APK that cannot be installed gets produced silently.
+          tag="$(gh api "repos/${{ github.repository }}/releases?per_page=1" --jq '.[0].tag_name // empty')"
           base=""
           if [ -n "$tag" ]; then
-            base="$(gh api "repos/${{ github.repository }}/contents/version.json?ref=$tag" --jq .content 2>/dev/null \
-              | base64 -d | python3 -c "import json,sys;print(json.load(sys.stdin)['version_code'])" 2>/dev/null || true)"
+            base="$(gh api "repos/${{ github.repository }}/contents/version.json?ref=$tag" --jq .content \
+              | base64 -d | python3 -c "import json,sys;print(json.load(sys.stdin)['version_code'])")"
+            case "$base" in
+              ''|*[!0-9]*) echo "::error::could not read version_code from release $tag"; exit 1 ;;
+            esac
           fi
           floor="$have"
           if [ -n "$base" ] && [ "$base" -gt "$have" ]; then floor="$base"; fi

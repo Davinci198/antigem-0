@@ -69,13 +69,15 @@ Kill the logcat watcher when done. Never `adb reboot`.
    data` until privacy opt-in is enabled in the provider console.
 
 ## Closed
-- **A planned restart looked like a crash (2026-12-01).** The "harness is gone" watchdog
-  answered the stop of a planned restart with its own `stopNow`, which bumped the epoch
-  and made the fresh boot kill itself. The log read like two independent events; the
-  watchdog now ignores a restart it can see in `pageHarnessRestarting`.
-- **Two boots per visit (2026-12-01).** The MCP-rows restart was consumed on the way
-  back into the page, so the boot landed in front of the user. It is now applied where
-  the rows change, when the page is not on screen.
+- **A planned restart looked like a crash (2026-12-01, tightened 2026-12-02).** The "harness is gone"
+  watchdog answered the stop of a planned restart with its own `stopNow`, which bumped the epoch
+  and made the fresh boot kill itself. The screen now sets `pageHarnessRestarting` around both places
+  it stops a harness on purpose (after a boot that missed a profile change, and on the way back into
+  the page), and the watchdog clears the flag when it consumes it - a flag left set would swallow the
+  next real death.
+- **Two boots per visit (2026-12-01).** The MCP-rows restart used to be consumed on the way back into
+  the page, so the boot landed in front of the user. It is still consumed there, now guarded by the
+  flag above, and the refresh chip makes the remaining boot explicit rather than silent.
 - **Prewarm behind the page (2026-12-01).** `prewarmForCurrentChat()` had no
   page-visibility guard; a page send left an SDK process booting ~27 s for no claim.
   Guarded on `pageVisible`, and leaving the page clears the flag before it prewarms.

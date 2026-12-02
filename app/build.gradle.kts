@@ -13,7 +13,8 @@ val parsedVersion = if (versionFile.exists()) {
 // branch APK takes the release's code (installable over it), and the next release, bumped again, takes
 // it back. Nothing here changes the name or the release behaviour.
 val versionCodeFloor = (project.findProperty("versionCodeFloor") as String?)?.toIntOrNull()
-val appVersionCode = maxOf((parsedVersion["version_code"] as? Number)?.toInt() ?: 1, versionCodeFloor ?: 0)
+val appSourceVersionCode = (parsedVersion["version_code"] as? Number)?.toInt() ?: 1
+val appVersionCode = maxOf(appSourceVersionCode, versionCodeFloor ?: 0)
 val appVersionName = (parsedVersion["version_name"] as? String) ?: "1.0.0"
 
 plugins {
@@ -32,6 +33,10 @@ android {
         targetSdk = 28
         versionCode = appVersionCode
         versionName = appVersionName
+        // The code version.json declares, before the installability floor. The updater compares the
+        // published version against THIS one: a branch build floored to the release's code would
+        // otherwise be told it is already current.
+        buildConfigField("int", "SOURCE_VERSION_CODE", appSourceVersionCode.toString())
         // Only arm64 runs AntiGem (its glibc, proot and IDE bridge are arm64): leave the other ABIs' copies of
         // dependency libraries out of the APK
         ndk { abiFilters += "arm64-v8a" }

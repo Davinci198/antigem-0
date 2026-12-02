@@ -3,7 +3,7 @@
     <!-- Ecranul Orchestrator Tasks (orch board / orch verdict) -->
     <string name="orch_tasks_title">Sarcini</string>
     <string name="orch_tasks_subtitle">Tabloul orchestratorului</string>
-    <string name="orch_section_title">Sarcini orchestrator</string>
+    <string name="orch_section_title">Sarcini ale orchestratorului</string>
     <string name="orch_section_subtitle">Benzi în așteptare, în lucru și în recenzie</string>
 
     <string name="orch_refresh">Reîmprospătează</string>
@@ -40,7 +40,7 @@
     <string name="orch_send">Trimite</string>
     <string name="orch_verdict_recorded">Verdict înregistrat: %1$s</string>
     <string name="orch_verdict_refused">Refuzat: %1$s</string>
-    <string name="orch_review_channel">Recenzii orchestrator</string>
+    <string name="orch_review_channel">Recenzii ale orchestratorului</string>
     <string name="orch_review_channel_desc">Te anunță când o sarcină așteaptă verdictul tău</string>
     <string name="orch_review_title">O sarcină așteaptă verdictul tău</string>
     <string name="orch_review_text">%1$s · %2$s</string>

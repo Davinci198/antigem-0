@@ -403,6 +403,9 @@ fun DshWebScreen(
             // so the page is not left calling a bridge port from the previous profile until the next visit.
             if (DshSessionOwner.pageHarnessRestartPending) {
                 DshSessionOwner.pageHarnessRestartPending = false
+                // Tell the death watcher below this stop is planned: without the flag it counts as a
+                // harness death and stops it a second time in the same second.
+                DshSessionOwner.pageHarnessRestarting = true
                 Log.i(TAG, "the web profile changed while the harness booted; restarting it once")
                 DshWebServer.stopNow("the web profile changed while this harness was booting")
                 DshWebRetained.dropPage()
@@ -439,6 +442,9 @@ fun DshWebScreen(
             // old port and token, so it restarts now, before the page reopens its conversation.
             if (DshSessionOwner.pageHarnessRestartPending) {
                 DshSessionOwner.pageHarnessRestartPending = false
+                // Same race as the boot-time path: the process dies before recomposition clears
+                // `instance`, so the watcher would call this a death and stop it again.
+                DshSessionOwner.pageHarnessRestarting = true
                 DshWebServer.stopNow("the MCP rows changed while the page was away")
                 DshWebRetained.dropPage()
                 instance = null
@@ -521,6 +527,9 @@ fun DshWebScreen(
         // page with nothing to reuse - a full boot in front of the user on the way back.
         if (DshSessionOwner.pageHarnessRestarting) {
             Log.i(TAG, "the harness stopped for a planned restart; not counting it as a death")
+            // Cleared here: the restart itself is driven by restartRequested, so a flag left set would
+            // swallow the next real death.
+            DshSessionOwner.pageHarnessRestarting = false
             instance = null
             return@LaunchedEffect
         }

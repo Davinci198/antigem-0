@@ -160,13 +160,21 @@ A **fan-out task** is a task whose `owner` is `fanout` (a special value). It beh
 
 ### 4.2 One harvest step
 
-- When **all** candidates reach `review` (or `failed`), the reviewer runs a **harvest** action (board button or CLI):
-  1. Reviewer views each candidate's diff via `fanout diff <task> <agent>` (or board diff viewer).
-  2. Reviewer selects hunks from any subset of candidates (using `git apply --3way` or manual cherry-pick).
+- The reviewer runs the **harvest** action (CLI `orch harvest <id> --agents a,b`) once the candidates
+  that should contribute have committed. It runs while the task is still `running`: a fan-out has no
+  `worktree` and no `branch` of its own until the harvest creates them, so there is no per-candidate
+  `review` state to wait for and `finish` cannot be called before this step. This is the implemented
+  order, and the one the runner drives: `claim` → candidates commit → `harvest` → `finish` → `ci` →
+  `verdict`.
+  1. Reviewer views each candidate's diff with `git diff master...try/<task>-<agent>`.
+  2. Reviewer names the candidates to take; the CLI applies them **whole**, with `git apply --3way`.
+     Picking individual hunks is an interactive review and is not automated - a conflict refuses with
+     exit 3 and leaves nothing behind rather than producing a half-applied harvest.
   3. The harvested result is written to a **new branch** `try/<task>-harvested` cut from `master`.
   4. The harvest commit message: `harvest: <task-id> from <comma-separated-agent-ids>`.
   5. The original candidate branches are **not merged**; they stay for reference.
-  6. The task record gets `harvestedFrom: ["mercury", "beam"]` and a new `branch: "try/<task>-harvested"`.
+  6. The task record gets `harvestedFrom: ["mercury", "beam"]`, `branch: "try/<task>-harvested"` and the
+     matching `worktree`, so `finish` and the CI gate work on the harvest from then on.
 
 ### 4.3 One CI run on the harvest
 
