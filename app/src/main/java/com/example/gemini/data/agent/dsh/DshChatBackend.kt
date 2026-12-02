@@ -712,7 +712,7 @@ class DshChatBackend(
         try {
             if (!DshWebBridge.prompt(application, baseUrl, conversation.sessionId, prompt)) return WebTurn.NotAdmitted
             Log.i(TAG, "web turn admitted by the page harness; waiting for the answer on disk")
-            val deadline = System.currentTimeMillis() + WEB_TURN_TIMEOUT_MS
+            var deadline = System.currentTimeMillis() + WEB_TURN_TIMEOUT_MS
             var lastSize = before
             var stable = 0
             while (System.currentTimeMillis() < deadline) {
@@ -721,6 +721,16 @@ class DshChatBackend(
                     DshDiskSessions.transcript(application, conversation.sessionId)
                 }.getOrDefault(emptyList())
                 if (disk.size == lastSize) stable++ else { lastSize = disk.size; stable = 0 }
+                // The harness writes the narration that precedes an approval as an assistant message, so a
+                // plain "stable and ends with assistant text" saw the approval request itself as the answer:
+                // the subscriber closed and clearInteractiveRequests() dropped the panel the user was reading.
+                // While an approval is pending, the turn is not over, and waiting is not a timeout.
+                val awaitingApproval = pendingServerRequests.values.any { it.webEvent != null }
+                if (awaitingApproval) {
+                    deadline = System.currentTimeMillis() + WEB_TURN_TIMEOUT_MS
+                    stable = 0
+                    continue
+                }
                 val tail = disk.lastOrNull()
                 // Two equal polls after the user+assistant pair: the file is not being appended any more.
                 if (stable >= 1 && disk.size > before && tail != null && tail.role == "assistant" && tail.text.isNotBlank()) {
