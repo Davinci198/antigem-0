@@ -1,19 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- BrowserSessionManager -->
-    <string name="misc_browser_new_tab">Adiție Nouă</string>
-    <string name="misc_browser_page_load_timeout">Încărcarea paginii a expirat</string>
-    <string name="misc_browser_failed_load">Eșuat încărcarea paginii</string>
-    <string name="misc_browser_network_failure">Eroare de Conexiune Internet</string>
-    <string name="misc_browser_http_error">HTTP %1$d: %2$s</string>
-    <string name="misc_browser_ssl_warning">Avertisment Certificat SSL</string>
-    <string name="misc_browser_ssl_untrusted">Autoritate de Certificare Nedezlegată (Auto-semnată sau CA invalidă)</string>
-    <string name="misc_browser_ssl_expired">Certificat SSL Expirat</string>
-    <string name="misc_browser_ssl_mismatch">Nepotrivire Nume Gazdă</string>
-    <string name="misc_browser_ssl_notyetvalid">Certificat Nu Încă Este Valid</string>
-    <string name="misc_browser_ssl_handshake">Eroare Handshake SSL / Securitate</string>
-    <string name="misc_browser_render_crashed">Procesul de redare WebView s-a crashingat</string>
-    <string name="misc_browser_render_terminated">Procesul de redare WebView a fost terminat de sistem (Presiune Memorie)</string>
     
     <!-- ModelSelectorBottomSheet -->
     <string name="misc_model_google_gemini">Google Gemini</string>

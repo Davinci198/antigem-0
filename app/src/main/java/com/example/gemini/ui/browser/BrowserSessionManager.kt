@@ -156,7 +156,7 @@ class BrowserTabSession(
                     lastError = BrowserNetworkError(
                         url = url,
                         errorCode = -1001,
-                        description = "${appContext?.getString(R.string.misc_browser_page_load_timeout)}. The web server or host might be unreachable or stalled."
+                        description = "Page load timed out (took longer than ${timeoutMs / 1000}s). The web server or host might be unreachable or stalled."
                     )
                 }
             }
@@ -528,23 +528,11 @@ class BrowserSessionManager private constructor() {
 
     private val automationInputStates = mutableMapOf<String, AutomationInputState>()
 
-    private var _tabs = mutableStateListOf<BrowserTabSession>()
-    val tabs: List<BrowserTabSession> get() = _tabs
-
-    @Suppress("UNCHECKED_CAST")
-    private fun ensureInitialTab() {
-        if (_tabs.isEmpty()) {
-            _tabs.add(BrowserTabSession(initialUrl = "", initialTitle = getNewTabTitle()))
-            activeTabId = _tabs.firstOrNull()?.id
-        }
+    val tabs = mutableStateListOf<BrowserTabSession>().apply {
+        add(BrowserTabSession(initialUrl = "", initialTitle = "New Tab"))
     }
 
-    /** Returns the localized "New Tab" title, falling back to the default. */
-    private fun getNewTabTitle(): String {
-        return appContext?.getString(R.string.misc_browser_new_tab) ?: "New Tab"
-    }
-
-    var activeTabId by mutableStateOf<String?>(null)
+    var activeTabId by mutableStateOf<String?>(tabs.firstOrNull()?.id)
 
     /**
      * Headless offscreen container to keep WebViews measured and layout-computed
@@ -563,11 +551,6 @@ class BrowserSessionManager private constructor() {
         appContext = context.applicationContext
         WebView.setWebContentsDebuggingEnabled(true)
         loadShortcutsIfNeeded(context)
-        ensureInitialTab()
-    }
-
-    private fun getNewTabTitle(): String {
-        return appContext?.getString(R.string.misc_browser_new_tab) ?: "New Tab"
     }
 
     fun getActiveTab(): BrowserTabSession? {
@@ -591,11 +574,11 @@ class BrowserSessionManager private constructor() {
 
     fun getMainHandler(): Handler = mainHandler
 
-    fun addNewTab(url: String = "", title: String = "", activate: Boolean = true, desktopMode: Boolean? = null): BrowserTabSession {
+    fun addNewTab(url: String = "", title: String = "New Tab", activate: Boolean = true, desktopMode: Boolean? = null): BrowserTabSession {
         val formatted = if (url.isNotBlank()) formatUrl(url) else ""
         val newTab = BrowserTabSession(
             initialUrl = formatted,
-            initialTitle = if (formatted.isNotBlank()) formatted else if (title.isNotBlank()) title else getNewTabTitle()
+            initialTitle = if (formatted.isNotBlank()) formatted else title
         )
         if (desktopMode != null) {
             newTab.isDesktopMode = desktopMode
@@ -699,7 +682,7 @@ class BrowserSessionManager private constructor() {
             val cookies = CookieManager.getInstance()
             cookies.removeAllCookies {
                 cookies.flush()
-                val fresh = BrowserTabSession(initialUrl = "", initialTitle = getNewTabTitle())
+                val fresh = BrowserTabSession(initialUrl = "", initialTitle = "New Tab")
                 tabs.add(fresh)
                 activeTabId = fresh.id
                 onDone()
@@ -1020,8 +1003,8 @@ class BrowserSessionManager private constructor() {
                     super.onReceivedError(view, request, error)
                     val desc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         val descriptionStr = error?.description?.toString() ?: ""
-                        if (descriptionStr.isNotBlank()) descriptionStr else context.getString(R.string.misc_browser_network_failure) + " (${error?.errorCode})"
-                    } else context.getString(R.string.misc_browser_network_failure)
+                        if (descriptionStr.isNotBlank()) descriptionStr else "Network Error (${error?.errorCode})"
+                    } else "Network Connection Failure"
                     val reqUrl = request?.url?.toString() ?: tab.url
                     val isMain = request?.isForMainFrame ?: true
 
@@ -1049,7 +1032,7 @@ class BrowserSessionManager private constructor() {
                     val err = BrowserNetworkError(
                         url = reqUrl,
                         errorCode = status,
-                        description = context.getString(R.string.misc_browser_http_error, status, reason),
+                        description = "HTTP $status: $reason",
                         isMainFrame = isMain
                     )
                     tab.addNetworkError(err)
@@ -1071,16 +1054,16 @@ class BrowserSessionManager private constructor() {
                     }
 
                     val primaryMsg = when (error?.primaryError) {
-                        android.net.http.SslError.SSL_UNTRUSTED -> context.getString(R.string.misc_browser_ssl_untrusted)
-                        android.net.http.SslError.SSL_EXPIRED -> context.getString(R.string.misc_browser_ssl_expired)
-                        android.net.http.SslError.SSL_IDMISMATCH -> context.getString(R.string.misc_browser_ssl_mismatch)
-                        android.net.http.SslError.SSL_NOTYETVALID -> context.getString(R.string.misc_browser_ssl_notyetvalid)
-                        else -> context.getString(R.string.misc_browser_ssl_handshake)
+                        android.net.http.SslError.SSL_UNTRUSTED -> "Untrusted Certificate Authority (Self-signed or invalid CA)"
+                        android.net.http.SslError.SSL_EXPIRED -> "SSL Certificate Expired"
+                        android.net.http.SslError.SSL_IDMISMATCH -> "Hostname Mismatch"
+                        android.net.http.SslError.SSL_NOTYETVALID -> "Certificate Not Yet Valid"
+                        else -> "SSL Handshake / Security Failure"
                     }
                     val err = BrowserNetworkError(
                         url = reqUrl,
                         errorCode = error?.primaryError ?: 0,
-                        description = "${context.getString(R.string.misc_browser_ssl_warning)} $primaryMsg",
+                        description = "SSL Certificate Warning: $primaryMsg",
                         isMainFrame = true
                     )
                     tab.addNetworkError(err)
@@ -1092,7 +1075,7 @@ class BrowserSessionManager private constructor() {
 
                 override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
                     val didCrash = detail?.didCrash() == true
-                    val msg = if (didCrash) context.getString(R.string.misc_browser_render_crashed) + "." else context.getString(R.string.misc_browser_render_terminated) + "."
+                    val msg = if (didCrash) "WebView render process crashed unexpectedly." else "WebView render process was terminated by OS (Memory Pressure)."
                     val err = BrowserNetworkError(
                         url = tab.url,
                         errorCode = -1,
@@ -1175,7 +1158,7 @@ class BrowserSessionManager private constructor() {
                 override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?): Boolean {
                     val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
                     if (!isUserGesture) return false
-                    val popupTab = BrowserTabSession(initialUrl = "", initialTitle = context.getString(R.string.misc_browser_new_tab)).also {
+                    val popupTab = BrowserTabSession(initialUrl = "", initialTitle = "New Tab").also {
                         it.isDesktopMode = tab.isDesktopMode
                     }
                     transport.webView = createWebView(context, popupTab, isDark, loadInitialUrl = false)

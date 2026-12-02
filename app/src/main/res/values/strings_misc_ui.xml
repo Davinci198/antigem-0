@@ -1,19 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- BrowserSessionManager -->
-    <string name="misc_browser_new_tab">New Tab</string>
-    <string name="misc_browser_page_load_timeout">Page load timed out</string>
-    <string name="misc_browser_failed_load">Failed to load page</string>
-    <string name="misc_browser_network_failure">Network Connection Failure</string>
-    <string name="misc_browser_http_error">HTTP %1$d: %2$s</string>
-    <string name="misc_browser_ssl_warning">SSL Certificate Warning</string>
-    <string name="misc_browser_ssl_untrusted">Untrusted Certificate Authority (Self-signed or invalid CA)</string>
-    <string name="misc_browser_ssl_expired">SSL Certificate Expired</string>
-    <string name="misc_browser_ssl_mismatch">Hostname Mismatch</string>
-    <string name="misc_browser_ssl_notyetvalid">Certificate Not Yet Valid</string>
-    <string name="misc_browser_ssl_handshake">SSL Handshake / Security Failure</string>
-    <string name="misc_browser_render_crashed">WebView render process crashed</string>
-    <string name="misc_browser_render_terminated">WebView render process was terminated by OS (Memory Pressure)</string>
     
     <!-- ModelSelectorBottomSheet -->
     <string name="misc_model_google_gemini">Google Gemini</string>
