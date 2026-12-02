@@ -73,7 +73,7 @@ object ConversationShareHelper {
                         engine.ingestStepsDirect(steps, conversationId)
                     } else {
                         withContext(Dispatchers.Main) {
-                            AppToastHelper.showToast("Failed to load conversation: ${stepsRes.exceptionOrNull()?.message}", ChatToastType.ERROR)
+                            AppToastHelper.showToast(context.getString(R.string.comp_failed_load_conversation, stepsRes.exceptionOrNull()?.message ?: ""), ChatToastType.ERROR)
                         }
                         return@withContext
                     }
@@ -81,7 +81,7 @@ object ConversationShareHelper {
 
                 if (messages.isEmpty()) {
                     withContext(Dispatchers.Main) {
-                        AppToastHelper.showToast("No messages to share", ChatToastType.INFO)
+                        AppToastHelper.showToast(context.getString(R.string.comp_no_messages_to_share), ChatToastType.INFO)
                     }
                     return@withContext
                 }
@@ -115,18 +115,18 @@ object ConversationShareHelper {
                 if (snackbarHostState != null) {
                     kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch {
                         snackbarHostState.showSnackbar(
-                            message = "$savedFileName saved to Downloads/AntiGem/Exports",
+                            message = context.getString(R.string.comp_saved_to_exports, savedFileName),
                             duration = SnackbarDuration.Short
                         )
                     }
                 } else {
-                    AppToastHelper.showToast("$savedFileName saved to Downloads/AntiGem/Exports", ChatToastType.SUCCESS)
+                    AppToastHelper.showToast(context.getString(R.string.comp_saved_to_exports, savedFileName), ChatToastType.SUCCESS)
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Share failed: ${e.message}", e)
             withContext(Dispatchers.Main) {
-                AppToastHelper.showToast("Share error: ${e.message}", ChatToastType.ERROR)
+                AppToastHelper.showToast(context.getString(R.string.comp_share_error, e.message ?: ""), ChatToastType.ERROR)
             }
         }
     }
@@ -136,18 +136,18 @@ object ConversationShareHelper {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/octet-stream"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "$title (AntiGem Trajectory)")
-                putExtra(Intent.EXTRA_TEXT, "AntiGem Chat Trajectory: $title")
+                putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.comp_trajectory_subject, title))
+                putExtra(Intent.EXTRA_TEXT, context.getString(R.string.comp_trajectory_text, title))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            val chooser = Intent.createChooser(shareIntent, "Share AntiGem Chat").apply {
+            val chooser = Intent.createChooser(shareIntent, context.getString(R.string.comp_share_chat)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(chooser)
         } catch (e: Exception) {
             Log.w(TAG, "Failed to launch share chooser: ${e.message}")
-            AppToastHelper.showToast("Could not open share chooser", ChatToastType.ERROR)
+            AppToastHelper.showToast(context.getString(R.string.comp_share_chooser_error), ChatToastType.ERROR)
         }
     }
 

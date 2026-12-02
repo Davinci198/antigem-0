@@ -23,9 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.domain.model.ChatAttachment
 import com.example.gemini.theme.ClaudeTerracotta
@@ -258,7 +260,7 @@ fun ChatAudioPlayer(
                         ) { playing ->
                             Icon(
                                 imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = if (playing) "Pause" else "Play",
+                                contentDescription = if (playing) stringResource(R.string.comp_pause) else stringResource(R.string.comp_play),
                                 tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -285,7 +287,7 @@ fun ChatAudioPlayer(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (attachment.name.isNotBlank()) attachment.name else "Voice Note",
+                            text = if (attachment.name.isNotBlank()) attachment.name else stringResource(R.string.comp_voice_note),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface

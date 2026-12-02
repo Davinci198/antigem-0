@@ -66,7 +66,7 @@ fun SharedChatViewerModal(
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = data.title.ifBlank { "Shared Conversation" },
+                                    text = data.title.ifBlank { stringResource(R.string.comp_shared_conversation) },
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,

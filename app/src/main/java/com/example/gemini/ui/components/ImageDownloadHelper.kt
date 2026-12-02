@@ -52,7 +52,7 @@ object ImageDownloadHelper {
                 if (snackbarHostState != null) {
                     val result = snackbarHostState.showSnackbar(
                         message = context.getString(R.string.l2_image_saved),
-                        actionLabel = "Open",
+                        actionLabel = context.getString(R.string.comp_open),
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed) {
@@ -143,7 +143,7 @@ object ImageDownloadHelper {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(Intent.createChooser(intent, "Open Image"))
+            context.startActivity(Intent.createChooser(intent, context.getString(R.string.comp_open_image)))
         } catch (e: Exception) {
             Toast.makeText(context, context.getString(R.string.l2_no_app_open_image), Toast.LENGTH_SHORT).show()
         }

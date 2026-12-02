@@ -175,7 +175,7 @@ fun ChatInputBar(
     isOnline: Boolean = true,
     isAuth: Boolean = true,
     /** Shown when sending is blocked because [isOnline] is false. */
-    offlineMessage: String = "Server is offline. Start the server to send messages.",
+    offlineMessage: String = "",
     /** The agent cannot read audio (Claude): the mic records and transcribes to text instead of attaching a file. */
     voiceNotesAsText: Boolean = false,
     focusRequester: FocusRequester = remember { FocusRequester() },
@@ -186,6 +186,7 @@ fun ChatInputBar(
     val keyboardController = LocalSoftwareKeyboardController.current
     val coroutineScope = rememberCoroutineScope()
     val isDark = isAppInDarkTheme()
+    val resolvedOfflineMessage = offlineMessage.ifEmpty { stringResource(R.string.comp_offline_message) }
 
     // Audio recording & Speech-to-Text state
     var recordMode by remember { mutableStateOf(AudioRecordMode.VOICE_NOTE) }
@@ -553,7 +554,7 @@ fun ChatInputBar(
         if (file != null && file.exists() && file.length() > 0) {
             val att = ChatAttachment(
                 id = UUID.randomUUID().toString(),
-                name = "Voice Note (${formatAudioDuration(dur)})",
+                name = context.getString(R.string.comp_voice_note_name, formatAudioDuration(dur)),
                 path = file.absolutePath,
                 isAudio = true,
                 durationSeconds = dur,
@@ -1232,7 +1233,7 @@ fun ChatInputBar(
                                             return@Surface
                                         }
                                         if (!isOnline) {
-                                            Toast.makeText(context, offlineMessage, Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, resolvedOfflineMessage, Toast.LENGTH_SHORT).show()
                                             return@Surface
                                         }
                                         if (isLiveDictating) {

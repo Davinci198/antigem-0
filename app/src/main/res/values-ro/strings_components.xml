@@ -1,0 +1,138 @@
+<resources>
+    <!-- ConnectionStatusBadge.kt -->
+    <string name="comp_bridge_ready">Bridge Pregătit</string>
+    <string name="comp_generating">Se generează...</string>
+    <string name="comp_warming_instance">Se încălzește instanța...</string>
+    <string name="comp_connecting">Se conectează...</string>
+    <string name="comp_reconnecting">Se reconectează...</string>
+    <string name="comp_bridge_offline">Bridge Offline</string>
+
+    <!-- CodeBlock.kt -->
+    <string name="comp_collapse_code_block">Restrânge blocul de cod ▲</string>
+    <string name="comp_show_all_lines">Arată toate %1$d liniile (%2$d mai multe) ▼</string>
+    <string name="comp_preview_language">Previzualizare: %1$s</string>
+    <string name="comp_language_code">cod</string>
+    <string name="comp_interactive_artifact">Artifact Interactiv</string>
+    <string name="comp_line_count">%1$d linii</string>
+
+    <!-- ConversationExportHelper.kt -->
+    <string name="comp_format_markdown">Markdown (.md)</string>
+    <string name="comp_format_html">HTML Autonom (.html)</string>
+
+    <!-- ConversationShareHelper.kt -->
+    <string name="comp_failed_load_conversation">Nu s-a putut încărca conversația: %1$s</string>
+    <string name="comp_no_messages_to_share">Niciun mesaj de partajat</string>
+    <string name="comp_share_error">Eroare la partajare: %1$s</string>
+    <string name="comp_saved_to_exports">%1$s salvat în Downloads/AntiGem/Exports</string>
+    <string name="comp_trajectory_subject">%1$s (Traiectorie AntiGem)</string>
+    <string name="comp_trajectory_text">Traiectorie Chat AntiGem: %1$s</string>
+    <string name="comp_share_chat">Partajează Chat AntiGem</string>
+    <string name="comp_share_chooser_error">Nu s-a putut deschide selectorul de partajare</string>
+
+    <!-- FileDetailsDialog.kt -->
+    <string name="comp_yes">Da</string>
+    <string name="comp_no">Nu</string>
+    <string name="comp_read_write_access">Acces Citire/Scriere (Gestionat de Bridge)</string>
+    <string name="comp_permissions_format">%1$s%2$s%3$s (Citire: %4$s, Scriere: %5$s, Execuție: %6$s)</string>
+    <string name="comp_type_folder">Folder (Director)</string>
+    <string name="comp_type_kotlin">Fișier Sursă Kotlin (.%1$s)</string>
+    <string name="comp_type_java">Fișier Sursă Java (.java)</string>
+    <string name="comp_type_python">Script Python (.py)</string>
+    <string name="comp_type_javascript">Fișier JavaScript (.js)</string>
+    <string name="comp_type_typescript">Fișier TypeScript (.ts)</string>
+    <string name="comp_type_react">Componentă React (.%1$s)</string>
+    <string name="comp_type_html">Document HTML (.%1$s)</string>
+    <string name="comp_type_stylesheet">Fișier de stiluri (.%1$s)</string>
+    <string name="comp_type_json">Date JSON (.json)</string>
+    <string name="comp_type_xml">Document XML (.xml)</string>
+    <string name="comp_type_yaml">Configurație YAML (.%1$s)</string>
+    <string name="comp_type_toml">Configurație TOML (.toml)</string>
+    <string name="comp_type_markdown">Document Markdown (.%1$s)</string>
+    <string name="comp_type_text">Document Text (.%1$s)</string>
+    <string name="comp_type_shell">Script Shell (.%1$s)</string>
+    <string name="comp_type_cpp">Sursă C/C++ (.%1$s)</string>
+    <string name="comp_type_go">Fișier Sursă Go (.go)</string>
+    <string name="comp_type_rust">Fișier Sursă Rust (.rs)</string>
+    <string name="comp_type_image">Activ Imagine (.%1$s)</string>
+    <string name="comp_type_archive">Fișier Arhivă (.%1$s)</string>
+    <string name="comp_type_file">Fișier</string>
+    <string name="comp_type_generic">%1$s Fișier (.%2$s)</string>
+    <string name="comp_items_count">%1$d elemente</string>
+    <string name="comp_directory">Director</string>
+    <string name="comp_bytes">octeți</string>
+    <string name="comp_zero_bytes">0 B (0 octeți)</string>
+
+    <!-- FloatingSwitcherWidget.kt -->
+    <string name="comp_switcher_chat">Chat</string>
+    <string name="comp_switcher_ide">IDE</string>
+    <string name="comp_switcher_terminal">Terminal</string>
+    <string name="comp_switcher_browser">Browser</string>
+    <string name="comp_switcher_notes">Note</string>
+    <string name="comp_switcher_private">Spațiu Privat</string>
+
+    <!-- LocalServerOutputDialog.kt -->
+    <string name="comp_server_logs_ssh">Jurnale Server (SSH)</string>
+    <string name="comp_local_server_logs">Jurnale Server Local</string>
+    <string name="comp_status_running">Rulează</string>
+    <string name="comp_status_starting">Se pornește...</string>
+    <string name="comp_status_stopping">Se oprește...</string>
+    <string name="comp_status_stopped">Oprit</string>
+    <string name="comp_status_error">Eroare: %1$s</string>
+    <string name="comp_status_idle">Inactiv</string>
+    <string name="comp_log_empty">Jurnalul este gol</string>
+    <string name="comp_log_copied">Jurnal copiat</string>
+    <string name="comp_ssh_no_log">SSH: %1$s\n\nÎncă nu există jurnal. Atinge \'Restart\' mai sus pentru a porni bridge-ul pe server.</string>
+
+    <!-- ModelScanSheet.kt -->
+    <string name="comp_filter_all">Toate</string>
+    <string name="comp_filter_working">Funcționale</string>
+    <string name="comp_filter_broken">Defecte</string>
+    <string name="comp_scan_results">rezultate scanare</string>
+    <string name="comp_scan_progress">%1$d din %2$d verificate · fiecare probă măsoară un răspuns real</string>
+    <string name="comp_scan_models_hint">%1$d modele · rulează o verificare pentru a vedea care răspunde și cât de repede</string>
+    <string name="comp_scan_summary_working">%1$d funcționale · %2$d defecte</string>
+    <string name="comp_scan_throttled"> · %1$d limitate (429)</string>
+    <string name="comp_scan_unpaid"> · %1$d neplătite (402)</string>
+    <string name="comp_scan_slow"> · %1$d lente</string>
+    <string name="comp_check">Verifică</string>
+    <string name="comp_recheck">Re-verifică</string>
+    <string name="comp_no_models">Încă nu există modele. Încarcă-le, apoi scanează.</string>
+    <string name="comp_zero_answered">0 din %1$d au răspuns. Comută pe Toate pentru a le vedea.</string>
+    <string name="comp_nothing_broken">Nimic nu este defect. Comută pe Toate pentru a vedea modelele funcționale.</string>
+    <string name="comp_no_match">Niciun model nu se potrivește cu \"%1$s\".</string>
+    <string name="comp_nothing_filter">Nimic nu se potrivește cu acest filtru.</string>
+    <string name="comp_search_models">Caută modele</string>
+    <string name="comp_back">Înapoi</string>
+    <string name="comp_close">Închide</string>
+    <string name="comp_clear">Șterge</string>
+
+    <!-- SharedChatViewerModal.kt -->
+    <string name="comp_shared_conversation">Conversație Partajată</string>
+
+    <!-- ArtifactDownloadHelper.kt / ImageDownloadHelper.kt -->
+    <string name="comp_open">Deschide</string>
+    <string name="comp_open_file">Deschide Fișier</string>
+    <string name="comp_open_image">Deschide Imagine</string>
+
+    <!-- ChatCommandRunDialog.kt -->
+    <string name="comp_run_hint_enter">Apasă Enter pentru a rula · închiderea terminalului oprește tot ce rulează în el</string>
+    <string name="comp_run_hint_shift">Shift+Enter sau Rulează pentru a porni · închiderea terminalului oprește tot ce rulează în el</string>
+
+    <!-- ChatAudioPlayer.kt -->
+    <string name="comp_pause">Pauză</string>
+    <string name="comp_play">Redare</string>
+    <string name="comp_voice_note">Notă Vocală</string>
+
+    <!-- ChatInputBar.kt -->
+    <string name="comp_offline_message">Serverul este offline. Pornește serverul pentru a trimite mesaje.</string>
+    <string name="comp_voice_note_name">Notă Vocală (%1$s)</string>
+
+    <!-- ChoiceQuestionnaireCard.kt -->
+    <string name="comp_q">Q:</string>
+    <string name="comp_a">↳ A:</string>
+    <string name="comp_submit_all">Trimite Toate</string>
+    <string name="comp_submit">Trimite</string>
+    <string name="comp_waiting_answer">Se așteaptă răspunsul tău</string>
+    <string name="comp_answer_sent">Răspuns trimis</string>
+    <string name="comp_question_dismissed">Întrebare închisă</string>
+</resources>

@@ -146,8 +146,8 @@ private fun CommandConfirmCard(initial: String, onCancel: () -> Unit, onRun: (St
             }
 
             Text(
-                if (singleLine) "Press Enter to run · closing the terminal stops everything in it"
-                else "Shift+Enter or Run to start · closing the terminal stops everything in it",
+                if (singleLine) stringResource(R.string.comp_run_hint_enter)
+                else stringResource(R.string.comp_run_hint_shift),
                 fontSize = 11.sp,
                 color = Color(0xFF7A7A86)
             )

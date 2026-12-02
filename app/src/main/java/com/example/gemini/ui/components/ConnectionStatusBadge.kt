@@ -37,12 +37,12 @@ fun ConnectionStatusBadge(
     var showDialog by remember { mutableStateOf(false) }
 
     val (dotColor, labelText) = when (state) {
-        BridgeConnectionState.CONNECTED_READY -> Pair(Color(0xFF4CAF50), "Bridge Ready")
-        BridgeConnectionState.STREAMING -> Pair(Color(0xFF4CAF50), "Generating...")
-        BridgeConnectionState.SPAWNING_INSTANCE -> Pair(Color(0xFFFFB300), "Warming Instance...")
-        BridgeConnectionState.CONNECTING -> Pair(Color(0xFF2196F3), "Connecting...")
-        BridgeConnectionState.RECONNECTING -> Pair(Color(0xFF2196F3), "Reconnecting...")
-        BridgeConnectionState.OFFLINE_ERROR -> Pair(Color(0xFFF44336), "Bridge Offline")
+        BridgeConnectionState.CONNECTED_READY -> Pair(Color(0xFF4CAF50), stringResource(R.string.comp_bridge_ready))
+        BridgeConnectionState.STREAMING -> Pair(Color(0xFF4CAF50), stringResource(R.string.comp_generating))
+        BridgeConnectionState.SPAWNING_INSTANCE -> Pair(Color(0xFFFFB300), stringResource(R.string.comp_warming_instance))
+        BridgeConnectionState.CONNECTING -> Pair(Color(0xFF2196F3), stringResource(R.string.comp_connecting))
+        BridgeConnectionState.RECONNECTING -> Pair(Color(0xFF2196F3), stringResource(R.string.comp_reconnecting))
+        BridgeConnectionState.OFFLINE_ERROR -> Pair(Color(0xFFF44336), stringResource(R.string.comp_bridge_offline))
     }
 
     Box(

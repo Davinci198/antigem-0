@@ -43,13 +43,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.StringRes
 import com.example.gemini.R
 
 /** Which verdicts a model list shows. */
-enum class ScanFilter(val label: String) {
-    ALL("All"),
-    WORKING("Working"),
-    BROKEN("Broken"),
+enum class ScanFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.comp_filter_all),
+    WORKING(R.string.comp_filter_working),
+    BROKEN(R.string.comp_filter_broken),
 }
 
 /** One model as the scan list shows it, from either agent's backend. */
@@ -72,18 +73,18 @@ fun ModelSearchField(
     onQueryChange: (String) -> Unit,
     accent: Color,
     modifier: Modifier = Modifier,
-    placeholder: String = "Search models",
+    placeholder: String? = null,
 ) {
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
         singleLine = true,
-        placeholder = { Text(placeholder, fontSize = 13.sp) },
+        placeholder = { Text(placeholder ?: stringResource(R.string.comp_search_models), fontSize = 13.sp) },
         leadingIcon = { Icon(Icons.Default.Search, null, Modifier.size(18.dp)) },
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Default.Close, "Clear", Modifier.size(16.dp))
+                    Icon(Icons.Default.Close, stringResource(R.string.comp_clear), Modifier.size(16.dp))
                 }
             }
         },
@@ -108,7 +109,7 @@ fun ScanFilterChips(
     accent: Color,
     onFilterChange: (ScanFilter) -> Unit,
     modifier: Modifier = Modifier,
-    labels: Map<ScanFilter, String> = ScanFilter.entries.associateWith { it.label },
+    labels: Map<ScanFilter, String> = emptyMap(),
 ) {
     Row(
         modifier,
@@ -129,7 +130,7 @@ fun ScanFilterChips(
                 ),
             ) {
                 Text(
-                    "${labels[f] ?: f.label} ${counts[f] ?: 0}",
+                    "${labels[f] ?: stringResource(f.labelRes)} ${counts[f] ?: 0}",
                     fontSize = 11.sp,
                     fontWeight = if (isOn) FontWeight.Bold else FontWeight.Medium,
                     color = if (isOn) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
@@ -195,12 +196,12 @@ fun ModelScanPage(
     Column(Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = accent, modifier = Modifier.size(20.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.comp_back), tint = accent, modifier = Modifier.size(20.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(
-                    subtitle ?: "scan results",
+                    subtitle ?: stringResource(R.string.comp_scan_results),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                     maxLines = 1,
@@ -209,7 +210,7 @@ fun ModelScanPage(
             IconButton(onClick = onClose) {
                 Icon(
                     Icons.Default.Close,
-                    "Close",
+                    stringResource(R.string.comp_close),
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     modifier = Modifier.size(20.dp)
                 )
@@ -218,13 +219,13 @@ fun ModelScanPage(
 
         Text(
             when {
-                scanning -> "${progress.first} of ${progress.second} checked · each probe times a real answer"
-                scanned == 0 -> "${rows.size} models · run a check to see which answer and how fast"
+                scanning -> stringResource(R.string.comp_scan_progress, progress.first, progress.second)
+                scanned == 0 -> stringResource(R.string.comp_scan_models_hint, rows.size)
                 else -> buildString {
-                    append("$working working · $broken broken")
-                    if (throttled > 0) append(" · $throttled throttled (429)")
-                    if (noCredits > 0) append(" · $noCredits unpaid (402)")
-                    if (timedOut > 0) append(" · $timedOut slow")
+                    append(stringResource(R.string.comp_scan_summary_working, working, broken))
+                    if (throttled > 0) append(stringResource(R.string.comp_scan_throttled, throttled))
+                    if (noCredits > 0) append(stringResource(R.string.comp_scan_unpaid, noCredits))
+                    if (timedOut > 0) append(stringResource(R.string.comp_scan_slow, timedOut))
                 }
             },
             fontSize = 11.sp,
@@ -253,7 +254,7 @@ fun ModelScanPage(
                         ),
                     ) {
                         Text(
-                            "${f.label} $count",
+                            "${stringResource(f.labelRes)} $count",
                             fontSize = 11.sp,
                             fontWeight = if (filter == f) FontWeight.Bold else FontWeight.Medium,
                             color = if (filter == f) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
@@ -269,8 +270,8 @@ fun ModelScanPage(
                 Text(
                     when {
                         scanning -> "${progress.first}/${progress.second}"
-                        scanned == 0 -> "Check"
-                        else -> "Re-check"
+                        scanned == 0 -> stringResource(R.string.comp_check)
+                        else -> stringResource(R.string.comp_recheck)
                     },
                     color = accent,
                     fontWeight = FontWeight.Bold,
@@ -288,7 +289,7 @@ fun ModelScanPage(
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Default.Close, "Clear", Modifier.size(16.dp))
+                        Icon(Icons.Default.Close, stringResource(R.string.comp_clear), Modifier.size(16.dp))
                     }
                 }
             },
@@ -306,13 +307,13 @@ fun ModelScanPage(
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Text(
                     when {
-                        rows.isEmpty() -> "No models yet. Load them, then scan."
+                        rows.isEmpty() -> stringResource(R.string.comp_no_models)
                         filter == ScanFilter.WORKING && scanned > 0 && working == 0 ->
-                            "0 of ${rows.size} answered. Switch to All to see them."
+                            stringResource(R.string.comp_zero_answered, rows.size)
                         filter == ScanFilter.BROKEN && scanned > 0 && broken == 0 ->
-                            "Nothing is broken. Switch to All to see the working models."
-                        query.isNotBlank() -> "No model matches \"$query\"."
-                        else -> "Nothing matches this filter."
+                            stringResource(R.string.comp_nothing_broken)
+                        query.isNotBlank() -> stringResource(R.string.comp_no_match, query)
+                        else -> stringResource(R.string.comp_nothing_filter)
                     },
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
