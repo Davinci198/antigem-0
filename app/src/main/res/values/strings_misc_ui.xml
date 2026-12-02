@@ -22,4 +22,8 @@
     <string name="misc_ide_ide_name">antiGem IDE</string>
     <string name="misc_ide_running">Running</string>
     <string name="misc_ide_finished">Finished / Exited</string>
+    <string name="misc_browser_page_load_timeout">Page load timed out</string>
+    <string name="misc_browser_failed_load">Failed to load page</string>
+    <string name="misc_browser_network_failure">Network Connection Failure</string>
+    <string name="misc_browser_http_error">HTTP</string>
 </resources>
