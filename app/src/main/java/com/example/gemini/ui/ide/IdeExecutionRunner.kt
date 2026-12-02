@@ -187,7 +187,7 @@ fun IdeExecutionRunnerSheet(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (!isExited) "Running: ${request.command}" else "Finished / Exited",
+                            text = if (!isExited) "${stringResource(R.string.misc_ide_running)}: ${request.command}" else stringResource(R.string.misc_ide_finished),
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

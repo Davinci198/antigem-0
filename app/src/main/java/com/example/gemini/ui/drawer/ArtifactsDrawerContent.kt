@@ -224,9 +224,9 @@ private fun ArtifactCardItem(
     val isWalkthrough = artifact.name.contains("walkthrough", ignoreCase = true) || artifact.absoluteUri.contains("walkthrough", ignoreCase = true)
 
     val displayTitle = if (isPlan) {
-        "Implementation Plan"
+        stringResource(R.string.misc_drawer_implementation_plan)
     } else if (isWalkthrough) {
-        "Walkthrough"
+        stringResource(R.string.misc_drawer_walkthrough)
     } else if (artifact.name.isNotBlank()) {
         val clean = artifact.name.substringAfterLast("/").replace("_", " ").replace("-", " ")
         clean.split(" ").filter { it.isNotBlank() }.joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
