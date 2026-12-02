@@ -70,8 +70,8 @@ fun AgentMemoryEntryRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.agent_memory_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (items.isEmpty()) "What each agent remembers between chats"
-                    else "${items.size} file(s) agents read on every chat",
+                    if (items.isEmpty()) stringResource(R.string.setui_agent_memory_subtitle_empty)
+                    else stringResource(R.string.setui_agent_memory_subtitle_files, items.size),
                     fontSize = 12.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -96,9 +96,7 @@ fun AgentMemoryScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(
-            "Read at the start of a chat, so an agent remembers what it was told last time. They live inside the " +
-                "container and belong to the agent that writes them: edit with care, the agent keeps its own notes " +
-                "in there too.",
+            stringResource(R.string.setui_agent_memory_intro),
             fontSize = 12.5.sp, lineHeight = 17.sp, color = muted
         )
         Spacer(Modifier.height(16.dp))
@@ -139,7 +137,7 @@ fun AgentMemoryScreen() {
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Changed ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(item.modifiedAt))}",
+                        stringResource(R.string.setui_agent_memory_changed, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(item.modifiedAt))),
                         fontSize = 11.sp,
                         color = muted
                     )

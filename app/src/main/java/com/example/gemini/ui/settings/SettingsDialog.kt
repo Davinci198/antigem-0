@@ -817,16 +817,16 @@ private fun MainSettingsMenu(
         }
 
         if (claudeGroup != null && claudeOn) {
-            SettingsGroupHeader("Claude Code", ClaudeAccent, stringResource(R.string.settings_claude_group_subtitle))
+            SettingsGroupHeader(stringResource(R.string.setui_group_claude_code), ClaudeAccent, stringResource(R.string.settings_claude_group_subtitle))
             claudeGroup()
         }
 
         if (openCodeGroup != null && openCodeOn) {
-            SettingsGroupHeader("OpenCode", com.example.gemini.ui.components.OpenCodeAccent, stringResource(R.string.settings_opencode_group_subtitle))
+            SettingsGroupHeader(stringResource(R.string.setui_group_opencode), com.example.gemini.ui.components.OpenCodeAccent, stringResource(R.string.settings_opencode_group_subtitle))
             openCodeGroup()
         }
         if (hermesGroup != null && hermesOn) {
-            SettingsGroupHeader("Hermes Agent", MaterialTheme.colorScheme.primary, stringResource(R.string.settings_hermes_group_subtitle))
+            SettingsGroupHeader(stringResource(R.string.setui_group_hermes_agent), MaterialTheme.colorScheme.primary, stringResource(R.string.settings_hermes_group_subtitle))
             hermesGroup()
         }
 
@@ -1912,7 +1912,7 @@ private fun AppearanceSubScreen(
                                 ) {
                                     androidx.compose.foundation.Image(
                                         painter = androidx.compose.ui.res.painterResource(id = com.example.gemini.R.drawable.splash_logo),
-                                        contentDescription = "AntiTerm",
+                                        contentDescription = stringResource(R.string.setui_launcher_antiterm),
                                         modifier = Modifier.size(26.dp)
                                     )
                                 }
@@ -1921,7 +1921,7 @@ private fun AppearanceSubScreen(
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "AntiTerm",
+                                        text = stringResource(R.string.setui_launcher_antiterm),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -1992,7 +1992,7 @@ private fun AppearanceSubScreen(
                                 ) {
                                     androidx.compose.foundation.Image(
                                         painter = androidx.compose.ui.res.painterResource(id = com.example.gemini.R.drawable.ic_termux_foreground),
-                                        contentDescription = "Termux",
+                                        contentDescription = stringResource(R.string.setui_launcher_termux),
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -2001,7 +2001,7 @@ private fun AppearanceSubScreen(
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Termux",
+                                        text = stringResource(R.string.setui_launcher_termux),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -5826,7 +5826,7 @@ private fun ProjectsBackupRestoreDialog(
                                                 Text(item.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                                 if (item.originalPath.isNotBlank()) {
                                                     Text(
-                                                        "Target: ${item.originalPath}",
+                                                        stringResource(R.string.setui_archive_target, item.originalPath),
                                                         fontSize = 10.sp,
                                                         fontFamily = FontFamily.Monospace,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -8700,7 +8700,7 @@ private fun AboutSubScreen(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "AntiGem",
+                    text = stringResource(R.string.setui_about_app_name),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface

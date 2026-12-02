@@ -1,6 +1,7 @@
 package com.example.gemini.ui.settings
 import androidx.compose.ui.res.stringResource
 import com.example.gemini.R
+import androidx.annotation.StringRes
 
 import android.content.ContentValues
 import android.content.Context
@@ -61,15 +62,18 @@ fun PluginIcon(source: String, size: Dp = 40.dp) {
 
 /** "Installed: v1.0 → This ZIP: v1.1 (newer)", red when the incoming version is older. */
 @Composable
-fun VersionChange(installed: String, incoming: String, incomingLabel: String = "This ZIP") {
-    val hint = when (PluginVersions.compare(incoming, installed)) {
-        null -> ""
-        0 -> " (same version)"
-        in 1..Int.MAX_VALUE -> " (newer)"
-        else -> " (older than installed)"
+fun VersionChange(installed: String, incoming: String, @StringRes incomingLabelRes: Int = R.string.setui_plugin_this_zip) {
+    val incomingLabel = stringResource(incomingLabelRes)
+    val cmp = PluginVersions.compare(incoming, installed)
+    val older = cmp != null && cmp < 0
+    val hint = when {
+        cmp == null -> ""
+        cmp == 0 -> stringResource(R.string.setui_plugin_same_version)
+        older -> stringResource(R.string.setui_plugin_older)
+        else -> stringResource(R.string.setui_plugin_newer)
     }
     Text(stringResource(R.string.l6_installed_version_change, PluginVersions.label(installed), incomingLabel, PluginVersions.label(incoming), hint), style = MaterialTheme.typography.bodySmall,
-        color = if (hint.startsWith(" (older")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        color = if (older) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** The repository setup guide bundled with the plugin SDK docs. */
@@ -123,7 +127,9 @@ private suspend fun saveToDownloads(context: Context, fileName: String, mime: St
             }
         }
     }
-    Toast.makeText(context, if (saved.isSuccess) "$fileName saved to Downloads/AntiGem" else "Could not save $fileName: ${saved.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+    val msg = if (saved.isSuccess) context.getString(R.string.setui_plugin_saved_to_downloads, fileName)
+    else context.getString(R.string.setui_plugin_save_failed, fileName, saved.exceptionOrNull()?.message.orEmpty())
+    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
 }
 
 /** Full-screen view of a Markdown document with a download button. */
@@ -136,7 +142,7 @@ fun MarkdownViewerDialog(title: String, markdown: String, fileName: String, onDi
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                    IconButton(onClick = { scope.launch { saveToDownloads(context, fileName, markdown) } }) { Icon(Icons.Outlined.Download, "Download") }
+                    IconButton(onClick = { scope.launch { saveToDownloads(context, fileName, markdown) } }) { Icon(Icons.Outlined.Download, stringResource(R.string.setui_plugin_download)) }
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.l6_close)) }
                 }
                 HorizontalDivider()
