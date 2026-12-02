@@ -64,6 +64,7 @@ import kotlinx.serialization.json.contentOrNull
  * OpenCode's permission requests as approval-panel items: allow once, always allow (OpenCode remembers the pattern
  * it suggests, e.g. `git *`), or deny with an optional note for the agent.
  */
+@Composable
 fun openCodeApprovalItems(pending: List<OpenCodeTranscript.Permission>, backend: OpenCodeChatBackend): List<ApprovalItem> =
     pending.map { p ->
         val (icon, title) = permissionTitle(p.action)
@@ -82,13 +83,26 @@ fun openCodeApprovalItems(pending: List<OpenCodeTranscript.Permission>, backend:
                 else -> null
             },
             primary = ApprovalChoice(stringResource(R.string.prov_permission_allow)) { backend.replyPermission(p.id, "once") },
-            always = if (p.save.isEmpty()) listOf(ApprovalChoice(stringResource(R.string.prov_permission_allow_all), { backend.replyPermission(p.id, "always") })
-            else listOf(ApprovalChoice(stringResource(R.string.prov_permission_allow_all_multiple, p.save.joinToString(", ")), stringResource(R.string.prov_permission_saved_note)) { backend.replyPermission(p.id, "always") }),
+            always = if (p.save.isEmpty()) {
+                listOf(
+                    ApprovalChoice(stringResource(R.string.prov_permission_allow_all_multiple, p.action)) {
+                        backend.replyPermission(p.id, "always")
+                    }
+                )
+            } else {
+                listOf(
+                    ApprovalChoice(
+                        stringResource(R.string.prov_permission_allow_all_multiple, p.save.joinToString(", ")),
+                        stringResource(R.string.prov_permission_saved_note)
+                    ) { backend.replyPermission(p.id, "always") }
+                )
+            },
             denyPlaceholder = stringResource(R.string.prov_permission_deny_placeholder),
             onDeny = { backend.replyPermission(p.id, "reject", it) }
         )
     }
 
+@Composable
 private fun permissionTitle(action: String): Pair<ImageVector, String> = when (action) {
     "shell", "bash" -> Icons.Outlined.Terminal to stringResource(R.string.prov_permission_run_command)
     "edit" -> Icons.Outlined.EditNote to stringResource(R.string.prov_permission_edit_file)
@@ -101,16 +115,16 @@ private fun permissionTitle(action: String): Pair<ImageVector, String> = when (a
     else -> Icons.Outlined.Shield to stringResource(R.string.prov_permission_allow_action, action)
 }
 
-fun openCodeModeLabel(mode: String): String = when (mode) {
-    OpenCodePreferences.MODE_AUTO -> stringResource(R.string.prov_permission_allow_all)
-    OpenCodePreferences.MODE_DEFAULT -> stringResource(R.string.prov_permission_opencode_rules)
-    else -> stringResource(R.string.prov_permission_ask_first)
+fun openCodeModeLabel(mode: String, context: android.content.Context): String = when (mode) {
+    OpenCodePreferences.MODE_AUTO -> context.getString(R.string.prov_permission_allow_all)
+    OpenCodePreferences.MODE_DEFAULT -> context.getString(R.string.prov_permission_opencode_rules)
+    else -> context.getString(R.string.prov_permission_ask_first)
 }
 
-fun openCodeModeDescription(mode: String): String = when (mode) {
-    OpenCodePreferences.MODE_AUTO -> stringResource(R.string.prov_permission_commands_desc)
-    OpenCodePreferences.MODE_DEFAULT -> stringResource(R.string.prov_permission_opencode_rules_desc)
-    else -> stringResource(R.string.prov_permission_ask_desc)
+fun openCodeModeDescription(mode: String, context: android.content.Context): String = when (mode) {
+    OpenCodePreferences.MODE_AUTO -> context.getString(R.string.prov_permission_commands_desc)
+    OpenCodePreferences.MODE_DEFAULT -> context.getString(R.string.prov_permission_opencode_rules_desc)
+    else -> context.getString(R.string.prov_permission_ask_desc)
 }
 
 /** Icon and color of an approval mode (chip and sheet). */
@@ -167,7 +181,7 @@ fun OpenCodeControlsStrip(backend: OpenCodeChatBackend) {
                 onClick = { agentSheet = true }
             )
             ControlChip(
-                text = openCodeModeLabel(mode),
+                text = openCodeModeLabel(mode, LocalContext.current),
                 icon = openCodeModeIcon(mode),
                 highlighted = mode == OpenCodePreferences.MODE_AUTO,
                 color = if (mode == OpenCodePreferences.MODE_AUTO) openCodeModeColor(mode) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
@@ -200,8 +214,8 @@ fun OpenCodeControlsStrip(backend: OpenCodeChatBackend) {
         com.example.gemini.ui.claude.ClaudePickerSheet(stringResource(R.string.prov_permission_approvals_title), stringResource(R.string.prov_permission_approvals_detail), { modeSheet = false }, agent = AgentKind.OPENCODE) {
             listOf(OpenCodePreferences.MODE_ASK, OpenCodePreferences.MODE_AUTO, OpenCodePreferences.MODE_DEFAULT).forEach { m ->
                 com.example.gemini.ui.claude.PickerOption(
-                    title = openCodeModeLabel(m),
-                    description = openCodeModeDescription(m),
+                    title = openCodeModeLabel(m, LocalContext.current),
+                    description = openCodeModeDescription(m, LocalContext.current),
                     color = openCodeModeColor(m),
                     selected = m == mode,
                     icon = openCodeModeIcon(m),

@@ -196,7 +196,7 @@ fun ClaudeEffortSheet(levels: List<String>, current: String?, onSelect: (String?
     ClaudePickerSheet(stringResource(R.string.prov_effort_title), stringResource(R.string.prov_effort_detail), onDismiss) {
         (listOf<String?>(null) + levels).forEachIndexed { index, level ->
             PickerOption(
-                title = effortLabel(level),
+                title = effortLabel(level, LocalContext.current),
                 description = effortDescription(level, LocalContext.current),
                 color = ClaudeAccent,
                 selected = level == current,

@@ -124,7 +124,7 @@ private fun describeSuggestion(context: Context, s: JsonObject): String {
             (s["directories"] as? JsonArray).orEmpty().joinToString(", ") { (it as? JsonPrimitive)?.contentOrNull.orEmpty() },
             where
         ).trim()
-        "setMode" -> context.getString(R.string.cperm_switch_mode, permissionModeLabel(str(s, "mode")), where).trim()
+        "setMode" -> context.getString(R.string.cperm_switch_mode, permissionModeLabel(str(s, "mode"), context), where).trim()
         else -> str(s, "type")
     }
 }

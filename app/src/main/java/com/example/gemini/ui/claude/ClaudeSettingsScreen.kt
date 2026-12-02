@@ -449,7 +449,7 @@ private fun DefaultsPage(deps: ClaudeSettingsDeps) {
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 (listOf<String?>(null) + levels).forEach { level ->
-                    ControlChip(effortLabel(level), highlighted = level == effort,
+                    ControlChip(effortLabel(level, LocalContext.current), highlighted = level == effort,
                         color = if (level == effort) ClaudeAccent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                         onClick = { deps.config.setValue("effortLevel", level?.let { JsonPrimitive(it) }) })
                 }

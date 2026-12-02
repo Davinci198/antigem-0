@@ -194,13 +194,13 @@ fun formatReset(iso: String?, epochSeconds: Long? = null): String? {
 }
 
 /** Human label for a Claude permission mode. */
-fun permissionModeLabel(mode: String): String = when (mode) {
-    "default" -> stringResource(R.string.prov_permission_manual)
-    "acceptEdits" -> stringResource(R.string.prov_permission_accept_edits)
-    "plan" -> stringResource(R.string.prov_permission_plan)
-    "auto" -> stringResource(R.string.prov_permission_auto)
-    "dontAsk" -> stringResource(R.string.prov_permission_dont_ask)
-    "bypassPermissions" -> stringResource(R.string.prov_permission_bypass)
+fun permissionModeLabel(mode: String, context: android.content.Context): String = when (mode) {
+    "default" -> context.getString(R.string.prov_permission_manual)
+    "acceptEdits" -> context.getString(R.string.prov_permission_accept_edits)
+    "plan" -> context.getString(R.string.prov_permission_plan)
+    "auto" -> context.getString(R.string.prov_permission_auto)
+    "dontAsk" -> context.getString(R.string.prov_permission_dont_ask)
+    "bypassPermissions" -> context.getString(R.string.prov_permission_bypass)
     else -> mode
 }
 
@@ -214,8 +214,8 @@ fun permissionModeDescription(mode: String, context: android.content.Context): S
     else -> ""
 }
 
-fun effortLabel(level: String?): String = when (level) {
-    null -> stringResource(R.string.prov_effort_default)
-    "xhigh" -> stringResource(R.string.prov_effort_extra)
+fun effortLabel(level: String?, context: android.content.Context): String = when (level) {
+    null -> context.getString(R.string.prov_effort_default)
+    "xhigh" -> context.getString(R.string.prov_effort_extra)
     else -> level.replaceFirstChar { it.uppercase() }
 }

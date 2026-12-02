@@ -129,7 +129,7 @@ fun OpenCodeSettingsGroup(backend: OpenCodeChatBackend, cardBg: Color, onOpen: (
                 if (state == OpenCodeState.READY) status?.version ?: state.label else state.label,
                 if (state == OpenCodeState.READY) OpenCodeAccent else MaterialTheme.colorScheme.error)),
             listOf(
-                row(OpenCodeSettingsPage.DEFAULTS, Icons.Outlined.Tune, openCodeModeLabel(mode)),
+                row(OpenCodeSettingsPage.DEFAULTS, Icons.Outlined.Tune, openCodeModeLabel(mode, LocalContext.current)),
                 row(OpenCodeSettingsPage.PROVIDERS, Icons.Outlined.Cloud,
                     (connected.size + (endpoints ?: 0)).takeIf { it > 0 }
                         ?.let { stringResource(R.string.providers_oc_connected_badge, it) }
@@ -328,8 +328,8 @@ fun OpenCodeSettingsScreen(
                 ) {
                     RadioButton(selected = mode == m, onClick = { backend.setPermissionMode(m) })
                     Column {
-                        Text(openCodeModeLabel(m), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                        Text(openCodeModeDescription(m), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        Text(openCodeModeLabel(m, LocalContext.current), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                        Text(openCodeModeDescription(m, LocalContext.current), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     }
                 }
             }
