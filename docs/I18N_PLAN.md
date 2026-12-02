@@ -77,6 +77,19 @@ Each step: add keys to `values/` (English, unchanged text) and `values-ro/` toge
 
 Log/debug (`Log.*`, CrashHandler.kt:65), 62 `Regex` patterns (MarkdownContent.kt), config/JSON keys and env names (LocalEnvironmentManager.kt:328-381 `writeText`/`appendText`), shell commands & paths (`/data/data/…`, IdeScreen.kt:1901 `${file}` snippets), MCP/tool identifiers and protocol payloads (AgentToolCallCard.kt), backend-served text (Go bridge, rendered by InteractiveUiView.kt), notification **channel IDs**, brand names (AntiGem/Termux/Claude/OpenCode/Hermes/DeepSeek — `dsh_web_title` is intentionally identical in both files), and agent-produced chat markdown.
 
+## 5b. Stays English in every locale
+
+`app/src/main/res/protected-strings.txt` lists the strings a person reads while deciding access or
+confirming something irreversible: allow/deny (and the reason boxes), delete forever, empty trash, erase,
+replace backup, and the words typed to confirm. A wrong translation there is not a wording problem -
+"Deny" reading "Allow" grants a tool, "Delete forever" reading "Keep" destroys data - so these keys exist
+only in `values/` and Android falls back to the English text whatever language is chosen.
+
+Enforced twice, from the same file: `scripts/check-protected-strings.py` runs first in both workflows
+(present in `values/`, absent in every `values-*`), and `antigem-verify` exempts the same keys from the
+EN/RO parity check. Navigation words ("Back", "Cancel", "Close") stay translatable: a wrong one can only
+lead to a refusal.
+
 ## 6. Estimate
 
 - **~1,150–1,300 new keys** (from ~1,765 raw literals after dedupe; "Cancel"/"Close"/"Refresh"/"Delete" alone collapse 167 sites).
