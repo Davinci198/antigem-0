@@ -205,7 +205,7 @@ fun OpenCodeSettingsScreen(
                 com.example.gemini.ui.agents.AgentMark(com.example.gemini.domain.model.AgentKind.OPENCODE, size = 40.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("OpenCode", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(stringResource(R.string.prov_opencode_title), fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(
                         listOfNotNull(
                             state.label, status?.version,
@@ -373,10 +373,11 @@ fun OpenCodeSettingsScreen(
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(p.name, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                        val kindChip = if (p.kind == "anthropic") stringResource(R.string.prov_anthropic_chip) else stringResource(R.string.prov_openai_chip)
                         Text(
                             stringResource(
                                 R.string.providers_oc_compatible_count,
-                                if (p.kind == "anthropic") "Anthropic" else "OpenAI",
+                                kindChip,
                                 p.models.size,
                                 stringResource(if (p.models.size == 1) R.string.providers_oc_model_one else R.string.providers_oc_model_many)
                             ) + (p.api_key_hint?.let { stringResource(R.string.providers_oc_key_hint, it) }
@@ -471,7 +472,7 @@ private fun CustomProviderDialog(backend: OpenCodeChatBackend, initial: OpenCode
                         selected = kind == "openai", onClick = { kind = "openai" },
                         label = { Text(stringResource(R.string.providers_oc_openai_chip)) }
                     )
-                    FilterChip(selected = kind == "anthropic", onClick = { kind = "anthropic" }, label = { Text("Anthropic") })
+                    FilterChip(selected = kind == "anthropic", onClick = { kind = "anthropic" }, label = { Text(stringResource(R.string.prov_anthropic_chip)) })
                 }
                 Spacer(Modifier.height(4.dp))
                 OutlinedTextField(

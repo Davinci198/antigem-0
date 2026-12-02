@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Setări provider Claude: notele preseturilor -->
-    <string name="providers_preset_openrouter_note">Lista de modele se descarcă automat (implicit modele gratuite care pot apela unelte).</string>
+    <string name="providers_preset_openrouter_note">Lista de modele se descarcă automat (modele gratuite capacitate de tool în mod implicit).</string>
     <string name="providers_preset_kimi_note">Endpointul compatibil Anthropic al Moonshot AI.</string>
     <string name="providers_preset_deepseek_note">Endpointul compatibil Anthropic al DeepSeek.</string>
     <string name="providers_preset_zai_note">Endpointul compatibil Anthropic al Z.ai (GLM).</string>
@@ -23,8 +23,8 @@
     <string name="providers_add_custom_full">+ Personalizat (formular complet)</string>
     <string name="providers_add_preset">+ %1$s</string>
     <string name="providers_empty_title">Niciun provider personalizat încă</string>
-    <string name="providers_empty_hint">Alege un preset sau adaugă unul cu URL-ul de bază și cheia API, testează conexiunea, apoi adaugă ori descarcă-i modelele.</string>
-    <string name="providers_no_models_toast">Încă niciun model: deschide Editare ca să adaugi id-uri sau să descarci lista providerului.</string>
+    <string name="providers_empty_hint">Alege un preset sau adaugă unul cu URL-ul de bază și cheia API, testează conexiunea, apoi adaugă sau descarcă-i modelele.</string>
+    <string name="providers_no_models_toast">Niciun model: deschide Editare ca să adaugi id-uri sau să descarci lista providerului.</string>
     <string name="providers_scan_no_answer">Niciun model nu a răspuns (verifică cheia API)</string>
     <string name="providers_scan_answered">%1$d din %2$d au răspuns</string>
     <string name="providers_scan_fastest"> · cel mai rapid %1$d ms</string>
@@ -37,7 +37,7 @@
     <string name="providers_restart_busy_one">; %1$d încă răspund: repornește-l când termină</string>
     <string name="providers_restart_busy_many">; %1$d încă răspund: repornește-le când termină</string>
     <string name="providers_restarting">Se repornește…</string>
-    <string name="providers_restart_now">Repornește acum chaturile inactivate</string>
+    <string name="providers_restart_now">Repornește acum chaturile inactive</string>
     <string name="providers_later">Mai târziu</string>
     <string name="providers_remove_title">Elimini %1$s?</string>
     <string name="providers_remove_body">Cheia, headerele și modelele lui se șterg. Chaturile pe el trebuie să aleagă alt model.</string>
@@ -80,7 +80,7 @@
     <string name="providers_seconds">%1$.1fs</string>
     <string name="providers_connected">Conectat · %1$d ms</string>
     <string name="providers_answered">%1$s a răspuns</string>
-    <string name="providers_answered_reply">: „%1$s\"</string>
+    <string name="providers_answered_reply">: „%1$s”</string>
     <string name="providers_connection_failed">Conexiunea a eșuat</string>
 
     <!-- Setări provider Claude: editorul -->
@@ -105,99 +105,99 @@
     <string name="providers_saving">Se salvează…</string>
     <string name="providers_save">Salvează</string>
     <string name="providers_section_connection">Conexiune</string>
-    <string name="providers_section_connection_hint">Unde trimite chatul cererile și cum le semnează.</string>
+    <string name="providers_section_connection_hint">Unde chatul trimite cererile și cum le semnează.</string>
     <string name="providers_field_name">Nume</string>
-    <string name="providers_base_url">URL de bază</string>
-    <string name="providers_base_url_hint">Claude Code apelează &lt;base URL&gt;/v1/messages</string>
-    <string name="providers_base_url_hint_openai">Claude Code apelează portul loopback al bridge-ului; fiecare tur este redirecționat către &lt;base URL&gt;/v1/chat/completions</string>
+    <string name="providers_base_url">URL bază</string>
+    <string name="providers_base_url_hint">Claude Code apelează &lt;URL bază&gt;/v1/messages</string>
+    <string name="providers_base_url_hint_openai">Claude Code apelează portul de întornoare al lui bridge; fiecare rând este redirecționat spre &lt;URL bază&gt;/v1/chat/completions</string>
     <string name="providers_api_key">Cheie API</string>
     <string name="providers_key_placeholder_new">sk-…</string>
-    <string name="providers_key_placeholder_existing">nemodificată (%1$s)</string>
+    <string name="providers_key_placeholder_existing">neschimbat (%1$s)</string>
     <string name="providers_saved_key_placeholder">salvată</string>
-    <string name="providers_key_saved_hint">O cheie care se termină în %1$s este deja salvată. Scrie aici doar ca să o înlocuiești.</string>
+    <string name="providers_key_saved_hint">O cheie care se termină în %1$s este deja salvată. Scrie doar dacă vrei să o înlocuiești.</string>
     <string name="providers_key_how_sent">Cum se trimite cheia</string>
-    <string name="providers_auth_bearer_hint">Authorization: Bearer &lt;key&gt; (ANTHROPIC_AUTH_TOKEN). Folosit de majoritatea providerilor.</string>
-    <string name="providers_auth_x_api_key_hint">x-api-key: &lt;key&gt; (ANTHROPIC_API_KEY). Folosit de providerii care copiază schema lui Anthropic.</string>
+    <string name="providers_auth_bearer_hint">Authorization: Bearer &lt;cheie&gt; (ANTHROPIC_AUTH_TOKEN). Folosit de majoritatea providerilor.</string>
+    <string name="providers_auth_x_api_key_hint">x-api-key: &lt;cheie&gt; (ANTHROPIC_API_KEY). Folosit de provideri care copiază schema proprie a Anthropic.</string>
     <string name="providers_openai_compatible">Endpoint compatibil OpenAI</string>
-    <string name="providers_openai_compatible_hint">Pentru servere care vorbesc doar chat/completions de la OpenAI (NVIDIA, majoritatea celor locale): bridge-ul traduce cererile lui Claude Code pe un port loopback, deci modelele lor funcționează și aici. Când îl activezi, cheia devine token Bearer.</string>
-    <string name="providers_test_explain">Trimite un mesaj scurt către %1$s cu aceste setări exacte.</string>
-    <string name="providers_model_id_typed">id-ul modelului scris mai jos</string>
+    <string name="providers_openai_compatible_hint">Pentru servere care vorbește doar chat/completions de OpenAI (NVIDIA, cele locale): bridge-ul traduce cererile lui Claude Code pe un port de întornoare, deci modelele acestora merg aici și. Combină-le pe pornește una din ele schimbă cheia în Bearer.</string>
+    <string name="providers_test_explain">Trimite un mesaj scurt spre %1$s cu aceste setări exacte.</string>
+    <string name="providers_model_id_typed">id-ul modelului tăiat mai jos</string>
     <string name="providers_section_models">Modele (%1$d)</string>
-    <string name="providers_section_models_hint">Acestea apar în selectorul de model din chat. Setează fereastra de context ca indicatorul Context și auto-compact să fie corecte.</string>
+    <string name="providers_section_models_hint">Apar în selectorul de model al chatului. Setează fereastra de context ca să fie corect chip-ul Context și auto-compact.</string>
     <string name="providers_models_url">URL modele (opțional)</string>
-    <string name="providers_only_free">Doar modele gratuite care pot apela unelte</string>
+    <string name="providers_only_free">Modele gratuite care pot apela unelte</string>
     <string name="providers_fetch_list">Descarcă lista providerului</string>
     <string name="providers_show_raw">Arată răspunsul brut</string>
     <string name="providers_field_mapping">Mapare câmpuri &amp; paginare…</string>
     <string name="providers_field_mapping_custom">Mapare câmpuri &amp; paginare (personalizată)…</string>
-    <string name="providers_fetch_failed">Nu s-au putut descărca modelele</string>
-    <string name="providers_no_models_add">Niciun model de adăugat</string>
-    <string name="providers_set_models_url">Setează un URL de modele ca să descarci lista; altfel scrie id-urile mai jos.</string>
-    <string name="providers_enter_key_first">Introdu întâi cheia API.</string>
-    <string name="providers_context_unknown_tap">context necunoscut (apasă ca să setezi)</string>
+    <string name="providers_fetch_failed">Nu s-a putut descarcă modelele</string>
+    <string name="providers_no_models_add">Niciun model de adăgas</string>
+    <string name="providers_set_models_url">Setează un URL de modele ca să descarci lista; altfel scrie id-uri de modele mai jos.</string>
+    <string name="providers_enter_key_first">Introdu cheia API mai întâi.</string>
+    <string name="providers_context_unknown_tap">context necunoscut (apasă pentru a-l seta)</string>
     <string name="providers_can_reason">poate raționa</string>
     <string name="providers_test">Testează</string>
-    <string name="providers_edit_model">Editează modelul</string>
-    <string name="providers_remove_model">Elimină modelul</string>
+    <string name="providers_edit_model">Editează model</string>
+    <string name="providers_remove_model">Elimină model</string>
     <string name="providers_model_id_placeholder">id model, ex. kimi-k2-0905-preview</string>
     <string name="providers_add_model">Adaugă model</string>
     <string name="providers_section_behavior">Comportament</string>
     <string name="providers_section_behavior_hint">Cum rulează chaturile pe acest provider.</string>
     <string name="providers_background_model">Model de fundal (opțional)</string>
-    <string name="providers_background_model_hint">titluri și rezumate; implicit: modelul chatului</string>
-    <string name="providers_model_mapping_hint">Cererile Sonnet, Opus și cele ale subagenților sunt mereu mapate la modelul chatului, deci providerul nu primește niciodată un nume de model Claude.</string>
+    <string name="providers_background_model_hint">titluri &amp; sume; implicit: modelul chatului</string>
+    <string name="providers_model_mapping_hint">Cererile pentru Sonnet, Opus și subagent sunt întotdeauna mapate spre modelul propriu al chatului, deci providerul nu primește un nume de model Claude.</string>
     <string name="providers_send_thinking">Trimite un buget de gândire</string>
-    <string name="providers_send_thinking_hint">Oprit: Gândirea din chat nu trimite niciodată un buget de tokeni (cel mai sigur; mulți provideri îl resping). Pornit: trimite bugetul de mai jos.</string>
-    <string name="providers_thinking_budget_field">Buget de gândire (tokeni)</string>
-    <string name="providers_default_budget_hint">Aceasta e valoarea implicită a providerului. Orice model o poate suprascrie: apasă-l în lista de mai sus.</string>
-    <string name="providers_model_defaults">Valori implicite pentru modelele fără dimensiune proprie</string>
+    <string name="providers_send_thinking_hint">Off: Gândirea din chat nu trimite niciodată un buget de tokeni (safest; multe provideri î resping). On: trimite bugetul de mai jos.</string>
+    <string name="providers_thinking_budget_field">Buget gândire (tokeni)</string>
+    <string name="providers_default_budget_hint">Acesta este bugetul implicit al providerului. Orice model poate îl suprapune: apasă-l în lista de mai sus.</string>
+    <string name="providers_model_defaults">Setări pentru modele fără propriul lor dimensiune</string>
     <string name="providers_default_context">Fereastră de context implicită</string>
     <string name="providers_default_context_placeholder">ex. 128k (gol = necunoscut)</string>
     <string name="providers_default_output">Ieșire maximă implicită</string>
     <string name="providers_default_output_placeholder">ex. 8k (gol = necunoscut)</string>
     <string name="providers_request_timeout">Timeout cerere, secunde (opțional)</string>
     <string name="providers_default">implicit</string>
-    <string name="providers_retries">Reîncercări când o cerere eșuează (0-10)</string>
+    <string name="providers_retries">Reîncercări când cererea eșuează (0-10)</string>
     <string name="providers_retries_default">implicit: 3</string>
-    <string name="providers_retries_hint">Limitele de rată, cheile respinse și erorile de rețea se reîncearcă cu așteptări tot mai mari. 0 = eșuează imediat.</string>
-    <string name="providers_disable_betas">Dezactivează beta-urile experimentale</string>
-    <string name="providers_disable_betas_hint">Activează dacă providerul răspunde 400 din cauza câmpurilor necunoscute sau a headerelor beta.</string>
+    <string name="providers_retries_hint">Limitele de rată, cheile respinse și erorile de rețea sunt reîncercate cu așteptări crescătoare. 0 = eșuează imediat.</string>
+    <string name="providers_disable_betas">Dezactivează bete-experimentale</string>
+    <string name="providers_disable_betas_hint">Pune în semn dacă providerul răspunde 400 privind câmpuri necunoscute sau headere beta.</string>
     <string name="providers_section_advanced">Avansat</string>
-    <string name="providers_section_advanced_hint">Headere de cerere și variabile de mediu suplimentare pentru chaturile acestui provider.</string>
-    <string name="providers_headers_field">Headere (câte unul pe linie)</string>
-    <string name="providers_environment_field">Mediu (NAME=value, câte unul pe linie)</string>
-    <string name="providers_advanced_hint">Acestea au prioritate față de tot ce e mai sus, deci pot rezolva particularitățile unui provider.</string>
-    <string name="providers_changes_hint">Modificările se aplică data viitoare când pornește procesul chatului (schimbă-i modelul sau redeschide chatul).</string>
+    <string name="providers_section_advanced_hint">Headere și variabile de mediu suplimentare pentru chaturile acestui provider.</string>
+    <string name="providers_headers_field">Headere (una pe linie)</string>
+    <string name="providers_environment_field">Mediu (NAME=valoare, una pe linie)</string>
+    <string name="providers_advanced_hint">Acestea ovonează tot ce este de mai sus, deci pot corecta peculiaritățile providerului.</string>
+    <string name="providers_changes_hint">Modificările se aplică când porni process-ul unui chat (schimbă modelel sau redeschide chatul).</string>
 
-    <!-- Setări provider Claude: editorul de model, lista descărcată, răspunsul brut -->
+    <!-- Setări provider Claude: editor de modele, listă descărcată, răspuns brut -->
     <string name="providers_thinking_inherited">gândire %1$s</string>
-    <string name="providers_display_name">Nume afișat (opțional)</string>
+    <string name="providers_display_name">Nume de afișare (opțional)</string>
     <string name="providers_context_window_field">Fereastră de context (tokeni)</string>
     <string name="providers_default_value">implicit: %1$s</string>
     <string name="providers_context_placeholder">ex. 128k, 200000, 1m</string>
-    <string name="providers_context_hint">Folosit de indicatorul Context și de auto-compact. Gol = valoarea implicită a providerului.</string>
+    <string name="providers_context_hint">Folosit de chip-ul Context și pentru auto-compact. Gol = implicitul providerului.</string>
     <string name="providers_max_output_field">Ieșire maximă (tokeni, opțional)</string>
     <string name="providers_output_placeholder">ex. 8k</string>
     <string name="providers_thinking_title">Gândire</string>
     <string name="providers_model_can_reason">Lista de modele a providerului spune că acest model poate raționa.</string>
-    <string name="providers_think_inherit">Moștenește</string>
-    <string name="providers_think_never">Nu trimite niciodată</string>
+    <string name="providers_think_inherit">Moșnire</string>
+    <string name="providers_think_never">Niciodată trimite</string>
     <string name="providers_think_custom">Buget personalizat</string>
-    <string name="providers_think_inherits">Moștenește providerul: %1$s.</string>
+    <string name="providers_think_inherits">Moștenește de la provider: %1$s.</string>
     <string name="providers_think_never_hint">Gândirea din chat nu trimite niciodată un buget de tokeni către acest model.</string>
-    <string name="providers_think_budget_hint">Cel puțin 1024. Trimis când Gândirea e pornită în chat.</string>
+    <string name="providers_think_budget_hint">Minim 1024. Trimis când Gândirea este activată în chat.</string>
     <string name="providers_ok">OK</string>
     <string name="providers_fetched_title">%1$s: %2$d modele</string>
     <string name="providers_search">Caută</string>
     <string name="providers_select_all">Selectează tot</string>
     <string name="providers_none">Niciunul</string>
-    <string name="providers_added">adăugat</string>
-    <string name="providers_update_sizes">Actualizează dimensiunile</string>
+    <string name="providers_added">adăugate</string>
+    <string name="providers_update_sizes">Actualizează dimensiuni</string>
     <string name="providers_add_count">Adaugă %1$d</string>
     <string name="providers_choose_model">Alege din modelele providerului</string>
     <string name="providers_same_as_chat">La fel ca modelul chatului</string>
-    <string name="providers_raw_no_answer">Niciun răspuns de la server (problemă de rețea sau de URL).</string>
-    <string name="providers_raw_refused">Serverul a refuzat cererea (HTTP %1$d): nu e o problemă a aplicației.</string>
+    <string name="providers_raw_no_answer">Niciun răspuns de la server (probleme de rețea sau URL).</string>
+    <string name="providers_raw_refused">Serverul a refuzat cererea (HTTP %1$d): nu e un problem al aplicației.</string>
     <string name="providers_raw_empty">Serverul a răspuns HTTP %1$d și nu a listat modele: aplicația nu are ce afișa.</string>
     <string name="providers_raw_kept">Serverul a listat %1$d intrări; aplicația a păstrat %2$d (celelalte nu au „id\" sau au fost filtrate).</string>
     <string name="providers_raw_all">Serverul a listat %1$d modele și aplicația le-a păstrat pe toate.</string>
@@ -214,7 +214,7 @@
     <string name="providers_copied">Copiat</string>
     <string name="providers_copy">Copiază</string>
 
-    <!-- Setări provider Claude: maparea câmpurilor și dialogul cheii -->
+    <!-- Setări provider Claude: dialogul mapării câmpurilor și dialogul cheii -->
     <string name="providers_detect_placeholder">detectează automat</string>
     <string name="providers_detect_auto">Detectează automat</string>
     <string name="providers_choose">Alege</string>
@@ -236,7 +236,7 @@
     <string name="providers_page_cursor">Cursor</string>
     <string name="providers_page_token">Token pagină</string>
     <string name="providers_page_next_url">URL următor</string>
-    <string name="providers_page_detect_hint">Detectat din primul răspuns: has_more + last_id (Anthropic), nextPageToken / next_page_token (Google) sau un URL next.</string>
+    <string name="providers_page_detect_hint">Detectat din primul răspuns: has_more + last_id (Anthropic), nextPageToken / next_page_token (Google), sau un URL next.</string>
     <string name="providers_page_last_fetch"> Ultima descărcare: %1$d pagină/pagini, %2$s.</string>
     <string name="providers_page_none_hint">Se citește doar prima pagină.</string>
     <string name="providers_page_cursor_hint">Cât timp flag-ul e true, cererea următoare trimite cursorul (implicit: has_more / last_id → after_id).</string>
@@ -256,9 +256,9 @@
     <string name="providers_key_add_title">Adaugă cheia API</string>
     <string name="providers_key_replace_title">Înlocuiește cheia API</string>
     <string name="providers_key_for">Pentru %1$s (%2$s).</string>
-    <string name="providers_key_saved">O cheie care se termină în %1$s e salvată și va fi folosită până o înlocuiești.</string>
+    <string name="providers_key_saved">O cheie care se termină în %1$s este salvată și va fi folosită până o înlocuiești.</string>
     <string name="providers_sk_placeholder">sk-…</string>
-    <string name="providers_key_hint">Cheia se trimite către bridge, niciodată către un chat. Providerii fără cheie sunt permiși (gateway-uri locale).</string>
+    <string name="providers_key_hint">Cheia se trimite către bridge, niciodată către un chat. Providerii fără cheie sunt permiți (gateway-uri locale).</string>
     <string name="providers_key_saved_toast">Cheie salvată</string>
     <string name="providers_save_key">Salvează cheia</string>
 
@@ -346,7 +346,7 @@
     <string name="providers_sandbox_commands">Comenzi în sandbox</string>
     <string name="providers_sandbox_checking">Se verifică dacă sandbox-ul poate rula pe acest dispozitiv…</string>
     <string name="providers_sandbox_available">Rulează comenzile shell ale lui Claude într-un container izolat (fără rețea, fișiere limitate). Comenzile care rămân în el rulează fără să întrebe.</string>
-    <string name="providers_sandbox_unavailable">Nu e disponibil aici: %1$s. Modul Auto întreabă oricum rar.</string>
+    <string name="providers_sandbox_unavailable">Nu e disponibil aici: %1$s. Modul Auto întreabă oricând rar.</string>
     <string name="providers_sandbox_unknown_reason">motiv necunoscut</string>
     <string name="providers_rules_hint">Regulile folosesc sintaxa CLI: Bash(npm test), Bash(git log *), Read(./src/**), Edit(docs/**), WebFetch(domain:github.com), mcp__server__tool. Refuzul câștigă în fața întrebării, întrebarea în fața permisiunii.</string>
     <string name="providers_add_rule">Adaugă o regulă</string>
@@ -432,7 +432,7 @@
     <string name="providers_plugin_installing">Se instalează…</string>
     <string name="providers_plugin_removing">Se elimină…</string>
     <string name="providers_plugin_enabling">Se activează…</string>
-    <string name="providers_plugin_disabling">Se dezactivează…</string>
+    <string name="providers_plugin_disabling">Se dezactivate…</string>
     <string name="providers_plugin_working">Se lucrează…</string>
     <string name="providers_default_workspace">Workspace implicit</string>
     <string name="providers_instructions_title">Instrucțiuni (CLAUDE.md)</string>
@@ -493,7 +493,7 @@
     <string name="providers_oc_could_not_remove">Nu s-a putut elimina: %1$s</string>
     <string name="providers_oc_add_manually">Adaugă manual</string>
     <string name="providers_oc_openai_chip">Compatibil OpenAI</string>
-    <string name="providers_oc_key_blank">Cheie API (gol păstrează %1$s)</string>
+    <string name="providers_oc_key_blank">Cheie API (gol pătrează %1$s)</string>
     <string name="providers_oc_key_optional">Cheie API (opțională pentru servere locale)</string>
     <string name="providers_oc_saved_one">cea salvată</string>
     <string name="providers_oc_models">Modele</string>
@@ -503,4 +503,114 @@
     <string name="providers_oc_model_placeholder">id model, ex. llama3.1</string>
     <string name="providers_oc_tap_add">Apasă ca să adaugi (%1$d găsite):</string>
     <string name="providers_oc_saved_toast">%1$s salvat</string>
+
+    <!-- Setări i18n pentru provideri (din ClaudeStatusViews, ClaudeUiKit, OpenCodeChatUi, OpenCodeModelSheet) -->
+    <string name="prov_status_starting">Se pornește serverul local…</string>
+    <string name="prov_status_starting_detail">Claude Code va fi gata într-un moment.</string>
+    <string name="prov_status_checking">Se verifică Claude Code…</string>
+    <string name="prov_status_checking_detail">Cautând CLI-ul Claude Code și autentificarea ta.</string>
+    <string name="prov_status_signed_in">Autentifică-te în Claude Code</string>
+    <string name="prov_status_sign_in_body">Folosește abonamentul tău Claude Pro sau Max, sau un cont Anthropic Console, pentru a vorbi cu Claude Code.</string>
+    <string name="prov_status_sign_in_action">Autentifică-te</string>
+    <string name="prov_status_signing_in">Se finalizează autentificarea…</string>
+    <string name="prov_status_signing_in_detail">Finalizează autentificarea în browser, apoi vineți înapoi aici.</string>
+    <string name="prov_status_sign_in_open">Deschide autentificarea</string>
+    <string name="prov_status_not_installed">Claude Code nu a fost găsit</string>
+    <string name="prov_status_not_installed_body">CLI-ul claude nu este instalat pe acest dispozitiv încă. Poți instala din Setări în un tap.</string>
+    <string name="prov_status_setup_action">Configurează Claude Code</string>
+    <string name="prov_status_check_again">Verifică din nou</string>
+    <string name="prov_status_restart_server">Repornește serverul local</string>
+    <string name="prov_status_restart_body">Serverul local în curs de execuție nu poate rula încă Claude Code. Repornește-l pentru a încărca Claude.</string>
+    <string name="prov_status_restart_action">Repornește</string>
+    <string name="prov_status_offline">Server local offline</string>
+    <string name="prov_status_offline_body">Claude Code rulează prin serverul local. Pornește-l pentru a vorbi cu Claude.</string>
+    <string name="prov_status_retry_action">Încearcă din nou</string>
+    <string name="prov_status_logs_action">Jurnale server</string>
+    <string name="prov_status_check_failed">Nu s-a putut verifica Claude Code</string>
+    <string name="prov_status_check_failed_body">Verificarea a eșuat. Poți să trimiți totuși un mesaj.</string>
+    <string name="prov_status_signed_out_banner">Claude Code este deautentificat</string>
+    <string name="prov_status_signing_in_banner">Se finalizează autentificarea în Claude…</string>
+    <string name="prov_status_not_found_banner">Claude Code nu a fost găsit pe acest dispozitiv</string>
+    <string name="prov_status_restart_banner">Repornește serverul local pentru a folosi Claude Code</string>
+    <string name="prov_status_offline_banner">Server local offline</string>
+    <string name="prov_status_startup_detail">Primul mesaj al unui chat pornește Claude Code, ceea ce poate dura puțin de timp pe un telefon.</string>
+
+    <!-- Știri mod permisiuni (ClaudeModeSheets, ClaudeUiKit) -->
+    <string name="prov_permission_mode_title">Mod permisiuni</string>
+    <string name="prov_permission_mode_detail">cum Claude întreabă înainte să acționeze</string>
+    <string name="prov_permission_manual">Manual</string>
+    <string name="prov_permission_accept_edits">Acceptă editări</string>
+    <string name="prov_permission_plan">Plan</string>
+    <string name="prov_permission_auto">Auto</string>
+    <string name="prov_permission_dont_ask">Nu întreba</string>
+    <string name="prov_permission_bypass">Sprit</string>
+    <string name="prov_permission_default_desc">Întreabă înainte de editări și comenzi</string>
+    <string name="prov_permission_accept_edits_desc">Aplică editări de fișiere fără să întrebe</string>
+    <string name="prov_permission_plan_desc">Explorează și propune un plan, fără modificări</string>
+    <string name="prov_permission_auto_desc">Claude decide ceea ce este sigure de rulat</string>
+    <string name="prov_permission_dont_ask_desc">Niciodată să întrebe; refuză oriceceva nu e permisă în prezent</string>
+    <string name="prov_permission_bypass_desc">Permite totceva (doar pentru sandboxuri)</string>
+
+    <!-- Știri nivel efort (ClaudeModeSheets) -->
+    <string name="prov_effort_title">Efort</string>
+    <string name="prov_effort_detail">cât de multă treabă face Claude în fiecare răspuns</string>
+    <string name="prov_effort_default">Implicit</string>
+    <string name="prov_effort_light">Răspunsuri rapide cu raționare ușoară</string>
+    <string name="prov_effort_balanced"> Viteză echilibrată și adâncime</string>
+    <string name="prov_effort_thorough">Lucru sănatos pe sarcini dificile</string>
+    <string name="prov_effort_extra"> adâncime suplimentară pentru modificări complexe</string>
+    <string name="prov_effort_maximum">Cel mai profund; folosește limitele planului cât mai repede</string>
+
+    <!-- Știri bară utilizare (ClaudeUiKit) -->
+    <string name="prov_usage_percent">% folosit</string>
+    <string name="prov_usage_resets">· se reinitializează %s</string>
+
+    <!-- Știri permisiuni OpenCode (OpenCodeChatUi) -->
+    <string name="prov_permission_run_command">Rulează o comandă?</string>
+    <string name="prov_permission_edit_file">Schimbă un fișier?</string>
+    <string name="prov_permission_create_file">Creează un fișier?</string>
+    <string name="prov_permission_fetch_page">Obține o pagină web?</string>
+    <string name="prov_permission_search_web">Caută pe web?</string>
+    <string name="prov_permission_read_this">Citește acestea?</string>
+    <string name="prov_permission_work_outside"> lucrează în afara proiectului?</string>
+    <string name="prov_permission_use_skill">Folosește un skill?</string>
+    <string name="prov_permission_allow_action">Permite %s?</string>
+    <string name="prov_permission_allow">Permite</string>
+    <string name="prov_permission_allow_all">Permite tot</string>
+    <string name="prov_permission_allow_all_multiple">Întotdeauna permite %s</string>
+    <string name="prov_permission_saved_note">OpenCode ține minte asta pentru proiect</string>
+    <string name="prov_permission_opencode_rules">Reguli OpenCode</string>
+    <string name="prov_permission_ask_first">Întreabă prima dată</string>
+    <string name="prov_permission_commands_desc">Comenzi, editări și acces web rulă fără să întrebe.</string>
+    <string name="prov_permission_ask_desc">Întreabă înainte de comenzi, schimbări de fișiere și acces web. Citirea proiectului este permisă.</string>
+    <string name="prov_permission_build_desc">Face modificări: edită fișiere și rulează comenzi pentru a finaliza sarcina.</string>
+
+    <string name="prov_permission_agent_desc">Agentul tău personalizat din config OpenCode.</string>
+    <string name="prov_permission_agent_title">Agent</string>
+    <string name="prov_permission_agent_detail">cineluia lucrează în acest chat</string>
+    <string name="prov_permission_approvals_title">Aprobări</string>
+    <string name="prov_permission_approvals_detail">ceea ce OpenCode întreabă înainte de a face</string>
+    <string name="prov_permission_note">Se aplică chatului curent și chaturilor noi. Cererile apar deasupra casetei de mesaje.</string>
+    <string name="prov_permission_deny_placeholder">Spune OpenCode-ului ce să facă în schimb (opțional)</string>
+
+    <!-- Știri sheet modele OpenCode (OpenCodeModelSheet) -->
+    <string name="prov_model_testing">Se testează %1$d/%2$d…</string>
+    <string name="prov_model_working">funcționează</string>
+    <string name="prov_model_broken">defect</string>
+    <string name="prov_model_retest">Resează</string>
+    <string name="prov_model_test">Testează</string>
+
+    <!-- Știri setări OpenCode (OpenCodeSettingsScreen) -->
+    <string name="prov_opencode_title">OpenCode</string>
+    <string name="prov_anthropic_chip">Anthropic</string>
+
+    <!-- Context limit placeholder -->
+    <string name="prov_limit_context">limit</string>
+
+    <!-- Added for parity with values/strings_providers.xml -->
+    <string name="prov_permission_opencode_rules_desc">Regulile proprii ale OpenCode din config (în mod implicit majoritatea uneltelor rulează fără să întrebe).</string>
+    <string name="prov_model_count">%1$d modele</string>
+    <string name="prov_model_verdicts">%1$d funcționează · %2$d defecte</string>
+    <string name="prov_model_default_suffix"> · implicit</string>
+    <string name="prov_openai_chip">OpenAI</string>
 </resources>

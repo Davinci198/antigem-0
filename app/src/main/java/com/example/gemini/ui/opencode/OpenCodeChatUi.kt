@@ -41,10 +41,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
+import com.example.gemini.R
 import com.example.gemini.data.agent.opencode.OpenCodeChatBackend
 import com.example.gemini.data.agent.opencode.OpenCodePreferences
 import com.example.gemini.data.agent.opencode.OpenCodeTranscript
@@ -77,36 +81,36 @@ fun openCodeApprovalItems(pending: List<OpenCodeTranscript.Permission>, backend:
                 !diff.isNullOrBlank() -> diff.lines().take(60).joinToString("\n")
                 else -> null
             },
-            primary = ApprovalChoice("Allow") { backend.replyPermission(p.id, "once") },
-            always = if (p.save.isEmpty()) listOf(ApprovalChoice("Always allow ${p.action}") { backend.replyPermission(p.id, "always") })
-            else listOf(ApprovalChoice("Always allow " + p.save.joinToString(", "), "OpenCode remembers this for the project") { backend.replyPermission(p.id, "always") }),
-            denyPlaceholder = "Tell OpenCode what to do instead (optional)",
+            primary = ApprovalChoice(stringResource(R.string.prov_permission_allow)) { backend.replyPermission(p.id, "once") },
+            always = if (p.save.isEmpty()) listOf(ApprovalChoice(stringResource(R.string.prov_permission_allow_all), { backend.replyPermission(p.id, "always") })
+            else listOf(ApprovalChoice(stringResource(R.string.prov_permission_allow_all_multiple, p.save.joinToString(", ")), stringResource(R.string.prov_permission_saved_note)) { backend.replyPermission(p.id, "always") }),
+            denyPlaceholder = stringResource(R.string.prov_permission_deny_placeholder),
             onDeny = { backend.replyPermission(p.id, "reject", it) }
         )
     }
 
 private fun permissionTitle(action: String): Pair<ImageVector, String> = when (action) {
-    "shell", "bash" -> Icons.Outlined.Terminal to "Run a command?"
-    "edit" -> Icons.Outlined.EditNote to "Change a file?"
-    "write" -> Icons.AutoMirrored.Outlined.NoteAdd to "Create a file?"
-    "webfetch" -> Icons.Outlined.Language to "Fetch a web page?"
-    "websearch" -> Icons.Outlined.TravelExplore to "Search the web?"
-    "read", "list", "glob", "grep" -> Icons.Outlined.FolderOpen to "Read this?"
-    "external_directory" -> Icons.Outlined.FolderOpen to "Work outside the project?"
-    "skill" -> Icons.Outlined.Extension to "Use a skill?"
-    else -> Icons.Outlined.Shield to "Allow $action?"
+    "shell", "bash" -> Icons.Outlined.Terminal to stringResource(R.string.prov_permission_run_command)
+    "edit" -> Icons.Outlined.EditNote to stringResource(R.string.prov_permission_edit_file)
+    "write" -> Icons.AutoMirrored.Outlined.NoteAdd to stringResource(R.string.prov_permission_create_file)
+    "webfetch" -> Icons.Outlined.Language to stringResource(R.string.prov_permission_fetch_page)
+    "websearch" -> Icons.Outlined.TravelExplore to stringResource(R.string.prov_permission_search_web)
+    "read", "list", "glob", "grep" -> Icons.Outlined.FolderOpen to stringResource(R.string.prov_permission_read_this)
+    "external_directory" -> Icons.Outlined.FolderOpen to stringResource(R.string.prov_permission_work_outside)
+    "skill" -> Icons.Outlined.Extension to stringResource(R.string.prov_permission_use_skill)
+    else -> Icons.Outlined.Shield to stringResource(R.string.prov_permission_allow_action, action)
 }
 
 fun openCodeModeLabel(mode: String): String = when (mode) {
-    OpenCodePreferences.MODE_AUTO -> "Allow all"
-    OpenCodePreferences.MODE_DEFAULT -> "OpenCode rules"
-    else -> "Ask first"
+    OpenCodePreferences.MODE_AUTO -> stringResource(R.string.prov_permission_allow_all)
+    OpenCodePreferences.MODE_DEFAULT -> stringResource(R.string.prov_permission_opencode_rules)
+    else -> stringResource(R.string.prov_permission_ask_first)
 }
 
 fun openCodeModeDescription(mode: String): String = when (mode) {
-    OpenCodePreferences.MODE_AUTO -> "Commands, edits and web access run without asking."
-    OpenCodePreferences.MODE_DEFAULT -> "OpenCode's own rules from its config (by default most tools run without asking)."
-    else -> "Ask before commands, file changes and web access. Reading the project is allowed."
+    OpenCodePreferences.MODE_AUTO -> stringResource(R.string.prov_permission_commands_desc)
+    OpenCodePreferences.MODE_DEFAULT -> stringResource(R.string.prov_permission_opencode_rules_desc)
+    else -> stringResource(R.string.prov_permission_ask_desc)
 }
 
 /** Icon and color of an approval mode (chip and sheet). */
@@ -130,10 +134,10 @@ fun openCodeAgentIcon(id: String): ImageVector = when (id) {
     else -> Icons.Outlined.Psychology
 }
 
-private fun openCodeAgentDescription(a: com.example.gemini.data.agent.opencode.OpenCodeAgent): String = when (a.id) {
-    "build" -> "Makes changes: edits files and runs commands to get the job done."
-    "plan" -> "Read-only: explores the code and plans the work, without changing files."
-    else -> a.description.ifBlank { "Your own agent from the OpenCode config." }
+private fun openCodeAgentDescription(a: com.example.gemini.data.agent.opencode.OpenCodeAgent, context: android.content.Context): String = when (a.id) {
+    "build" -> context.getString(R.string.prov_permission_build_desc)
+    "plan" -> context.getString(R.string.prov_permission_plan_desc)
+    else -> a.description.ifBlank { context.getString(R.string.prov_permission_agent_desc) }
 }
 
 /** OpenCode chat controls above the input: agent (Build / Plan), approval mode, and the retry / compaction notice. */
@@ -178,22 +182,22 @@ fun OpenCodeControlsStrip(backend: OpenCodeChatBackend) {
                 com.example.gemini.data.agent.opencode.OpenCodeAgent("plan", "plan", "")
             )
         }
-        com.example.gemini.ui.claude.ClaudePickerSheet("Agent", "who works on this chat", { agentSheet = false }, agent = AgentKind.OPENCODE) {
+        com.example.gemini.ui.claude.ClaudePickerSheet(stringResource(R.string.prov_permission_agent_title), stringResource(R.string.prov_permission_agent_detail), { agentSheet = false }, agent = AgentKind.OPENCODE) {
             list.forEach { a ->
                 com.example.gemini.ui.claude.PickerOption(
                     title = a.name.replaceFirstChar { it.uppercase() },
-                    description = openCodeAgentDescription(a),
+                    description = openCodeAgentDescription(a, LocalContext.current),
                     color = if (a.id == "plan") com.example.gemini.theme.AppColors.accentTeal else OpenCodeAccent,
                     selected = a.id == agent,
                     icon = openCodeAgentIcon(a.id),
                     onClick = { backend.selectAgent(a.id); agentSheet = false }
                 )
             }
-            SheetNote("Switching applies to the next message of this chat. New chats use the agent from Settings → OpenCode → Permissions.")
+            SheetNote(LocalContext.current)
         }
     }
     if (modeSheet) {
-        com.example.gemini.ui.claude.ClaudePickerSheet("Approvals", "what OpenCode asks before doing", { modeSheet = false }, agent = AgentKind.OPENCODE) {
+        com.example.gemini.ui.claude.ClaudePickerSheet(stringResource(R.string.prov_permission_approvals_title), stringResource(R.string.prov_permission_approvals_detail), { modeSheet = false }, agent = AgentKind.OPENCODE) {
             listOf(OpenCodePreferences.MODE_ASK, OpenCodePreferences.MODE_AUTO, OpenCodePreferences.MODE_DEFAULT).forEach { m ->
                 com.example.gemini.ui.claude.PickerOption(
                     title = openCodeModeLabel(m),
@@ -204,16 +208,16 @@ fun OpenCodeControlsStrip(backend: OpenCodeChatBackend) {
                     onClick = { backend.setPermissionMode(m); modeSheet = false }
                 )
             }
-            SheetNote("Applies to this chat right away and to new chats. Requests show above the message box.")
+            SheetNote(LocalContext.current)
         }
     }
 }
 
 @Composable
-private fun SheetNote(text: String) {
+private fun SheetNote(context: android.content.Context) {
     Row(Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp), verticalAlignment = Alignment.Top) {
         androidx.compose.material3.Icon(Icons.Outlined.Info, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), modifier = Modifier.size(15.dp))
         Spacer(Modifier.width(6.dp))
-        Text(text, fontSize = 11.5.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+        Text(stringResource(R.string.prov_permission_note), fontSize = 11.5.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
     }
 }

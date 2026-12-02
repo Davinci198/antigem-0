@@ -14,10 +14,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.R
 import com.example.gemini.data.agent.claude.ClaudeStatus
 import com.example.gemini.domain.model.AgentKind
 import com.example.gemini.ui.agents.AgentActionPill
@@ -42,58 +44,64 @@ fun ClaudeStatusPrompt(
     val dot = state.dotColor
     if (serverStarting) {
         AgentSetupPrompt(
-            AgentKind.CLAUDE, "Starting the local server…", "Claude Code will be ready in a moment.", modifier, ClaudeStatus.CHECKING.dotColor
+            AgentKind.CLAUDE,
+            stringResource(R.string.prov_status_starting),
+            stringResource(R.string.prov_status_starting_detail),
+            modifier, ClaudeStatus.CHECKING.dotColor
         )
         return
     }
     when (state) {
         ClaudeStatus.CHECKING -> AgentSetupPrompt(
-            AgentKind.CLAUDE, "Checking Claude Code…", "Looking for the Claude Code CLI and your sign-in.", modifier, dot
+            AgentKind.CLAUDE,
+            stringResource(R.string.prov_status_checking),
+            stringResource(R.string.prov_status_checking_detail),
+            modifier, dot
         )
         ClaudeStatus.SIGNED_OUT -> AgentSetupPrompt(
             AgentKind.CLAUDE,
-            "Sign in to Claude Code",
-            "Use your Claude Pro or Max subscription, or an Anthropic Console account, to chat with Claude Code.",
+            stringResource(R.string.prov_status_signed_in),
+            stringResource(R.string.prov_status_sign_in_body),
             modifier, dot,
-            actionLabel = "Sign in", onAction = onSignIn
+            actionLabel = stringResource(R.string.prov_status_sign_in_action), onAction = onSignIn
         )
         ClaudeStatus.SIGNING_IN -> AgentSetupPrompt(
             AgentKind.CLAUDE,
-            "Finishing sign-in…",
-            "Complete the sign-in in your browser, then come back here.",
+            stringResource(R.string.prov_status_signing_in),
+            stringResource(R.string.prov_status_signing_in_detail),
             modifier, dot,
-            actionLabel = "Open sign-in", onAction = onSignIn
+            actionLabel = stringResource(R.string.prov_status_sign_in_open), onAction = onSignIn
         )
         ClaudeStatus.NOT_INSTALLED -> AgentSetupPrompt(
             AgentKind.CLAUDE,
-            "Claude Code not found",
-            "The claude CLI is not installed on this device yet. You can install it from Settings in one tap.",
+            stringResource(R.string.prov_status_not_installed),
+            stringResource(R.string.prov_status_not_installed_body),
             modifier, dot,
-            actionLabel = "Set up Claude Code", onAction = onSetup,
-            secondaryLabel = "Check again", onSecondary = onRetry
+            actionLabel = stringResource(R.string.prov_status_setup_action), onAction = onSetup,
+            secondaryLabel = stringResource(R.string.prov_status_check_again), onSecondary = onRetry
         )
         ClaudeStatus.BRIDGE_OUTDATED -> AgentSetupPrompt(
             AgentKind.CLAUDE,
-            "Restart the local server",
-            error ?: "The running local server cannot run Claude Code yet. Restart it to load Claude.",
+            stringResource(R.string.prov_status_restart_server),
+            error ?: stringResource(R.string.prov_status_restart_body),
             modifier, dot,
-            actionLabel = "Restart server", onAction = onRestartServer,
-            secondaryLabel = "Check again", onSecondary = onRetry
+            actionLabel = stringResource(R.string.prov_status_restart_action), onAction = onRestartServer,
+            secondaryLabel = stringResource(R.string.prov_status_check_again), onSecondary = onRetry
         )
         ClaudeStatus.BRIDGE_OFFLINE -> AgentSetupPrompt(
             AgentKind.CLAUDE,
-            "Local server offline",
-            "Claude Code runs through the local server. Start it to chat with Claude.",
+            stringResource(R.string.prov_status_offline),
+            stringResource(R.string.prov_status_offline_body),
             modifier, dot,
-            actionLabel = "Retry", onAction = onRetry,
-            secondaryLabel = "Server logs", onSecondary = onServerLogs
+            actionLabel = stringResource(R.string.prov_status_retry_action), onAction = onRetry,
+            secondaryLabel = stringResource(R.string.prov_status_logs_action), onSecondary = onServerLogs
         )
         ClaudeStatus.ERROR -> AgentSetupPrompt(
             AgentKind.CLAUDE,
-            "Couldn't check Claude Code",
-            (error ?: "The status check failed.") + " You can still send a message.",
+            stringResource(R.string.prov_status_check_failed),
+            error ?: stringResource(R.string.prov_status_check_failed_body),
             modifier, dot,
-            actionLabel = "Check again", onAction = onRetry
+            actionLabel = stringResource(R.string.prov_status_check_again), onAction = onRetry
         )
         ClaudeStatus.READY -> Unit
     }
@@ -110,11 +118,11 @@ fun ClaudeStatusBanner(
     modifier: Modifier = Modifier
 ) {
     val (text, action) = when (state) {
-        ClaudeStatus.SIGNED_OUT -> "Claude Code is signed out" to ("Sign in" to onSignIn)
-        ClaudeStatus.SIGNING_IN -> "Finishing Claude sign-in…" to ("Open" to onSignIn)
-        ClaudeStatus.NOT_INSTALLED -> "Claude Code not found on this device" to ("Set up" to onSetup)
-        ClaudeStatus.BRIDGE_OUTDATED -> "Restart the local server to use Claude Code" to ("Restart" to onRestartServer)
-        ClaudeStatus.BRIDGE_OFFLINE -> "Local server offline" to ("Retry" to onRetry)
+        ClaudeStatus.SIGNED_OUT -> stringResource(R.string.prov_status_signed_out_banner) to (stringResource(R.string.prov_status_sign_in_action) to onSignIn)
+        ClaudeStatus.SIGNING_IN -> stringResource(R.string.prov_status_signing_in_banner) to (stringResource(R.string.prov_status_sign_in_open) to onSignIn)
+        ClaudeStatus.NOT_INSTALLED -> stringResource(R.string.prov_status_not_found_banner) to (stringResource(R.string.prov_status_setup_action) to onSetup)
+        ClaudeStatus.BRIDGE_OUTDATED -> stringResource(R.string.prov_status_restart_banner) to (stringResource(R.string.prov_status_restart_action) to onRestartServer)
+        ClaudeStatus.BRIDGE_OFFLINE -> stringResource(R.string.prov_status_offline_banner) to (stringResource(R.string.prov_status_retry_action) to onRetry)
         else -> return
     }
     Surface(
@@ -159,7 +167,7 @@ fun ClaudeStartupNotice(text: String, modifier: Modifier = Modifier) {
             androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
                 Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "The first message of a chat starts Claude Code, which can take a little while on a phone.",
+                    stringResource(R.string.prov_status_startup_detail),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
