@@ -40,4 +40,8 @@
     <string name="orch_send">Send</string>
     <string name="orch_verdict_recorded">Verdict recorded: %1$s</string>
     <string name="orch_verdict_refused">Refused: %1$s</string>
+    <string name="orch_review_channel">Orchestrator reviews</string>
+    <string name="orch_review_channel_desc">Tells you when a task is waiting for your verdict</string>
+    <string name="orch_review_title">A task is waiting for your verdict</string>
+    <string name="orch_review_text">%1$s · %2$s</string>
 </resources>

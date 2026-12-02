@@ -40,4 +40,8 @@
     <string name="orch_send">Trimite</string>
     <string name="orch_verdict_recorded">Verdict înregistrat: %1$s</string>
     <string name="orch_verdict_refused">Refuzat: %1$s</string>
+    <string name="orch_review_channel">Recenzii orchestrator</string>
+    <string name="orch_review_channel_desc">Te anunță când o sarcină așteaptă verdictul tău</string>
+    <string name="orch_review_title">O sarcină așteaptă verdictul tău</string>
+    <string name="orch_review_text">%1$s · %2$s</string>
 </resources>

@@ -1620,6 +1620,9 @@ class AndroidLocalBridgeServer private constructor() {
             }
             when (val board = com.example.gemini.data.orch.OrchTaskRepository.board(ctx)) {
                 is com.example.gemini.data.orch.OrchResult.Ok -> {
+                    // A caller asking for the board is also the cheapest moment to say that a task is
+                    // waiting for a verdict; the notifier remembers what it has already announced.
+                    com.example.gemini.data.orch.OrchReviewNotifier.notifyNew(ctx, board.value.tasks)
                     val document = JSONObject().apply {
                         put("generatedAt", board.value.generatedAt)
                         put("tasks", JSONArray().apply {

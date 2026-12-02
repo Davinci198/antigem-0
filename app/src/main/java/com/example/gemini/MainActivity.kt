@@ -99,6 +99,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // One schedule per install; the worker reads the orchestrator board and announces reviews.
+        com.example.gemini.data.orch.OrchReviewWorker.schedule(this)
         enableEdgeToEdge()
         instanceRef = java.lang.ref.WeakReference(this)
         // Settings → Agents → Global context: read the saved entries before the first chat is opened.
