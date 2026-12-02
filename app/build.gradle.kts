@@ -8,7 +8,12 @@ val parsedVersion = if (versionFile.exists()) {
     mapOf("version_code" to 1, "version_name" to "1.0.0")
 }
 
-val appVersionCode = (parsedVersion["version_code"] as? Number)?.toInt() ?: 1
+// `version.json` is the source of truth, and a release bumps it. A feature branch built before that
+// bump would carry the older code and Android refuses it as a downgrade, so CI may pass a floor: the
+// branch APK takes the release's code (installable over it), and the next release, bumped again, takes
+// it back. Nothing here changes the name or the release behaviour.
+val versionCodeFloor = (project.findProperty("versionCodeFloor") as String?)?.toIntOrNull()
+val appVersionCode = maxOf((parsedVersion["version_code"] as? Number)?.toInt() ?: 1, versionCodeFloor ?: 0)
 val appVersionName = (parsedVersion["version_name"] as? String) ?: "1.0.0"
 
 plugins {

@@ -62,6 +62,27 @@ jobs:
           swapon --show
           free -h
 
+      # A branch APK must be installable over the release that is already on the phone. The release
+      # bumps version.json, a branch built before that bump carries the older code, and Android treats
+      # it as a downgrade. The floor is the latest release's code: the branch adopts it when its own is
+      # lower, so it installs over the release, and the next release (bumped again) installs over it.
+      - name: Version code floor from the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          have="$(python3 -c "import json;print(json.load(open('version.json'))['version_code'])")"
+          tag="$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          base=""
+          if [ -n "$tag" ]; then
+            base="$(gh api "repos/${{ github.repository }}/contents/version.json?ref=$tag" --jq .content 2>/dev/null \
+              | base64 -d | python3 -c "import json,sys;print(json.load(sys.stdin)['version_code'])" 2>/dev/null || true)"
+          fi
+          floor="$have"
+          if [ -n "$base" ] && [ "$base" -gt "$have" ]; then floor="$base"; fi
+          echo "version_code=$have, latest release=${base:-none}, floor=$floor"
+          echo "VERSION_CODE_FLOOR=$floor" >> "$GITHUB_ENV"
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
@@ -117,7 +138,7 @@ jobs:
               # workspace copy only: no stored cache entry is deleted anywhere.
               rm -rf .gradle/configuration-cache
             fi
-            if ./gradlew --no-daemon :app:assembleStandardRelease; then
+            if ./gradlew --no-daemon -PversionCodeFloor="${VERSION_CODE_FLOOR:-}" :app:assembleStandardRelease; then
               exit 0
             fi
             if [ "$attempt" = 3 ]; then
