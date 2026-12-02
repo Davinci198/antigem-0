@@ -41,6 +41,9 @@ object OrchTaskBoardParser {
         val array: JSONArray = json.optJSONArray("tasks") ?: JSONArray()
         for (index in 0 until array.length()) {
             val row = array.optJSONObject(index) ?: continue
+            // The id is what every action needs (report, verdict); a row without one would render a card
+            // whose buttons can only be refused, so it is dropped here instead of being shown.
+            if (row.optString("id").isBlank()) continue
             rows.add(
                 OrchTaskRow(
                     id = row.optString("id"),

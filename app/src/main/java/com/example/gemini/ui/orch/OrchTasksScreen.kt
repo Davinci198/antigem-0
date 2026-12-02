@@ -377,6 +377,7 @@ private fun shortStamp(iso: String): String {
     val parsed = try {
         java.text.SimpleDateFormat(pattern, java.util.Locale.US).apply {
             timeZone = java.util.TimeZone.getTimeZone("UTC")
+            isLenient = false
         }.parse(withoutZulu)
     } catch (_: Exception) {
         null

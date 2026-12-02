@@ -45,6 +45,10 @@ sealed class OrchResult<out T> {
 object OrchTaskRepository {
     private const val TAG = "OrchTasks"
     private const val PROBE_TIMEOUT_SECONDS = 25L
+
+    /** `timeout(1)` and "command not found": the CLI never ran, which is not a protocol refusal. */
+    private const val TIMEOUT_EXIT = 124
+    private const val MISSING_EXIT = 127
     private const val BOARD_TIMEOUT_SECONDS = 40L
     private const val VERDICT_TIMEOUT_SECONDS = 90L
     private const val REPORT_TIMEOUT_SECONDS = 40L
@@ -66,20 +70,19 @@ object OrchTaskRepository {
         OrchRoot("/root/dev/antigem/orchestrator/orch", "/root/dev/antigem/orchestrator/workspace/tasks")
     )
 
-    @Volatile private var probed = false
-    @Volatile private var cachedRoot: OrchRoot? = null
-    @Volatile private var probeFailure: String = ""
-
-    /** Forget the probe: used by the screen's Refresh so a freshly published copy is picked up. */
+    /**
+     * Nothing is cached on purpose.
+     *
+     * A cached failure was the worse bug: after one transient probe failure every bridge caller kept
+     * getting the old "not installed" answer until the app restarted, and a cached success kept pointing
+     * at a published copy that had been removed. The probe is one shell invocation of a few `-f` tests,
+     * so paying it per call is cheaper than answering from stale state.
+     */
     fun invalidate() {
-        probed = false
-        cachedRoot = null
-        probeFailure = ""
+        // Kept for callers that ask for a refresh; there is no state left to drop.
     }
 
     private suspend fun resolveRoot(context: Context): OrchResult<OrchRoot> {
-        cachedRoot?.let { return OrchResult.Ok(it) }
-        if (probed) return OrchResult.Unavailable(probeFailure)
 
         val command = buildString {
             append("py_bin=\"\$(command -v python3 2>/dev/null)\"\n")
@@ -97,9 +100,7 @@ object OrchTaskRepository {
                 timeoutSeconds = PROBE_TIMEOUT_SECONDS
             )
         }.getOrElse { error ->
-            probed = true
-            probeFailure = error.message ?: error.javaClass.simpleName
-            return OrchResult.Unavailable(probeFailure)
+            return OrchResult.Unavailable(error.message ?: error.javaClass.simpleName)
         }
 
         val lines = result.output.lines().map { it.trim() }
@@ -108,8 +109,7 @@ object OrchTaskRepository {
         val root = CANDIDATES.firstOrNull { it.orchCli == found }
 
         if (root == null) {
-            probed = true
-            probeFailure = buildString {
+            val probeFailure = buildString {
                 append("no orch with a workspace/tasks directory; tried ")
                 append(CANDIDATES.joinToString(", ") { "${it.orchCli} + ${it.tasksDir}" })
                 append(if (python.isBlank()) "; python3 is not on PATH in the app's shell" else "; python3 is $python")
@@ -118,12 +118,8 @@ object OrchTaskRepository {
             return OrchResult.Unavailable(probeFailure)
         }
         if (python.isBlank()) {
-            probed = true
-            probeFailure = "the checkout is at ${root.orchCli} but python3 is not on PATH in the app's shell"
-            return OrchResult.Unavailable(probeFailure)
+            return OrchResult.Unavailable("the checkout is at ${root.orchCli} but python3 is not on PATH in the app's shell")
         }
-        probed = true
-        cachedRoot = root
         Log.i(TAG, "orchestrator via ${root.orchCli}")
         return OrchResult.Ok(root)
     }
@@ -137,6 +133,9 @@ object OrchTaskRepository {
         }
         val result = exec(context, "python3 \"${root.orchCli}\" board --json", BOARD_TIMEOUT_SECONDS)
             ?: return OrchResult.Unavailable("the board command could not be started")
+        if (result.exitCode == TIMEOUT_EXIT || result.exitCode == MISSING_EXIT) {
+            return OrchResult.Unavailable("orch board could not run (exit ${result.exitCode}): ${result.output.take(200)}")
+        }
         if (result.exitCode != 0) {
             return OrchResult.Refused(result.output.ifBlank { "orch board exited ${result.exitCode}" })
         }
@@ -165,7 +164,13 @@ object OrchTaskRepository {
         if (!path.startsWith("/sdcard/") && !path.startsWith("/storage/emulated/0/")) {
             return OrchResult.Ok(OrchReport(false, "", "the report path is outside the shared storage: $path"))
         }
-        val text = exec(context, "cat \"$path\" 2>/dev/null", REPORT_TIMEOUT_SECONDS)
+        // The path comes from a task record, so it is data: a `..` segment would walk out of the shared
+        // storage, and a quote or `$` would change the command. Only a plain path within the two roots
+        // is accepted, and it is still single-quoted when it reaches the shell.
+        if (path.contains("..") || !path.all { it.isLetterOrDigit() || it in "/._- " }) {
+            return OrchResult.Ok(OrchReport(false, "", "the report path is not a plain path: $path"))
+        }
+        val text = exec(context, "cat ${shellQuote(path)} 2>/dev/null", REPORT_TIMEOUT_SECONDS)
             ?: return OrchResult.Unavailable("the report could not be read")
         return if (text.exitCode == 0 && text.output.isNotBlank()) {
             OrchResult.Ok(OrchReport(true, text.output, null))
@@ -187,6 +192,9 @@ object OrchTaskRepository {
         val command = "python3 \"${root.orchCli}\" ci \"$taskId\" --run ${shellQuote(run)}"
         val result = exec(context, command, VERDICT_TIMEOUT_SECONDS)
             ?: return OrchResult.Unavailable("the ci command could not be started")
+        if (result.exitCode == TIMEOUT_EXIT || result.exitCode == MISSING_EXIT) {
+            return OrchResult.Unavailable("orch ci could not run (exit ${result.exitCode}): ${result.output.take(200)}")
+        }
         if (result.exitCode != 0) {
             return OrchResult.Refused(result.output.ifBlank { "orch ci exited ${result.exitCode}" })
         }
@@ -223,6 +231,9 @@ object OrchTaskRepository {
         }
         val result = exec(context, command, VERDICT_TIMEOUT_SECONDS)
             ?: return OrchResult.Unavailable("the verdict command could not be started")
+        if (result.exitCode == TIMEOUT_EXIT || result.exitCode == MISSING_EXIT) {
+            return OrchResult.Unavailable("orch verdict could not run (exit ${result.exitCode}): ${result.output.take(200)}")
+        }
         val headline = result.output.trim().lineSequence().lastOrNull { it.isNotBlank() }.orEmpty()
         if (result.exitCode == 0) {
             return OrchResult.Ok(headline.ifBlank { "$decision recorded" })
