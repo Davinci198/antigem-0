@@ -1,4 +1,6 @@
 package com.example.gemini.ui.components
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -217,7 +219,7 @@ fun FloatingVideoPlayerOverlay(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.ExpandLess,
-                                        contentDescription = "Collapse",
+                                        contentDescription = stringResource(R.string.l6_collapse),
                                         tint = contentColor.copy(alpha = 0.6f),
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -233,7 +235,7 @@ fun FloatingVideoPlayerOverlay(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Close,
-                                        contentDescription = "Stop & Close",
+                                        contentDescription = stringResource(R.string.l6_stop_and_close),
                                         tint = MaterialTheme.colorScheme.error.copy(alpha = 0.75f),
                                         modifier = Modifier.size(14.dp)
                                     )

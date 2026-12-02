@@ -1,4 +1,5 @@
 package com.example.gemini.ui.browser
+import com.example.gemini.R
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -947,7 +948,7 @@ class BrowserSessionManager private constructor() {
                     tab.startLoadingWatchdog(mainHandler)
                     if (url.isNullOrBlank() || url == "about:blank") {
                         tab.url = ""
-                        tab.title = "New Tab"
+                        tab.title = context.getString(R.string.l6_new_tab)
                     } else if (!url.startsWith("data:")) {
                         tab.url = url
                     }
@@ -964,7 +965,7 @@ class BrowserSessionManager private constructor() {
                     tab.cancelLoadingWatchdog(mainHandler)
                     if (url.isNullOrBlank() || url == "about:blank") {
                         tab.url = ""
-                        tab.title = "New Tab"
+                        tab.title = context.getString(R.string.l6_new_tab)
                     } else if (!url.startsWith("data:")) {
                         tab.url = url
                     }

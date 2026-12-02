@@ -1,4 +1,6 @@
 package com.example.gemini.ui.components
+import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -106,8 +108,8 @@ private fun CommandConfirmCard(initial: String, onCancel: () -> Unit, onRun: (St
                 }
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("Run in terminal", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("Opens a new terminal session. Edit the command if needed.", fontSize = 12.sp, color = Color(0xFF9A9AA6))
+                    Text(stringResource(R.string.l6_run_in_terminal), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(R.string.l6_run_in_terminal_hint), fontSize = 12.sp, color = Color(0xFF9A9AA6))
                 }
             }
 
@@ -151,7 +153,7 @@ private fun CommandConfirmCard(initial: String, onCancel: () -> Unit, onRun: (St
             )
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onCancel) { Text("Cancel", color = Color(0xFFB0B0BA)) }
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.l6_cancel), color = Color(0xFFB0B0BA)) }
                 Spacer(Modifier.width(6.dp))
                 Button(
                     onClick = run,
@@ -161,7 +163,7 @@ private fun CommandConfirmCard(initial: String, onCancel: () -> Unit, onRun: (St
                 ) {
                     Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Run")
+                    Text(stringResource(R.string.l6_run))
                 }
             }
         }

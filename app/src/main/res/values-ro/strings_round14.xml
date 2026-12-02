@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- lane3-beam round14 -->
+    <string name="l6_accounts">Conturi</string>
+    <string name="l6_rename_account">Redenumește contul</string>
+    <string name="l6_name">Nume</string>
+    <string name="l6_save">Salvează</string>
+    <string name="l6_cancel">Anulează</string>
+    <string name="l6_new_tab">Filă nouă</string>
+    <string name="l6_run_in_terminal">Rulează în terminal</string>
+    <string name="l6_run_in_terminal_hint">Deschide o sesiune nouă de terminal. Editează comanda dacă e nevoie.</string>
+    <string name="l6_run">Rulează</string>
+    <string name="l6_bridge_status">Stare punte</string>
+    <string name="l6_status_value">Stare: %1$s</string>
+    <string name="l6_endpoint_value">Endpoint: %1$s</string>
+    <string name="l6_active_worker_instances">Instanțe worker active (%1$d):</string>
+    <string name="l6_no_active_warm_processes">Niciun proces cald activ în RAM.</string>
+    <string name="l6_pid">PID: %1$d</string>
+    <string name="l6_chat_uptime">Chat: %1$s... | Timp activ: %2$ds</string>
+    <string name="l6_reconnect">Reconectează</string>
+    <string name="l6_close">Închide</string>
+    <string name="l6_collapse">Restrânge</string>
+    <string name="l6_stop_and_close">Oprește și închide</string>
+    <string name="l6_copy_log">Copiază jurnalul</string>
+    <string name="l6_restart_server">Repornește serverul</string>
+    <string name="l6_stop_server">Oprește serverul</string>
+    <string name="l6_no_bridge_process">Niciun proces punte nu rulează.\nAtinge \'Repornește\' mai sus pentru a rula agy_ide_bridge</string>
+    <string name="l6_select_workspace">Selectează spațiul de lucru</string>
+    <string name="l6_available_workspace">%1$d spațiu de lucru disponibil</string>
+    <string name="l6_available_workspaces">%1$d spații de lucru disponibile</string>
+    <string name="l6_refresh">Reîmprospătează</string>
+    <string name="l6_general_no_workspace">General (fără spațiu de lucru)</string>
+    <string name="l6_active">Activ</string>
+    <string name="l6_chat_without_directory">Chat fără a atașa un director</string>
+    <string name="l6_selected">Selectat</string>
+    <string name="l6_use_git_repository">Folosește depozit Git...</string>
+    <string name="l6_speech_to_text">Vorbire în text</string>
+    <string name="l6_select_speech_method">Selectează metoda de recunoaștere vocală</string>
+    <string name="l6_auto_transcribe">Transcriere automată</string>
+    <string name="l6_auto_transcribe_subtitle">Înregistrează un clip vocal și convertește-l în text folosind transcrierea AGY</string>
+    <string name="l6_live_dictation">Dictare în direct</string>
+    <string name="l6_live_dictation_subtitle">Transmite cuvintele în timp real pe măsură ce vorbești direct în promptul de chat</string>
+    <string name="l6_artifacts">Artefacte</string>
+    <string name="l6_generated_files_plans_media">Fișiere generate, planuri și media</string>
+    <string name="l6_no_artifacts_yet">Niciun artefact generat încă</string>
+    <string name="l6_plans_walkthroughs_images">Planurile, prezentările și imaginile generate vor apărea aici.</string>
+    <string name="l6_download_to_downloads">Descarcă în Downloads/AntiGem</string>
+    <string name="l6_select_model">Selectează modelul</string>
+    <string name="l6_search_models_providers">Caută modele sau furnizori</string>
+    <string name="l6_scan_value">Scanare: %1$s</string>
+    <string name="l6_connect_providers_endpoint">Conectează furnizori sau adaugă un endpoint compatibil OpenAI</string>
+    <string name="l6_installed_version_change">Instalat: %1$s  →  %2$s: %3$s%4$s</string>
+    <string name="l6_downloads_path">Descărcări: %1$s</string>
+    <string name="l6_browse_other_folder">Răsfoiește sau deschide alt dosar...</string>
+</resources>
