@@ -16,11 +16,12 @@ permissions:
 # Cached: (1) Gradle User Home (~/.gradle/caches, which holds build-cache-1), (2) the Gradle
 # configuration cache (<repo>/.gradle/configuration-cache), (3) Go modules and build output, keyed on
 # agy_ide_bridge/go.sum.
-# Who restores: this workflow restores all three, read-only. The warm state comes from the default
-# branch, where release.yml is the only writer; `cache-read-only: true` and the restore-only
-# configuration-cache step under its own gradle-cc-branch-* prefix. GitHub scopes caches per ref, so
-# a branch entry is invisible to master — two independent barriers against a branch poisoning a
-# release.
+# Who restores: Gradle User Home is restore-only here (`cache-read-only: true`); the warm state
+# comes from the default branch, where release.yml is the only writer of that family. The
+# configuration cache and the Go caches are written under this branch's own ref and prefix
+# (gradle-cc-branch-*), so consecutive pushes stay warm; GitHub scopes a cache to the ref that wrote
+# it, so none of them is visible to master — branch scoping is the barrier, not a promise that a
+# branch never writes.
 # Deletion: nothing in this repository deletes a cache entry. There is no prune step and no
 # `actions: write` permission anywhere; only GitHub's own size-based eviction removes an entry.
 
@@ -42,12 +43,16 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: '1.22'
-          # setup-go hashes go.sum in the repository root and warns "Restore cache failed:
-          # Dependencies file is not found" there. The only Go module is the bridge, and its go.sum
-          # is the file `go build` in :app:buildAgyIdeBridge actually reads, so pointing the cache at
-          # it changes nothing about the build output.
-          cache-dependency-path: agy_ide_bridge/go.sum
+          # The bridge's go.mod says `go 1.26.5`; pinning 1.22 here made the toolchain download
+          # itself inside the Gradle step (GOTOOLCHAIN=auto), i.e. network in the middle of the APK
+          # build. Taking the version from the module makes setup-go fetch that toolchain up front,
+          # and the cache key then follows the same file that decides it.
+          go-version-file: agy_ide_bridge/go.mod
+          # setup-go looks for go.sum in the repository root, where no module lives; both files of the
+          # bridge are named so a toolchain or dependency bump changes the key.
+          cache-dependency-path: |
+            agy_ide_bridge/go.mod
+            agy_ide_bridge/go.sum
 
       # Same reasoning as the release job: the compiler's peak is what kills the runner, not the
       # average, and a swapfile turns an OOM kill into a slow build that still finishes.

@@ -57,7 +57,10 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: '1.22'
+          # The bridge's go.mod says `go 1.26.5`. Pinning an older version here left the toolchain to
+          # GOTOOLCHAIN=auto, which downloads it inside the Gradle step - a network dependency hidden
+          # in the middle of a release build.
+          go-version-file: agy_ide_bridge/go.mod
           # The publish job must not read earlier CI build state (Suricode/
           # zizmor cache-poisoning): no Go build cache for releases. There is no cache to key, so no
           # cache-dependency-path either; the bridge's go.sum is only used by the build itself.
@@ -72,18 +75,11 @@ jobs:
         with:
           cache-read-only: false
 
-      # setup-gradle caches Gradle User Home only; the configuration cache lives in the project
-      # directory and needs its own entry. The key is namespaced `gradle-cc-release-*`, which no
-      # other workflow writes, and the write happens at job end (actions/cache post step), after the
-      # build has populated the directory. A missing entry only costs a graph calculation.
-      - name: Cache Gradle configuration cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: .gradle/configuration-cache
-          key: gradle-cc-release-${{ runner.os }}-${{ hashFiles('gradle.properties', 'version.json', 'settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'gradle/**') }}-${{ github.run_id }}
-          restore-keys: |
-            gradle-cc-release-${{ runner.os }}-${{ hashFiles('gradle.properties', 'version.json', 'settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'gradle/**') }}-
-            gradle-cc-release-${{ runner.os }}-
+      # No configuration-cache entry here, on purpose. This workflow starts on a push that changes
+      # version.json, and `app/build.gradle.kts` reads that file while configuring - so the only
+      # entries this job could find were written from a different version.json and Gradle discards
+      # them ("cannot be reused because file 'version.json' has changed"). Caching it would download
+      # and extract an entry that is stale by construction. Branch builds do not have that problem.
 
       # The wrapper resolves services.gradle.org, which redirects to the GitHub
       # Releases CDN. That CDN answers 504 for minutes at a time and the wrapper

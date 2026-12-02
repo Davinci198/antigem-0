@@ -43,10 +43,13 @@ jobs:
                   rows.append((key, int(size or 0), created, ref))
 
           def family(key):
-              # gradle-cc-release-Linux-<hash>-<run id> -> gradle-cc-release
-              # gradle-dependencies-<hash>                -> gradle-dependencies
-              k = re.sub(r"-\d+$", "", key)
-              k = re.sub(r"-[0-9a-f]{8,}$", "", k)
+              # gradle-cc-release-Linux-<hash>-<run id>        -> gradle-cc-release
+              # gradle-cc-branch-Linux-<hash>-<commit sha>      -> gradle-cc-branch
+              # gradle-dependencies-<hash>                      -> gradle-dependencies
+              # Two trailing strips were not enough for the branch family: only the commit is numeric
+              # hex-free, so the 64-character hash survived in the name and every source hash became
+              # its own "family" row. One pass removes any run of hash-like segments.
+              k = re.sub(r"(-[0-9a-f]{8,})+$", "", key)
               k = re.sub(r"-(Linux|macOS|Windows|linux|macos|windows)$", "", k)
               return k
 
