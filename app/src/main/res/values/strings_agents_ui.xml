@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AccountsUi.kt -->
+    <string name="agui_sign_in">Sign in</string>
+    <string name="agui_sign_out">Sign out</string>
+    <string name="agui_account">Account</string>
+    <string name="agui_accounts">Accounts</string>
+    <string name="agui_close">Close</string>
+    <string name="agui_cancel">Cancel</string>
+    <string name="agui_each_agent_signs_in">Each agent signs in on its own.</string>
+    <string name="agui_manage_plan">Manage plan</string>
+    <string name="agui_claude_settings">Claude settings</string>
+    <string name="agui_opencode_no_signin">No sign-in: each provider uses its own API key (free models need none).</string>
+    <string name="agui_providers_settings">Providers &amp; settings</string>
+    <string name="agui_opencode_settings">OpenCode settings</string>
+    <string name="agui_saved_accounts">Saved accounts</string>
+    <string name="agui_refresh_saved_accounts">Refresh saved accounts</string>
+    <string name="agui_no_saved_accounts">The account you are signed into is not saved yet. Save it to switch back to it later.</string>
+    <string name="agui_working">Working…</string>
+    <string name="agui_save_current_account">Save current account</string>
+    <string name="agui_add_account">Add account</string>
+    <string name="agui_switch_blocked">Switching is disabled while AGY is answering.</string>
+    <string name="agui_sign_in_again">Sign in again for this account</string>
+    <string name="agui_out_of_credits">Out of prompt credits</string>
+    <string name="agui_credits_left">%1$d prompt credits left</string>
+    <string name="agui_credits_unchecked">Credits not checked yet</string>
+    <string name="agui_active">Active</string>
+    <string name="agui_rename_account_cd">Rename %1$s</string>
+    <string name="agui_switch_to_account_cd">Switch to %1$s</string>
+    <string name="agui_remove_account_cd">Remove %1$s</string>
+    <string name="agui_claude_account">Claude account</string>
+    <string name="agui_anthropic_console">Anthropic Console</string>
+    <string name="agui_cli_version">CLI %1$s</string>
+
+    <!-- AgentApprovalPanel.kt -->
+    <string name="agui_agents_header">AGENTS</string>
+    <string name="agui_deny">Deny</string>
+    <string name="agui_allow">Allow</string>
+    <string name="agui_deny_placeholder">Tell the agent what to do instead (optional)</string>
+
+    <!-- AgentStatusUi.kt -->
+    <string name="agui_restarting">Restarting…</string>
+    <string name="agui_local_server_restarting">The local server is restarting.</string>
+    <string name="agui_signing_in">Signing in…</string>
+    <string name="agui_finish_google">Finish signing in with Google in your browser.</string>
+    <string name="agui_check">Check</string>
+    <string name="agui_starting">Starting…</string>
+    <string name="agui_starting_local_server">Starting the local server.</string>
+    <string name="agui_offline">Offline</string>
+    <string name="agui_agy_hub_stopped">The Antigravity hub is stopped.</string>
+    <string name="agui_agy_hub_starting">The Antigravity hub is starting.</string>
+    <string name="agui_connecting">Connecting…</string>
+    <string name="agui_session_token">Getting a session token from the hub.</string>
+    <string name="agui_checking_signin">Checking sign-in…</string>
+    <string name="agui_sign_in_required">Sign in required</string>
+    <string name="agui_sign_in_google_agy">Sign in with Google to chat with Antigravity.</string>
+    <string name="agui_ready">Ready</string>
+    <string name="agui_error">Error</string>
+    <string name="agui_start">Start</string>
+    <string name="agui_restart">Restart</string>
+    <string name="agui_retry">Retry</string>
+    <string name="agui_looking_claude">Looking for the Claude Code CLI and its sign-in.</string>
+    <string name="agui_server_not_running">The local server is not running.</string>
+    <string name="agui_claude_not_installed">The claude CLI is not installed on this device.</string>
+    <string name="agui_set_up">Set up</string>
+    <string name="agui_claude_signin_hint">Sign in with your Claude subscription or an Anthropic Console account.</string>
+    <string name="agui_finish_browser">Finish signing in in your browser.</string>
+    <string name="agui_open">Open</string>
+    <string name="agui_hermes_active">Hermes Agent CLI installed and active.</string>
+    <string name="agui_opencode_waiting">Starting… waiting for the server.</string>
+    <string name="agui_opencode_version">OpenCode %1$s</string>
+    <string name="agui_running">running</string>
+    <string name="agui_starts_first_message">starts with the first message</string>
+    <string name="agui_opencode_not_installed">OpenCode is not installed yet. The app can install it for you.</string>
+    <string name="agui_install">Install</string>
+    <string name="agui_opencode_disabled">The server was started with OpenCode off.</string>
+    <string name="agui_opencode_outdated">This server has no OpenCode support yet. Update it.</string>
+
+    <!-- AgyApprovals.kt -->
+    <string name="agui_run_command">Run a command?</string>
+    <string name="agui_edit_file">Edit a file?</string>
+    <string name="agui_read_files">Read files?</string>
+    <string name="agui_search_web">Search the web?</string>
+    <string name="agui_open_web_page">Open a web page?</string>
+    <string name="agui_generate_image">Generate an image?</string>
+    <string name="agui_use_tool">Use %1$s?</string>
+    <string name="agui_allow_tool">Allow %1$s?</string>
+    <string name="agui_scope_conversation">For this conversation</string>
+    <string name="agui_scope_conversation_desc">Don\'t ask again in this chat</string>
+    <string name="agui_scope_workspace">In this workspace</string>
+    <string name="agui_scope_workspace_desc">Don\'t ask again in this project</string>
+    <string name="agui_scope_everywhere">Everywhere</string>
+    <string name="agui_scope_everywhere_desc">Don\'t ask again anywhere</string>
+    <string name="agui_agy_deny_placeholder">Tell Antigravity what to do instead (optional)</string>
+
+    <!-- DshApprovals.kt -->
+    <string name="agui_dsh_tool">Allow the harness tool?</string>
+    <string name="agui_dsh_deny_placeholder">Tell DeepSeek Harness what to do instead (optional)</string>
+
+    <!-- HermesModelSheet.kt -->
+    <string name="agui_connect">Connect</string>
+    <string name="agui_scan_progress">%1$d of %2$d tested</string>
+    <string name="agui_no_models_loaded">no models loaded yet</string>
+    <string name="agui_models_unmeasured">%1$d models · not tested</string>
+    <string name="agui_models_ok_broken">%1$d working · %2$d broken</string>
+    <string name="agui_search_model">Search model</string>
+    <string name="agui_no_model_for_search">no model for \"%1$s\"</string>
+    <string name="agui_no_broken_models">no broken models</string>
+    <string name="agui_no_working_models">no working models</string>
+    <string name="agui_measuring">measuring…</string>
+    <string name="agui_models_count">%1$d models</string>
+    <string name="agui_working_count">%1$d working</string>
+    <string name="agui_unmeasured_count">%1$d unmeasured</string>
+    <string name="agui_broken_count">%1$d broken</string>
+    <string name="agui_test">Test</string>
+    <string name="agui_needs_credits_suffix"> · needs credits</string>
+    <string name="agui_failed">failed</string>
+</resources>

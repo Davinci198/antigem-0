@@ -431,6 +431,7 @@ fun ChatScreen(
     }
     val agyEntry = if (com.example.gemini.domain.model.AgentKind.AGY in enabledAgents) {
         com.example.gemini.ui.agents.agyStatusEntry(
+            context = context,
             state = systemConnectionState,
             authInfo = agyAuthInfo,
             isAuthBusy = isAuthBusy,
@@ -447,6 +448,7 @@ fun ChatScreen(
     } else null
     val claudeEntry = if (com.example.gemini.domain.model.AgentKind.CLAUDE in enabledAgents) {
         com.example.gemini.ui.agents.claudeStatusEntry(
+            context = context,
             state = claudeState,
             status = claudeStatus,
             error = claudeStatusError,
@@ -459,6 +461,7 @@ fun ChatScreen(
     } else null
     val openCodeEntry = if (com.example.gemini.domain.model.AgentKind.OPENCODE in enabledAgents) {
         com.example.gemini.ui.agents.openCodeStatusEntry(
+            context = context,
             state = openCodeState,
             status = openCodeStatus,
             serverRestarting = serverRestarting,
@@ -2172,6 +2175,7 @@ fun ChatScreen(
                 val approvalItems = remember(pendingApprovals, claudePending, openCodePending, dshPending, isClaudeChat, isOpenCodeChat, isDshChat) {
                     if (isDshChat) {
                         com.example.gemini.ui.agents.dshApprovalItems(
+                            context,
                             dshPending,
                             onApprove = { toolCall, msgId -> viewModel.approveAndExecuteTerminalTool(toolCall, msgId) },
                             onReject = { toolCall, msgId, reason -> viewModel.rejectTerminalTool(toolCall, msgId, reason) }
@@ -2182,6 +2186,7 @@ fun ChatScreen(
                         com.example.gemini.ui.claude.claudeApprovalItems(context, claudePending, claudeBackend)
                     } else {
                         com.example.gemini.ui.agents.agyApprovalItems(
+                            context,
                             pendingApprovals,
                             onApprove = { toolCall, msgId, scope -> viewModel.approveAndExecuteTerminalTool(toolCall, msgId, scope) },
                             onReject = { toolCall, msgId, reason -> viewModel.rejectTerminalTool(toolCall, msgId, reason) }

@@ -160,12 +160,12 @@ fun AccountsButton(
             }
             Spacer(Modifier.width(7.dp))
             val text = when {
-                needsSignIn -> "Sign in"
-                single?.agent == AgentKind.AGY && single.isReady -> agyAuth.displayName.ifBlank { "Account" }
-                single?.agent == AgentKind.CLAUDE && single.isReady -> claudeStatus?.auth?.email?.substringBefore('@') ?: "Account"
-                single?.agent == AgentKind.OPENCODE && single.isReady -> "OpenCode"
+                needsSignIn -> stringResource(R.string.agui_sign_in)
+                single?.agent == AgentKind.AGY && single.isReady -> agyAuth.displayName.ifBlank { stringResource(R.string.agui_account) }
+                single?.agent == AgentKind.CLAUDE && single.isReady -> claudeStatus?.auth?.email?.substringBefore('@') ?: stringResource(R.string.agui_account)
+                single?.agent == AgentKind.OPENCODE && single.isReady -> AgentKind.OPENCODE.label()
                 single != null -> single.label
-                else -> "Accounts"
+                else -> stringResource(R.string.agui_accounts)
             }
             Text(
                 text,
@@ -218,11 +218,11 @@ fun AccountsDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.l6_accounts), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.Outlined.Close, "Close", tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        Icon(Icons.Outlined.Close, stringResource(R.string.agui_close), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     }
                 }
                 Text(
-                    "Each agent signs in on its own.",
+                    stringResource(R.string.agui_each_agent_signs_in),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 )
@@ -241,18 +241,18 @@ fun AccountsDialog(
                         when {
                             entry.isReady -> {
                                 if (agyAuth.upgradeSubscriptionUri.isNotBlank()) {
-                                    SectionButton(agyAuth.upgradeSubscriptionText.ifBlank { "Manage plan" }, Icons.AutoMirrored.Outlined.OpenInNew) {
+                                    SectionButton(agyAuth.upgradeSubscriptionText.ifBlank { stringResource(R.string.agui_manage_plan) }, Icons.AutoMirrored.Outlined.OpenInNew) {
                                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(agyAuth.upgradeSubscriptionUri))) }
                                     }
                                 }
-                                SectionButton("Sign out", Icons.AutoMirrored.Outlined.Logout, danger = true) {
+                                SectionButton(stringResource(R.string.agui_sign_out), Icons.AutoMirrored.Outlined.Logout, danger = true) {
                                     onAgySignOut()
                                     onDismiss()
                                 }
                             }
                             entry.pending && entry.action != null -> {
                                 entry.action.let { SectionButton(it.label, primary = AgentKind.AGY.accent()) { it.onClick() } }
-                                SectionButton("Cancel") { onAgyCancelSignIn() }
+                                SectionButton(stringResource(R.string.agui_cancel)) { onAgyCancelSignIn() }
                             }
                             else -> entry.action?.let {
                                 SectionButton(it.label, primary = AgentKind.AGY.accent()) {
@@ -291,15 +291,15 @@ fun AccountsDialog(
                         facts = if (entry.isReady) listOfNotNull(
                             auth?.subscriptionType?.let { claudePlanLabel(it) },
                             auth?.authMethod?.let { claudeAuthMethodLabel(it) },
-                            claudeStatus?.version?.substringBefore(" ")?.let { "CLI $it" }
-                        ) else listOfNotNull(claudeStatus?.version?.substringBefore(" ")?.let { "CLI $it" })
+                            claudeStatus?.version?.substringBefore(" ")?.let { stringResource(R.string.agui_cli_version, it) }
+                        ) else listOfNotNull(claudeStatus?.version?.substringBefore(" ")?.let { stringResource(R.string.agui_cli_version, it) })
                     ) {
                         if (entry.isReady) {
-                            SectionButton("Claude settings", Icons.Outlined.Settings) {
+                            SectionButton(stringResource(R.string.agui_claude_settings), Icons.Outlined.Settings) {
                                 onClaudeSettings()
                                 onDismiss()
                             }
-                            SectionButton("Sign out", Icons.AutoMirrored.Outlined.Logout, danger = true) { onClaudeSignOut() }
+                            SectionButton(stringResource(R.string.agui_sign_out), Icons.AutoMirrored.Outlined.Logout, danger = true) { onClaudeSignOut() }
                         } else {
                             entry.action?.let {
                                 SectionButton(it.label, primary = AgentKind.CLAUDE.accent()) {
@@ -307,7 +307,7 @@ fun AccountsDialog(
                                     onDismiss()
                                 }
                             }
-                            if (!entry.pending) SectionButton("Claude settings", Icons.Outlined.Settings) {
+                            if (!entry.pending) SectionButton(stringResource(R.string.agui_claude_settings), Icons.Outlined.Settings) {
                                 onClaudeSettings()
                                 onDismiss()
                             }
@@ -322,7 +322,7 @@ fun AccountsDialog(
                         entry = entry,
                         avatar = { AccountAvatar(AgentKind.OPENCODE, entry, null, size = 44.dp) },
                         title = AgentKind.OPENCODE.label(),
-                        subtitle = if (entry.isReady) "No sign-in: each provider uses its own API key (free models need none)." else entry.detail,
+                        subtitle = if (entry.isReady) stringResource(R.string.agui_opencode_no_signin) else entry.detail,
                         facts = openCodeFacts
                     ) {
                         if (!entry.isReady) entry.action?.let {
@@ -331,7 +331,7 @@ fun AccountsDialog(
                                 onDismiss()
                             }
                         }
-                        SectionButton(if (entry.isReady) "Providers & settings" else "OpenCode settings", Icons.Outlined.Settings) {
+                        SectionButton(if (entry.isReady) stringResource(R.string.agui_providers_settings) else stringResource(R.string.agui_opencode_settings), Icons.Outlined.Settings) {
                             onOpenCodeSettings()
                             onDismiss()
                         }
@@ -376,7 +376,7 @@ private fun AgyAccountsList(
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Saved accounts",
+                    stringResource(R.string.agui_saved_accounts),
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
@@ -392,7 +392,7 @@ private fun AgyAccountsList(
                 IconButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.size(26.dp)) {
                     Icon(
                         Icons.Outlined.Refresh,
-                        "Refresh saved accounts",
+                        stringResource(R.string.agui_refresh_saved_accounts),
                         modifier = Modifier.size(15.dp),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (busy) 0.3f else 0.6f)
                     )
@@ -401,7 +401,7 @@ private fun AgyAccountsList(
 
             if (state.accounts.isEmpty()) {
                 Text(
-                    "The account you are signed into is not saved yet. Save it to switch back to it later.",
+                    stringResource(R.string.agui_no_saved_accounts),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 )
@@ -434,7 +434,7 @@ private fun AgyAccountsList(
             Spacer(Modifier.height(8.dp))
             if (busy) {
                 Text(
-                    "Working…",
+                    stringResource(R.string.agui_working),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 )
@@ -442,13 +442,13 @@ private fun AgyAccountsList(
                 // "Save current" never signs out; "Add account" does, to sign in with another Google account.
                 if (!currentSaved) {
                     SectionButton(
-                        "Save current account",
+                        stringResource(R.string.agui_save_current_account),
                         Icons.Outlined.Check,
                         primary = if (state.accounts.isEmpty()) accent else null
                     ) { onSaveCurrent() }
                 }
                 SectionButton(
-                    "Add account",
+                    stringResource(R.string.agui_add_account),
                     Icons.Outlined.Add,
                     primary = if (currentSaved) accent else null
                 ) { onAdd() }
@@ -456,7 +456,7 @@ private fun AgyAccountsList(
             if (switchBlocked && state.accounts.any { !state.isActive(it) }) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Switching is disabled while AGY is answering.",
+                    stringResource(R.string.agui_switch_blocked),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 )
@@ -507,10 +507,10 @@ private fun AgyAccountRow(
 ) {
     val accent = AgentKind.AGY.accent()
     val subtitle = when {
-        account.needsRelogin -> "Sign in again for this account"
-        account.promptCredits != null && account.promptCredits <= 0L -> "Out of prompt credits"
-        account.promptCredits != null -> "${account.promptCredits} prompt credits left"
-        else -> "Credits not checked yet"
+        account.needsRelogin -> stringResource(R.string.agui_sign_in_again)
+        account.promptCredits != null && account.promptCredits <= 0L -> stringResource(R.string.agui_out_of_credits)
+        account.promptCredits != null -> stringResource(R.string.agui_credits_left, account.promptCredits)
+        else -> stringResource(R.string.agui_credits_unchecked)
     }
     Row(
         Modifier.fillMaxWidth().padding(vertical = 3.dp),
@@ -555,7 +555,7 @@ private fun AgyAccountRow(
         }
         if (isActive) {
             Text(
-                "Active",
+                stringResource(R.string.agui_active),
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = accent,
@@ -567,7 +567,7 @@ private fun AgyAccountRow(
             IconButton(onClick = onEdit, enabled = !busy, modifier = Modifier.size(28.dp)) {
                 Icon(
                     Icons.Outlined.Edit,
-                    "Rename ${account.email}",
+                    stringResource(R.string.agui_rename_account_cd, account.email),
                     modifier = Modifier.size(14.dp),
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (busy) 0.3f else 0.6f)
                 )
@@ -580,7 +580,7 @@ private fun AgyAccountRow(
             ) {
                 Icon(
                     Icons.Outlined.SwapHoriz,
-                    "Switch to ${account.email}",
+                    stringResource(R.string.agui_switch_to_account_cd, account.email),
                     modifier = Modifier.size(16.dp),
                     tint = accent.copy(alpha = if (busy || switchBlocked) 0.35f else 1f)
                 )
@@ -588,7 +588,7 @@ private fun AgyAccountRow(
             IconButton(onClick = onEdit, enabled = !busy, modifier = Modifier.size(28.dp)) {
                 Icon(
                     Icons.Outlined.Edit,
-                    "Rename ${account.email}",
+                    stringResource(R.string.agui_rename_account_cd, account.email),
                     modifier = Modifier.size(14.dp),
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (busy) 0.3f else 0.6f)
                 )
@@ -596,7 +596,7 @@ private fun AgyAccountRow(
             IconButton(onClick = onDelete, enabled = !busy, modifier = Modifier.size(28.dp)) {
                 Icon(
                     Icons.Outlined.Delete,
-                    "Remove ${account.email}",
+                    stringResource(R.string.agui_remove_account_cd, account.email),
                     modifier = Modifier.size(15.dp),
                     tint = Color(0xFFEF4444).copy(alpha = if (busy) 0.35f else 0.9f)
                 )
@@ -605,9 +605,10 @@ private fun AgyAccountRow(
     }
 }
 
+@Composable
 private fun claudeAuthMethodLabel(raw: String): String = when (raw.lowercase()) {
-    "claude.ai", "claudeai", "oauth" -> "Claude account"
-    "console", "api_key", "apikey" -> "Anthropic Console"
+    "claude.ai", "claudeai", "oauth" -> stringResource(R.string.agui_claude_account)
+    "console", "api_key", "apikey" -> stringResource(R.string.agui_anthropic_console)
     else -> raw
 }
 

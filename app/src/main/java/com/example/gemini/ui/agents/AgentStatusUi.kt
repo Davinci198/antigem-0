@@ -1,5 +1,6 @@
 package com.example.gemini.ui.agents
 
+import android.content.Context
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -76,6 +77,7 @@ data class AgentStatusEntry(
 class AgentStatusAction(val label: String, val onClick: () -> Unit)
 
 fun agyStatusEntry(
+    context: Context,
     state: SystemConnectionState,
     authInfo: AgyHubClient.AgyAuthInfo,
     isAuthBusy: Boolean,
@@ -90,41 +92,42 @@ fun agyStatusEntry(
     fun entry(label: String, color: Color = status.dotColor, detail: String? = null, action: AgentStatusAction? = null, pending: Boolean = false) =
         AgentStatusEntry(AgentKind.AGY, label, color, detail, action, pending, isReady = status == SystemStatus.READY && !isAuthBusy)
     return when {
-        serverRestarting -> entry("Restarting…", SystemStatus.STARTING.dotColor, "The local server is restarting.", pending = true)
-        isAuthBusy -> entry("Signing in…", SystemStatus.ACQUIRING_CSRF.dotColor, "Finish signing in with Google in your browser.", AgentStatusAction("Check", onCheckAuth), pending = true)
-        status == SystemStatus.OFFLINE && inStartupGrace -> entry("Starting…", SystemStatus.STARTING.dotColor, "Starting the local server.", pending = true)
+        serverRestarting -> entry(context.getString(R.string.agui_restarting), SystemStatus.STARTING.dotColor, context.getString(R.string.agui_local_server_restarting), pending = true)
+        isAuthBusy -> entry(context.getString(R.string.agui_signing_in), SystemStatus.ACQUIRING_CSRF.dotColor, context.getString(R.string.agui_finish_google), AgentStatusAction(context.getString(R.string.agui_check), onCheckAuth), pending = true)
+        status == SystemStatus.OFFLINE && inStartupGrace -> entry(context.getString(R.string.agui_starting), SystemStatus.STARTING.dotColor, context.getString(R.string.agui_starting_local_server), pending = true)
         status == SystemStatus.OFFLINE && state is SystemConnectionState.Connected -> entry(
-            "Offline",
-            detail = "The Antigravity hub is stopped.",
-            action = AgentStatusAction("Restart", onRestartServer)
+            context.getString(R.string.agui_offline),
+            detail = context.getString(R.string.agui_agy_hub_stopped),
+            action = AgentStatusAction(context.getString(R.string.agui_restart), onRestartServer)
         )
         status == SystemStatus.OFFLINE -> entry(
-            "Offline",
-            detail = "The local server is not running.",
-            action = AgentStatusAction("Start", onRestartServer)
+            context.getString(R.string.agui_offline),
+            detail = context.getString(R.string.agui_server_not_running),
+            action = AgentStatusAction(context.getString(R.string.agui_start), onRestartServer)
         )
-        status == SystemStatus.STARTING -> entry("Starting…", detail = "The Antigravity hub is starting.", pending = true)
-        status == SystemStatus.ACQUIRING_CSRF -> entry("Connecting…", detail = "Getting a session token from the hub.", pending = true)
-        status == SystemStatus.CHECKING_AUTH -> entry("Checking sign-in…", pending = true)
+        status == SystemStatus.STARTING -> entry(context.getString(R.string.agui_starting), detail = context.getString(R.string.agui_agy_hub_starting), pending = true)
+        status == SystemStatus.ACQUIRING_CSRF -> entry(context.getString(R.string.agui_connecting), detail = context.getString(R.string.agui_session_token), pending = true)
+        status == SystemStatus.CHECKING_AUTH -> entry(context.getString(R.string.agui_checking_signin), pending = true)
         status == SystemStatus.UNAUTHENTICATED -> entry(
-            "Sign in required",
-            detail = "Sign in with Google to chat with Antigravity.",
-            action = AgentStatusAction("Sign in", onSignIn)
+            context.getString(R.string.agui_sign_in_required),
+            detail = context.getString(R.string.agui_sign_in_google_agy),
+            action = AgentStatusAction(context.getString(R.string.agui_sign_in), onSignIn)
         ).copy(isSignedOut = true)
         status == SystemStatus.READY -> entry(
-            "Ready",
+            context.getString(R.string.agui_ready),
             detail = listOf(authInfo.email, authInfo.userTier.ifBlank { authInfo.planName })
                 .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
         )
         else -> entry(
-            "Error",
+            context.getString(R.string.agui_error),
             detail = (state as? SystemConnectionState.Connected)?.error ?: (state as? SystemConnectionState.Error)?.message,
-            action = if (state is SystemConnectionState.Connected) AgentStatusAction("Restart", onRestartServer) else AgentStatusAction("Retry", onRetry)
+            action = if (state is SystemConnectionState.Connected) AgentStatusAction(context.getString(R.string.agui_restart), onRestartServer) else AgentStatusAction(context.getString(R.string.agui_retry), onRetry)
         )
     }
 }
 
 fun claudeStatusEntry(
+    context: Context,
     state: ClaudeStatus,
     status: ClaudeCliStatus?,
     error: String?,
@@ -135,7 +138,7 @@ fun claudeStatusEntry(
     onRetry: () -> Unit
 ): AgentStatusEntry {
     if (serverRestarting) {
-        return AgentStatusEntry(AgentKind.CLAUDE, "Restarting…", ClaudeStatus.CHECKING.dotColor, "The local server is restarting.", pending = true)
+        return AgentStatusEntry(AgentKind.CLAUDE, context.getString(R.string.agui_restarting), ClaudeStatus.CHECKING.dotColor, context.getString(R.string.agui_local_server_restarting), pending = true)
     }
     val auth = status?.auth
     fun entry(detail: String? = null, action: AgentStatusAction? = null) = AgentStatusEntry(
@@ -145,17 +148,17 @@ fun claudeStatusEntry(
         isSignedOut = state == ClaudeStatus.SIGNED_OUT
     )
     return when (state) {
-        ClaudeStatus.CHECKING -> entry("Looking for the Claude Code CLI and its sign-in.")
-        ClaudeStatus.BRIDGE_OFFLINE -> entry(error ?: "The local server is not running.", AgentStatusAction("Start", onRestartServer))
-        ClaudeStatus.BRIDGE_OUTDATED -> entry(error, AgentStatusAction("Restart", onRestartServer))
-        ClaudeStatus.NOT_INSTALLED -> entry("The claude CLI is not installed on this device.", AgentStatusAction("Set up", onSetup))
-        ClaudeStatus.SIGNED_OUT -> entry("Sign in with your Claude subscription or an Anthropic Console account.", AgentStatusAction("Sign in", onSignIn))
-        ClaudeStatus.SIGNING_IN -> entry("Finish signing in in your browser.", AgentStatusAction("Open", onSignIn))
+        ClaudeStatus.CHECKING -> entry(context.getString(R.string.agui_looking_claude))
+        ClaudeStatus.BRIDGE_OFFLINE -> entry(error ?: context.getString(R.string.agui_server_not_running), AgentStatusAction(context.getString(R.string.agui_start), onRestartServer))
+        ClaudeStatus.BRIDGE_OUTDATED -> entry(error, AgentStatusAction(context.getString(R.string.agui_restart), onRestartServer))
+        ClaudeStatus.NOT_INSTALLED -> entry(context.getString(R.string.agui_claude_not_installed), AgentStatusAction(context.getString(R.string.agui_set_up), onSetup))
+        ClaudeStatus.SIGNED_OUT -> entry(context.getString(R.string.agui_claude_signin_hint), AgentStatusAction(context.getString(R.string.agui_sign_in), onSignIn))
+        ClaudeStatus.SIGNING_IN -> entry(context.getString(R.string.agui_finish_browser), AgentStatusAction(context.getString(R.string.agui_open), onSignIn))
         ClaudeStatus.READY -> entry(
             listOfNotNull(auth?.email, auth?.subscriptionType?.let { claudePlanLabel(it) }, status?.version?.substringBefore(" "))
                 .joinToString(" · ").ifBlank { null }
         )
-        ClaudeStatus.ERROR -> entry(error, AgentStatusAction("Retry", onRetry))
+        ClaudeStatus.ERROR -> entry(error, AgentStatusAction(context.getString(R.string.agui_retry), onRetry))
     }
 }
 
@@ -174,13 +177,13 @@ fun hermesStatusEntry(
     onRestartServer: () -> Unit = {}
 ): AgentStatusEntry {
     if (serverRestarting) {
-        return AgentStatusEntry(AgentKind.HERMES, "Restarting…", Color(0xFFF59E0B), "The local server is restarting.", pending = true)
+        return AgentStatusEntry(AgentKind.HERMES, stringResource(R.string.agui_restarting), Color(0xFFF59E0B), stringResource(R.string.agui_local_server_restarting), pending = true)
     }
     return AgentStatusEntry(
         agent = AgentKind.HERMES,
         label = stringResource(R.string.l4_ready),
         color = Color(0xFF10B981),
-        detail = "Hermes Agent CLI installed and active.",
+        detail = stringResource(R.string.agui_hermes_active),
         action = null,
         pending = false,
         isReady = true
@@ -188,6 +191,7 @@ fun hermesStatusEntry(
 }
 
 fun openCodeStatusEntry(
+    context: Context,
     state: com.example.gemini.data.agent.opencode.OpenCodeState,
     status: com.example.gemini.data.agent.opencode.OpenCodeStatus?,
     serverRestarting: Boolean,
@@ -202,7 +206,7 @@ fun openCodeStatusEntry(
         else -> ClaudeStatus.ERROR.dotColor
     }
     if (serverRestarting) {
-        return AgentStatusEntry(AgentKind.OPENCODE, "Restarting…", SystemStatus.STARTING.dotColor, "The local server is restarting.", pending = true)
+        return AgentStatusEntry(AgentKind.OPENCODE, context.getString(R.string.agui_restarting), SystemStatus.STARTING.dotColor, context.getString(R.string.agui_local_server_restarting), pending = true)
     }
     fun entry(detail: String? = null, action: AgentStatusAction? = null) = AgentStatusEntry(
         AgentKind.OPENCODE, state.label, color, detail, action,
@@ -210,13 +214,13 @@ fun openCodeStatusEntry(
         isReady = state == OpenCodeState.READY
     )
     return when (state) {
-        OpenCodeState.CHECKING -> entry("Starting… waiting for the server.")
-        OpenCodeState.READY -> entry(listOfNotNull(status?.version?.let { "OpenCode $it" }, if (status?.running == true) "running" else "starts with the first message").joinToString(" · "))
-        OpenCodeState.NOT_INSTALLED -> entry("OpenCode is not installed yet. The app can install it for you.", AgentStatusAction("Install", onSetup))
-        OpenCodeState.DISABLED -> entry("The server was started with OpenCode off.", AgentStatusAction("Restart", onRestartServer))
-        OpenCodeState.OUTDATED -> entry("This server has no OpenCode support yet. Update it.", AgentStatusAction("Restart", onRestartServer))
-        OpenCodeState.OFFLINE -> entry("The server is not running.", AgentStatusAction("Start", onRestartServer))
-        OpenCodeState.ERROR -> entry(status?.error, AgentStatusAction("Retry", onRetry))
+        OpenCodeState.CHECKING -> entry(context.getString(R.string.agui_opencode_waiting))
+        OpenCodeState.READY -> entry(listOfNotNull(status?.version?.let { context.getString(R.string.agui_opencode_version, it) }, if (status?.running == true) context.getString(R.string.agui_running) else context.getString(R.string.agui_starts_first_message)).joinToString(" · "))
+        OpenCodeState.NOT_INSTALLED -> entry(context.getString(R.string.agui_opencode_not_installed), AgentStatusAction(context.getString(R.string.agui_install), onSetup))
+        OpenCodeState.DISABLED -> entry(context.getString(R.string.agui_opencode_disabled), AgentStatusAction(context.getString(R.string.agui_restart), onRestartServer))
+        OpenCodeState.OUTDATED -> entry(context.getString(R.string.agui_opencode_outdated), AgentStatusAction(context.getString(R.string.agui_restart), onRestartServer))
+        OpenCodeState.OFFLINE -> entry(context.getString(R.string.agui_server_not_running), AgentStatusAction(context.getString(R.string.agui_start), onRestartServer))
+        OpenCodeState.ERROR -> entry(status?.error, AgentStatusAction(context.getString(R.string.agui_retry), onRetry))
     }
 }
 
@@ -373,7 +377,7 @@ fun AgentStatusIndicator(
             modifier = Modifier.width(300.dp)
         ) {
             Text(
-                "AGENTS",
+                stringResource(R.string.agui_agents_header),
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
