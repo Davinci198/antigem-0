@@ -39,6 +39,16 @@ import kotlinx.serialization.json.put
  * This file is deliberately free of Android and org.json types so the contract
  * is unit-testable on the JVM.
  */
+/**
+ * True when the text is the harness's own command syntax: a `/` as the very first character.
+ *
+ * The harness recognises the commands it registers natively (`compact`, `permission`, `plan`, `goal`)
+ * and treats every other `/`-line as an ordinary prompt. The web API exposes `session/prompt` only -
+ * there is no `session/query` - so a command line must never be sent through the page: it would reach
+ * the model as prose while the user watched nothing happen.
+ */
+internal fun isCommandLine(text: String): Boolean = text.trimStart().startsWith("/")
+
 /** What an `approval/request` names: the tool, the detail to show, and whether it runs a command. */
 internal data class ScrapedApproval(val name: String, val detail: String, val isCommand: Boolean)
 

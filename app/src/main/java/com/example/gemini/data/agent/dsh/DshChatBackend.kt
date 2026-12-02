@@ -790,6 +790,14 @@ class DshChatBackend(
                     Log.i(TAG, "turn: waited for the booting page harness (url=${pageUrl != null})")
                 }
                 if (pageUrl == null || DshSessionOwner.activeSessionId() != conversation.sessionId) return@run
+                // A `/`-line is the harness's own command syntax, and the web API has no equivalent of
+                // `session/query`: /api/session/prompt would hand `/compact` to the model as prose while
+                // the user watched nothing happen. So a command line never takes the page path; the SDK
+                // path below runs it through the command table, which is the only place it is executed.
+                if (isCommandLine(prompt)) {
+                    Log.i(TAG, "turn: command line, keeping it on the SDK path")
+                    return@run
+                }
                 when (val web = runWebTurn(conversation, prompt, pageUrl, assistantId)) {
                     is WebTurn.Answered -> {
                         appendText(assistantId, web.text)
@@ -1809,15 +1817,6 @@ class DshChatBackend(
         // '<antigem-expansion …' in every chat.
         cleanTitle(content).trim().replace(Regex("\\s+"), " ").take(48).ifBlank { NEW_CHAT_TITLE }
 
-    /**
-     * True when the text is the harness's own command syntax: a `/` as the very first character.
-     *
-     * The harness only recognises the four commands it registers natively (`compact`, `permission`,
-     * `plan`, `goal`) and treats every other `/`-line as an ordinary prompt, so sending a plain
-     * prompt down this path would change nothing. Sending a *recognised* command down the prompt
-     * path, however, delivers it to the model as prose — which is the bug this avoids.
-     */
-    private fun isCommandLine(text: String): Boolean = text.trimStart().startsWith("/")
 
     /** A stored title without the hidden blocks, shortened the way [titleFrom] does it. */
     private fun cleanTitle(title: String?): String {

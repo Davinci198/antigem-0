@@ -153,3 +153,14 @@ What would close it: subscribe to the web session's events (the same client-conn
 uses) and feed `approval/request` into the same panel, then send the answer back on that stream rather
 than through the SDK session. That is a protocol addition on the web side, and it needs a device
 session with the page open to verify - the deterministic part is already covered by the test above.
+
+## Slash commands on a web-owned turn (decided)
+
+The web API exposes `session/prompt` and no `session/query`. The harness runs its own commands
+(`/compact`, `/permission`, `/plan`, `/goal`) only through `session/query`, so a command line sent to
+`/api/session/prompt` would reach the model as prose: nothing executes and the model reads a slash.
+
+The app therefore keeps a `/`-line off the page path entirely (`isCommandLine` in `DshProtocol.kt`,
+tested by `DshCommandLineTest`): such a turn runs through the SDK, whose `session/query` is where the
+command table lives. A web page that is open for the same conversation will not show that command's
+effect until it re-reads the session - which it does on the next event or reload.
