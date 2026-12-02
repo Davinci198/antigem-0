@@ -341,11 +341,11 @@ fun AppUpdateDialog(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                            contentDescription = "GitHub",
+                            contentDescription = stringResource(R.string.misc_update_github),
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("GitHub", fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.misc_update_github), fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                     }
 
                     Row(

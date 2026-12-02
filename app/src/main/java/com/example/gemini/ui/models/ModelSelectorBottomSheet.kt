@@ -125,8 +125,8 @@ fun ModelSelectorBottomSheet(
                 } else {
                     // Sub-Sheet: Models inside the chosen category
                     val (categoryTitle, brandColor, categoryModels) = when (currentCategory) {
-                        CategoryType.GEMINI -> Triple("Google Gemini", GeminiBlue, geminiModels)
-                        CategoryType.CLAUDE -> Triple("Anthropic Claude", ClaudeTerracotta, claudeModels)
+                        CategoryType.GEMINI -> Triple(stringResource(R.string.misc_model_google_gemini), GeminiBlue, geminiModels)
+                        CategoryType.CLAUDE -> Triple(stringResource(R.string.misc_model_anthropic_claude), ClaudeTerracotta, claudeModels)
                     }
 
                     CategoryModelsSubView(
@@ -337,7 +337,7 @@ private fun MainCategoryListView(
                 )
 
                 CategoryNavigationTile(
-                    title = "Google Gemini",
+                    title = stringResource(R.string.misc_model_google_gemini),
                     activeModelName = if (isGeminiActive) cleanActiveModelName else null,
                     line1 = line1,
                     fraction1 = fiveHourFraction,
@@ -371,7 +371,7 @@ private fun MainCategoryListView(
                 )
 
                 CategoryNavigationTile(
-                    title = "Anthropic Claude",
+                    title = stringResource(R.string.misc_model_anthropic_claude),
                     activeModelName = if (isClaudeActive) cleanActiveModelName else null,
                     line1 = line1,
                     fraction1 = fiveHourFraction,

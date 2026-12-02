@@ -194,13 +194,13 @@ fun TerminalLauncherOnboardingDialog(
                                 ) {
                                     Image(
                                         painter = painterResource(id = R.drawable.splash_logo),
-                                        contentDescription = "AntiGem",
+                                        contentDescription = stringResource(R.string.misc_onboard_antigem),
                                         modifier = Modifier.size(42.dp)
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "AntiGem",
+                                    text = stringResource(R.string.misc_onboard_antigem),
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -245,20 +245,25 @@ fun TerminalLauncherOnboardingDialog(
                                     if (selectedStyle == TerminalLauncherManager.STYLE_TERMUX) {
                                         Image(
                                             painter = painterResource(id = R.drawable.ic_termux_foreground),
-                                            contentDescription = "Termux",
+                                            contentDescription = stringResource(R.string.misc_onboard_termux),
                                             modifier = Modifier.size(38.dp)
                                         )
                                     } else {
                                         Image(
                                             painter = painterResource(id = R.drawable.splash_logo),
-                                            contentDescription = "AntiTerm",
+                                            contentDescription = stringResource(R.string.misc_onboard_antiterms),
                                             modifier = Modifier.size(42.dp)
                                         )
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
+                                val styleText = when {
+                                    !isEnabled -> stringResource(R.string.onboard_hidden)
+                                    selectedStyle == TerminalLauncherManager.STYLE_TERMUX -> stringResource(R.string.misc_onboard_termux)
+                                    else -> stringResource(R.string.misc_onboard_antiterms)
+                                }
                                 Text(
-                                    text = if (!isEnabled) stringResource(R.string.onboard_hidden) else if (selectedStyle == TerminalLauncherManager.STYLE_TERMUX) "Termux" else "AntiTerm",
+                                    text = styleText,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (!isEnabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
@@ -365,7 +370,7 @@ fun TerminalLauncherOnboardingDialog(
                                 ) {
                                     Image(
                                         painter = painterResource(id = R.drawable.splash_logo),
-                                        contentDescription = "AntiTerm",
+                                        contentDescription = stringResource(R.string.misc_onboard_antiterms),
                                         modifier = Modifier.size(30.dp)
                                     )
                                 }
@@ -374,7 +379,7 @@ fun TerminalLauncherOnboardingDialog(
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "AntiTerm",
+                                        text = stringResource(R.string.misc_onboard_antiterms),
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -425,7 +430,7 @@ fun TerminalLauncherOnboardingDialog(
                                 ) {
                                     Image(
                                         painter = painterResource(id = R.drawable.ic_termux_foreground),
-                                        contentDescription = "Termux",
+                                        contentDescription = stringResource(R.string.misc_onboard_termux),
                                         modifier = Modifier.size(28.dp)
                                     )
                                 }
@@ -434,7 +439,7 @@ fun TerminalLauncherOnboardingDialog(
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Termux",
+                                        text = stringResource(R.string.misc_onboard_termux),
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface
