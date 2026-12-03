@@ -45,6 +45,34 @@ rm -rf "$T/skills/beta" && ln -s "$T/missing" "$T/skills/beta"
 $R >/dev/null 2>&1; rcdang=$?
 check "a dangling skill link refuses to publish (exit 3)" "$([ "$rcdang" = 3 ] && echo 1)"
 
+
+# The container's config carries its own keys; parity must ignore them and still catch a prompt change.
+# Restore a clean, published state before the parity checks.
+rm -rf "$T/skills/beta" "$T/skills/linked"
+mkdir -p "$T/skills/beta"
+printf '# beta\n' > "$T/skills/beta/SKILL.md"
+python3 -c "import json;p='$T/opencode.json';d=json.load(open(p));d['agent']['one']['description']='d1';json.dump(d,open(p,'w'))"
+$R >/dev/null 2>&1
+
+python3 - "$T/opencode.json" "$T/container.json" <<'PYC'
+import json, sys
+a = json.load(open(sys.argv[1]))
+a["providers"]["p"]["settings"]["apiKey"] = "sk-live-DIFFERENT-CONTAINER-KEY-0001"
+a["mcp"]["remote"]["headers"]["Authorization"] = "Bearer other_token_value"
+json.dump(a, open(sys.argv[2], "w"))
+PYC
+VD=$(ORCH_ROSTER_CONFIG="$T/container.json" $R --verify 2>&1); rck=$?
+check "a container config with different keys still matches" "$([ "$rck" = 0 ] && echo 1)" "$VD"
+
+python3 - "$T/container.json" <<'PYC'
+import json, sys
+a = json.load(open(sys.argv[1]))
+a["agent"]["two"]["prompt"] = "a different behaviour"
+json.dump(a, open(sys.argv[1], "w"))
+PYC
+VD2=$(ORCH_ROSTER_CONFIG="$T/container.json" $R --verify 2>&1); rcdk=$?
+check "a different prompt in the container fails verification" "$([ "$rcdk" = 1 ] && echo 1)" "$VD2"
+
 rm -rf "$T"
 echo "roster tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]
