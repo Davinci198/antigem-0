@@ -249,6 +249,7 @@ fun OrchCommandsTab(env: OrchEnv?, onRan: () -> Unit) {
     var open by remember { mutableStateOf<OrchCommand?>(null) }
     var result by remember { mutableStateOf<OrchUiResult?>(null) }
     var laneCommand by remember { mutableStateOf("free-pi run") }
+    var runnerConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(reload) {
         when (val board = OrchTaskRepository.board(context)) {
@@ -322,33 +323,15 @@ fun OrchCommandsTab(env: OrchEnv?, onRan: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
                         scope.launch {
-                            val runner = env?.runner ?: return@launch
+                            val current = env ?: return@launch
                             val res = OrchCli.tool(
                                 context, "orch-runner", listOf("--dry-run"), 120L,
-                                mapOf("ORCH" to env.orchCli, "ORCH_MAX_TASKS" to "1")
+                                mapOf("ORCH" to current.orchCli, "ORCH_MAX_TASKS" to "1")
                             )
                             result = res.toUi("Runner dry run", "orch-runner")
                         }
                     }, enabled = env != null) { Text("Dry run") }
-                    TextButton(onClick = {
-                        scope.launch {
-                            val runner = env ?: return@launch
-                            if (!runner.repoReady) {
-                                result = OrchUiResult(false, "Runner", "No repository in this environment; prepare it first.")
-                                return@launch
-                            }
-                            val res = OrchCli.tool(
-                                context, "orch-runner", emptyList(), 1800L,
-                                mapOf(
-                                    "ORCH" to runner.orchCli,
-                                    "ORCH_MAX_TASKS" to "1",
-                                    "ORCH_LANE_CMD" to laneCommand
-                                )
-                            )
-                            result = res.toUi("Runner", "orch-runner")
-                            onRan()
-                        }
-                    }, enabled = env != null) { Text("Run one task") }
+                    TextButton(onClick = { runnerConfirm = true }, enabled = env != null) { Text("Run one task") }
                 }
                 Text(
                     "A real run starts agents and can last minutes; nothing is left in the background after it returns.",
@@ -367,6 +350,34 @@ fun OrchCommandsTab(env: OrchEnv?, onRan: () -> Unit) {
             env = env,
             onDismiss = { open = null },
             onResult = { result = it; onRan(); reload += 1 }
+        )
+    }
+    if (runnerConfirm) {
+        OrchTypedConfirmDialog(
+            title = "Runner",
+            word = "RUN",
+            warning = "This starts a real lane and can merge autoMerge tasks. It runs in the foreground and stops at review or on its timeout.",
+            onDismiss = { runnerConfirm = false },
+            onConfirm = {
+                runnerConfirm = false
+                scope.launch {
+                    val runner = env ?: return@launch
+                    if (!runner.repoReady) {
+                        result = OrchUiResult(false, "Runner", "No repository in this environment; prepare it first.")
+                        return@launch
+                    }
+                    val res = OrchCli.tool(
+                        context, "orch-runner", emptyList(), 1800L,
+                        mapOf(
+                            "ORCH" to runner.orchCli,
+                            "ORCH_MAX_TASKS" to "1",
+                            "ORCH_LANE_CMD" to laneCommand
+                        )
+                    )
+                    result = res.toUi("Runner", "orch-runner")
+                    onRan()
+                }
+            }
         )
     }
     result?.let { OrchResultDialog(it) { result = null } }
