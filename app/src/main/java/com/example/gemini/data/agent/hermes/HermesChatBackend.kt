@@ -1019,7 +1019,8 @@ class HermesChatBackend(
      */
     suspend fun loadMessages(conversationId: String): List<ChatMessage> = withContext(Dispatchers.IO) {
         val resp = getBridge("/sessions/$conversationId/history")
-        val arr = JSONObject(resp).optJSONArray("messages") ?: return@withContext emptyList()
+        val arr = JSONObject(resp).optJSONArray("messages")
+            ?: throw IllegalStateException("the bridge returned no messages for this chat")
         val msgs = mutableListOf<ChatMessage>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)

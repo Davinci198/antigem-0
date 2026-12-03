@@ -909,7 +909,9 @@ class OpenCodeChatBackend(
 
     /** Messages of a chat that is not open (export / share from the sidebar). */
     suspend fun loadMessages(id: String): List<ChatMessage> {
-        val res = client.get("/session/$id/message?limit=500&order=desc").getOrNull() ?: return emptyList()
+        // A failed read must not look like an empty chat: the hand-off would say "no messages yet"
+        // while the truth is that the bridge did not answer. The caller shows the error.
+        val res = client.get("/session/$id/message?limit=500&order=desc").getOrThrow()
         val t = OpenCodeTranscript(id)
         t.loadHistory(res.obj().a("data").orEmpty().mapNotNull { it.obj() }, active = false)
         return t.toChatMessages(id)
