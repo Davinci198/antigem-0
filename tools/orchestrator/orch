@@ -1,0 +1,1508 @@
+#!/data/data/com.termux/files/usr/bin/python3
+"""orch - bookkeeping half of the Antigem task protocol (TASK_PROTOCOL.md).
+
+This CLI owns the task record and the state machine in §1.1/§1.2/§8. It does
+NOT spawn agents, create worktrees, run CI, merge branches or push: that is the
+runner/fanout half. Every refusal states the rule it enforces.
+
+Exit codes:
+  0  success
+  1  unknown task / bad value (see also 2 from argparse usage errors)
+  2  protocol refusal: overlapping scope, existing branch, illegal transition,
+     bad terminal-state archive
+  3  finish gate failed: report missing/empty, worktree missing, no diff vs master
+  4  verdict PASS without a recorded ciRunId
+"""
+import argparse
+from collections import Counter
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+
+ROOT = os.path.dirname(os.path.realpath(__file__))
+# Overridable so a test can run against a scratch repository instead of the real one. Production
+# behaviour is the default; nothing here is required to be set.
+BASE = os.environ.get("ORCH_WORKSPACE") or os.path.join(ROOT, "workspace")
+TASKS = os.path.join(BASE, "tasks")
+ARCHIVE = os.path.join(TASKS, "archive")
+REPORTS = os.path.join(BASE, "reports")
+REPO = os.environ.get("ORCH_REPO") or os.path.join(os.path.expanduser("~"), "dev", "antigem")
+WT_ROOT = os.environ.get("ORCH_WT_ROOT") or os.path.join(os.path.expanduser("~"), "dev", "wt")
+
+# §1.1 - exact field values. Field NAMES are never renamed.
+OWNERS = (
+    "lead",
+    "reviewer",
+    "specialist:code",
+    "specialist:bug",
+    "specialist:i18n",
+    "specialist:research",
+)
+STATES = ("queued", "running", "review", "merged", "failed")
+FAIL_REASONS = ("budget", "idle", "crash", "reviewer")
+CONSTRAINTS = ["no-gradle", "no-adb", "no-push", "no-commit"]
+
+# Same model map as dev/fanout/fanout: models that need an explicit override.
+MODELS = {
+    "poolside": "nvidia/poolside/laguna-xs-2.1",
+    "nemotron": "nvidia/nvidia/nemotron-3-ultra-550b-a55b",
+    "minimax": "nvidia/minimaxai/minimax-m3.1-flash",
+    "nemotron-vl": "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b",
+}
+
+PARSER = None
+
+
+def die(msg, code=1):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def now_ms():
+    return int(time.time() * 1000)
+
+
+def git(*args, cwd=REPO):
+    """Read-only git query (no state change)."""
+    return subprocess.run(
+        ["git", *args], cwd=cwd, capture_output=True, text=True, check=False
+    )
+
+
+def lane_of(owner):
+    """§1.1: branch is try/<id>-<owner-lane>; owner determines the lane."""
+    return re.sub(r"[^A-Za-z0-9._-]", "-", owner.replace(":", "-")) or "lane"
+
+
+def ensure_dirs():
+    for d in (TASKS, REPORTS):
+        os.makedirs(d, exist_ok=True)
+
+
+def resolve_id(task_id):
+    """The full id for a full id or an unambiguous prefix.
+
+    The board shows eight characters, so a human copies eight; resolving that is courtesy, but two
+    tasks sharing a prefix must be refused rather than guessed - the caller can only lose by having
+    the wrong record changed.
+    """
+    exact = os.path.join(TASKS, task_id + ".json")
+    if os.path.isfile(exact):
+        return task_id
+    if os.path.isdir(TASKS):
+        matches = sorted(
+            name[:-5] for name in os.listdir(TASKS)
+            if name.endswith(".json") and name[:-5].startswith(task_id) and task_id
+        )
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            die(
+                f"ambiguous task id: {task_id} matches {', '.join(m[:8] for m in matches)} "
+                f"(rule: use enough characters to name one task)",
+                1,
+            )
+    die(f"unknown task: {task_id} (rule: task records live in workspace/tasks/)", 1)
+
+
+def task_path(task_id):
+    task_id = resolve_id(task_id)
+    p = os.path.join(TASKS, task_id + ".json")
+    return p
+
+
+def load(task_id):
+    with open(task_path(task_id), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save(task):
+    ensure_dirs()
+    with open(os.path.join(TASKS, task["id"] + ".json"), "w", encoding="utf-8") as f:
+        json.dump(task, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
+
+def active_tasks():
+    """Every non-archived task record (including merged/failed awaiting archive)."""
+    out = []
+    if not os.path.isdir(TASKS):
+        return out
+    for name in sorted(os.listdir(TASKS)):
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(TASKS, name), encoding="utf-8") as f:
+                out.append(json.load(f))
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def resolve_scope(value):
+    out = []
+    for part in value.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        path = os.path.abspath(os.path.expanduser(part))
+        if path not in out:
+            out.append(path)
+    return out
+
+
+def overlaps(a, b):
+    """True when one path is a component-wise prefix of the other (or equal)."""
+    try:
+        common = os.path.commonpath([a, b])
+    except ValueError:
+        return False
+    return common == a or common == b
+
+
+def require_state(task, expected, action):
+    if task.get("state") != expected:
+        die(
+            f"refused: cannot {action}: task {task['id']} is {task.get('state')}, "
+            f"expected {expected} (rule: only the transitions in protocol §1.2 are legal)",
+            5,
+        )
+
+
+def positive_int(value):
+    try:
+        n = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("must be an integer")
+    if n <= 0:
+        raise argparse.ArgumentTypeError("must be > 0")
+    return n
+
+
+# ------------------------------------------------------------------ commands
+
+def cmd_new(args):
+    scope = resolve_scope(args.scope)
+    if not scope:
+        PARSER.error("new: --scope needs at least one path")
+
+    task_id = str(uuid.uuid4())
+    lane = lane_of(args.owner)
+    branch = f"try/{task_id}-{lane}"
+    worktree = os.path.join(WT_ROOT, f"{task_id}-{lane}")
+
+    # §8.1: no overlapping scopePaths between non-archived tasks.
+    for existing in active_tasks():
+        old_id = existing.get("id", "?")
+        for old in existing.get("scopePaths", []):
+            for new in scope:
+                if overlaps(old, new):
+                    die(
+                        f"refused: scope overlap: new task {task_id} path {new} overlaps "
+                        f"existing task {old_id} path {old}\n"
+                        f"rule: no two non-archived tasks may have overlapping "
+                        f"scopePaths (protocol §8.1 / §1.1)",
+                        2,
+                    )
+
+    # §8.3: branch is cut fresh at creation; refuse a collision (read-only query).
+    refs = git("show-ref").stdout.splitlines()
+    for line in refs:
+        ref = line.split(" ", 1)[1] if " " in line else ""
+        if ref == "refs/heads/" + branch or ref.endswith("/" + branch):
+            die(
+                f"refused: derived branch already exists: {branch} (ref {ref})\n"
+                f"rule: branch is freshly cut from master at creation "
+                f"(protocol §1.1 / §8.3)",
+                2,
+            )
+
+    task = {
+        "id": task_id,
+        "goal": args.goal,
+        "acceptance": [a.strip() for a in args.acceptance.split(",") if a.strip()],
+        "owner": args.owner,
+        "worktree": worktree,
+        "branch": branch,
+        "budgetMinutes": args.budget,
+        "budgetModel": args.model,
+        "scopePaths": scope,
+        "constraints": list(CONSTRAINTS),
+        "deliverable": {
+            "type": "diff+report",
+            "reportPath": os.path.join(REPORTS, task_id + ".md"),
+        },
+        "state": "queued",
+        "createdAt": now_ms(),
+    }
+    save(task)
+    print(task_id)
+
+
+def board_rows():
+    """The board's rows in the shape a client parses: full ids and integer ages.
+
+    `cmd_board` prints these as a table; `orch board --json` prints the same rows as a document, so
+    the phone's screen and a terminal are looking at one implementation of "what is on the board".
+    """
+    tasks = sorted(active_tasks(), key=lambda t: (t.get("createdAt", 0), t.get("id", "")))
+    now = now_ms()
+    rows = []
+    for t in tasks:
+        created = t.get("createdAt", now)
+        budget = int(t.get("budgetMinutes", 0) or 0) * 60
+        age = max(0, int((now - created) / 1000))
+        left = budget
+        if t.get("state") == "running" and isinstance(t.get("startedAt"), (int, float)):
+            left = max(0, int(budget - (now - t["startedAt"]) / 1000))
+        deliverable = t.get("deliverable") if isinstance(t.get("deliverable"), dict) else {}
+        owner = t.get("owner", "")
+        rows.append({
+            "id": t.get("id", "") if isinstance(t.get("id"), str) else str(t.get("id", "")),
+            "state": t.get("state", "") if isinstance(t.get("state"), str) else "",
+            "goal": t.get("goal", "") if isinstance(t.get("goal"), str) else "",
+            "owner": owner if isinstance(owner, str) else "",
+            "lane": lane_of(owner if isinstance(owner, str) else ""),
+            "ageSeconds": age,
+            "budgetLeftSeconds": left,
+            "reportPath": deliverable.get("reportPath", "") if isinstance(deliverable.get("reportPath"), str) else "",
+            "ciRunId": t.get("ciRunId", "") if isinstance(t.get("ciRunId"), str) else "",
+            "verdict": t.get("verdict", "") if isinstance(t.get("verdict"), str) else "",
+        })
+    return rows
+
+
+def cmd_board(args):
+    if getattr(args, "json", False):
+        rows = board_rows()
+        document = {
+            "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "tasks": rows,
+        }
+        print(json.dumps(document, ensure_ascii=False))
+        return
+    tasks = sorted(active_tasks(), key=lambda t: t.get("createdAt", 0))
+    now = now_ms()
+    print(f"{'ID':8}  {'STATE':8}  {'OWNER':20}  {'AGE':7}  {'BUDGET LEFT':11}  GOAL")
+    if not tasks:
+        print("(no active tasks)")
+    for t in tasks:
+        state = t.get("state", "?")
+        age_min = max(0, now - t.get("createdAt", now)) // 60000
+        age = f"{age_min}m" if age_min < 60 else f"{age_min // 60}h{age_min % 60}m"
+        budget = t.get("budgetMinutes", 0)
+        if state == "running" and t.get("startedAt"):
+            left_min = (budget * 60000 - (now - t["startedAt"])) // 60000
+            left = f"{max(0, left_min)}m"
+        else:
+            left = f"{budget}m"
+        goal = t.get("goal", "")
+        if len(goal) > 60:
+            goal = goal[:57] + "..."
+        print(
+            f"{t.get('id', '')[:8]:8}  {state:8}  {str(t.get('owner', ''))[:20]:20}  "
+            f"{age:7}  {left:11}  {goal}"
+        )
+
+
+def cmd_claim(args):
+    t = load(args.id)
+    require_state(t, "queued", "claim")
+    # The contract says the runner spawns the specialist in `worktree` on `branch`. Spawning is the
+    # harness's half; creating the workspace is ours, and it is the only state-changing git this
+    # tool runs. Idempotent: an existing worktree is reused, an existing branch is a refusal (2),
+    # because two tasks must never share one branch.
+    if t.get("candidates"):
+        for candidate in t["candidates"]:
+            ref = git("rev-parse", "--verify", "-q", f"refs/heads/{candidate['branch']}")
+            if ref.returncode == 0:
+                die(f"refused: branch {candidate['branch']} already exists (rule: one branch per candidate, §8.3)", 2)
+            if not os.path.isdir(candidate["worktree"]):
+                made = git("worktree", "add", candidate["worktree"], "-b", candidate["branch"], "master")
+                if made.returncode != 0:
+                    die(f"claim: could not create {candidate['worktree']}: {made.stderr.strip()[:160]}", 2)
+        t["state"] = "running"
+        t["startedAt"] = now_ms()
+        save(t)
+        for candidate in t["candidates"]:
+            print(f"candidate: {candidate['agent']}")
+            print(f"  worktree: {candidate['worktree']}")
+            print(f"  branch:   {candidate['branch']}")
+        return
+
+    wt, br = t["worktree"], t["branch"]
+    ref = git("rev-parse", "--verify", "-q", f"refs/heads/{br}")
+    if ref.returncode == 0:
+        die(f"refused: branch {br} already exists (rule: one branch per task, §8.3)", 2)
+    if not os.path.isdir(wt):
+        made = git("worktree", "add", wt, "-b", br, "master")
+        if made.returncode != 0:
+            die(f"claim: could not create worktree {wt}: {made.stderr.strip()[:160]}", 2)
+    t["state"] = "running"
+    t["startedAt"] = now_ms()
+    save(t)
+
+    lane = lane_of(t.get("owner", ""))
+    override = MODELS.get(t.get("budgetModel", ""))
+    model_line = f"  model: {override}" if override else ""
+    print(f"worktree: {t['worktree']} (created, branch {t['branch']} from master)")
+    print(f"branch:   {t['branch']}")
+    print()
+    print("Paste this into the specialist:")
+    print(f"  agent={lane}{model_line}")
+    print(
+        f"""
+Work ONLY inside {t['worktree']}. Do not touch other directories. Do not run git
+commit/push, gradle or adb. Do not read, write or modify the user's memory (~/.memory).
+
+You are the implementer: apply the changes, do not ask for approval, do not answer with a plan.
+
+TASK: {t['goal']}
+Acceptance: {', '.join(t['acceptance']) or 'none'}
+Scope: {', '.join(t['scopePaths']) or 'none'}
+Report: {t['deliverable']['reportPath']}
+
+When done, report: files changed, exact numbers (do not estimate), what you deliberately left
+alone and why, and anything you could not do."""
+    )
+
+
+def cmd_finish(args):
+    t = load(args.id)
+    require_state(t, "running", "finish")
+
+    report = os.path.abspath(os.path.expanduser(args.report))
+    if not os.path.isfile(report):
+        die(
+            f"finish: report does not exist: {report}\n"
+            f"rule: running -> review requires an existing report (protocol §1.2)",
+            3,
+        )
+    if os.path.getsize(report) == 0:
+        die(
+            f"finish: report is empty: {report}\n"
+            f"rule: running -> review requires a non-empty report (protocol §1.2)",
+            3,
+        )
+
+    wt = t.get("worktree", "")
+    if t.get("candidates") and not wt:
+        # A fan-out has no worktree until the harvest makes one: "worktree missing" would send the reader
+        # looking for a deleted directory instead of the step that has not run yet.
+        die(
+            "refused: this is a fan-out task and has no worktree until the harvest\n"
+            "rule: claim -> candidates commit -> harvest -> finish (protocol §4.2)",
+            5,
+        )
+    if not os.path.isdir(wt):
+        die(
+            f"finish: worktree missing: {wt}\n"
+            f"rule: the diff gate is checked in the task worktree (protocol §1.2)",
+            3,
+        )
+    diff = git("diff", "--stat", "master", cwd=wt).stdout.strip()
+    # Untracked files are part of the diff but not shown by `git diff master`.
+    status = git("status", "--porcelain", "--untracked-files=all", cwd=wt).stdout.strip()
+    if not diff and not status:
+        die(
+            f"finish: branch {t.get('branch', '(none)')} has no non-empty diff against master "
+            f"in worktree {wt}\n"
+            f"rule: running -> review requires a non-empty diff (protocol §1.2 / §8.4)",
+            3,
+        )
+
+    t["state"] = "review"
+    t["finishedAt"] = now_ms()
+    t["deliverable"]["reportPath"] = report
+    save(t)
+    print(f"{t['id']} -> review")
+
+
+def cmd_ci(args):
+    t = load(args.id)
+    t["ciRunId"] = args.run
+    save(t)
+    print(f"ciRunId={args.run} recorded for {t['id']}")
+
+
+def poll_ci(run_id):
+    """Ask the CI provider what a recorded run did. Read-only: nothing is written here.
+
+    ORCH_CI_POLL_CMD overrides the command and `{run}` is replaced by the run id, so orch is not
+    tied to one provider. The output is read leniently - the JSON `gh run view` prints, or a line
+    like "completed success" - and an unreadable answer is a refusal, not a guess.
+    """
+    template = os.environ.get(
+        "ORCH_CI_POLL_CMD", "gh run view {run} --json status,conclusion"
+    )
+    cmd = template.replace("{run}", str(run_id))
+    try:
+        res = subprocess.run(
+            cmd, shell=True, capture_output=True, text=True, timeout=120
+        )
+    except subprocess.TimeoutExpired:
+        die(
+            f"ci-sync: the poll for run {run_id} timed out\n"
+            f"rule: no state is written when CI cannot be read (protocol §1.2)",
+            3,
+        )
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout).strip().splitlines()
+        die(
+            f"ci-sync: the poll for run {run_id} failed"
+            + (f": {detail[-1][:300]}" if detail else "")
+            + "\nrule: an unreadable CI run leaves the task where it is (protocol §1.2)",
+            3,
+        )
+    out = res.stdout.strip()
+    status = conclusion = ""
+    try:
+        data = json.loads(out)
+        status = str(data.get("status", "")).lower()
+        conclusion = str(data.get("conclusion", "") or "").lower()
+    except ValueError:
+        parts = out.split()
+        status = parts[0].lower() if parts else ""
+        conclusion = parts[1].lower() if len(parts) > 1 else ""
+    if status != "completed":
+        return "running", status or "unknown"
+    if conclusion == "success":
+        return "green", conclusion
+    if conclusion in ("failure", "timed_out", "startup_failure"):
+        return "red", conclusion
+    return "unknown", conclusion or status
+
+
+def ci_sync_one(t):
+    """Report one task's CI run and the transition a red would call for.
+
+    It deliberately does NOT write: returning a task to its specialist is a protocol decision the
+    lead makes (§1.2), so the command states the exact move and leaves the board untouched.
+    Exit 0 green, 6 red, 2 still running, 1 unknown conclusion.
+    """
+    run_id = t.get("ciRunId")
+    if not run_id:
+        die(
+            f"ci-sync: {t['id']} has no ciRunId\n"
+            f"rule: record the run with `orch ci {t['id']} --run ID` first",
+            4,
+        )
+    result, detail = poll_ci(run_id)
+    retry = int(t.get("retryCount", 0) or 0)
+    if result == "green":
+        print(f"{t['id']}: ci: green (run {run_id})")
+        print(f"{t['id']}: next: reviewer verdict (a green build is not a PASS)")
+        return 0
+    if result == "running":
+        print(f"{t['id']}: ci: running (run {run_id}, {detail})")
+        return 2
+    if result == "red":
+        print(f"{t['id']}: ci: red (run {run_id}, {detail})")
+        if retry == 0:
+            print(
+                f"{t['id']}: would: review -> failed (ci) -> queued "
+                f"(retry 1, same {t.get('owner', 'owner')})"
+            )
+        else:
+            print(f"{t['id']}: would: review -> failed (ci, escalated after {retry} retries)")
+        return 6
+    die(
+        f"ci-sync: run {run_id} ended as {detail or 'an unknown conclusion'}\n"
+        f"rule: only success or failure says anything about the change (protocol §1.2)",
+        1,
+    )
+
+
+def cmd_ci_sync(args):
+    """Poll the CI run a review task recorded. Read-only; `--all` covers the whole board."""
+    if not args.all and not args.id:
+        die("ci-sync: give a task id or --all", 2)
+    if args.all:
+        pending = [
+            t for t in active_tasks() if t.get("state") == "review" and t.get("ciRunId")
+        ]
+        if not pending:
+            print("ci-sync: no review task has a recorded CI run")
+            return
+        worst = 0
+        for t in pending:
+            worst = max(worst, ci_sync_one(t))
+        sys.exit(worst)
+    t = load(args.id)
+    require_state(t, "review", "ci-sync")
+    sys.exit(ci_sync_one(t))
+
+
+def cmd_verdict(args):
+    t = load(args.id)
+    require_state(t, "review", "verdict")
+    if args.verdict == "PASS":
+        if not t.get("ciRunId"):
+            die(
+                "review -> merged needs ciRunId: set it with "
+                "`orch ci <id> --run ID`",
+                4,
+            )
+        t["state"] = "merged"
+        t["mergedAt"] = now_ms()
+        t["verdict"] = "PASS"
+        t["reason"] = args.reason
+    else:
+        t["state"] = "failed"
+        t["finishedAt"] = now_ms()
+        t["verdict"] = "FAIL"
+        t["reason"] = args.reason
+    save(t)
+    print(f"{t['id']} -> {t['state']}")
+
+
+def cmd_fail(args):
+    t = load(args.id)
+    require_state(t, "running", "fail")
+    t["state"] = "failed"
+    t["finishedAt"] = now_ms()
+    t["reason"] = args.reason
+    save(t)
+    print(f"{t['id']} -> failed ({args.reason})")
+
+
+def cmd_show(args):
+    """The record as it stands: the same JSON the board is built from, for one task."""
+    print(json.dumps(load(args.id), indent=2, ensure_ascii=False))
+
+
+def cmd_retry(args):
+    """failed -> queued, exactly the transition protocol 1.2 allows the lead to make.
+
+    The reason the task failed is evidence, not state: it is dropped with the rest of the run's
+    evidence (ciRunId, verdict, timestamps), and retryCount keeps the number of attempts visible so a
+    task that keeps failing cannot look like a fresh one.
+    """
+    t = load(args.id)
+    require_state(t, "failed", "retry")
+    if args.scope:
+        t["scopePaths"] = resolve_scope(args.scope)
+    t["retryCount"] = int(t.get("retryCount", 0) or 0) + 1
+    for field in ("startedAt", "finishedAt", "mergedAt", "ciRunId", "verdict", "reason"):
+        t.pop(field, None)
+    t["state"] = "queued"
+    save(t)
+    print(f"{t['id']} -> queued (retry {t['retryCount']})")
+
+
+def candidate_of(task, agent):
+    for candidate in task.get("candidates", []):
+        if candidate.get("agent") == agent:
+            return candidate
+    die(f"unknown candidate: {agent} (rule: fanout candidates are declared with `orch fanout`)", 1)
+
+
+def diff_sections(diff_text):
+    """Split a unified diff into file sections, keeping every line verbatim.
+
+    Returns (sections, unselectable). A section carries its path, the header lines that must be
+    reproduced verbatim when one hunk is applied (`diff --git`, `index`, `---`, `+++`), and its
+    `@@` blocks. A change the selection cannot express is reported instead of skipped: a binary
+    payload, or a mode/rename-only section with no `@@` block at all.
+    """
+    sections = []
+    cur = None
+
+    def close(section):
+        if section is None:
+            return
+        if section["binary"]:
+            section["refusal"] = "binary payload"
+            unselectable.append((section["path"], section["refusal"]))
+        elif any(
+            line.startswith(("old mode ", "new mode ", "rename from ", "rename to ", "similarity index "))
+            for line in section["head"]
+        ):
+            # A mode or rename line rides along in every picked patch of that file, so taking one hunk
+            # would silently change the mode too. Selection cannot express that: refuse the section.
+            section["refusal"] = "mode or rename change"
+            unselectable.append((section["path"], section["refusal"]))
+        elif not section["hunks"] and any(
+            line.startswith(("new file mode ", "deleted file mode ", "copy from ", "copy to "))
+            for line in section["head"]
+        ):
+            # An empty new/deleted file has no @@ block; it would vanish from a selection silently.
+            section["refusal"] = "empty file change"
+            unselectable.append((section["path"], section["refusal"]))
+        sections.append(section)
+
+    unselectable = []
+    for line in diff_text.splitlines(keepends=True):
+        if line.startswith("diff --git "):
+            close(cur)
+            match = re.match(r"diff --git a/(.*) b/(.*)$", line.rstrip("\n"))
+            cur = {
+                "path": match.group(2) if match else line.strip(),
+                "head": [line],
+                "hunks": [],
+                "binary": False,
+                "open": None,
+            }
+            continue
+        if cur is None:
+            continue
+        if line.startswith("GIT binary patch"):
+            cur["binary"] = True
+            cur["open"] = None
+            cur["head"].append(line)
+            continue
+        if line.startswith("@@ "):
+            cur["open"] = {"header": line, "body": []}
+            cur["hunks"].append(cur["open"])
+            continue
+        if cur["open"] is not None:
+            cur["open"]["body"].append(line)
+        else:
+            cur["head"].append(line)
+    close(cur)
+    return sections, unselectable
+
+
+def hunk_id(path, header, body):
+    """A hunk's identity is its content, not its position in the diff."""
+    digest = hashlib.sha256()
+    digest.update(path.encode("utf-8"))
+    digest.update(b"\0")
+    digest.update(header.encode("utf-8"))
+    digest.update("".join(body).encode("utf-8"))
+    return f"{path}#{digest.hexdigest()[:8]}"
+
+
+def selectable_hunks(diff_text):
+    """Every hunk in a diff, with a stable id, plus what cannot be selected.
+
+    Duplicate content in one file gets `-1`, `-2` in diff order, and those strings are the ids:
+    nothing downstream ever numbers hunks again.
+    """
+    sections, unselectable = diff_sections(diff_text)
+    hunks = []
+    seen = {}
+    for section in sections:
+        if section["binary"] or section.get("refusal"):
+            continue
+        for hunk in section["hunks"]:
+            hid = hunk_id(section["path"], hunk["header"], hunk["body"])
+            seen[hid] = seen.get(hid, 0) + 1
+            if seen[hid] > 1:
+                hid = f"{hid}-{seen[hid]}"
+            added = sum(1 for line in hunk["body"] if line.startswith("+"))
+            removed = sum(1 for line in hunk["body"] if line.startswith("-"))
+            preview = ""
+            for line in hunk["body"]:
+                if line.startswith("+") and not line.startswith("+++"):
+                    preview = line[1:].strip()
+                    break
+            if not preview:
+                # A deletion-only hunk has no `+` line; show what it removes instead of a blank row.
+                for line in hunk["body"]:
+                    if line.startswith("-") and not line.startswith("---"):
+                        preview = line[1:].strip()
+                        break
+            hunks.append(
+                {
+                    "id": hid,
+                    "path": section["path"],
+                    "header": hunk["header"],
+                    "body": hunk["body"],
+                    "head": section["head"],
+                    "added": added,
+                    "removed": removed,
+                    "preview": preview,
+                }
+            )
+    return hunks, unselectable
+
+
+def cmd_hunks(args):
+    """List the hunks a person may pick from, read-only, before any harvest is applied.
+
+    A candidate whose diff holds binary or mode-only changes is refused rather than listed with the
+    selectable parts: a selection that silently ignores those paths would report a harvest of work
+    nobody actually reviewed (§4.2).
+    """
+    t = load(args.id)
+    require_state(t, "running", "hunks")
+    if not t.get("candidates"):
+        die("refused: not a fanout task (rule: hunk selection applies to fan-out, §4.2)", 5)
+    if args.agent:
+        agents = [args.agent]
+    else:
+        agents = [c["agent"] for c in t["candidates"]]
+    base = git("rev-parse", "master").stdout.strip()
+    status = 0
+    for agent in agents:
+        candidate = candidate_of(t, agent)
+        branch = candidate["branch"]
+        diff = git("diff", "--binary", f"{base}...{branch}")
+        if diff.returncode != 0:
+            print(f"{agent}: could not read {branch}: {diff.stderr.strip()[:160]}")
+            status = 3
+            continue
+        if not diff.stdout.strip():
+            print(f"{agent} ({branch}) base {base[:12]}: no diff")
+            continue
+        hunks, unselectable = selectable_hunks(diff.stdout)
+        print(f"{agent} ({branch}) base {base[:12]}")
+        for path, reason in unselectable:
+            print(f"  not selectable: {path} ({reason})")
+            status = 3
+        for hunk in hunks:
+            print(
+                f"  {hunk['id']}  {hunk['header'].rstrip()}  "
+                f"+{hunk['added']}/-{hunk['removed']}  {hunk['preview'][:60]}"
+            )
+        if hunks:
+            print(
+                f"  take all: orch harvest {t['id']} --agents {agent}   "
+                f"(or --pick {agent}:<id>,<id>)"
+            )
+    sys.exit(status)
+
+
+def cmd_fanout(args):
+    """Turn one queued task into a fan-out task: several candidates, one harvest (protocol §4.1)."""
+    t = load(args.id)
+    require_state(t, "queued", "fanout")
+    agents = [a.strip() for a in args.agents.split(",") if a.strip()]
+    if len(agents) < 2:
+        die("fanout: need at least two agents (rule: one candidate is a single-lane task, §4.4)", 2)
+    if len(set(agents)) != len(agents):
+        die("fanout: the same agent twice (rule: one candidate per agent, §4.1)", 2)
+    task_id = t["id"]
+    t["owner"] = "fanout"
+    for field in ("worktree", "branch", "budgetModel"):
+        t.pop(field, None)
+    t["candidates"] = [
+        {
+            "agent": agent,
+            "worktree": os.path.join(WT_ROOT, f"{task_id}-{agent}"),
+            "branch": f"try/{task_id}-{agent}",
+            "budgetMinutes": args.budget,
+            "budgetModel": agent,
+        }
+        for agent in agents
+    ]
+    save(t)
+    print(f"{task_id} -> fanout ({', '.join(agents)})")
+
+
+def parse_picks(values):
+    """`--pick agent:id,id` -> {agent: [ids]}, with empty ids meaning "nothing from this agent"."""
+    out = {}
+    for value in values or []:
+        if ":" not in value:
+            die(f"harvest: --pick wants agent:id,id, got {value!r} (rule: ids name a hunk, §4.2)", 2)
+        agent, ids = value.split(":", 1)
+        agent = agent.strip()
+        if not agent:
+            die(f"harvest: --pick without an agent: {value!r}", 2)
+        if agent in out:
+            die(
+                f"harvest: --pick {agent} twice would silently replace the first list; "
+                f"pass one comma-separated list",
+                2,
+            )
+        out[agent] = (
+            None
+            if [part.strip() for part in ids.split(",") if part.strip()] == ["all"]
+            else [part.strip() for part in ids.split(",") if part.strip()]
+        )
+    return out
+
+
+def parse_drops(values):
+    """`--drop agent=reason` -> {agent: reason}. The reason is mandatory: a silent drop is not auditable."""
+    out = {}
+    for value in values or []:
+        if "=" not in value:
+            die(f"harvest: --drop wants agent=reason, got {value!r}", 2)
+        agent, reason = value.split("=", 1)
+        agent, reason = agent.strip(), reason.strip()
+        if not agent or not reason:
+            die(f"harvest: --drop needs both an agent and a reason: {value!r}", 2)
+        out[agent] = reason
+    return out
+
+
+def hunk_patch(hunk):
+    """One hunk as a standalone patch: the file section's original headers, then the block.
+
+    Nothing is recomputed. `--3way` needs the original `index <preimage>..<postimage>` line and the
+    preimage blob in the repository; a recomputed index silently turns the merge into a direct apply.
+    """
+    patch = "".join(hunk["head"]) + hunk["header"] + "".join(hunk["body"])
+    if not patch.endswith("\n"):
+        patch += "\n"
+    return patch
+
+
+def read_plan(path, task):
+    """Load a written selection. Refuses rather than guesses when the plan and the repository disagree.
+
+    A plan is the auditable form of `--pick`: every dropped hunk carries a reason, and a base commit
+    that moved since the plan was written is a re-list, not something to apply "as well as possible".
+    """
+    try:
+        with open(path, encoding="utf-8") as handle:
+            plan = json.load(handle)
+    except (OSError, ValueError) as error:
+        die(f"harvest: cannot read plan {path}: {error}", 2)
+    if not isinstance(plan, dict):
+        die(f"harvest: plan {path} is not an object", 2)
+    if str(plan.get("task", "")) != task["id"]:
+        die(
+            f"harvest: plan is for {plan.get('task')!r}, not {task['id']} (rule: one plan, one task, §4.2)",
+            2,
+        )
+    base = git("rev-parse", "master").stdout.strip()
+    if not plan.get("baseCommit"):
+        die(
+            "harvest: plan has no baseCommit; a selection without the base it was made against "
+            "cannot be checked for staleness\nrule: re-list and write baseCommit (protocol §4.2)",
+            3,
+        )
+    if plan["baseCommit"] != base:
+        die(
+            f"harvest: master moved since the plan was written "
+            f"({plan['baseCommit'][:12]} -> {base[:12]}); re-list and re-plan\n"
+            f"rule: a stale plan is not applied (protocol §4.2)",
+            3,
+        )
+    candidates = plan.get("candidates")
+    if not isinstance(candidates, list) or not candidates:
+        die("harvest: plan has no candidates", 2)
+    known = {c["agent"] for c in task.get("candidates", [])}
+    raw_order = plan.get("order")
+    if raw_order is None:
+        order = [c.get("agent") for c in candidates]
+    elif not isinstance(raw_order, list) or not all(isinstance(a, str) for a in raw_order):
+        die("harvest: plan 'order' must be a list of agent ids", 2)
+    else:
+        order = raw_order
+    if not order:
+        die("harvest: plan has no order", 2)
+    if len(set(order)) != len(order):
+        die("harvest: plan 'order' names the same agent twice", 2)
+    for agent in order:
+        if agent not in known:
+            die(f"harvest: plan names {agent!r}, which is not a candidate of {task['id']}", 1)
+    picks, reasons = {}, {}
+    planned = set()
+    for entry in candidates:
+        agent = entry.get("agent")
+        if agent not in known:
+            die(f"harvest: plan names {agent!r}, which is not a candidate of {task['id']}", 1)
+        if agent in planned:
+            die(f"harvest: plan lists {agent!r} twice", 2)
+        planned.add(agent)
+        if agent not in order:
+            die(
+                f"harvest: plan selects hunks for {agent!r} but leaves it out of 'order', "
+                f"so nothing would be applied; list it or drop the entry",
+                2,
+            )
+        branch = task_candidate_branch(task, agent)
+        tip = git("rev-parse", branch).stdout.strip() if branch else ""
+        if entry.get("candidateTip") and tip and entry["candidateTip"] != tip:
+            die(
+                f"harvest: {agent} gained commits since the plan was written "
+                f"({entry['candidateTip'][:12]} -> {tip[:12]}); re-list and re-plan\n"
+                f"rule: a stale plan is not applied (protocol §4.2)",
+                3,
+            )
+        taken = entry.get("taken")
+        if not isinstance(taken, list):
+            die(f"harvest: plan entry for {agent} has no 'taken' list", 2)
+        dropped = entry.get("dropped") or []
+        if not isinstance(dropped, list):
+            die(f"harvest: plan entry for {agent} has a malformed 'dropped' list", 2)
+        if taken == ["all"]:
+            if dropped:
+                die(
+                    f"harvest: plan takes all of {agent} and also lists dropped hunks; "
+                    f"the two cannot both be true",
+                    2,
+                )
+            continue  # whole candidate: no key in picks
+        picks[agent] = [str(ident) for ident in taken]
+        per_id = {}
+        for item in dropped:
+            ident = str(item.get("id", "") if isinstance(item, dict) else "")
+            reason = str(item.get("reason", "") if isinstance(item, dict) else "").strip()
+            if not ident:
+                die(f"harvest: plan entry for {agent} drops something without an id", 2)
+            if not reason:
+                die(
+                    f"harvest: plan drops {agent}'s {ident} without a reason\n"
+                    f"rule: every dropped hunk states why (protocol §3.1)",
+                    2,
+                )
+            per_id[ident] = reason
+        both = set(picks.get(agent, [])) & set(per_id)
+        if both:
+            die(
+                f"harvest: plan takes and drops the same hunk(s) for {agent}: {', '.join(sorted(both))}",
+                2,
+            )
+        if per_id:
+            reasons[agent] = per_id
+    missing_entries = [agent for agent in order if agent not in planned]
+    if missing_entries:
+        die(
+            f"harvest: plan 'order' names {', '.join(missing_entries)} with no candidate entry, "
+            f"which would take the whole candidate by accident",
+            2,
+        )
+    if not order:
+        die("harvest: plan has no order", 2)
+    return {"order": order, "picks": picks, "drops": {}, "reasons": reasons}
+
+
+def fork_hint(branch):
+    """Name the moved base when an apply fails because master moved past the candidate's fork.
+
+    Without this the message blames the hunk, and the operator retries the same stale selection.
+    """
+    merged = git("merge-base", "master", branch).stdout.strip()
+    head = git("rev-parse", "master").stdout.strip()
+    if merged and head and merged != head:
+        return (
+            f"\nbase: master is at {head[:12]}, the candidate forked at {merged[:12]}; "
+            f"re-list and re-plan"
+        )
+    return ""
+
+
+def task_candidate_branch(task, agent):
+    for candidate in task.get("candidates", []):
+        if candidate.get("agent") == agent:
+            return candidate.get("branch")
+    return ""
+
+
+def cmd_harvest(args):
+    """Combine candidate branches into try/<id>-harvested (protocol §4.2).
+
+    Whole candidates by default. With `--pick`, only the named hunks are applied, each as its own
+    patch, and the task records what was taken and what was left out. Any failure rolls the whole
+    harvest back: a half-applied harvest can never be mistaken for a candidate's work.
+    """
+    t = load(args.id)
+    require_state(t, "running", "harvest")
+    if not t.get("candidates"):
+        die("refused: not a fanout task (rule: harvest applies to owner fanout, §4.2)", 5)
+    picks = parse_picks(args.pick)
+    drops = parse_drops(args.drop)
+    if args.plan and (picks or drops):
+        die("harvest: --plan carries the selection; do not pass --pick/--drop with it", 2)
+    if args.plan:
+        plan = read_plan(args.plan, t)
+        agents = plan["order"]
+        picks = plan["picks"]
+        drops = plan["drops"]
+        reasons = plan["reasons"]
+    else:
+        reasons = {}
+        agents = [a.strip() for a in (args.agents or "").split(",") if a.strip()]
+        if not agents:
+            die("harvest: --agents needs at least one candidate (or pass --plan)", 2)
+        agents = list(dict.fromkeys(agents))
+        stray = set(picks) - set(agents)
+        if stray:
+            die(
+                f"harvest: {", ".join(sorted(stray))} is picked but not in --agents, "
+                f"so nothing selected for it would be applied",
+                2,
+            )
+    for agent in agents:
+        candidate_of(t, agent)
+    for agent in list(picks) + list(drops):
+        candidate_of(t, agent)
+    overlap = set(picks) & set(drops)
+    if overlap:
+        die(f"harvest: {', '.join(sorted(overlap))} is both picked and dropped", 2)
+    # An agent cannot be a whole candidate and a dropped one in the same run: it would be applied,
+    # recorded twice, and counted as a contributor.
+    both = set(agents) & set(drops)
+    if both:
+        die(
+            f"harvest: {', '.join(sorted(both))} is in --agents and --drop; "
+            f"a candidate is either taken or dropped",
+            2,
+        )
+
+    task_id = t["id"]
+    branch = f"try/{task_id}-harvested"
+    worktree = os.path.join(WT_ROOT, f"{task_id}-harvested")
+    if git("rev-parse", "--verify", "-q", f"refs/heads/{branch}").returncode == 0:
+        die(f"refused: harvest branch {branch} already exists (rule: one harvest per task, §4.2)", 2)
+
+    def rollback():
+        removed = subprocess.run(
+            ["git", "worktree", "remove", "--force", worktree],
+            cwd=REPO, capture_output=True, text=True,
+        )
+        deleted = subprocess.run(
+            ["git", "branch", "-D", branch], cwd=REPO, capture_output=True, text=True,
+        )
+        if removed.returncode != 0 or deleted.returncode != 0:
+            # Swallowing this left orphaned worktrees behind in earlier versions of the command.
+            print(
+                f"harvest: rollback did not finish cleanly: "
+                f"{removed.stderr.strip()[:120]} {deleted.stderr.strip()[:120]}",
+                file=sys.stderr,
+            )
+
+    made = git("worktree", "add", worktree, "-b", branch, "master")
+    if made.returncode != 0:
+        rollback()
+        die(f"harvest: could not create {worktree}: {made.stderr.strip()[:160]}", 2)
+
+    selection = []
+    contributed = []
+    expected_added = []
+    picked_anything = False
+    verification_skipped = False
+
+    for agent in agents:
+        diff = subprocess.run(
+            ["git", "diff", "--binary", f"master...{task_candidate_branch(t, agent)}"],
+            cwd=REPO, capture_output=True, text=True,
+        )
+        if diff.returncode != 0:
+            rollback()
+            die(f"harvest: could not read try/{task_id}-{agent}: {diff.stderr.strip()[:160]}", 3)
+        if not diff.stdout.strip():
+            if picks.get(agent):
+                rollback()
+                die(
+                    f"harvest: {agent} has no diff, so the picked hunk ids cannot exist "
+                    f"(rule: ids come from `orch hunks`, §4.2)",
+                    1,
+                )
+            selection.append({"agent": agent, "status": "empty", "taken": [], "dropped": []})
+            continue
+
+        wanted = picks.get(agent)
+        if wanted is None:
+            # Whole candidate: today's behaviour, one apply, but a diff that lands nothing is still a
+            # lie — a candidate already in master must not be recorded as a contributor.
+            whole_hunks, whole_unselectable = selectable_hunks(diff.stdout)
+            if whole_unselectable:
+                # A whole candidate can carry binary or mode changes; there are no added text lines to
+                # count for those, so the proof below cannot speak for this harvest.
+                verification_skipped = True
+            else:
+                expected_added.extend(
+                    (hunk["path"], line[1:].rstrip("\n"))
+                    for hunk in whole_hunks
+                    for line in hunk["body"]
+                    if line.startswith("+") and not line.startswith("+++")
+                )
+            before_whole = subprocess.run(["git", "write-tree"], cwd=worktree,
+                                          capture_output=True, text=True)
+            applied = subprocess.run(
+                ["git", "apply", "--3way", "--whitespace=nowarn", "-"],
+                cwd=worktree, input=diff.stdout, capture_output=True, text=True,
+            )
+            if applied.returncode != 0:
+                rollback()
+                die(
+                    f"refused: harvest conflict applying {agent}: {applied.stderr.strip()[:200]}"
+                    f"{fork_hint(task_candidate_branch(t, agent))}\n"
+                    f"rule: a harvest is one clean result, not a half-applied one (§4.2)",
+                    3,
+                )
+            subprocess.run(["git", "add", "-A"], cwd=worktree, capture_output=True, text=True)
+            after_whole = subprocess.run(["git", "write-tree"], cwd=worktree,
+                                         capture_output=True, text=True)
+            if (
+                before_whole.returncode == 0
+                and after_whole.returncode == 0
+                and before_whole.stdout.strip() == after_whole.stdout.strip()
+            ):
+                rollback()
+                die(
+                    f"refused: {agent}'s whole diff changed nothing; it is already present\n"
+                    f"rule: a candidate that lands nothing is not a contributor (§4.2)",
+                    3,
+                )
+            selection.append({"agent": agent, "status": "taken", "taken": ["all"], "dropped": []})
+            contributed.append(agent)
+            continue
+
+        hunks, unselectable = selectable_hunks(diff.stdout)
+        if unselectable:
+            rollback()
+            paths = ", ".join(f"{p} ({why})" for p, why in unselectable)
+            die(
+                f"refused: {agent} has changes that cannot be selected: {paths}\n"
+                f"rule: a selection cannot express binary, mode-only or rename-only changes (§4.2)",
+                3,
+            )
+        by_id = {hunk["id"]: hunk for hunk in hunks}
+        missing = [hid for hid in wanted if hid not in by_id]
+        if missing:
+            rollback()
+            die(
+                f"harvest: {agent} has no hunk {', '.join(missing)} "
+                f"(rule: ids come from `orch hunks`, and a listing goes stale when the branch moves)",
+                1,
+            )
+        per_id = reasons.get(agent, {})
+        unknown_drops = [
+            ident for ident in per_id if ident != "*" and ident not in by_id
+        ]
+        if unknown_drops:
+            rollback()
+            die(
+                f"harvest: plan drops {agent}'s {', '.join(unknown_drops)}, which the branch does not have\n"
+                f"rule: a plan names hunks that exist (§4.2)",
+                3,
+            )
+        order = [hunk["id"] for hunk in hunks]
+        chosen = [by_id[hid] for hid in [h for h in order if h in wanted]]
+        dropped = [
+            {
+                "id": hunk["id"],
+                "reason": per_id.get(hunk["id"]) or per_id.get("*") or (
+                    "not selected" if wanted else "dropped by the lead"
+                ),
+            }
+            for hunk in hunks
+            if hunk["id"] not in wanted
+        ]
+        for hunk in chosen:
+            picked_anything = True
+            expected_added.extend(
+                (hunk["path"], line[1:].rstrip("\n"))
+                for line in hunk["body"]
+                if line.startswith("+") and not line.startswith("+++")
+            )
+            before = subprocess.run(["git", "write-tree"], cwd=worktree,
+                                    capture_output=True, text=True)
+            if before.returncode != 0:
+                before = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=worktree,
+                                        capture_output=True, text=True)
+            applied = subprocess.run(
+                ["git", "apply", "--3way", "--recount", "--whitespace=nowarn", "-"],
+                cwd=worktree, input=hunk_patch(hunk), capture_output=True, text=True,
+            )
+            if applied.returncode != 0:
+                rollback()
+                die(
+                    f"refused: {hunk['id']} does not apply: {applied.stderr.strip()[:200]}"
+                    f"{fork_hint(task_candidate_branch(t, agent))}\n"
+                    f"rule: rollback on the first hunk that fails (§4.2)",
+                    3,
+                )
+            staged = subprocess.run(["git", "add", "-A"], cwd=worktree, capture_output=True, text=True)
+            if staged.returncode != 0:
+                rollback()
+                die(f"harvest: could not stage {hunk['id']}: {staged.stderr.strip()[:160]}", 3)
+            tree = subprocess.run(["git", "write-tree"], cwd=worktree, capture_output=True, text=True)
+            if before.returncode == 0 and tree.returncode == 0 and tree.stdout.strip() == before.stdout.strip():
+                rollback()
+                die(
+                    f"refused: {hunk['id']} changed nothing; the hunk is already present in the "
+                    f"harvest worktree\n"
+                    f"rule: an application that lands nothing is a duplicate, not a harvest (§4.2)",
+                    3,
+                )
+        status = "taken" if not dropped else ("partial" if chosen else "dropped")
+        selection.append({
+            "agent": agent,
+            "status": status,
+            "taken": [h["id"] for h in chosen],
+            "dropped": dropped,
+        })
+        if chosen:
+            contributed.append(agent)
+
+    for agent, reason in drops.items():
+        if any(entry["agent"] == agent for entry in selection):
+            continue
+        selection.append(
+            {"agent": agent, "status": "dropped", "taken": [], "dropped": [], "reason": reason}
+        )
+
+    staged = subprocess.run(["git", "add", "-A"], cwd=worktree, capture_output=True, text=True)
+    if staged.returncode != 0:
+        rollback()
+        die(f"harvest: could not stage the result: {staged.stderr.strip()[:160]}", 3)
+
+    if (picked_anything or expected_added) and not verification_skipped:
+        # The proof that the harvest contains what the lead chose: count added lines per file in the
+        # staged tree and compare with the chosen hunks' added lines. A hunk that applied but was
+        # overwritten by a later one leaves the tree changed and would pass a tree-hash check alone.
+        shown = subprocess.run(
+            ["git", "diff", "--cached", "--no-color", "master"],
+            cwd=worktree, capture_output=True, text=True,
+        )
+        if shown.returncode != 0:
+            rollback()
+            die(f"harvest: could not read the staged result: {shown.stderr.strip()[:160]}", 3)
+        actual = []
+        current = ""
+        for line in shown.stdout.splitlines():
+            if line.startswith("+++ b/"):
+                current = line[6:]
+            elif line.startswith("+") and not line.startswith("+++"):
+                actual.append((current, line[1:]))
+        wanted_counts = Counter(expected_added)
+        actual_counts = Counter(actual)
+        if wanted_counts != actual_counts:
+            missing = wanted_counts - actual_counts
+            unexpected = actual_counts - wanted_counts
+            rollback()
+            die(
+                f"harvest: the applied tree does not match the selection: "
+                f"{sum(missing.values())} selected line(s) missing, "
+                f"{sum(unexpected.values())} unexpected\n"
+                f"  missing: {list(missing.elements())[:3]!r}\n"
+                f"  unexpected: {list(unexpected.elements())[:3]!r}\n"
+                f"rule: a harvest proves what landed, not just that git apply returned 0 (§4.2)",
+                3,
+            )
+    counts = "; ".join(
+        f"{s['agent']}: {len(s['taken'])}/{len(s['taken']) + len(s['dropped'])}"
+        for s in selection
+        if s["status"] in ("taken", "partial")
+    )
+    message = f"harvest: {task_id} from {', '.join(contributed) or 'nobody'}"
+    if counts:
+        message += f" ({counts})"
+    body = ["selection:"] + [
+        line
+        for entry in selection
+        for line in (
+            [f"  {entry['agent']}: {entry['status']}"]
+            + ([f"    taken: {', '.join(entry['taken'])}"] if entry["taken"] else [])
+            + [f"    dropped: {d['id']} — {d['reason']}" for d in entry["dropped"]]
+            + ([f"    reason: {entry['reason']}"] if entry.get("reason") else [])
+        )
+    ]
+    commit = subprocess.run(
+        ["git", "-c", "user.email=orch@localhost", "-c", "user.name=orch",
+         "commit", "-q", "-m", message, "-m", "\n".join(body)],
+        cwd=worktree, capture_output=True, text=True,
+    )
+    if commit.returncode != 0:
+        rollback()
+        die(f"harvest: nothing to commit from {', '.join(contributed) or agents} (rule: an empty harvest is not a result)", 3)
+
+    t["branch"] = branch
+    t["worktree"] = worktree
+    t["harvestedFrom"] = contributed
+    try:
+        if args.plan:
+            plan_dir = os.path.join(BASE, "harvests", task_id)
+            os.makedirs(plan_dir, exist_ok=True)
+            shutil.copyfile(args.plan, os.path.join(plan_dir, "plan.json"))
+        t["harvestSelection"] = selection
+        save(t)
+    except OSError as error:
+        rollback()
+        die(f"harvest: the result could not be recorded: {error}\nrule: no harvest without a record", 3)
+    print(f"{task_id} -> harvested on {branch} from {', '.join(contributed) or 'nobody'}")
+    for entry in selection:
+        print(f"  {entry['agent']}: {entry['status']}")
+        if entry["taken"]:
+            print(f"    taken: {', '.join(entry['taken'])}")
+        for dropped in entry["dropped"]:
+            print(f"    dropped: {dropped['id']} — {dropped['reason']}")
+
+
+def cmd_archive(args):
+    t = load(args.id)
+    if t.get("state") not in ("merged", "failed"):
+        die(
+            f"refused: cannot archive: task {t['id']} is {t.get('state')}, "
+            f"expected merged|failed (rule: only terminal states archive, §1.2)",
+            5,
+        )
+    os.makedirs(ARCHIVE, exist_ok=True)
+    src = os.path.join(TASKS, t["id"] + ".json")
+    dst = os.path.join(ARCHIVE, t["id"] + ".json")
+    if not os.path.isfile(src):
+        die(f"unknown task: {t['id']}", 1)
+    shutil.move(src, dst)
+    print(f"archived {t['id']}")
+
+
+def cmd_stats(args):
+    counts = {s: 0 for s in STATES}
+    reasons = {}
+    merge_times = []
+
+    def scan(directory):
+        if not os.path.isdir(directory):
+            return
+        for name in sorted(os.listdir(directory)):
+            if not name.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(directory, name), encoding="utf-8") as f:
+                    t = json.load(f)
+            except (OSError, ValueError):
+                continue
+            state = t.get("state", "unknown")
+            counts[state] = counts.get(state, 0) + 1
+            if state == "failed":
+                reason = t.get("reason", "unknown")
+                reasons[reason] = reasons.get(reason, 0) + 1
+            if state == "merged" and t.get("createdAt"):
+                merged = t.get("mergedAt") or t.get("finishedAt")
+                if merged:
+                    merge_times.append(merged - t["createdAt"])
+
+    scan(TASKS)
+    scan(ARCHIVE)
+
+    print("per-state:")
+    for state in STATES:
+        print(f"  {state:8} {counts.get(state, 0)}")
+    for state in sorted(counts):
+        if state not in STATES:
+            print(f"  {state:8} {counts[state]}")
+    print(f"  {'total':8} {sum(counts.values())}")
+
+    if merge_times:
+        ordered = sorted(merge_times)
+        n = len(ordered)
+        med = ordered[n // 2] if n % 2 else (ordered[n // 2 - 1] + ordered[n // 2]) // 2
+        print(f"median queue-to-merged: {med} ms ({med / 1000:.1f}s)")
+    else:
+        print("median queue-to-merged: n/a (no merged tasks)")
+
+    print("failures by reason:")
+    if reasons:
+        for reason, count in sorted(reasons.items()):
+            print(f"  {reason[:30]:30} {count}")
+    else:
+        print("  none")
+
+
+# --------------------------------------------------------------------- main
+
+def build_parser():
+    p = argparse.ArgumentParser(
+        prog="orch",
+        description="Task bookkeeping for the Antigem protocol (state machine only).",
+    )
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    sp = sub.add_parser("new", help="create a queued task record")
+    sp.add_argument("--goal", required=True)
+    sp.add_argument("--owner", required=True, choices=OWNERS)
+    sp.add_argument("--scope", required=True, help="comma-separated absolute path prefixes")
+    sp.add_argument("--budget", required=True, type=positive_int, metavar="N")
+    sp.add_argument("--model", required=True)
+    sp.add_argument("--acceptance", default="", help="comma-separated predicates")
+    sp.set_defaults(func=cmd_new)
+
+    for name in ("board", "list"):
+        sp = sub.add_parser(name, help="show the active task board")
+        if name == "board":
+            sp.add_argument("--json", action="store_true", help="print the board as JSON (generatedAt + tasks)")
+        sp.set_defaults(func=cmd_board)
+
+    sp = sub.add_parser("claim", help="queued -> running")
+    sp.add_argument("id")
+    sp.set_defaults(func=cmd_claim)
+
+    sp = sub.add_parser("finish", help="running -> review (report + diff gate)")
+    sp.add_argument("id")
+    sp.add_argument("--report", required=True)
+    sp.set_defaults(func=cmd_finish)
+
+    sp = sub.add_parser("ci", help="record the CI run id")
+    sp.add_argument("id")
+    sp.add_argument("--run", required=True)
+    sp.set_defaults(func=cmd_ci)
+
+    sp = sub.add_parser("ci-sync", help="poll a recorded CI run (read-only; says what red would do)")
+    sp.add_argument("id", nargs="?")
+    sp.add_argument("--all", action="store_true", help="every review task with a ciRunId")
+    sp.set_defaults(func=cmd_ci_sync)
+
+    sp = sub.add_parser("verdict", help="review -> merged|failed")
+    sp.add_argument("id")
+    sp.add_argument(
+        "--verdict", required=True, type=str.upper, choices=("PASS", "FAIL")
+    )
+    sp.add_argument("--reason", required=True)
+    sp.set_defaults(func=cmd_verdict)
+
+    sp = sub.add_parser("fail", help="running -> failed")
+    sp.add_argument("id")
+    sp.add_argument("--reason", required=True, choices=FAIL_REASONS)
+    sp.set_defaults(func=cmd_fail)
+
+    sp = sub.add_parser("fanout", help="queued task -> fanout with N candidates (protocol 4.1)")
+    sp.add_argument("id")
+    sp.add_argument("--agents", required=True, help="comma-separated agent ids")
+    sp.add_argument("--budget", type=positive_int, default=15, help="minutes per candidate (default 15)")
+    sp.set_defaults(func=cmd_fanout)
+
+    sp = sub.add_parser("hunks", help="list a fan-out candidate's hunks by id (read-only)")
+    sp.add_argument("id")
+    sp.add_argument("--agent", default="", help="one candidate; default: every candidate")
+    sp.set_defaults(func=cmd_hunks)
+
+    sp = sub.add_parser("harvest", help="apply candidate branches into try/<id>-harvested (4.2)")
+    sp.add_argument("id")
+    sp.add_argument("--agents", default="", help="comma-separated candidates to take (not with --plan)")
+    sp.add_argument(
+        "--pick", action="append", default=[],
+        help="agent:id,id — take only these hunks from one candidate (ids from `orch hunks`)",
+    )
+    sp.add_argument(
+        "--drop", action="append", default=[],
+        help="agent=reason — record a candidate as dropped, with the reason",
+    )
+    sp.add_argument(
+        "--plan", default="",
+        help="a written selection: {task, baseCommit, order, candidates:[{agent, taken, dropped:[{id,reason}]}]}",
+    )
+    sp.set_defaults(func=cmd_harvest)
+
+    sp = sub.add_parser("show", help="print one task record as JSON")
+    sp.add_argument("id")
+    sp.set_defaults(func=cmd_show)
+
+    sp = sub.add_parser("retry", help="failed -> queued (protocol 1.2, lead decision)")
+    sp.add_argument("id")
+    sp.add_argument("--scope", default="", help="optional narrower comma-separated scope for the retry")
+    sp.set_defaults(func=cmd_retry)
+
+    sp = sub.add_parser("archive", help="merged|failed -> tasks/archive/")
+    sp.add_argument("id")
+    sp.set_defaults(func=cmd_archive)
+
+    sp = sub.add_parser("stats", help="state counts, median, failure reasons")
+    sp.set_defaults(func=cmd_stats)
+
+    return p
+
+
+def main():
+    global PARSER
+    PARSER = build_parser()
+    args = PARSER.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

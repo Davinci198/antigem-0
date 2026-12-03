@@ -1,0 +1,383 @@
+#!/data/data/com.termux/files/usr/bin/python3
+"""orch-runner - take queued tasks to `review` without a human typing the commands.
+
+The orchestrator's protocol has five states and the gates that move between them. Everything up to
+`review` is mechanical: claim the task (the CLI creates its worktree and branch), hand the lane
+prompt to a specialist process, wait for it, and let `orch finish` decide whether the result is
+acceptable. Everything after `review` needs a judgement - a recorded CI run and a verdict - so this
+runner deliberately stops there. It cannot merge, by construction: it never calls `verdict`.
+
+Fan-out support (protocol §4): when `claim` returns candidate records, the runner spawns one lane
+process per candidate, each with its own prompt and log, enforcing budget/idle independently.
+After all lanes exit, the runner checks which candidates have committed (diff vs master). Exit 0
+when at least one candidate committed; exit 1 otherwise. Fan-outs do NOT call `finish` - they wait
+for `orch harvest` to combine candidates before reaching review.
+
+    ORCH=/sdcard/AntiGem/orch/orch ORCH_LANE_CMD='free-pi run' orch-runner
+
+Environment:
+    ORCH                 path to the orch CLI (default: /sdcard/AntiGem/orch/orch)
+    ORCH_LANE_CMD        command that receives the lane prompt on stdin (required unless --dry-run)
+    ORCH_IDLE_SECONDS    no output for this long means the lane is stuck (default 600)
+    ORCH_MAX_TASKS       stop after this many tasks in one run (default 1)
+    ORCH_REPORT_TIMEOUT  seconds to wait for `orch finish` (default 120)
+
+Exit codes: 0 all attempted tasks reached review, 1 at least one failed, 2 nothing to do, 3 setup
+problem (no CLI, no lane command).
+"""
+import json
+import os
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import time
+
+ORCH = os.environ.get("ORCH", "/sdcard/AntiGem/orch/orch")
+LANE_CMD = os.environ.get("ORCH_LANE_CMD", "")
+IDLE_SECONDS = int(os.environ.get("ORCH_IDLE_SECONDS", "600"))
+MAX_TASKS = int(os.environ.get("ORCH_MAX_TASKS", "1"))
+REPORT_TIMEOUT = int(os.environ.get("ORCH_REPORT_TIMEOUT", "120"))
+
+
+def orch(*args, timeout=120):
+    """Run the CLI and return (exit code, stdout+stderr)."""
+    try:
+        done = subprocess.run(
+            [ORCH, *args], capture_output=True, text=True, timeout=timeout
+        )
+    except FileNotFoundError:
+        return 127, f"orch not found at {ORCH}"
+    except subprocess.TimeoutExpired:
+        return 124, f"orch {' '.join(args)} timed out after {timeout}s"
+    return done.returncode, (done.stdout or "") + (done.stderr or "")
+
+
+def board():
+    """The board as JSON, or (None, reason) when it cannot be read."""
+    code, out = orch("board", "--json")
+    if code != 0:
+        return None, out.strip()[:300]
+    try:
+        return json.loads(out), ""
+    except ValueError:
+        return None, f"board printed no JSON: {out.strip()[:200]}"
+
+
+def log_path(task, agent=None):
+    """Log path for a task; with agent suffix for fan-out candidates."""
+    deliverable = task.get("deliverable") or {}
+    report = deliverable.get("reportPath") or ""
+    if report:
+        base = report.rsplit(".", 1)[0] + "-lane.log"
+    else:
+        base = os.path.join(os.path.dirname(ORCH), "workspace", "reports", task["id"] + "-lane.log")
+    if agent:
+        # Insert agent before .log
+        return base.rsplit(".", 1)[0] + f"-{agent}.log"
+    return base
+
+
+def run_lane(task, prompt, log_file, budget_minutes):
+    """Start the lane, feed it the prompt, and stop it when it is idle or out of budget.
+
+    Returns (status, detail) where status is 'done', 'crash', 'budget' or 'idle'.
+    """
+    started = time.time()
+    # float, so a test can set a budget smaller than the protocol's one-minute step
+    budget_seconds = int(float(budget_minutes) * 60) if budget_minutes else 0
+    os.makedirs(os.path.dirname(log_file), exist_ok=True)
+    with open(log_file, "w", encoding="utf-8") as log:
+        log.write(f"# task {task['id']}\n# lane: {LANE_CMD}\n")
+        log.flush()
+        try:
+            proc = subprocess.Popen(
+                LANE_CMD,
+                shell=True,
+                stdin=subprocess.PIPE,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                text=True,
+                start_new_session=True,
+            )
+        except OSError as error:
+            return "crash", f"lane could not start: {error}"
+
+        try:
+            proc.stdin.write(prompt)
+            proc.stdin.close()
+        except (BrokenPipeError, OSError):
+            pass  # the lane may not read stdin; that is its choice
+
+        last_size = 0
+        last_change = time.time()
+        while proc.poll() is None:
+            time.sleep(2)
+            size = os.path.getsize(log_file)
+            if size != last_size:
+                last_size = size
+                last_change = time.time()
+            now = time.time()
+            if budget_seconds and now - started > budget_seconds:
+                return kill(proc, "budget", f"exceeded its {budget_seconds}s budget")
+            if now - last_change > IDLE_SECONDS:
+                return kill(proc, "idle", f"wrote nothing for {IDLE_SECONDS}s")
+        return ("done", f"exit {proc.returncode}") if proc.returncode == 0 else ("crash", f"exit {proc.returncode}")
+
+
+def kill(proc, status, detail):
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+        proc.wait(timeout=15)
+    except Exception:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except Exception:
+            pass
+    return status, detail
+
+
+def load_task(task_id):
+    """The record itself: the board row carries budgetLeftSeconds, which is not the budget to enforce."""
+    path = os.path.join(os.path.dirname(os.path.abspath(ORCH)), "workspace", "tasks", task_id + ".json")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
+def report_of(task):
+    deliverable = task.get("deliverable") or {}
+    return deliverable.get("reportPath") or ""
+
+
+def git_diff_stat(worktree):
+    """Run git diff --stat master..HEAD in the given worktree, return stdout."""
+    try:
+        result = subprocess.run(
+            ["git", "diff", "--stat", "master"],
+            cwd=worktree,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        return result.stdout
+    except Exception:
+        return ""
+
+
+def is_committed(worktree):
+    """Check if the worktree has a non-empty diff against master."""
+    if not worktree or not os.path.isdir(worktree):
+        return False
+    diff = git_diff_stat(worktree)
+    return bool(diff.strip())
+
+
+def build_candidate_prompt(candidate, task):
+    """Build the prompt for a fan-out candidate."""
+    worktree = candidate["worktree"]
+    branch = candidate["branch"]
+    agent = candidate["agent"]
+    deliverable = task.get("deliverable") or {}
+    report = deliverable.get("reportPath") or ""
+    
+    lines = [
+        f"Work ONLY inside {worktree}. Do not touch other directories.",
+        f"TASK: {task.get('goal', '')}",
+        f"Acceptance: {', '.join(task.get('acceptance') or []) or 'none'}",
+        f"Scope: {', '.join(task.get('scopePaths') or []) or 'none'}",
+        f"Report: {report}",
+        f"This is candidate {agent} of a fan-out. Commit on branch {branch} and exit.",
+    ]
+    return "\n".join(lines)
+
+
+DRY_RUN = False
+
+
+def attempt(row):
+    """Take one queued task as far as `review`. Returns True when it got there."""
+    task_id = row["id"]
+    task = {**row, **load_task(task_id)}
+    print(f"[runner] claim {task_id[:8]} - {task['goal'][:60]}")
+
+    code, out = orch("claim", task_id)
+    if code != 0:
+        print(f"[runner] claim refused (exit {code}): {out.strip()[:200]}")
+        return False
+
+    # Check if this is a fan-out (has candidates)
+    candidates = task.get("candidates", [])
+    if candidates:
+        return attempt_fanout(task, candidates)
+    
+    # The CLI prints the lane prompt after "Paste this into the specialist:".
+    marker = "Paste this into the specialist:"
+    prompt = out.split(marker, 1)[1].strip() if marker in out else out.strip()
+
+    if DRY_RUN:
+        print(f"[runner] dry run: would start `{LANE_CMD or '<no lane>'}`, {len(prompt)} chars of prompt")
+        return False
+
+    budget_minutes = task.get("budgetMinutes", 0) or 0
+    status, detail = run_lane(task, prompt, log_path(task), budget_minutes)
+    print(f"[runner] lane {status}: {detail}")
+
+    if status != "done":
+        orch("fail", task_id, "--reason", status if status in ("budget", "idle") else "crash")
+        return False
+
+    code, out = orch("finish", task_id, "--report", report_of(task), timeout=REPORT_TIMEOUT)
+    if code != 0:
+        print(f"[runner] finish refused (exit {code}): {out.strip()[:200]}")
+        return False
+    print(f"[runner] {task_id[:8]} -> review")
+    return True
+
+
+def attempt_fanout(task, candidates):
+    """Handle a fan-out task: spawn lanes for each candidate, wait, check commits."""
+    task_id = task["id"]
+    if DRY_RUN:
+        print(f"[runner] dry run: would start {len(candidates)} candidate lanes")
+        return False
+    
+    budget_minutes = task.get("budgetMinutes", 0) or 0
+    lane_results = {}
+    
+    # Start all lanes at once
+    for candidate in candidates:
+        agent = candidate["agent"]
+        worktree = candidate["worktree"]
+        prompt = build_candidate_prompt(candidate, task)
+        log = log_path(task, agent)
+        
+        print(f"[runner] starting candidate {agent}")
+        started = time.time()
+        os.makedirs(os.path.dirname(log), exist_ok=True)
+        
+        try:
+            with open(log, "w", encoding="utf-8") as lf:
+                lf.write(f"# task {task_id}\n# candidate: {agent}\n# lane: {LANE_CMD}\n")
+                lf.flush()
+                proc = subprocess.Popen(
+                    LANE_CMD,
+                    shell=True,
+                    stdin=subprocess.PIPE,
+                    stdout=lf,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    start_new_session=True,
+                )
+        except OSError as error:
+            print(f"[runner] candidate {agent} crash: lane could not start: {error}")
+            lane_results[agent] = ("crash", f"could not start: {error}")
+            continue
+        
+        # Feed prompt
+        try:
+            proc.stdin.write(prompt)
+            proc.stdin.close()
+        except (BrokenPipeError, OSError):
+            pass
+        
+        # Track process for this candidate
+        lane_results[agent] = {
+            "proc": proc,
+            "started": started,
+            "log": log,
+            "worktree": worktree,
+        }
+    
+    # Wait for all lanes
+    committed_count = 0
+    results_summary = {}
+    
+    for agent, info in lane_results.items():
+        if isinstance(info, tuple):
+            # Already crashed before starting
+            status, detail = info
+            results_summary[agent] = status
+            print(f"[runner] candidate {agent} {status}: {detail}")
+            continue
+        
+        proc = info["proc"]
+        started = info["started"]
+        log = info["log"]
+        worktree = info["worktree"]
+        
+        last_size = 0
+        last_change = started
+        
+        while proc.poll() is None:
+            time.sleep(2)
+            try:
+                size = os.path.getsize(log)
+                if size != last_size:
+                    last_size = size
+                    last_change = time.time()
+            except OSError:
+                pass
+            
+            now = time.time()
+            if budget_minutes and now - started > int(budget_minutes) * 60:
+                kill(proc, "budget", f"exceeded its {budget_minutes}m budget")
+                break
+            if now - last_change > IDLE_SECONDS:
+                kill(proc, "idle", f"wrote nothing for {IDLE_SECONDS}s")
+                break
+        
+        exit_code = proc.returncode
+        if exit_code == 0:
+            status = "done"
+        else:
+            status = "crash"
+        
+        results_summary[agent] = status
+        print(f"[runner] candidate {agent} {status}: exit {exit_code}")
+        
+        # Check if committed
+        if is_committed(worktree):
+            committed_count += 1
+    
+    total = len([c for c in candidates if isinstance(lane_results.get(c["agent"]), dict) or not lane_results.get(c["agent"])])
+    if total == 0:
+        total = len(candidates)
+    
+    print(f"[runner] fanout {task_id}: {committed_count}/{len(candidates)} candidates reached a commit; harvest next")
+    return committed_count > 0
+
+
+def main(argv):
+    global DRY_RUN
+    if "--dry-run" in argv:
+        DRY_RUN = True
+    if not os.path.exists(ORCH):
+        print(f"orch-runner: no orch at {ORCH} (set ORCH) ", file=sys.stderr)
+        return 3
+    if not DRY_RUN and not LANE_CMD.strip():
+        print("orch-runner: set ORCH_LANE_CMD to the specialist command", file=sys.stderr)
+        return 3
+
+    data, reason = board()
+    if data is None:
+        print(f"orch-runner: {reason}", file=sys.stderr)
+        return 3
+
+    queued = [t for t in data.get("tasks", []) if t.get("state") == "queued"]
+    if not queued:
+        print("[runner] nothing queued")
+        return 2
+
+    attempted = queued[:MAX_TASKS]
+    print(f"[runner] {len(queued)} queued, attempting {len(attempted)}")
+    results = [attempt(task) for task in attempted]
+    print(f"[runner] {sum(results)}/{len(attempted)} reached review")
+    return 0 if all(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
