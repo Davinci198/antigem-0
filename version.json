@@ -1,11 +1,12 @@
 {
-  "version_code": 156,
-  "version_name": "1.4.11",
+  "version_code": 157,
+  "version_name": "1.4.12",
   "min_supported_version_code": 1,
   "changelog": [
-    "\"Continue in another agent\" no longer claims the chat has no messages when it simply could not read it: an open chat now hands over what the screen shows, and an unreachable backend reports the reason instead of an empty transcript",
-    "Export and share keep working when the backend is down instead of failing with nothing",
-    "The release workflow no longer restores shared build cache while it holds the signing key, after a security review flagged the risk"
+    "Settings → Comenzi slash → Orchestrator: one panel for the board, every orch command, roster and models, app agents and the offline guide",
+    "Pick each subagent's model from the panel; the override is applied to the container and survives a Termux publish",
+    "AGY, Claude, OpenCode, Hermes and DSH can take a task: the panel opens the chat, sends the lane prompt and saves the report; you press Finish after the diff",
+    "The repository is chosen from dev (or cloned fresh), orch-runner --dry-run no longer claims, and the runner plus apply-roster are published on /sdcard"
   ],
   "is_critical": false
 }
