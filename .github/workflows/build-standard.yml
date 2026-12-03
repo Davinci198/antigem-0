@@ -29,8 +29,10 @@ jobs:
   build-standard:
     runs-on: ubuntu-latest
     # A hung Gradle build must fail in under an hour, with logs, instead of holding the job
-    # (and the release queue behind it) for the six-hour default.
-    timeout-minutes: 45
+    # (and the release queue behind it) for the six-hour default. 55, not 45: the 30-minute
+    # Gradle step can use most of it, and the unit tests and upload still need room after a
+    # slow build - a timeout during the tests would hide the result they exist to report.
+    timeout-minutes: 55
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
