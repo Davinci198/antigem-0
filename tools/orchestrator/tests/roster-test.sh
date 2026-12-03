@@ -175,6 +175,14 @@ python3 -c "import json;p='$T/container-target.json';d=json.load(open(p));d['age
 $R --verify-agents "$T/container-target.json" >/dev/null 2>&1; rcvB=$?
 check "verify-agents fails on an edited prompt (exit 1)" "$([ "$rcvB" = 1 ] && echo 1)"
 
+
+# A directory target is resolved to its opencode/opencode.json instead of crashing.
+mkdir -p "$T/conf/opencode"; cp "$T/container-target.json" "$T/conf/opencode/opencode.json" 2>/dev/null || true
+$R --apply "$T/conf" >/dev/null 2>&1; rcDir=$?
+check "apply accepts a directory that holds the config" "$([ "$rcDir" = 0 ] && echo 1)"
+$R --verify-agents "$T/conf" >/dev/null 2>&1; rcDirV=$?
+check "verify-agents accepts the same directory" "$([ "$rcDirV" = 0 ] && echo 1)"
+
 rm -rf "$T"
 echo "roster tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]
