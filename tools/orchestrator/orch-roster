@@ -25,8 +25,7 @@ OUT = os.environ.get("ORCH_ROSTER_OUT", "/sdcard/AntiGem/orch/roster")
 
 # Anything that looks like a credential must never reach the output.
 SECRET_SHAPES = re.compile(
-    r"sk-(?:proj-|ant-|live-)?[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._-]{10,}|"
-    r"AKIA[0-9A-Z]{16}|apiKey|api_key|authorization",
+    r"sk-(?:proj-|ant-|live-)?[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._-]{10,}|AKIA[0-9A-Z]{16}",
     re.IGNORECASE,
 )
 
@@ -95,20 +94,34 @@ def mcp_of(config):
 
 
 def skills_of(root):
-    out = []
+    """Every directory that holds a SKILL.md, at any depth.
+
+    `~/.agents/skills` is not a flat list: it mixes leaf skills with grouping directories (a category
+    such as `autonomous-ai-agents` has no SKILL.md of its own and never should). A entry whose symlink
+    resolves to nothing is a broken skill and is reported, not silently dropped.
+    """
+    found = []
+    broken = []
     if not os.path.isdir(root):
-        return out
-    for name in sorted(os.listdir(root)):
-        path = os.path.join(root, name)
-        if os.path.islink(path) and not os.path.exists(path):
-            die(f"skill {name} is a dangling symlink; materialise it before publishing", 3)
-        if not os.path.isdir(path):
+        return found, broken
+    # A dangling symlink is neither a directory nor a file to os.walk; find it with scandir.
+    for base, _dirs, _files in os.walk(root, followlinks=False):
+        with os.scandir(base) as entries:
+            for entry in entries:
+                if entry.is_symlink() and not os.path.exists(entry.path):
+                    broken.append(os.path.relpath(entry.path, root))
+    for base, dirs, files in os.walk(root, followlinks=True):
+        if os.path.islink(base) and not os.path.exists(base):
+            broken.append(os.path.relpath(base, root))
+            dirs[:] = []
             continue
-        digest = skill_digest(path)
-        if not digest:
-            die(f"skill {name} has no readable SKILL.md (a dangling symlink would ship a dead skill)", 3)
-        out.append({"name": name, "sha": digest})
-    return out
+        if "SKILL.md" in files:
+            rel = os.path.relpath(base, root)
+            with open(os.path.join(base, "SKILL.md"), "rb") as handle:
+                digest = hashlib.sha256(handle.read()).hexdigest()
+            found.append({"name": rel, "sha": digest})
+            dirs[:] = []  # a skill does not contain skills
+    return sorted(found, key=lambda item: item["name"]), broken
 
 
 def canonical(document):
@@ -122,11 +135,28 @@ def build():
         "agents": agents_of(config),
         "providers": providers_of(config),
         "mcp": mcp_of(config),
-        "skills": skills_of(SKILLS),
+        "skills": skills_of(SKILLS)[0],
+        "brokenSkills": skills_of(SKILLS)[1],
     }
     content = {k: v for k, v in document.items() if k not in ("digest", "generatedAt")}
     document["digest"] = hashlib.sha256(canonical(content).encode()).hexdigest()
     text = canonical(document)
+    # The precise check: no value from the config's credential fields may appear in the output.
+    secrets = []
+    for spec in (config.get("providers") or {}).values():
+        if isinstance(spec, dict):
+            value = str((spec.get("settings") or {}).get("apiKey", "")).strip()
+            if len(value) >= 8:
+                secrets.append(value)
+    for spec in (config.get("mcp") or {}).values():
+        if isinstance(spec, dict):
+            for value in (spec.get("headers") or {}).values():
+                text_value = str(value).strip()
+                if len(text_value) >= 8:
+                    secrets.append(text_value)
+    for secret in secrets:
+        if secret in text:
+            die("refused: a credential value from the config appears in the roster", 4)
     leaked = SECRET_SHAPES.search(text)
     if leaked:
         die(f"refused: the roster contains a secret-shaped value ({leaked.group(0)[:6]}…)", 4)
@@ -163,6 +193,14 @@ def verify(document):
 
 def main(argv):
     document, text = build()
+    if "--strict" in argv and document["brokenSkills"]:
+        die(f"refused: broken skills: {', '.join(document['brokenSkills'])}", 3)
+    if document["brokenSkills"]:
+        print(
+            "warning: broken skills are listed but not published as usable: "
+            + ", ".join(document["brokenSkills"]),
+            file=sys.stderr,
+        )
     if "--verify" in argv:
         verify(document)
         return 0

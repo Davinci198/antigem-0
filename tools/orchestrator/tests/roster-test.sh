@@ -43,7 +43,10 @@ check "a secret-shaped prompt refuses to publish (exit 4)" "$([ "$rcs" = 4 ] && 
 python3 -c "import json;p='$T/opencode.json';d=json.load(open(p));d['agent']['one']['description']='ok';json.dump(d,open(p,'w'))"
 rm -rf "$T/skills/beta" && ln -s "$T/missing" "$T/skills/beta"
 $R >/dev/null 2>&1; rcdang=$?
-check "a dangling skill link refuses to publish (exit 3)" "$([ "$rcdang" = 3 ] && echo 1)"
+BROKEN=$(python3 -c "import json;print(json.load(open('$T/out/roster.json'))['brokenSkills'])" 2>/dev/null)
+check "a dangling skill is reported, not silently dropped" "$([ "$rcdang" = 0 ] && [ "$BROKEN" = "['beta']" ] && echo 1)" "$BROKEN"
+$R --strict >/dev/null 2>&1; rcstrict=$?
+check "--strict refuses a broken skill (exit 3)" "$([ "$rcstrict" = 3 ] && echo 1)"
 
 
 # The container's config carries its own keys; parity must ignore them and still catch a prompt change.
@@ -72,6 +75,12 @@ json.dump(a, open(sys.argv[1], "w"))
 PYC
 VD2=$(ORCH_ROSTER_CONFIG="$T/container.json" $R --verify 2>&1); rcdk=$?
 check "a different prompt in the container fails verification" "$([ "$rcdk" = 1 ] && echo 1)" "$VD2"
+
+# A grouping directory has no SKILL.md of its own; the skill inside it still counts.
+rm -rf "$T/skills/beta"; mkdir -p "$T/skills/cat/child"; printf '# child\n' > "$T/skills/cat/child/SKILL.md"
+$R >/dev/null 2>&1
+NESTED=$(python3 -c "import json;print(sorted(s['name'] for s in json.load(open('$T/out/roster.json'))['skills']))" 2>/dev/null)
+check "nested skills are found, the grouping directory is not a skill" "$(printf '%s' "$NESTED" | grep -c "cat/child")" "$NESTED"
 
 rm -rf "$T"
 echo "roster tests: $pass passed, $fail failed"
