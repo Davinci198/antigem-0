@@ -284,7 +284,49 @@ def apply_to(target):
     print(f"agent block sha: {digest[:12]}")
 
 
+def verify_agents(target):
+    """Compare the agents in a container config with the published roster: names, models, prompts."""
+    roster_path = os.path.join(OUT, "roster.json")
+    try:
+        published = json.load(open(roster_path, encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        die(f"verify-agents: cannot read {roster_path}: {error}", 2)
+    try:
+        config = json.load(open(target, encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        die(f"verify-agents: cannot read {target}: {error}", 2)
+    have = config.get("agent") or {}
+    want = {agent["name"]: agent for agent in published.get("agents", [])}
+    problems = []
+    for name, spec in sorted(want.items()):
+        current = have.get(name)
+        if not isinstance(current, dict):
+            problems.append(f"{name}: missing")
+            continue
+        if current.get("model") != spec["model"]:
+            problems.append(f"{name}: model {current.get('model')} != {spec['model']}")
+        prompt = current.get("prompt") or ""
+        if hashlib.sha256(prompt.encode()).hexdigest() != spec["promptSha"]:
+            problems.append(f"{name}: prompt differs")
+    extra = sorted(set(have) - set(want))
+    if problems:
+        for line in problems:
+            print(f"  {line}", file=sys.stderr)
+        die(f"verify-agents: {len(problems)} agent(s) differ from the roster", 1)
+    print(
+        f"agents: in sync ({len(want)} of {len(want)}"
+        + (f", {len(extra)} local-only" if extra else "")
+        + ")"
+    )
+
+
 def main(argv):
+    if "--verify-agents" in argv:
+        index = argv.index("--verify-agents")
+        if index + 1 >= len(argv):
+            die("verify-agents: needs the target config path", 2)
+        verify_agents(argv[index + 1])
+        return 0
     if "--apply" in argv:
         index = argv.index("--apply")
         if index + 1 >= len(argv):
