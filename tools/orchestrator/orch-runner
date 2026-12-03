@@ -369,10 +369,9 @@ def main(argv):
     # performs beyond claim/finish, and it is `orch` that decides it.
     if not DRY_RUN:
         code, out = orch("ci-sync", "--all", "--apply")
-        if code != 0:
-            print(f"[runner] ci-sync: exit {code}; {out.strip().splitlines()[-1][:160] if out.strip() else ''}")
-        elif out.strip():
-            print(f"[runner] ci-sync: {out.strip().splitlines()[-1][:160]}")
+        for line in out.strip().splitlines():
+            # every line: with several returned tasks, one summary hides who came back and why
+            print(f"[runner] ci-sync: {line}")
     data, reason = board()
     if data is None:
         print(f"orch-runner: {reason}", file=sys.stderr)

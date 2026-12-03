@@ -124,9 +124,14 @@ def load(task_id):
 
 def save(task):
     ensure_dirs()
-    with open(os.path.join(TASKS, task["id"] + ".json"), "w", encoding="utf-8") as f:
+    path = os.path.join(TASKS, task["id"] + ".json")
+    tmp = f"{path}.tmp.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(task, f, indent=2, ensure_ascii=False)
         f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
 
 
 def active_tasks():
@@ -273,6 +278,9 @@ def board_rows():
             "budgetLeftSeconds": left,
             "reportPath": deliverable.get("reportPath", "") if isinstance(deliverable.get("reportPath"), str) else "",
             "ciRunId": t.get("ciRunId", "") if isinstance(t.get("ciRunId"), str) else "",
+            "retryCount": int(t.get("retryCount", 0) or 0),
+            "returnedBy": t.get("returnedBy", "") if isinstance(t.get("returnedBy"), str) else "",
+            "ciRedCount": int(t.get("ciRedCount", 0) or 0),
             "verdict": t.get("verdict", "") if isinstance(t.get("verdict"), str) else "",
         })
     return rows
@@ -289,7 +297,7 @@ def cmd_board(args):
         return
     tasks = sorted(active_tasks(), key=lambda t: t.get("createdAt", 0))
     now = now_ms()
-    print(f"{'ID':8}  {'STATE':8}  {'OWNER':20}  {'AGE':7}  {'BUDGET LEFT':11}  GOAL")
+    print(f"{'ID':8}  {'STATE':8}  {'OWNER':20}  {'RETRY':10}  {'AGE':7}  {'BUDGET LEFT':11}  GOAL")
     if not tasks:
         print("(no active tasks)")
     for t in tasks:
@@ -305,9 +313,11 @@ def cmd_board(args):
         goal = t.get("goal", "")
         if len(goal) > 60:
             goal = goal[:57] + "..."
+        retries = int(t.get("retryCount", 0) or 0)
+        retry_col = "-" if not retries else f"{retries} {t.get('returnedBy', 'hand')[:4]}"
         print(
             f"{t.get('id', '')[:8]:8}  {state:8}  {str(t.get('owner', ''))[:20]:20}  "
-            f"{age:7}  {left:11}  {goal}"
+            f"{retry_col:10}  {age:7}  {left:11}  {goal}"
         )
 
 
@@ -339,12 +349,22 @@ def cmd_claim(args):
             made = git("worktree", "add", wt, br)
             if made.returncode != 0:
                 die(f"claim --reuse: could not re-attach {wt}: {made.stderr.strip()[:160]}", 2)
+        dirty = git("status", "--porcelain", "--untracked-files=all", cwd=wt).stdout.strip()
+        if dirty:
+            die(
+                f"claim --reuse: {wt} has uncommitted changes; the previous lane left work behind\n"
+                f"rule: a retry starts from committed state (protocol §1.2)\n{dirty[:300]}",
+                2,
+            )
         t["state"] = "running"
         t["startedAt"] = now_ms()
         save(t)
         print(f"worktree: {wt} (reused, branch {br})")
         print(f"branch:   {br}")
-        print(f"retry:    {t.get('retryCount', 1)} after CI red run {t.get('lastCiRunId', '?')}")
+        if t.get("returnedBy") == "hand":
+            print(f"retry:    manual attempt {t.get('retryCount', 1)}")
+        else:
+            print(f"retry:    {t.get('retryCount', 1)} after CI red run {t.get('lastCiRunId', '?')}")
         return
     # The contract says the runner spawns the specialist in `worktree` on `branch`. Spawning is the
     # harness's half; creating the workspace is ours, and it is the only state-changing git this
@@ -468,6 +488,9 @@ def cmd_finish(args):
 def cmd_ci(args):
     t = load(args.id)
     t["ciRunId"] = args.run
+    # The conclusion belongs to the run it was polled for; recording a new run cannot inherit it.
+    t.pop("ciConclusion", None)
+    t.pop("ciFailure", None)
     save(t)
     print(f"ciRunId={args.run} recorded for {t['id']}")
 
@@ -570,6 +593,16 @@ def ci_sync_one(t, apply=False):
     )
 
 
+def ci_head(task):
+    """The commit that went red: the worktree HEAD, or the recorded deliverable as a fallback."""
+    worktree = task.get("worktree") or ""
+    if worktree and os.path.isdir(worktree):
+        head = git("rev-parse", "HEAD", cwd=worktree).stdout.strip()
+        if head:
+            return head
+    return (task.get("deliverable") or {}).get("commit", "")
+
+
 def ci_return(t, run_id, detail):
     """One write: a red CI returns the task to its specialist once, or escalates it.
 
@@ -581,6 +614,15 @@ def ci_return(t, run_id, detail):
     if fresh.get("state") != "review" or fresh.get("ciRunId") != run_id:
         print(f"{t['id']}: changed while polling ({fresh.get('state')}); nothing written")
         return 6
+    if fresh.get("candidates"):
+        fresh["state"] = "failed"
+        fresh["reason"] = "ci"
+        fresh["ciRedCount"] = int(fresh.get("ciRedCount", 0) or 0) + 1
+        fresh["lastCiRunId"] = run_id
+        fresh["finishedAt"] = now_ms()
+        save(fresh)
+        print(f"{t['id']}: fan-out red -> failed (ci, lead decides; §4.3)")
+        return 6
     reds = int(fresh.get("ciRedCount", 0) or 0) + 1
     fresh["ciRedCount"] = reds
     fresh["lastCiRunId"] = run_id
@@ -588,7 +630,7 @@ def ci_return(t, run_id, detail):
         "run": run_id,
         "conclusion": detail,
         "at": now_ms(),
-        "baseSha": (fresh.get("deliverable") or {}).get("commit", ""),
+        "baseSha": ci_head(fresh),
     }
     if reds == 1:
         fresh["state"] = "queued"
@@ -694,7 +736,11 @@ def cmd_retry(args):
     if args.scope:
         t["scopePaths"] = resolve_scope(args.scope)
     t["retryCount"] = int(t.get("retryCount", 0) or 0) + 1
-    for field in ("startedAt", "finishedAt", "mergedAt", "ciRunId", "verdict", "reason"):
+    t["returnedBy"] = "hand"
+    for field in (
+        "startedAt", "finishedAt", "mergedAt", "ciRunId", "verdict", "reason",
+        "lastCiRunId", "ciFailure", "ciConclusion", "ciRedCount",
+    ):
         t.pop(field, None)
     t["state"] = "queued"
     save(t)

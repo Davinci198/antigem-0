@@ -24,7 +24,7 @@ task() { # $1 state, $2 ciRunId, $3 commit
   "id": "$ID", "goal": "return loop test", "state": "$1", "owner": "specialist:code",
   "scopePaths": ["app.txt"], "requester": "lead", "createdAt": 1, "retryCount": $4,
   "ciRedCount": $5, "branch": "$BR", "worktree": "$WT",
-  "deliverable": {"reportPath": "$T/report.md", "commit": "$3"},
+  "deliverable": {"reportPath": "$T/report.md"},
   "ciRunId": "$2"
 }
 EOF
@@ -43,6 +43,8 @@ OUT=$(ORCH_CI_POLL_CMD="$RED" $O ci-sync "$ID" --apply 2>&1); rc=$?
 check "first red exits 0" "$([ "$rc" = 0 ] && echo 1)" "$OUT"
 STATE=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d['state'],d['retryCount'],d['ciRedCount'],d.get('lastCiRunId'),d['branch']=='$BR')")
 check "first red queues the task and keeps the evidence" "$([ "$STATE" = "queued 1 1 R1 True" ] && echo 1)" "$STATE"
+BASESHA=$(python3 -c "import json;print(json.load(open('$T/workspace/tasks/$ID.json'))['ciFailure']['baseSha'])")
+check "the tested commit is recorded from the worktree" "$([ "$BASESHA" = "$BASE" ] && echo 1)" "$BASESHA"
 
 # ── reuse: the retried task re-enters its own branch
 OUTR=$($O claim "$ID" --reuse 2>&1); rcr=$?
@@ -91,6 +93,43 @@ git -C "$T/repo" branch -D "$BR" >/dev/null 2>&1
 task queued R6 "$BASE" 1 1
 OUTD=$($O claim "$ID" --reuse 2>&1); rcd=$?
 check "claim --reuse with a deleted branch exits 2" "$([ "$rcd" = 2 ] && echo 1)" "$OUTD"
+
+
+# Recreate the branch the deleted-branch case removed, so the reuse cases below have one.
+git -C "$T/repo" worktree add -q -b "$BR" "$WT" master 2>/dev/null || git -C "$T/repo" worktree add -q "$WT" "$BR" 2>/dev/null || true
+
+# A hand retry is recorded as one and can reuse its branch.
+task failed R7 "$BASE" 0 0
+$O retry "$ID" >/dev/null 2>&1
+RET=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d['state'],d.get('returnedBy'),d.get('ciRedCount'))")
+check "hand retry sets returnedBy=hand and clears the red cycle" "$([ "$RET" = "queued hand None" ] && echo 1)" "$RET"
+OUTHR=$($O claim "$ID" --reuse 2>&1); rchr=$?
+check "claim --reuse accepts a hand retry" "$([ "$rchr" = 0 ] && printf '%s' "$OUTHR" | grep -q 'manual attempt' && echo 1)" "$OUTHR"
+
+# Uncommitted work from the previous lane blocks the reuse instead of leaking into the retry.
+printf 'junk\n' > "$WT/leftover.txt"
+task failed R8 "$BASE" 0 0
+$O retry "$ID" >/dev/null 2>&1
+OUTDirty=$($O claim "$ID" --reuse 2>&1); rcdirty=$?
+check "claim --reuse refuses a dirty worktree" "$([ "$rcdirty" = 2 ] && printf '%s' "$OUTDirty" | grep -q 'uncommitted changes' && echo 1)" "$OUTDirty"
+rm -f "$WT/leftover.txt"
+
+# A new run id cannot inherit the previous green conclusion.
+task review R9 "$BASE" 0 0
+python3 -c "import json;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['ciConclusion']='success';json.dump(d,open(p,'w'))"
+$O ci "$ID" --run R10 >/dev/null 2>&1
+OUTStale=$($O verdict "$ID" --verdict PASS --reason "x" 2>&1); rcstale=$?
+check "a new run id drops the old green conclusion" "$([ "$rcstale" = 4 ] && echo 1)" "$OUTStale"
+
+# A fan-out red goes to the lead: its branch is shared, so a per-lane retry is wrong.
+cat > "$T/workspace/tasks/$ID.json" <<EOF
+{"id": "$ID", "goal": "fanout red", "state": "review", "owner": "fanout", "createdAt": 1,
+ "ciRunId": "R11", "retryCount": 0, "ciRedCount": 0,
+ "candidates": [{"agent": "lane-a", "branch": "try/$ID-lane-a", "worktree": "$T/wt/a", "budgetMinutes": 5}]}
+EOF
+OUTFAN=$(ORCH_CI_POLL_CMD="$RED" $O ci-sync "$ID" --apply 2>&1); rcfan=$?
+FANSTATE=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d['state'],d.get('reason'))")
+check "fan-out red escalates instead of queuing" "$([ "$rcfan" = 6 ] && [ "$FANSTATE" = "failed ci" ] && echo 1)" "$OUTFAN $FANSTATE"
 
 rm -rf "$T"
 echo "ci-return tests: $pass passed, $fail failed"
