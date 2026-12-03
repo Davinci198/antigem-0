@@ -82,6 +82,25 @@ $R >/dev/null 2>&1
 NESTED=$(python3 -c "import json;print(sorted(s['name'] for s in json.load(open('$T/out/roster.json'))['skills']))" 2>/dev/null)
 check "nested skills are found, the grouping directory is not a skill" "$(printf '%s' "$NESTED" | grep -c "cat/child")" "$NESTED"
 
+
+# A prompt is published as text (the container must reconstruct the agent), so it is guarded.
+python3 -c "import json;p='$T/opencode.json';d=json.load(open(p));d['agent']['one']['prompt']='read /data/data/com.termux/files/home/secret';json.dump(d,open(p,'w'))"
+$R >/dev/null 2>&1; rcpath=$?
+check "a prompt naming a private path refuses to publish (exit 4)" "$([ "$rcpath" = 4 ] && echo 1)"
+
+python3 -c "import json;p='$T/opencode.json';d=json.load(open(p));d['agent']['one']['prompt']='use nvapi-ABCDEFGHIJKLMNOPQRSTUV';json.dump(d,open(p,'w'))"
+$R >/dev/null 2>&1; rcshape=$?
+check "a provider-shaped key in a prompt refuses to publish (exit 4)" "$([ "$rcshape" = 4 ] && echo 1)"
+
+python3 -c "import json;p='$T/opencode.json';d=json.load(open(p));d['agent']['one']['prompt']='use https://internal.example.com/x';json.dump(d,open(p,'w'))"
+$R >/dev/null 2>&1; rchost=$?
+check "a prompt naming a host refuses to publish (exit 4)" "$([ "$rchost" = 4 ] && echo 1)"
+
+python3 -c "import json;p='$T/opencode.json';d=json.load(open(p));d['agent']['one']['prompt']='be good';json.dump(d,open(p,'w'))"
+$R >/dev/null 2>&1
+TEXT=$(python3 -c "import json;d=json.load(open('$T/out/roster.json'));print(d['agents'][0]['prompt'], bool(d['agents'][0]['promptSha']))")
+check "a clean prompt is published with its hash" "$(printf '%s' "$TEXT" | grep -c 'be good True')"
+
 rm -rf "$T"
 echo "roster tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]
