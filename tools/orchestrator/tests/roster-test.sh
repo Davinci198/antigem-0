@@ -156,6 +156,17 @@ $R --emit-config >/dev/null 2>&1
 BLOCK=$(python3 -c "import json;d=json.load(open('$T/out/agents.block.json'));print(sorted(d['agent']), 'providers' in d, 'apiKey' in json.dumps(d))" 2>/dev/null)
 check "the agent block is importable and carries no provider" "$(printf '%s' "$BLOCK" | grep -c "\['one', 'two'\] False False")"
 
+
+# Apply merges the roster into a container config and leaves its own providers alone.
+cat > "$T/container-target.json" <<'EOT'
+{"providers": {"mine": {"settings": {"apiKey": "container-own-key"}}}, "agent": {"mine": {"model": "x", "prompt": "keep"}}}
+EOT
+$R >/dev/null 2>&1
+$R --apply "$T/container-target.json" >/dev/null 2>&1; rcapply=$?
+APPLIED=$(python3 -c "import json;d=json.load(open('$T/container-target.json'));print(sorted(d['agent']), 'mine' in d['providers'], d['agent']['mine']['prompt'])" 2>/dev/null)
+check "apply merges agents and keeps the container's own config" "$([ "$rcapply" = 0 ] && [ "$APPLIED" = "['mine', 'one', 'two'] True keep" ] && echo 1)" "$APPLIED"
+check "apply leaves a backup of the target" "$([ "$(ls "$T"/container-target.json.bak-* 2>/dev/null | wc -l)" -ge 1 ] && echo 1)"
+
 rm -rf "$T"
 echo "roster tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

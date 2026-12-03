@@ -93,4 +93,6 @@ ORCH_ROSTER_CONFIG=<its opencode.json> python3 /sdcard/AntiGem/orch/orch-roster 
 It passes when only the keys differ (they are not in the roster) and fails on a different prompt, a
 missing agent or a moved skill hash. `--strict` also refuses broken skill symlinks instead of listing
 them. `--emit-config` writes `agents.block.json`, an `{"agent": {...}}` fragment the container can merge
-into its own config: agents only, no providers, no keys.
+into its own config: agents only, no providers, no keys. Inside the container, `--apply <config>`
+merges the published agents into that config (backup first, providers untouched, and it proves the
+written block matches the roster).
