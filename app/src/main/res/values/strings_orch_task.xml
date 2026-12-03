@@ -3,8 +3,8 @@
     <!-- Orchestrator Tasks screen (orch board / orch verdict) -->
     <string name="orch_tasks_title">Tasks</string>
     <string name="orch_tasks_subtitle">Orchestrator board</string>
-    <string name="orch_section_title">Orchestrator tasks</string>
-    <string name="orch_section_subtitle">Queued, running and review lanes</string>
+    <string name="orch_section_title">Orchestrator</string>
+    <string name="orch_section_subtitle">Board, commands, roster, models and agents</string>
 
     <string name="orch_refresh">Refresh</string>
     <string name="orch_loading">Reading the board…</string>

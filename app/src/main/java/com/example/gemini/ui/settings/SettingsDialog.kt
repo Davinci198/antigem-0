@@ -138,6 +138,7 @@ fun SettingsDialog(
     contextWindowLimit: Int = 10,
     summaryModelId: String = "always_ask",
     isDevModeEnabled: Boolean = false,
+    orchLaneHost: com.example.gemini.data.orch.OrchLaneHost? = null,
     chatFontScale: Float = 1.0f,
     themeMode: String = "SYSTEM",
     agyHubUrl: String = com.example.gemini.data.preferences.AuthPreferences.currentHubUrl,
@@ -651,7 +652,7 @@ fun SettingsDialog(
                         cardBorder = cardBorder,
                         onOpenAdbConnect = { currentSection = SettingsSection.ADB_CONNECT }
                     )
-                    SettingsSection.ORCH_TASKS -> com.example.gemini.ui.orch.OrchTasksScreen()
+                    SettingsSection.ORCH_TASKS -> com.example.gemini.ui.orch.OrchestratorScreen(laneHost = orchLaneHost)
                     SettingsSection.ABOUT -> AboutSubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder

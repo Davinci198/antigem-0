@@ -183,6 +183,31 @@ check "apply accepts a directory that holds the config" "$([ "$rcDir" = 0 ] && e
 $R --verify-agents "$T/conf" >/dev/null 2>&1; rcDirV=$?
 check "verify-agents accepts the same directory" "$([ "$rcDirV" = 0 ] && echo 1)"
 
+# A model chosen from the app is applied to the container and survives a later publish.
+DIG0=$(python3 -c "import json;print(json.load(open('$T/out/roster.json'))['digest'])")
+$R --set-model one=p/m2 >/dev/null 2>&1; rcM=$?
+MOD=$(python3 -c "import json;print(json.load(open('$T/opencode.json'))['agent']['one']['model'], json.load(open('$T/out/roster.json'))['agents'][0]['model'])")
+check "set-model writes the source config and republishes" "$([ "$rcM" = 0 ] && [ "$MOD" = "p/m2 p/m2" ] && echo 1)" "$MOD"
+$R --verify >/dev/null 2>&1; rcMV=$?
+check "verify passes after set-model" "$([ "$rcMV" = 0 ] && echo 1)"
+$R --set-model nope=p/m1 >/dev/null 2>&1; rcMN=$?
+check "set-model refuses an unknown agent (exit 2)" "$([ "$rcMN" = 2 ] && echo 1)"
+$R --set-model one=notamodel >/dev/null 2>&1; rcMB=$?
+check "set-model refuses a model without provider/model (exit 2)" "$([ "$rcMB" = 2 ] && echo 1)"
+# A published edit is the container-side path; the override keeps Termux in sync.
+$R --set-model one=p/m1 --published >/dev/null 2>&1; rcMP=$?
+OVR=$(python3 -c "import json;print(json.load(open('$T/out/models.local.json')).get('one'))" 2>/dev/null)
+check "published set-model writes the override" "$([ "$rcMP" = 0 ] && [ "$OVR" = "p/m1" ] && echo 1)" "$OVR"
+$R --verify >/dev/null 2>&1; rcMO=$?
+check "verify passes with the published override" "$([ "$rcMO" = 0 ] && echo 1)"
+$R --apply "$T/container-target.json" >/dev/null 2>&1
+$R --verify-agents "$T/container-target.json" >/dev/null 2>&1; rcMA=$?
+check "published set-model applies to the container" "$([ "$rcMA" = 0 ] && echo 1)"
+$R --set-model one=p/m2 --no-publish >/dev/null 2>&1
+MODNP=$(python3 -c "import json;print(json.load(open('$T/opencode.json'))['agent']['one']['model'], json.load(open('$T/out/roster.json'))['agents'][0]['model'])")
+check "no-publish leaves the roster unchanged" "$([ "$MODNP" = "p/m2 p/m1" ] && echo 1)" "$MODNP"
+# Clean state for any later test.
+$R --set-model one=p/m1 >/dev/null 2>&1
 rm -rf "$T"
 echo "roster tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

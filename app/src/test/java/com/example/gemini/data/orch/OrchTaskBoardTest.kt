@@ -20,6 +20,10 @@ class OrchTaskBoardTest {
                   "budgetLeftSeconds": 1800,
                   "reportPath": "/tmp/report.md",
                   "ciRunId": "12345678",
+                  "ciConclusion": "success",
+                  "retryCount": 1,
+                  "autoMerge": true,
+                  "mergeCommit": "abc1234",
                   "verdict": ""
                 }
               ]
@@ -35,5 +39,19 @@ class OrchTaskBoardTest {
         assertEquals(1830, row.ageSeconds)
         assertEquals(1800, row.budgetLeftSeconds)
         assertEquals("12345678", row.ciRunId)
+        assertEquals("success", row.ciConclusion)
+        assertEquals(1, row.retryCount)
+        assertEquals(true, row.autoMerge)
+        assertEquals("abc1234", row.mergeCommit)
+        assertEquals(true, row.canPass)
+    }
+
+    @Test
+    fun passNeedsASuccessfulConclusionNotJustARunId() {
+        val json = """
+            {"tasks":[{"id":"abc","state":"review","ciRunId":"12345678","ciConclusion":""}]}
+        """.trimIndent()
+        val row = OrchTaskBoardParser.parse(json).tasks.single()
+        assertEquals(false, row.canPass)
     }
 }

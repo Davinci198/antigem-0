@@ -3,8 +3,8 @@
     <!-- Ecranul Orchestrator Tasks (orch board / orch verdict) -->
     <string name="orch_tasks_title">Sarcini</string>
     <string name="orch_tasks_subtitle">Tabloul orchestratorului</string>
-    <string name="orch_section_title">Sarcini ale orchestratorului</string>
-    <string name="orch_section_subtitle">Benzi în așteptare, în lucru și în recenzie</string>
+    <string name="orch_section_title">Orchestrator</string>
+    <string name="orch_section_subtitle">Tablou, comenzi, roster, modele și agenți</string>
 
     <string name="orch_refresh">Reîmprospătează</string>
     <string name="orch_loading">Se citește tabloul…</string>

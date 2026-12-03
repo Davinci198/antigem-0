@@ -19,16 +19,24 @@ data class OrchTaskRow(
     val budgetLeftSeconds: Long,
     val reportPath: String,
     val ciRunId: String,
-    val verdict: String
+    val verdict: String,
+    val ciConclusion: String = "",
+    val retryCount: Int = 0,
+    val autoMerge: Boolean = false,
+    val mergeCommit: String = ""
 ) {
     /** The row's short id, the same prefix the board table shows. */
     val shortId: String get() = if (id.length > 8) id.take(8) else id
 
-    /** PASS is only allowed on a `review` row that already carries a recorded CI run id (protocol §2). */
-    val canPass: Boolean get() = state == "review" && ciRunId.isNotBlank()
+    /**
+     * PASS is only allowed on a `review` row with a recorded CI run that concluded successfully.
+     * The CLI refuses `PASS` on a run id alone; enabling the button on a run id alone made the
+     * panel offer an action the protocol then rejected (exit 4).
+     */
+    val canPass: Boolean get() = state == "review" && ciRunId.isNotBlank() && ciConclusion == "success"
 
-    /** FAIL's reason is the only field the user types; it is allowed on any row that is not already `merged`. */
-    val canFail: Boolean get() = state != "merged"
+    /** FAIL is only legal on a `review` row; `orch verdict` refuses it everywhere else. */
+    val canFail: Boolean get() = state == "review"
 }
 
 /** The board document: `generatedAt` plus the live rows. */
@@ -55,7 +63,11 @@ object OrchTaskBoardParser {
                     budgetLeftSeconds = row.optLong("budgetLeftSeconds", 0L).coerceAtLeast(0L),
                     reportPath = row.optString("reportPath"),
                     ciRunId = row.optString("ciRunId"),
-                    verdict = row.optString("verdict")
+                    verdict = row.optString("verdict"),
+                    ciConclusion = row.optString("ciConclusion"),
+                    retryCount = row.optInt("retryCount", 0),
+                    autoMerge = row.optBoolean("autoMerge", false),
+                    mergeCommit = row.optString("mergeCommit")
                 )
             )
         }

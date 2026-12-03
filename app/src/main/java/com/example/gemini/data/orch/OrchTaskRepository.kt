@@ -54,7 +54,7 @@ object OrchTaskRepository {
     private const val REPORT_TIMEOUT_SECONDS = 40L
 
     /** A CLI path paired with the tasks directory that belongs to it: the two must not disagree. */
-    private data class OrchRoot(val orchCli: String, val tasksDir: String) {
+    internal data class OrchRoot(val orchCli: String, val tasksDir: String) {
         /** The record file of one task; the id is validated before this is called. */
         fun record(taskId: String): String = "$tasksDir/$taskId.json"
     }
@@ -82,7 +82,7 @@ object OrchTaskRepository {
         // Kept for callers that ask for a refresh; there is no state left to drop.
     }
 
-    private suspend fun resolveRoot(context: Context): OrchResult<OrchRoot> {
+    internal suspend fun resolveRoot(context: Context): OrchResult<OrchRoot> {
 
         val command = buildString {
             append("py_bin=\"\$(command -v python3 2>/dev/null)\"\n")
@@ -264,22 +264,24 @@ object OrchTaskRepository {
         return OrchResult.Refused(headline.ifBlank { "orch verdict exited ${result.exitCode}" })
     }
 
-    private suspend fun exec(
+    internal suspend fun exec(
         context: Context,
         command: String,
-        timeoutSeconds: Long
+        timeoutSeconds: Long,
+        customEnv: Map<String, String>? = null
     ): com.example.gemini.data.local.LocalCommandResult? = runCatching {
         LocalEnvironmentManager.executeCommand(
             command = command,
             context = context,
-            // No custom env: `orch` derives its workspace from its own __file__, so the published copy is the
-            // single source of truth for both sides and nothing has to be passed in.
+            // The published copy derives its workspace from its own __file__, so normally nothing is
+            // passed in. A caller that needs ORCH_* (the runner) supplies it explicitly.
+            customEnv = customEnv,
             timeoutSeconds = timeoutSeconds
         )
     }.onFailure { Log.w(TAG, "command failed: ${it.message}") }.getOrNull()
 
     /** The first `{` to the last `}` of the output: stderr is merged into stdout, so the JSON is not line one. */
-    private fun jsonObjectOf(output: String): JSONObject? {
+    internal fun jsonObjectOf(output: String): JSONObject? {
         val start = output.indexOf('{')
         val end = output.lastIndexOf('}')
         if (start < 0 || end <= start) return null
@@ -287,9 +289,9 @@ object OrchTaskRepository {
     }
 
     /** A UUID task id and nothing else: no shell metacharacter ever reaches the command line. */
-    private fun isSafeId(id: String): Boolean =
+    internal fun isSafeId(id: String): Boolean =
         id.isNotBlank() && id.length <= 64 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
 
     /** Single-quoted for the shell, with the one quote that needs escaping escaped. */
-    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+    internal fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 }

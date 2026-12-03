@@ -14,6 +14,8 @@ import com.example.gemini.data.remote.AgyHubClient
 import com.example.gemini.data.remote.PromptExpansion
 import com.example.gemini.data.remote.StreamEvent
 import com.example.gemini.domain.model.AgentKind
+import com.example.gemini.data.orch.OrchLaneHost
+import com.example.gemini.data.orch.OrchLaneResult
 import com.example.gemini.domain.model.AiModel
 import com.example.gemini.domain.model.ChatMessage
 import com.example.gemini.domain.model.ChatAttachment
@@ -53,7 +55,9 @@ private const val HANDOFF_MAX_MESSAGES = 30
 private const val AGENTS_RESTART_TIMEOUT_MS = 90_000L
 private const val HANDOFF_MAX_CHARS = 12_000
 
-class ChatViewModel(application: Application) : AndroidViewModel(application) {
+private const val LANE_TIMEOUT_MS = 20 * 60_000L
+
+class ChatViewModel(application: Application) : AndroidViewModel(application), OrchLaneHost {
 
     val authPreferences = AuthPreferences(application)
     private val authPrefs get() = authPreferences
@@ -124,7 +128,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private val agentPrefs = com.example.gemini.data.agent.AgentPreferences(application)
     /** Agents the app runs (Antigravity only until the user chooses). */
-    val enabledAgents: StateFlow<Set<AgentKind>> = agentPrefs.enabled
+    override val enabledAgents: StateFlow<Set<AgentKind>> = agentPrefs.enabled
     /** The first-launch agent choice was made. */
     val hasChosenAgents: StateFlow<Boolean> = agentPrefs.hasChosen
 
@@ -551,6 +555,58 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             AgentKind.OPENCODE -> openCodeBackend.sendMessage(text)
             AgentKind.DEEPSEEK_HARNESS -> dshBackend.sendMessage(text)
             else -> agyBackend.sendMessage(text)
+        }
+    }
+
+    /**
+     * An orchestrator lane as a chat turn: open a chat for [agent], point it at [workspaceUri] where
+     * the backend honours it, send the prompt and wait for the turn to end. This is deliberately not
+     * a headless runner; the panel shows the answer and the operator records `finish`.
+     */
+    override suspend fun dispatchLane(
+        agent: AgentKind,
+        prompt: String,
+        workspaceUri: String?
+    ): OrchLaneResult {
+        val backend = when (agent) {
+            AgentKind.HERMES -> hermesBackend
+            AgentKind.CLAUDE -> claudeBackend
+            AgentKind.OPENCODE -> openCodeBackend
+            AgentKind.DEEPSEEK_HARNESS -> dshBackend
+            else -> agyBackend
+        }
+        if (backend.isStreaming.value) {
+            return OrchLaneResult(false, "", "The agent is already answering; wait for its turn to end.", "")
+        }
+        startNewChat(agent)
+        val opened = withTimeoutOrNull(5_000) {
+            store.currentConversation.filterNotNull().first { it.agent == agent }
+        } ?: return OrchLaneResult(false, "", "Could not open a chat for $agent.", "")
+        if (!workspaceUri.isNullOrBlank()) {
+            val uri = if (workspaceUri.startsWith("file://")) workspaceUri else "file://$workspaceUri"
+            store.currentConversation.value = store.currentConversation.value?.copy(workspaceUri = uri)
+            // AGY reads the project the hub is on, not the conversation field; point it at the worktree.
+            if (agent == AgentKind.AGY) {
+                runCatching { agyBackend.onProjectChanged(workspaceUri.removePrefix("file://")) }
+            }
+        }
+        val conversationId = store.currentConversation.value?.id ?: opened.id
+        sendMessage(prompt)
+        val started = withTimeoutOrNull(5_000) { backend.isStreaming.first { it } }
+        if (started == true) {
+            val finished = withTimeoutOrNull(LANE_TIMEOUT_MS) { backend.isStreaming.first { !it } }
+            if (finished == null) {
+                return OrchLaneResult(false, "", "The turn did not finish within ${LANE_TIMEOUT_MS / 60_000} minutes.", conversationId, timedOut = true)
+            }
+        }
+        val error = backend.conversationError.value
+        val last = backend.messages.value.lastOrNull {
+            it.role == MessageRole.ASSISTANT && it.content.isNotBlank()
+        }
+        return when {
+            error != null -> OrchLaneResult(false, last?.content.orEmpty(), error, conversationId)
+            last == null -> OrchLaneResult(false, "", "The agent finished without an answer.", conversationId)
+            else -> OrchLaneResult(true, last.content, null, conversationId)
         }
     }
     val isTranscribingAudio = agyBackend.isTranscribingAudio

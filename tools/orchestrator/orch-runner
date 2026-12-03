@@ -42,10 +42,14 @@ REPORT_TIMEOUT = int(os.environ.get("ORCH_REPORT_TIMEOUT", "120"))
 
 
 def orch(*args, timeout=120):
-    """Run the CLI and return (exit code, stdout+stderr)."""
+    """Run the CLI and return (exit code, stdout+stderr).
+
+    `ORCH` is a Python file on `/sdcard`, where chmod is ignored and the file cannot be executed
+    directly. Always run it through this interpreter; that also works in the guest.
+    """
     try:
         done = subprocess.run(
-            [ORCH, *args], capture_output=True, text=True, timeout=timeout
+            [sys.executable, ORCH, *args], capture_output=True, text=True, timeout=timeout
         )
     except FileNotFoundError:
         return 127, f"orch not found at {ORCH}"
@@ -202,6 +206,12 @@ def attempt(row):
     """Take one queued task as far as `review`. Returns True when it got there."""
     task_id = row["id"]
     task = {**row, **load_task(task_id)}
+    if DRY_RUN:
+        # A dry run must not claim: `claim` creates a worktree, cuts a branch and moves the task
+        # to running. It only reports what a real run would pick up.
+        print(f"[runner] dry run: would claim {task_id[:8]} - {task['goal'][:60]}")
+        print(f"[runner] dry run: would start `{LANE_CMD or '<no lane>'}`")
+        return False
     print(f"[runner] claim {task_id[:8]} - {task['goal'][:60]}")
 
     # A task that came back from a red CI keeps its branch and worktree: re-enter them.
@@ -225,10 +235,6 @@ def attempt(row):
     # The CLI prints the lane prompt after "Paste this into the specialist:".
     marker = "Paste this into the specialist:"
     prompt = out.split(marker, 1)[1].strip() if marker in out else out.strip()
-
-    if DRY_RUN:
-        print(f"[runner] dry run: would start `{LANE_CMD or '<no lane>'}`, {len(prompt)} chars of prompt")
-        return False
 
     budget_minutes = task.get("budgetMinutes", 0) or 0
     status, detail = run_lane(task, prompt, log_path(task), budget_minutes)
@@ -389,7 +395,8 @@ def main(argv):
     merged_any = False
     for ready in data.get("tasks", []):
         if (
-            ready.get("state") == "review"
+            not DRY_RUN
+            and ready.get("state") == "review"
             and ready.get("autoMerge")
             and ready.get("verdict") == "PASS"
             and ready.get("ciConclusion") == "success"
@@ -411,6 +418,9 @@ def main(argv):
     attempted = queued[:MAX_TASKS]
     print(f"[runner] {len(queued)} queued, attempting {len(attempted)}")
     results = [attempt(task) for task in attempted]
+    if DRY_RUN:
+        print("[runner] dry run: nothing executed")
+        return 0
     print(f"[runner] {sum(results)}/{len(attempted)} reached review")
     return 0 if all(results) else 1
 
