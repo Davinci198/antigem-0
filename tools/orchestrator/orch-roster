@@ -229,7 +229,68 @@ def verify(document):
           f"digest {document['digest'][:12]})")
 
 
+def apply_to(target):
+    """Merge the published agents into a container config, leaving everything else alone."""
+    roster_path = os.path.join(OUT, "roster.json")
+    if not os.path.isfile(roster_path):
+        die(f"apply: nothing published at {roster_path}; run orch-roster first", 1)
+    with open(roster_path, encoding="utf-8") as handle:
+        published = json.load(handle)
+    agents = {
+        agent["name"]: {
+            "model": agent["model"],
+            "mode": agent["mode"],
+            "description": agent["description"],
+            "prompt": agent["prompt"],
+        }
+        for agent in published.get("agents", [])
+    }
+    if not agents:
+        die("apply: the published roster has no agents", 1)
+    config = {}
+    if os.path.isfile(target):
+        try:
+            with open(target, encoding="utf-8") as handle:
+                config = json.load(handle)
+        except (OSError, ValueError) as error:
+            die(f"apply: cannot read {target}: {error}", 2)
+        backup = f"{target}.bak-{int(time.time())}"
+        with open(backup, "w", encoding="utf-8") as handle:
+            json.dump(config, handle, indent=2, ensure_ascii=False)
+        print(f"backup: {backup}")
+    merged = dict(config.get("agent") or {})
+    merged.update(agents)
+    config["agent"] = merged
+    directory = os.path.dirname(os.path.abspath(target)) or "."
+    os.makedirs(directory, exist_ok=True)
+    tmp = f"{target}.tmp.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(config, handle, indent=2, ensure_ascii=False)
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, target)
+    print(f"applied: {len(agents)} agents into {target}")
+    # Prove the write: the target must now hash to the same agent block as the roster.
+    digest = hashlib.sha256(
+        canonical({name: config["agent"][name] for name in agents}).encode()
+    ).hexdigest()
+    expected = hashlib.sha256(canonical({
+        a["name"]: {"model": a["model"], "mode": a["mode"], "description": a["description"], "prompt": a["prompt"]}
+        for a in published.get("agents", [])
+    }).encode()).hexdigest()
+    if digest != expected:
+        die("apply: the written agent block does not match the roster", 3)
+    print(f"agent block sha: {digest[:12]}")
+
+
 def main(argv):
+    if "--apply" in argv:
+        index = argv.index("--apply")
+        if index + 1 >= len(argv):
+            die("apply: --apply needs the target config path", 2)
+        apply_to(argv[index + 1])
+        return 0
     document, text = build()
     if "--strict" in argv and document["brokenSkills"]:
         die(f"refused: broken skills: {', '.join(document['brokenSkills'])}", 3)
@@ -243,6 +304,24 @@ def main(argv):
         verify(document)
         return 0
     path = write(document, text)
+    if "--emit-config" in argv:
+        # A fragment the container can drop into its own config: agents only, no providers, no keys.
+        block = {
+            "agent": {
+                agent["name"]: {
+                    "model": agent["model"],
+                    "mode": agent["mode"],
+                    "description": agent["description"],
+                    "prompt": agent["prompt"],
+                }
+                for agent in document["agents"]
+            }
+        }
+        config_path = os.path.join(OUT, "agents.block.json")
+        with open(config_path, "w", encoding="utf-8") as handle:
+            json.dump(block, handle, indent=2, ensure_ascii=False)
+            handle.write("\n")
+        print(f"agent block: {config_path}")
     print(f"published: {path}")
     print(f"agents: {len(document['agents'])}  providers: {len(document['providers'])}  "
           f"skills: {len(document['skills'])}")
