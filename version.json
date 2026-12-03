@@ -1,12 +1,12 @@
 {
-  "version_code": 157,
-  "version_name": "1.4.12",
+  "version_code": 158,
+  "version_name": "1.4.13",
   "min_supported_version_code": 1,
   "changelog": [
-    "Settings → Comenzi slash → Orchestrator: one panel for the board, every orch command, roster and models, app agents and the offline guide",
-    "Pick each subagent's model from the panel; the override is applied to the container and survives a Termux publish",
-    "AGY, Claude, OpenCode, Hermes and DSH can take a task: the panel opens the chat, sends the lane prompt and saves the report; you press Finish after the diff",
-    "The repository is chosen from dev (or cloned fresh), orch-runner --dry-run no longer claims, and the runner plus apply-roster are published on /sdcard"
+    "Comenzi slash is now a hub: the / command editor and the Orchestrator panel are separate subsections",
+    "Install CLI copies orch, orch-roster and orch-runner into /usr/local/lib and puts wrappers in /usr/local/bin, so deleting the /sdcard copy no longer breaks the commands",
+    "The chosen repository is written to workspace/repo.env, so the terminal wrappers and the panel use the same checkout",
+    "The panel remembers the repository under dev and keeps the shared board in /sdcard/AntiGem/orch/workspace"
   ],
   "is_critical": false
 }
