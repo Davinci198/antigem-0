@@ -150,6 +150,12 @@ d["mcp"]["remote"]["url"] = "https://mcp.example.com"
 json.dump(d, open(p, "w"))
 PYC
 
+
+# An importable fragment: agents only, no providers, no keys.
+$R --emit-config >/dev/null 2>&1
+BLOCK=$(python3 -c "import json;d=json.load(open('$T/out/agents.block.json'));print(sorted(d['agent']), 'providers' in d, 'apiKey' in json.dumps(d))" 2>/dev/null)
+check "the agent block is importable and carries no provider" "$(printf '%s' "$BLOCK" | grep -c "\['one', 'two'\] False False")"
+
 rm -rf "$T"
 echo "roster tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

@@ -243,6 +243,24 @@ def main(argv):
         verify(document)
         return 0
     path = write(document, text)
+    if "--emit-config" in argv:
+        # A fragment the container can drop into its own config: agents only, no providers, no keys.
+        block = {
+            "agent": {
+                agent["name"]: {
+                    "model": agent["model"],
+                    "mode": agent["mode"],
+                    "description": agent["description"],
+                    "prompt": agent["prompt"],
+                }
+                for agent in document["agents"]
+            }
+        }
+        config_path = os.path.join(OUT, "agents.block.json")
+        with open(config_path, "w", encoding="utf-8") as handle:
+            json.dump(block, handle, indent=2, ensure_ascii=False)
+            handle.write("\n")
+        print(f"agent block: {config_path}")
     print(f"published: {path}")
     print(f"agents: {len(document['agents'])}  providers: {len(document['providers'])}  "
           f"skills: {len(document['skills'])}")
