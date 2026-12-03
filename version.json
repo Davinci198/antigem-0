@@ -1,11 +1,11 @@
 {
-  "version_code": 153,
-  "version_name": "1.4.8",
+  "version_code": 154,
+  "version_name": "1.4.9",
   "min_supported_version_code": 1,
   "changelog": [
-    "A Tasks screen for the orchestrator: the app lists queued, running, review, merged and failed tasks with their age and remaining budget, opens a task's report path, and sends a verdict from the phone",
-    "Two local bridge routes behind it, GET /orch/board and POST /orch/verdict, guarded by the same per-launch X-Chat-Token as the chat channel; nothing new listens on a port",
-    "When the orchestrator is unreachable the screen says why instead of showing an empty list, and PASS stays disabled until the task carries a CI run id"
+    "The words that decide access stay English in every language: allow, deny, the reason boxes, the scope of an 'always allow' (this conversation, this workspace, everywhere), Allow all / Deny all and 'Always…'",
+    "The same goes for what cannot be undone - delete forever, empty trash, erase, replace a backup, discard unsaved work - and for the words you type to confirm. 54 keys, checked before anything compiles",
+    "The About card, the release notes and the update dialog open this project's repository instead of the upstream fork's"
   ],
   "is_critical": false
 }
