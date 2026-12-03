@@ -12,6 +12,7 @@ data class OrchEnv(
     val orchCli: String,
     val baseDir: String,
     val workspace: String,
+    val home: String,
     val repo: String,
     val wtRoot: String,
     val config: String,
@@ -89,6 +90,7 @@ object OrchCli {
                 orchCli = root.orchCli,
                 baseDir = base,
                 workspace = "$base/workspace",
+                home = home,
                 repo = values["REPOPATH"]?.takeIf { it.isNotBlank() } ?: "$home/dev/antigem",
                 wtRoot = "$home/dev/wt",
                 config = values["CFG"].orEmpty(),
@@ -226,6 +228,53 @@ object OrchCli {
         }.getOrElse { return OrchResult.Unavailable(it.message ?: it.javaClass.simpleName) }
             ?: return OrchResult.Unavailable("orch-sync could not be started")
         return OrchResult.Ok(OrchExec(result.exitCode, result.output, result.durationMs, command))
+    }
+
+    /**
+     * Install stable `orch`, `orch-roster` and `orch-runner` commands in the container's PATH.
+     * The binaries are copied to /usr/local/lib, so deleting the published /sdcard copy does not
+     * break them; the wrappers keep the shared workspace and the chosen checkout.
+     */
+    suspend fun installCli(context: Context, env: OrchEnv): OrchResult<OrchExec> {
+        val lib = if (env.termux) "${env.home}/.local/lib/antigem-orch" else "/usr/local/lib/antigem-orch"
+        val bin = if (env.termux) "${env.home}/.local/bin" else "/usr/local/bin"
+        val q = OrchTaskRepository::shellQuote
+        val source = env.baseDir
+        val wrapper = """
+            #!/bin/sh
+            LIB=${'$'}(CDPATH= cd -- "${'$'}(dirname -- "${'$'}0")/../lib/antigem-orch" && pwd)
+            [ -f ${q(env.workspace)}/repo.env ] && . ${q(env.workspace)}/repo.env
+            export ORCH_WORKSPACE=${q(env.workspace)}
+            export ORCH="${'$'}LIB/orch"
+            if [ "${'$'}(basename -- "${'$'}0")" = "orch-roster" ] && [ -f /root/.antigem_bridge/opencode/opencode.json ]; then
+              export ORCH_ROSTER_CONFIG=/root/.antigem_bridge/opencode/opencode.json
+            fi
+            exec python3 "${'$'}LIB/${'$'}(basename -- "${'$'}0")" "${'$'}@"
+        """.trimIndent()
+        val script = buildString {
+            append("set -e\n")
+            append("mkdir -p "); append(q(lib)); append(' '); append(q(bin)); append("\n")
+            listOf("orch", "orch-roster", "orch-runner").forEach { tool ->
+                append("cp "); append(q("$source/$tool")); append(' '); append(q("$lib/$tool")); append("\n")
+            }
+            append("chmod 755 "); append(q(lib)); append("/*\n")
+            append("cat > "); append(q("$bin/orch")); append(" <<'ANTIGEM_ORCH_WRAPPER'\n")
+            append(wrapper); append("\nANTIGEM_ORCH_WRAPPER\n")
+            append("cp "); append(q("$bin/orch")); append(' '); append(q("$bin/orch-roster")); append("\n")
+            append("cp "); append(q("$bin/orch")); append(' '); append(q("$bin/orch-runner")); append("\n")
+            append("chmod 755 "); append(q("$bin")); append("/orch "); append(q("$bin")); append("/orch-roster "); append(q("$bin")); append("/orch-runner\n")
+            append("mkdir -p "); append(q(env.workspace)); append("\n")
+            append("printf \"ORCH_REPO=%s\\nORCH_WT_ROOT=%s\\n\" ")
+            append(q(env.repo)); append(' '); append(q(env.wtRoot))
+            append(" > "); append(q("${env.workspace}/repo.env")); append("\n")
+            append(q("$bin/orch")); append(" board --json >/dev/null\n")
+            append("command -v orch || true\n")
+        }
+        val result = runCatching {
+            OrchTaskRepository.exec(context, script, 120L)
+        }.getOrElse { return OrchResult.Unavailable(it.message ?: it.javaClass.simpleName) }
+            ?: return OrchResult.Unavailable("the CLI installer could not be started")
+        return OrchResult.Ok(OrchExec(result.exitCode, result.output, result.durationMs, "install-cli"))
     }
 
     /** Write a report with base64 so no quote, newline or `$` in the model's text reaches the shell. */

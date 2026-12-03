@@ -138,7 +138,20 @@ fun OrchRosterTab(env: OrchEnv?, onResult: (OrchUiResult) -> Unit, onEnvReload: 
                                 }, enabled = !busy) { Text("Apply to container") }
                             }
                             TextButton(onClick = { reload += 1 }, enabled = !busy) { Text("Refresh") }
+                            TextButton(onClick = {
+                                scope.launch {
+                                    busy = true
+                                    val installed = OrchCli.installCli(context, env)
+                                    busy = false
+                                    onResult(installed.toRosterUi("Install CLI"))
+                                }
+                            }, enabled = !busy) { Text("Install CLI") }
                         }
+                        Text(
+                            "Install CLI copies orch, orch-roster and orch-runner into /usr/local/lib and puts wrappers in /usr/local/bin. Deleting the /sdcard copy does not break them.",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         if (!env.repoReady && env.git.isNotBlank()) {
                             TextButton(onClick = {
                                 scope.launch {
