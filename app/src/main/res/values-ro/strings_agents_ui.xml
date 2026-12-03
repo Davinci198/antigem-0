@@ -34,9 +34,6 @@
 
     <!-- AgentApprovalPanel.kt -->
     <string name="agui_agents_header">AGENȚI</string>
-    <string name="agui_deny">Refuză</string>
-    <string name="agui_allow">Permite</string>
-    <string name="agui_deny_placeholder">Spune-i agentului ce să facă în schimb (opțional)</string>
 
     <!-- AgentStatusUi.kt -->
     <string name="agui_restarting">Se repornește…</string>
@@ -84,18 +81,9 @@
     <string name="agui_open_web_page">Deschizi o pagină web?</string>
     <string name="agui_generate_image">Generezi o imagine?</string>
     <string name="agui_use_tool">Folosești %1$s?</string>
-    <string name="agui_allow_tool">Permiți %1$s?</string>
-    <string name="agui_scope_conversation">Pentru această conversație</string>
-    <string name="agui_scope_conversation_desc">Nu mai întreba în acest chat</string>
-    <string name="agui_scope_workspace">În acest spațiu de lucru</string>
-    <string name="agui_scope_workspace_desc">Nu mai întreba în acest proiect</string>
-    <string name="agui_scope_everywhere">Peste tot</string>
-    <string name="agui_scope_everywhere_desc">Nu mai întreba nicăieri</string>
-    <string name="agui_agy_deny_placeholder">Spune-i lui Antigravity ce să facă în schimb (opțional)</string>
 
     <!-- DshApprovals.kt -->
     <string name="agui_dsh_tool">Permiți instrumentul harness-ului?</string>
-    <string name="agui_dsh_deny_placeholder">Spune-i lui DeepSeek Harness ce să facă în schimb (opțional)</string>
 
     <!-- HermesModelSheet.kt -->
     <string name="agui_connect">Conectare</string>

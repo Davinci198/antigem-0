@@ -575,9 +575,6 @@
     <string name="prov_permission_work_outside"> lucrează în afara proiectului?</string>
     <string name="prov_permission_use_skill">Folosește un skill?</string>
     <string name="prov_permission_allow_action">Permite %s?</string>
-    <string name="prov_permission_allow">Permite</string>
-    <string name="prov_permission_allow_all">Permite tot</string>
-    <string name="prov_permission_allow_all_multiple">Întotdeauna permite %s</string>
     <string name="prov_permission_saved_note">OpenCode ține minte asta pentru proiect</string>
     <string name="prov_permission_opencode_rules">Reguli OpenCode</string>
     <string name="prov_permission_ask_first">Întreabă prima dată</string>
@@ -591,7 +588,6 @@
     <string name="prov_permission_approvals_title">Aprobări</string>
     <string name="prov_permission_approvals_detail">ceea ce OpenCode întreabă înainte de a face</string>
     <string name="prov_permission_note">Se aplică chatului curent și chaturilor noi. Cererile apar deasupra casetei de mesaje.</string>
-    <string name="prov_permission_deny_placeholder">Spune OpenCode-ului ce să facă în schimb (opțional)</string>
 
     <!-- Știri sheet modele OpenCode (OpenCodeModelSheet) -->
     <string name="prov_model_testing">Se testează %1$d/%2$d…</string>

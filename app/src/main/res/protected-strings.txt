@@ -1,0 +1,76 @@
+# Strings that a translation may not change.
+#
+# These are the words a person reads at the moment they allow or refuse something, or confirm a
+# deletion that cannot be undone. A wrong translation there is not a wording problem: "Deny" reading
+# "Allow", or "Delete forever" reading "Keep", grants access or destroys data because of a typo.
+#
+# Rule, enforced by antigem-verify: every key in this file must exist in values/ and must NOT exist in
+# values-ro/ (or any other locale). Android falls back to values/, so these render in English whatever
+# language the user picked. Plain navigation ("Back", "Cancel", "Close") is not protected: changing it
+# can only lead to a refusal, not to a grant.
+#
+# Adding a security screen: put its decision and irreversible-confirmation keys here, remove them from
+# values-ro/, and run antigem-verify.
+
+# Approvals: allow, deny, and the box where the reason is typed.
+agui_allow
+agui_allow_tool
+agui_deny
+agui_deny_placeholder
+agui_agy_deny_placeholder
+agui_dsh_deny_placeholder
+cperm_allow
+cperm_allow_tool
+cperm_deny_placeholder
+prov_permission_allow
+prov_permission_allow_all
+prov_permission_allow_all_multiple
+
+# Private Space: what is deleted or replaced for good, and the words typed to confirm it.
+ps_privatespace_item_deleteforever
+ps_privatespace_item_deleteforevertext
+ps_privatespace_item_deleteforevertitle
+ps_privatespace_list_emptytrash
+ps_privatespace_list_emptytrashtext
+ps_privatespace_list_emptytrashtitle
+ps_privatespace_lock_eraseconfirm
+ps_privatespace_lock_erasetext
+ps_privatespace_lock_erasetitle
+ps_privatespace_lock_eraseword
+ps_privatespace_settings_deleteconfirm
+ps_privatespace_settings_deletespace
+ps_privatespace_settings_deletetext
+ps_privatespace_settings_deletetitle
+ps_privatespace_backup_replace
+ps_privatespace_backup_replaceconfirmtext
+ps_privatespace_backup_replaceconfirmtitle
+ps_privatespace_backup_replaceword
+
+# Plan review and scope choices: "Approve" versus "Keep planning", and how far an "always allow"
+# reaches (this conversation, this workspace, everywhere). A mistranslation widens a grant.
+cperm_approve_auto_accept_edits
+cperm_approve_review_each_edit
+cperm_keep_planning
+cperm_plan_change_prompt
+cperm_scope_session
+cperm_scope_project_only_me
+cperm_scope_project_shared
+cperm_scope_everywhere
+cperm_always_allow_rules
+cperm_allow_access_directories
+cperm_switch_mode
+agui_scope_conversation
+agui_scope_conversation_desc
+agui_scope_workspace
+agui_scope_workspace_desc
+agui_scope_everywhere
+agui_scope_everywhere_desc
+prov_permission_deny_placeholder
+l2_allow_all_count
+l2_deny_all_count
+l2_always_ellipsis
+
+# Discarding unsaved work cannot be undone.
+ps_privatespace_item_discard
+ps_privatespace_item_discardtext
+ps_privatespace_item_discardtitle
