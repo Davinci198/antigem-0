@@ -303,6 +303,7 @@ def board_rows():
             "returnedBy": t.get("returnedBy", "") if isinstance(t.get("returnedBy"), str) else "",
             "ciRedCount": int(t.get("ciRedCount", 0) or 0),
             "reusedStash": t.get("reusedStash", "") if isinstance(t.get("reusedStash"), str) else "",
+            "mergeCommit": t.get("mergeCommit", "") if isinstance(t.get("mergeCommit"), str) else "",
             "verdict": t.get("verdict", "") if isinstance(t.get("verdict"), str) else "",
         })
     return rows
@@ -829,6 +830,86 @@ def cmd_ci_sync(args):
     sys.exit(ci_sync_one(t, getattr(args, "apply", False)))
 
 
+def cmd_merge(args):
+    """The only place a task reaches master.
+
+    `verdict PASS` records approval; this runs git. It refuses unless the approval, the green run and
+    the branch tip are the same commit, the checkout is on master, master is an ancestor of the branch
+    (so the merge is a fast-forward), and the worktree has no tracked changes. Measured: git exits 128
+    on a non-fast-forward, 0 on "Already up to date", and fast-forwards HEAD when HEAD is another
+    branch — so none of those can be inferred from the exit code alone.
+    """
+    with task_lock(args.id):
+        _merge_locked(args)
+
+
+def _merge_locked(args):
+    t = load(args.id)
+    require_state(t, "review", "merge")
+    if t.get("verdict") != "PASS":
+        die(f"merge: verdict is {t.get('verdict') or 'none'}, expected PASS", 2)
+    if t.get("ciConclusion") != "success":
+        die(
+            "merge: CI is not green for this task; run `orch ci-sync <id> --apply` first",
+            4,
+        )
+    branch = t.get("branch", "")
+    tip = git("rev-parse", "--verify", "-q", f"refs/heads/{branch}").stdout.strip() if branch else ""
+    if not tip:
+        die(f"merge: branch {branch or '(none)'} does not exist", 2)
+    green = t.get("ciGreenSha", "")
+    if not green or green != tip:
+        die(
+            f"merge: the green run was for {green[:12] or 'nothing'}, the branch tip is {tip[:12]}\n"
+            f"rule: merge exactly what CI built (protocol §2)",
+            4,
+        )
+    head_ref = git("symbolic-ref", "--short", "HEAD").stdout.strip()
+    if head_ref != "master":
+        die(
+            f"merge: the checkout is on {head_ref or 'a detached HEAD'}, not master; "
+            f"git would fast-forward the wrong branch",
+            2,
+        )
+    if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+        die("merge: the master checkout has tracked changes; commit or discard them first", 2)
+    if git("merge-base", "--is-ancestor", "master", branch).returncode != 0:
+        die(
+            f"merge: master is not an ancestor of {branch}; this is not a fast-forward. "
+            f"A human decides whether to rebase",
+            2,
+        )
+    master_tip = git("rev-parse", "master").stdout.strip()
+    if args.check:
+        print(f"{t['id']}: would fast-forward master {master_tip[:12]}..{tip[:12]} from {branch}")
+        return
+    if master_tip != tip:
+        merged = git("merge", "--ff-only", branch)
+        if merged.returncode != 0:
+            die(f"merge: git refused: {merged.stderr.strip()[:200]}", 3)
+    new_tip = git("rev-parse", "master").stdout.strip()
+    t["mergeCommit"] = new_tip
+    if args.push:
+        pushed = git("push", "origin", "master")
+        if pushed.returncode != 0:
+            t["state"] = "merged"
+            t["mergedAt"] = now_ms()
+            t["pushError"] = pushed.stderr.strip()[:300]
+            save(t)
+            die(
+                f"merge: merged locally as {new_tip[:12]}, but the push failed: "
+                f"{pushed.stderr.strip().splitlines()[-1][:160] if pushed.stderr.strip() else 'unknown'}\n"
+                f"rule: local truth is recorded, remote is not updated; push again by hand",
+                7,
+            )
+        t["pushedAt"] = now_ms()
+    t["state"] = "merged"
+    t["mergedAt"] = now_ms()
+    save(t)
+    print(f"{t['id']}: merged {new_tip[:12]} (master {master_tip[:12]}..{new_tip[:12]})")
+    print(f"next: orch archive {t['id']}")
+
+
 def cmd_verdict(args):
     with task_lock(args.id):
         _verdict_locked(args)
@@ -860,10 +941,12 @@ def _verdict_locked(args):
                 "rule: the presence of a run id is not a green build (protocol §1.2)",
                 4,
             )
-        t["state"] = "merged"
-        t["mergedAt"] = now_ms()
+        # Approval, not publication: `merged` is written only by `orch merge`, which is the one place
+        # that runs git. Before this, `merged` meant "reviewed" and master had never been touched.
         t["verdict"] = "PASS"
         t["reason"] = args.reason
+        t["approvedAt"] = now_ms()
+        t["approvedSha"] = tip
     else:
         t["state"] = "failed"
         t["finishedAt"] = now_ms()
@@ -1785,7 +1868,13 @@ def build_parser():
     )
     sp.set_defaults(func=cmd_ci_sync)
 
-    sp = sub.add_parser("verdict", help="review -> merged|failed")
+    sp = sub.add_parser("merge", help="review -> merged: fast-forward master onto the approved, green tip")
+    sp.add_argument("id")
+    sp.add_argument("--check", action="store_true", help="print what would be merged; change nothing")
+    sp.add_argument("--no-push", dest="push", action="store_false", help="merge locally, do not push")
+    sp.set_defaults(func=cmd_merge)
+
+    sp = sub.add_parser("verdict", help="record the reviewer verdict (review -> merged|failed)")
     sp.add_argument("id")
     sp.add_argument(
         "--verdict", required=True, type=str.upper, choices=("PASS", "FAIL")

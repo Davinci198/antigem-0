@@ -77,7 +77,8 @@ ORCH_CI_POLL_CMD="$GREEN" $O ci-sync "$ID" --apply >/dev/null 2>&1
 CONC=$(python3 -c "import json;print(json.load(open('$T/workspace/tasks/$ID.json')).get('ciConclusion'))")
 check "green records ciConclusion=success" "$([ "$CONC" = "success" ] && echo 1)" "$CONC"
 OUTV=$($O verdict "$ID" --verdict PASS --reason "reviewed" 2>&1); rcv=$?
-check "PASS on a green run reaches merged" "$([ "$rcv" = 0 ] && echo 1)" "$OUTV"
+PASSSTATE=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d['state'],d.get('verdict'),bool(d.get('approvedSha')))")
+check "PASS records approval and leaves the task in review" "$([ "$rcv" = 0 ] && [ "$PASSSTATE" = "review PASS True" ] && echo 1)" "$OUTV $PASSSTATE"
 
 task review R4 "$BASE" 0 0
 python3 -c "import json;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['ciConclusion']='cancelled';json.dump(d,open(p,'w'))"
@@ -220,6 +221,64 @@ python3 -c "import json,sys;p='$T/workspace/tasks/$ID.json';d=json.load(open(p))
 printf '# report\n\nx\n' > "$T/report.md"
 OUTTREE=$($O finish "$ID" --report "$T/report.md" 2>&1); rctree=$?
 check "the no-new-work refusal is the tree gate" "$([ "$rctree" = 3 ] && printf '%s' "$OUTTREE" | grep -q 'the tree is the one that went red' && echo 1)" "$OUTTREE"
+
+
+# ── merge: the only command that touches master ─────────────────────────────────────────────────
+git -C "$T/repo" checkout -q master 2>/dev/null || true
+MID="12121212-3434-5656-7878-909090909090"
+MBR="try/$MID-specialist-code"
+git -C "$T/repo" worktree add -q -b "$MBR" "$T/wt/$MID" master
+printf 'merged work\n' > "$T/wt/$MID/m.txt"
+git -C "$T/wt/$MID" add m.txt && git -C "$T/wt/$MID" commit -qm "work"
+MTIP=$(git -C "$T/repo" rev-parse "$MBR")
+cat > "$T/workspace/tasks/$MID.json" <<EOF
+{"id": "$MID", "goal": "merge test", "state": "review", "owner": "specialist:code",
+ "scopePaths": ["m.txt"], "requester": "lead", "createdAt": 5, "retryCount": 0,
+ "branch": "$MBR", "worktree": "$T/wt/$MID", "verdict": "PASS", "reason": "ok",
+ "ciConclusion": "success", "ciGreenSha": "$MTIP"}
+EOF
+MASTER_BEFORE=$(git -C "$T/repo" rev-parse master)
+$O merge "$MID" --check >/dev/null 2>&1
+check "merge --check changes nothing" "$([ "$(git -C "$T/repo" rev-parse master)" = "$MASTER_BEFORE" ] && echo 1)"
+$O merge "$MID" --no-push >/dev/null 2>&1; rcm=$?
+MSTATE=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$MID.json'));print(d['state'], d.get('mergeCommit')=='$MTIP')")
+check "merge fast-forwards master and records merged" "$([ "$rcm" = 0 ] && [ "$MSTATE" = "merged True" ] && [ "$(git -C "$T/repo" rev-parse master)" = "$MTIP" ] && echo 1)" "$MSTATE"
+
+# not a fast-forward: master moved past the branch
+MID2="13131313-3535-5757-7979-919191919191"
+MBR2="try/$MID2-specialist-code"
+git -C "$T/repo" worktree add -q -b "$MBR2" "$T/wt/$MID2" master
+printf 'x\n' > "$T/wt/$MID2/x.txt" && git -C "$T/wt/$MID2" add x.txt && git -C "$T/wt/$MID2" commit -qm x
+TIP2=$(git -C "$T/repo" rev-parse "$MBR2")
+printf 'master moved\n' > "$T/repo/mm.txt" && git -C "$T/repo" add mm.txt && git -C "$T/repo" commit -qm "master moved"
+cat > "$T/workspace/tasks/$MID2.json" <<EOF
+{"id": "$MID2", "state": "review", "goal": "ff test", "owner": "specialist:code", "createdAt": 6,
+ "branch": "$MBR2", "worktree": "$T/wt/$MID2", "verdict": "PASS",
+ "ciConclusion": "success", "ciGreenSha": "$TIP2", "scopePaths": ["x.txt"], "requester": "lead"}
+EOF
+OUTFF=$($O merge "$MID2" --no-push 2>&1); rcff=$?
+check "a non-fast-forward merge is refused (exit 2)" "$([ "$rcff" = 2 ] && echo 1)" "$OUTFF"
+
+# stale green: approval is pinned to a different commit
+MID3="14141414-3636-5858-7a7a-929292929292"
+MBR3="try/$MID3-specialist-code"
+git -C "$T/repo" worktree add -q -b "$MBR3" "$T/wt/$MID3" master
+printf 'y\n' > "$T/wt/$MID3/y.txt" && git -C "$T/wt/$MID3" add y.txt && git -C "$T/wt/$MID3" commit -qm y
+cat > "$T/workspace/tasks/$MID3.json" <<EOF
+{"id": "$MID3", "state": "review", "goal": "stale test", "owner": "specialist:code", "createdAt": 7,
+ "branch": "$MBR3", "worktree": "$T/wt/$MID3", "verdict": "PASS",
+ "ciConclusion": "success", "ciGreenSha": "$(git -C "$T/repo" rev-parse master)", "scopePaths": ["y.txt"], "requester": "lead"}
+EOF
+OUTSTALE=$($O merge "$MID3" --check 2>&1); rcstale2=$?
+check "merge refuses a green run older than the tip (exit 4)" "$([ "$rcstale2" = 4 ] && printf '%s' "$OUTSTALE" | grep -q 'green run was for' && echo 1)" "$OUTSTALE"
+
+# the checkout must be on master
+TIP3=$(git -C "$T/repo" rev-parse "$MBR3")
+python3 -c "import json;p='$T/workspace/tasks/$MID3.json';d=json.load(open(p));d['ciGreenSha']='$TIP3';json.dump(d,open(p,'w'))"
+git -C "$T/repo" checkout -q -b side
+OUTSIDE=$($O merge "$MID3" --check 2>&1); rcside=$?
+git -C "$T/repo" checkout -q master
+check "merge refuses when HEAD is not master (exit 2)" "$([ "$rcside" = 2 ] && printf '%s' "$OUTSIDE" | grep -q 'not master' && echo 1)" "$OUTSIDE"
 
 rm -rf "$T"
 echo "ci-return tests: $pass passed, $fail failed"
