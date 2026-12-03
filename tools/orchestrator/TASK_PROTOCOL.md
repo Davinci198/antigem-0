@@ -17,7 +17,7 @@ A task is a single JSON file at `workspace/tasks/<task-id>.json`. The lead write
 | `acceptance` | array[string] | yes | Machine-checkable criteria. Each item is a predicate that evaluates to true/false on evidence. Examples: `build:green`, `test:pass:unit`, `test:pass:ui:MainActivity`, `lint:clean`, `diff:no-unverified-claims`. |
 | `owner` | string | yes | One of: `lead`, `reviewer`, `specialist:code`, `specialist:bug`, `specialist:i18n`, `specialist:research`. Determines worktree naming and model lane. |
 | `worktree` | string | yes | Absolute path, e.g. `/data/data/com.termux/files/home/dev/wt/feat-login-specialist:code`. Set by lead at creation; runner must not change it. |
-| `branch` | string | yes | Git branch name, format `try/<task-id>-<owner-lane>`. Cut from `master` at creation. |
+| `branch` | string | yes | Git branch name, format `feat/orch-<task-id>-<owner-lane>`. Cut from `master` at creation. |
 | `budgetMinutes` | integer | yes | Hard wall-clock limit for the specialist. Runner kills at this mark. |
 | `budgetModel` | string | yes | Model identifier the specialist must use (e.g. `mercury`, `beam`, `poolside`, `particle`). |
 | `scopePaths` | array[string] | yes | Absolute file prefixes the specialist may touch. No two tasks may have overlapping prefixes (enforced by lead at creation). |
@@ -188,20 +188,20 @@ A **fan-out task** is a task whose `owner` is `fanout` (a special value). It beh
   `review` state to wait for and `finish` cannot be called before this step. This is the implemented
   order, and the one the runner drives: `claim` → candidates commit → `harvest` → `finish` → `ci` →
   `verdict`.
-  1. Reviewer views each candidate's diff with `git diff master...try/<task>-<agent>`.
+  1. Reviewer views each candidate's diff with `git diff master...feat/orch-<task>-<agent>`.
   2. Reviewer names the candidates to take; the CLI applies them **whole**, with `git apply --3way`.
      Picking individual hunks is an interactive review and is not automated - a conflict refuses with
      exit 3 and leaves nothing behind rather than producing a half-applied harvest.
-  3. The harvested result is written to a **new branch** `try/<task>-harvested` cut from `master`.
+  3. The harvested result is written to a **new branch** `feat/orch-<task>-harvested` cut from `master`.
   4. The harvest commit message: `harvest: <task-id> from <comma-separated-agent-ids>`.
   5. The original candidate branches are **not merged**; they stay for reference.
-  6. The task record gets `harvestedFrom: ["mercury", "beam"]`, `branch: "try/<task>-harvested"` and the
+  6. The task record gets `harvestedFrom: ["mercury", "beam"]`, `branch: "feat/orch-<task>-harvested"` and the
      matching `worktree`, so `finish` and the CI gate work on the harvest from then on.
 
 ### 4.3 One CI run on the harvest
 
-- CI runs **once** on `try/<task>-harvested`.
-- If CI green + reviewer PASS → `merged` (lead fast-forwards `master` to `try/<task>-harvested`).
+- CI runs **once** on `feat/orch-<task>-harvested`.
+- If CI green + reviewer PASS → `merged` (lead fast-forwards `master` to `feat/orch-<task>-harvested`).
 - If CI red → task goes to `failed` (same as single-lane: returns to lead, not to candidates).
 - The candidates' individual CI runs (if any) are informational only; the gate is the harvest CI.
 
@@ -283,8 +283,8 @@ The board **never** shows a task as `running` if the runner has not received out
 | `workspace/tasks/<id>.json` | Lead (create), Runner (state transitions), Reviewer (verdict), Lead (merge/waiver) | Runner, Board, Reviewer, Lead |
 | `workspace/reports/<id>.md` | Specialist (at finish) | Reviewer, Runner (validation) |
 | `workspace/logs/<id>-*.log/.xml/.txt` | Specialist (during work) | Reviewer (evidence), Runner (validation) |
-| `try/<task>-<agent>` (branch) | Runner (at start) | Reviewer (diff), CI, Lead (merge) |
-| `try/<task>-harvested` (branch) | Reviewer (harvest) | CI, Lead (merge) |
+| `feat/orch-<task>-<agent>` (branch) | Runner (at start) | Reviewer (diff), CI, Lead (merge) |
+| `feat/orch-<task>-harvested` (branch) | Reviewer (harvest) | CI, Lead (merge) |
 | `workspace/tasks/archive/<id>.json` | Lead (on merge or final fail) | History, audit |
 
 ---
@@ -293,9 +293,9 @@ The board **never** shows a task as `running` if the runner has not received out
 
 1. **No overlapping scopes:** For any two tasks with `state ∈ {queued, running, review}`, `scopePaths` arrays have no common prefix. Lead enforces at creation; runner asserts at pickup.
 2. **One task per worktree:** `worktree` is unique across all non-archived tasks.
-3. **Branch matches task:** `branch` always equals `try/<task-id>-<owner-lane>` (or `-harvested`). No manual renames.
+3. **Branch matches task:** `branch` always equals `feat/orch-<task-id>-<owner-lane>` (or `-harvested`). No manual renames.
 4. **Report before review:** `running → review` transition is blocked if `reportPath` missing or invalid.
-5. **CI on exact branch:** The CI gate uses the commit at the tip of `branch` (or `try/<task>-harvested`). No "latest master" substitution.
+5. **CI on exact branch:** The CI gate uses the commit at the tip of `branch` (or `feat/orch-<task>-harvested`). No "latest master" substitution.
 6. **Numbers are counted:** Any number in a report without a `how counted` command is a protocol violation.
 7. **No silent merges:** `merged` is reached only via reviewer PASS + CI green on the exact tip + an explicit `orch merge` (or, for a task created with `autoMerge: true`, the runner invoking that same command). No merge when master has moved past the branch; no merge path outside `orch merge`.
 
