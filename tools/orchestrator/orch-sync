@@ -1,0 +1,22 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Publish the orchestrator to the place the phone can see.
+#
+# The AntiGem app runs commands inside its own Ubuntu container, where /sdcard is the shared
+# storage and the app's own home is private to it. So the copy the phone executes has to live on
+# /sdcard: both Termux and the container can read it, and `orch` keeps its workspace next to
+# itself, which makes that workspace the single board both sides look at.
+#
+# Run this after every change to ~/dev/orchestrator/orch.
+set -eu
+
+SRC="$(cd "$(dirname "$0")" && pwd)"
+DST="/sdcard/AntiGem/orch"
+
+mkdir -p "$DST/workspace/tasks" "$DST/workspace/tasks/archive" "$DST/workspace/reports"
+cp "$SRC/orch" "$DST/orch"
+cp "$SRC/TASK_PROTOCOL.md" "$DST/TASK_PROTOCOL.md" 2>/dev/null || true
+chmod 700 "$DST/orch"
+
+echo "published: $DST/orch"
+echo "board:     python3 $DST/orch board"
+echo "tasks:     $DST/workspace/tasks"

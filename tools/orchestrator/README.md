@@ -1,0 +1,87 @@
+# orchestrator
+
+## In this repository
+
+This directory is the tracked copy. It is published to the phone with its own script, which reads the
+directory it lives in:
+
+```sh
+sh tools/orchestrator/orch-sync      # copies orch + protocol to /sdcard/AntiGem/orch
+```
+
+`workspace/` (the live board) and `__pycache__/` are ignored on purpose: the board is runtime state,
+not source. The test harness resolves the runner and the fake specialist from `$HOME`, so run the
+suites in the working checkout at `~/dev/orchestrator` and keep this directory in sync with it.
+
+The task bookkeeping for the Antigem work lanes: a protocol, a CLI that enforces it, a runner that
+drives a task as far as `review`, and a publisher that puts the CLI where the phone can see it.
+
+```
+orch             the CLI: task records, the five states, every gate
+orch-runner      claims a queued task, runs the lane, stops at review
+orch-sync        publishes orch to /sdcard/AntiGem/orch (the copy the app runs)
+TASK_PROTOCOL.md the contract: record fields, states, gates, fan-out, failure handling
+tests/           the runner harness + a fake specialist
+```
+
+## Where the state lives
+
+`orch` keeps its workspace beside itself: `<orch dir>/workspace/tasks/<id>.json`, reports in
+`workspace/reports/`. Because the phone runs the published copy at `/sdcard/AntiGem/orch/orch`, that
+copy's workspace is the single board both sides read — Termux writes it with the same path the app
+reads.
+
+```sh
+~/dev/orchestrator/orch-sync            # after every change to orch
+python3 /sdcard/AntiGem/orch/orch board # the same board the phone shows
+```
+
+## The CLI
+
+| command | what it does | refusals |
+|---|---|---|
+| `new --goal --owner --scope --budget --model [--acceptance]` | create a queued task | 2: overlapping scope or existing branch |
+| `board [--json]` / `list` | the active board | – |
+| `claim <id>` | queued → running; creates worktree and branch (the only git write) | 2: branch exists; 5: wrong state |
+| `finish <id> --report <path>` | running → review | 3: report missing/empty, worktree missing, no diff |
+| `ci <id> --run <id>` | record the CI run id | 5: wrong state |
+| `verdict <id> --verdict PASS\|FAIL --reason` | review → merged / failed | 4: PASS without ciRunId; 5: wrong state |
+| `fail <id> --reason budget\|idle\|crash\|reviewer` | running → failed | 5 |
+| `retry <id> [--scope]` | failed → queued, clears evidence, retryCount + 1 | 5 |
+| `fanout <id> --agents a,b [--budget]` | turn a queued task into a fan-out: one worktree/branch per candidate | 2: fewer than two agents, duplicates |
+| `harvest <id> --agents a,b` | apply the chosen candidates onto `try/<id>-harvested`; candidates stay | 3: conflict or nothing to commit; 5: not a fan-out |
+| `show <id>` | the record as JSON | 1 |
+| `archive <id>` | merged/failed → `workspace/tasks/archive/` | 5 |
+| `stats` | per-state counts, median queue-to-merge, failures by reason | – |
+
+An id may be an unambiguous prefix of one (the board shows eight characters); an ambiguous prefix is
+refused with exit 1 rather than guessed. Unknown id is exit 1.
+
+## The runner
+
+```sh
+ORCH=/sdcard/AntiGem/orch/orch \
+ORCH_LANE_CMD='free-pi run' \
+~/dev/orchestrator/orch-runner
+```
+
+For a fan-out task `claim` cuts one worktree per candidate and the runner starts one lane per
+candidate in parallel, each with its own log, budget and idle limit. The runner stops there on purpose:
+a fan-out has no branch until `orch harvest`, and harvest is a review decision, not a scheduling one.
+It exits 0 when at least one candidate committed, 1 otherwise, and prints
+`fanout <id>: N/M candidates reached a commit; harvest next`.
+
+It claims one queued task, writes the lane prompt to the specialist's stdin, and stops the lane on
+budget (`budgetMinutes`) or when it has written nothing for `ORCH_IDLE_SECONDS`. Then it calls
+`finish` and lets the protocol decide. It never calls `verdict`, so it cannot merge, and it never
+touches the shared repository beyond `claim`'s worktree.
+
+## Tests
+
+```sh
+tests/run-tests.sh                                        # against /sdcard/AntiGem/orch/orch
+SRC_ORCH=~/dev/orchestrator-stepfun/orch tests/run-tests.sh  # against another implementation
+```
+
+Six scenarios in an isolated playground: happy path to review, over-budget, silent lane, crashing
+lane, retry/show, prefix resolution, empty queue. The last line is `runner tests: PASS` or `FAIL`.
