@@ -167,17 +167,31 @@ def build():
     payload = canonical({k: v for k, v in document.items() if k != "digest"})
     # The precise check: no value from the config's credential fields may appear in the output.
     secrets = []
+    secret_key = re.compile(r"(?i)(api[_-]?key|token|secret|password|authorization|credential)")
+
+    def collect(node):
+        # Every string under a credential-shaped key, at any depth: headers, oauth blocks, settings.
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if secret_key.search(str(key)) and isinstance(value, str) and len(value.strip()) >= 6:
+                    secrets.append(value.strip())
+                else:
+                    collect(value)
+        elif isinstance(node, list):
+            for item in node:
+                collect(item)
+
     for spec in (config.get("providers") or {}).values():
         if isinstance(spec, dict):
-            value = str((spec.get("settings") or {}).get("apiKey", "")).strip()
-            if len(value) >= 8:
-                secrets.append(value)
+            collect(spec.get("settings") or {})
     for spec in (config.get("mcp") or {}).values():
         if isinstance(spec, dict):
-            for value in (spec.get("headers") or {}).values():
-                text_value = str(value).strip()
-                if len(text_value) >= 8:
-                    secrets.append(text_value)
+            collect(spec.get("headers") or {})
+            collect(spec.get("oauth") or {})
+            url = str(spec.get("url", ""))
+            # A token in the URL query is published with the URL unless it is caught here.
+            for value in re.findall(r"(?i)[?&](?:token|key|secret|password)=([^&\s]{6,})", url):
+                secrets.append(value)
     for secret in secrets:
         if secret in payload:
             die("refused: a credential value from the config appears in the roster", 4)

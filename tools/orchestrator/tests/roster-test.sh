@@ -101,6 +101,55 @@ $R >/dev/null 2>&1
 TEXT=$(python3 -c "import json;d=json.load(open('$T/out/roster.json'));print(d['agents'][0]['prompt'], bool(d['agents'][0]['promptSha']))")
 check "a clean prompt is published with its hash" "$(printf '%s' "$TEXT" | grep -c 'be good True')"
 
+
+# Credentials hide under oauth blocks and short values too; the collection follows the key name.
+python3 - "$T/opencode.json" <<'PYC'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d["mcp"]["remote"]["oauth"] = {"clientId": "public", "clientSecret": "oauth-secret-value"}
+d["providers"]["p"]["settings"]["token"] = "short6"
+json.dump(d, open(p, "w"))
+PYC
+$R >/dev/null 2>&1
+python3 - "$T/opencode.json" <<'PYC'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d["agent"]["one"]["description"] = "has oauth-secret-value inside"
+json.dump(d, open(p, "w"))
+PYC
+$R >/dev/null 2>&1; rcO=$?
+check "an oauth secret echoed into a published field refuses (exit 4)" "$([ "$rcO" = 4 ] && echo 1)"
+
+python3 - "$T/opencode.json" <<'PYC'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d["agent"]["one"]["description"] = "has short6 inside"
+json.dump(d, open(p, "w"))
+PYC
+$R >/dev/null 2>&1; rcS=$?
+check "a six-character credential is still caught (exit 4)" "$([ "$rcS" = 4 ] && echo 1)"
+
+python3 - "$T/opencode.json" <<'PYC'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d["agent"]["one"]["description"] = "d1"
+d["mcp"]["remote"]["url"] = "https://mcp.example.com?token=url-token-value"
+json.dump(d, open(p, "w"))
+PYC
+$R >/dev/null 2>&1; rcU=$?
+check "a token in the published URL refuses (exit 4)" "$([ "$rcU" = 4 ] && echo 1)"
+python3 - "$T/opencode.json" <<'PYC'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d["mcp"]["remote"]["url"] = "https://mcp.example.com"
+json.dump(d, open(p, "w"))
+PYC
+
 rm -rf "$T"
 echo "roster tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]
