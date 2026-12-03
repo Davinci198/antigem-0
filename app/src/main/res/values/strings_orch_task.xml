@@ -3,8 +3,8 @@
     <!-- Orchestrator Tasks screen (orch board / orch verdict) -->
     <string name="orch_tasks_title">Tasks</string>
     <string name="orch_tasks_subtitle">Orchestrator board</string>
-    <string name="orch_section_title">Orchestrator tasks</string>
-    <string name="orch_section_subtitle">Queued, running and review lanes</string>
+    <string name="orch_section_title">Orchestrator</string>
+    <string name="orch_section_subtitle">Board, commands, roster, models and agents</string>
 
     <string name="orch_refresh">Refresh</string>
     <string name="orch_loading">Reading the board…</string>
@@ -45,4 +45,15 @@
     <string name="orch_review_title">A task is waiting for your verdict</string>
     <string name="orch_review_text">%1$s · %2$s</string>
     <string name="orch_retry_action">Retry</string>
+
+    <string name="orch_panel_title">Orchestrator</string>
+    <string name="orch_panel_subtitle">Board, commands, roster, models and agents</string>
+    <string name="orch_tab_board">Board</string>
+    <string name="orch_tab_task">Task</string>
+    <string name="orch_tab_roster">Roster</string>
+    <string name="orch_tab_agents">Agents</string>
+    <string name="orch_tab_guide">Guide</string>
+    <string name="orch_prepare_repo">Prepare repository</string>
+    <string name="orch_cloning">Cloning…</string>
+    <string name="orch_repo_missing">The container has no checkout at %1$s. Claim, finish, merge, fan-out and harvest need it.</string>
 </resources>

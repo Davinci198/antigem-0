@@ -22,6 +22,11 @@ CONFIG = os.environ.get(
 )
 SKILLS = os.environ.get("ORCH_ROSTER_SKILLS", os.path.expanduser("~/.agents/skills"))
 OUT = os.environ.get("ORCH_ROSTER_OUT", "/sdcard/AntiGem/orch/roster")
+# Model ids chosen in the app are kept here so a later `orch-roster` run in Termux does not undo
+# them. The file holds provider/model strings only: nothing here is a credential, and nothing here
+# leaves /sdcard. A model written into the source config removes its override (the source wins).
+OVERRIDES = os.path.join(OUT, "models.local.json")
+MODEL_SHAPE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._:/-]+$")
 
 # Anything that looks like a credential must never reach the output.
 SECRET_SHAPES = re.compile(
@@ -132,6 +137,136 @@ def canonical(document):
     return json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+def digest_of(document):
+    """The digest every verb agrees on: everything except the digest and the clock."""
+    content = {k: v for k, v in document.items() if k not in ("digest", "generatedAt")}
+    return hashlib.sha256(canonical(content).encode()).hexdigest()
+
+
+def load_overrides():
+    """Model choices made from the app, applied after the config is read."""
+    if not os.path.isfile(OVERRIDES):
+        return {}
+    try:
+        with open(OVERRIDES, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as error:
+        die(f"cannot read {OVERRIDES}: {error}", 2)
+    if not isinstance(data, dict):
+        die(f"{OVERRIDES} must hold an object of agent: model", 2)
+    return {str(name): str(model) for name, model in data.items() if str(model).strip()}
+
+
+def write_overrides(overrides):
+    os.makedirs(OUT, exist_ok=True)
+    tmp = f"{OVERRIDES}.tmp.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(dict(sorted(overrides.items())), handle, indent=2, ensure_ascii=False)
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, OVERRIDES)
+
+
+def write_json_atomic(path, document, backup=True):
+    if backup and os.path.isfile(path):
+        backup_path = f"{path}.bak-{int(time.time())}"
+        # Copy the file that exists, not the document being written: a backup of the new value
+        # restores nothing.
+        with open(path, "rb") as source, open(backup_path, "wb") as target:
+            target.write(source.read())
+        print(f"backup: {backup_path}")
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    os.makedirs(directory, exist_ok=True)
+    tmp = f"{path}.tmp.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(document, handle, indent=2, ensure_ascii=False)
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, path)
+
+
+def valid_model(model):
+    return bool(MODEL_SHAPE.match(model)) and " " not in model and "\n" not in model
+
+
+def set_model_in_config(assignments, config_path, publish):
+    """Edit the Termux source config: the durable choice. Removes that agent's override."""
+    global CONFIG
+    if config_path:
+        CONFIG = config_path
+    config = load_config()
+    agents = config.get("agent") or {}
+    overrides = load_overrides()
+    for name, model in assignments:
+        if name not in agents:
+            die(f"set-model: no agent named {name!r} in {CONFIG}", 2)
+        if not valid_model(model):
+            die(f"set-model: {model!r} is not a provider/model id", 2)
+        old = (agents[name] or {}).get("model", "")
+        agents[name]["model"] = model
+        overrides.pop(name, None)
+        print(f"model: {name}: {old} -> {model}")
+    write_json_atomic(CONFIG, config)
+    if overrides or os.path.isfile(OVERRIDES):
+        write_overrides(overrides)
+    if not publish:
+        print("published roster unchanged (--no-publish)")
+        return
+    document, text = build()
+    path = write(document, text)
+    print(f"published: {path}")
+    print(f"digest: {document['digest']}")
+
+
+def set_model_in_roster(assignments):
+    """Edit the published roster in place, for a container that cannot see Termux's config."""
+    path = os.path.join(OUT, "roster.json")
+    if not os.path.isfile(path):
+        die(f"set-model --published: nothing published at {path}", 1)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            document = json.load(handle)
+    except (OSError, ValueError) as error:
+        die(f"set-model --published: cannot read {path}: {error}", 2)
+    agents = {agent["name"]: agent for agent in document.get("agents", [])}
+    overrides = load_overrides()
+    for name, model in assignments:
+        if name not in agents:
+            die(f"set-model: no agent named {name!r} in the published roster", 2)
+        if not valid_model(model):
+            die(f"set-model: {model!r} is not a provider/model id", 2)
+        old = agents[name].get("model", "")
+        agents[name]["model"] = model
+        overrides[name] = model
+        print(f"model: {name}: {old} -> {model}")
+    document["generatedAt"] = int(time.time())
+    document["digest"] = digest_of(document)
+    write_json_atomic(path, document)
+    write_overrides(overrides)
+    print(f"overrides: {OVERRIDES} ({len(overrides)} agent(s))")
+    print(f"digest: {document['digest']}")
+
+
+def parse_assignments(argv):
+    values = []
+    for index, token in enumerate(argv):
+        if token != "--set-model":
+            continue
+        if index + 1 >= len(argv):
+            die("set-model: use --set-model NAME=MODEL", 2)
+        pair = argv[index + 1]
+        if "=" not in pair:
+            die(f"set-model: {pair!r} is not NAME=MODEL", 2)
+        name, model = pair.split("=", 1)
+        if not name or not model:
+            die(f"set-model: {pair!r} is not NAME=MODEL", 2)
+        values.append((name, model))
+    return values
+
+
+
 PROMPT_SHAPES = re.compile(
     r"/data/data/|/storage/|/sdcard/|https?://|\b\d{1,3}(?:\.\d{1,3}){3}\b"
 )
@@ -149,20 +284,32 @@ def prompt_is_publishable(name, text):
 
 def build():
     config = load_config()
-    for agent in agents_of(config):
+    agents = agents_of(config)
+    overrides = load_overrides()
+    if overrides:
+        known = {agent["name"] for agent in agents}
+        for name, model in sorted(overrides.items()):
+            if name not in known:
+                print(f"warning: override for unknown agent {name!r} ignored", file=sys.stderr)
+                continue
+            if not valid_model(model):
+                die(f"refused: override for {name} is not a provider/model id", 4)
+            for agent in agents:
+                if agent["name"] == name:
+                    agent["model"] = model
+    for agent in agents:
         problem = prompt_is_publishable(agent["name"], agent["prompt"])
         if problem:
             die(f"refused: {problem}", 4)
     document = {
         "generatedAt": int(time.time()),
-        "agents": agents_of(config),
+        "agents": agents,
         "providers": providers_of(config),
         "mcp": mcp_of(config),
         "skills": skills_of(SKILLS)[0],
         "brokenSkills": skills_of(SKILLS)[1],
     }
-    content = {k: v for k, v in document.items() if k not in ("digest", "generatedAt")}
-    document["digest"] = hashlib.sha256(canonical(content).encode()).hexdigest()
+    document["digest"] = digest_of(document)
     text = canonical(document)
     payload = canonical({k: v for k, v in document.items() if k != "digest"})
     # The precise check: no value from the config's credential fields may appear in the output.
@@ -337,6 +484,22 @@ def verify_agents(target):
 
 
 def main(argv):
+    assignments = parse_assignments(argv)
+    if assignments:
+        published = "--published" in argv
+        config_path = ""
+        if "--config" in argv:
+            index = argv.index("--config")
+            if index + 1 >= len(argv):
+                die("set-model: --config needs a path", 2)
+            config_path = argv[index + 1]
+        if published and config_path:
+            die("set-model: --published edits the roster, --config edits the source; use one", 2)
+        if published:
+            set_model_in_roster(assignments)
+        else:
+            set_model_in_config(assignments, config_path, "--no-publish" not in argv)
+        return 0
     if "--verify-agents" in argv:
         index = argv.index("--verify-agents")
         if index + 1 >= len(argv):

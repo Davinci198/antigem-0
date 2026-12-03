@@ -2424,6 +2424,7 @@ fun ChatScreen(
             contextWindowLimit = contextWindowLimit,
             summaryModelId = summaryModelIdPref,
             isDevModeEnabled = isDevModeEnabled,
+            orchLaneHost = viewModel,
             chatFontScale = chatFontScale,
             themeMode = themeMode,
             agyHubUrl = agyHubUrl,

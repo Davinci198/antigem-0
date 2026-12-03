@@ -124,6 +124,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     val parent: SettingsSection
         get() = when (this) {
             ADB_CONNECT, ANDROID_AUTOMATION, GLOBAL_CONTEXT, AGENT_MEMORY, AGENT_TOOLS, DSH -> AGENTS
+            ORCH_TASKS -> SLASH_COMMANDS
             HERMES_PLUGINS -> HERMES
             else -> MAIN
         }
@@ -138,6 +139,7 @@ fun SettingsDialog(
     contextWindowLimit: Int = 10,
     summaryModelId: String = "always_ask",
     isDevModeEnabled: Boolean = false,
+    orchLaneHost: com.example.gemini.data.orch.OrchLaneHost? = null,
     chatFontScale: Float = 1.0f,
     themeMode: String = "SYSTEM",
     agyHubUrl: String = com.example.gemini.data.preferences.AuthPreferences.currentHubUrl,
@@ -453,7 +455,7 @@ fun SettingsDialog(
 
                     SettingsSection.WEBVIEW_EXTENSIONS -> WebViewExtensionsScreen(onChanged = onRefreshMcpServers)
 
-                    SettingsSection.SLASH_COMMANDS -> CustomSlashCommandsScreen()
+                    SettingsSection.SLASH_COMMANDS -> CustomSlashCommandsScreen(onOpenOrchestrator = { currentSection = SettingsSection.ORCH_TASKS })
 
                     SettingsSection.MCP -> McpSubScreen(
                         mcpServers = mcpServers,
@@ -651,7 +653,7 @@ fun SettingsDialog(
                         cardBorder = cardBorder,
                         onOpenAdbConnect = { currentSection = SettingsSection.ADB_CONNECT }
                     )
-                    SettingsSection.ORCH_TASKS -> com.example.gemini.ui.orch.OrchTasksScreen()
+                    SettingsSection.ORCH_TASKS -> com.example.gemini.ui.orch.OrchestratorScreen(laneHost = orchLaneHost)
                     SettingsSection.ABOUT -> AboutSubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder
@@ -1003,17 +1005,6 @@ private fun UtilitiesSubScreen(
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.ANDROID_AUTOMATION) }
-        )
-        // The orchestrator's task board: rows, reports and the two verdicts. It reads the board from the plugin
-        // CLI in the app's own command environment, so it is here with the other on-device tools.
-        SettingsCategoryCard(
-            icon = Icons.Outlined.Checklist,
-            iconTint = Color(0xFF0288D1),
-            title = stringResource(R.string.orch_section_title),
-            subtitle = stringResource(R.string.orch_section_subtitle),
-            cardBg = cardBg,
-            cardBorder = cardBorder,
-            onClick = { onNavigate(SettingsSection.ORCH_TASKS) }
         )
     }
 }
