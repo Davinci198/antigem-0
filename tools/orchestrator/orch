@@ -608,7 +608,7 @@ def poll_ci(run_id):
     like "completed success" - and an unreadable answer is a refusal, not a guess.
     """
     template = os.environ.get(
-        "ORCH_CI_POLL_CMD", "gh run view {run} --json status,conclusion"
+        "ORCH_CI_POLL_CMD", "gh run view {run} --json status,conclusion,headSha"
     )
     # The template goes to a shell with the run id substituted, so the id must be an id, not a command.
     if not re.fullmatch(r"[0-9A-Za-z._-]+", str(run_id)):
@@ -634,21 +634,23 @@ def poll_ci(run_id):
         )
     out = res.stdout.strip()
     status = conclusion = ""
+    head = ""
     try:
         data = json.loads(out)
         status = str(data.get("status", "")).lower()
         conclusion = str(data.get("conclusion", "") or "").lower()
+        head = str(data.get("headSha", "") or "")
     except ValueError:
         parts = out.split()
         status = parts[0].lower() if parts else ""
         conclusion = parts[1].lower() if len(parts) > 1 else ""
     if status != "completed":
-        return "running", status or "unknown"
+        return "running", status or "unknown", head
     if conclusion == "success":
-        return "green", conclusion
+        return "green", conclusion, head
     if conclusion in ("failure", "timed_out", "startup_failure"):
-        return "red", conclusion
-    return "unknown", conclusion or status
+        return "red", conclusion, head
+    return "unknown", conclusion or status, head
 
 
 def ci_sync_one(t, apply=False):
@@ -665,7 +667,7 @@ def ci_sync_one(t, apply=False):
             f"rule: record the run with `orch ci {t['id']} --run ID` first",
             4,
         )
-    result, detail = poll_ci(run_id)
+    result, detail, run_sha = poll_ci(run_id)
     retry = int(t.get("retryCount", 0) or 0)
     if result == "green":
         print(f"{t['id']}: ci: green (run {run_id})")
@@ -676,6 +678,8 @@ def ci_sync_one(t, apply=False):
                 if fresh.get("state") == "review" and fresh.get("ciRunId") == run_id:
                     fresh["ciConclusion"] = "success"
                     fresh["ciGreenSha"] = ci_head(fresh)
+                    if run_sha:
+                        fresh["ciRunSha"] = run_sha
                     save(fresh)
         return 0
     if result == "running":
@@ -692,7 +696,7 @@ def ci_sync_one(t, apply=False):
             else:
                 print(f"{t['id']}: would: review -> failed (ci, escalated after {retry} retries)")
             return 6
-        return ci_return(t, run_id, detail)
+        return ci_return(t, run_id, detail, run_sha)
     die(
         f"ci-sync: run {run_id} ended as {detail or 'an unknown conclusion'}\n"
         f"rule: only success or failure says anything about the change (protocol §1.2)",
@@ -720,7 +724,7 @@ def ci_tree(task):
     return git("write-tree", cwd=worktree).stdout.strip()
 
 
-def ci_return(t, run_id, detail):
+def ci_return(t, run_id, detail, run_sha=""):
     """One write: a red CI returns the task to its specialist once, or escalates it.
 
     Reloads before saving, because a poll can take two minutes and a human may have recorded a verdict
@@ -728,10 +732,10 @@ def ci_return(t, run_id, detail):
     reason. The branch and worktree are kept — `claim --reuse` is what re-enters them.
     """
     with task_lock(t["id"]):
-        return _ci_return_locked(t, run_id, detail)
+        return _ci_return_locked(t, run_id, detail, run_sha)
 
 
-def _ci_return_locked(t, run_id, detail):
+def _ci_return_locked(t, run_id, detail, run_sha=""):
     fresh = load(t["id"])
     if fresh.get("state") != "review" or fresh.get("ciRunId") != run_id:
         print(f"{t['id']}: changed while polling ({fresh.get('state')}); nothing written")
@@ -744,6 +748,7 @@ def _ci_return_locked(t, run_id, detail):
         fresh["ciFailure"] = {
             "run": run_id,
             "conclusion": detail,
+            "runSha": run_sha,
             "at": now_ms(),
             "baseSha": ci_head(fresh),
             "baseTree": ci_tree(fresh),
@@ -857,6 +862,12 @@ def _merge_locked(args):
     tip = git("rev-parse", "--verify", "-q", f"refs/heads/{branch}").stdout.strip() if branch else ""
     if not tip:
         die(f"merge: branch {branch or '(none)'} does not exist", 2)
+    run_sha = t.get("ciRunSha", "")
+    if run_sha and run_sha != tip:
+        die(
+            f"merge: the green run built {run_sha[:12]}, the branch tip is {tip[:12]}",
+            4,
+        )
     green = t.get("ciGreenSha", "")
     if not green or green != tip:
         die(
@@ -927,6 +938,13 @@ def _verdict_locked(args):
             )
         branch = t.get("branch", "")
         tip = git("rev-parse", "--verify", "-q", f"refs/heads/{branch}").stdout.strip() if branch else ""
+        run_sha = t.get("ciRunSha", "")
+        if run_sha and tip and run_sha != tip:
+            die(
+                f"review -> merged: the green run built {run_sha[:12]}, the branch tip is {tip[:12]}\n"
+                f"rule: PASS certifies the commit CI built (protocol §2)",
+                4,
+            )
         green = t.get("ciGreenSha", "")
         if green and tip and green != tip:
             die(

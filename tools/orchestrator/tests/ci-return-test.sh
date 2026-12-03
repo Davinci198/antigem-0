@@ -280,6 +280,23 @@ OUTSIDE=$($O merge "$MID3" --check 2>&1); rcside=$?
 git -C "$T/repo" checkout -q master
 check "merge refuses when HEAD is not master (exit 2)" "$([ "$rcside" = 2 ] && printf '%s' "$OUTSIDE" | grep -q 'not master' && echo 1)" "$OUTSIDE"
 
+
+# The provider's head sha is evidence: a green run that built another commit cannot approve this tip.
+git -C "$T/repo" checkout -q master 2>/dev/null || true
+RID="15151515-3737-5959-7b7b-939393939393"
+RBR="try/$RID-specialist-code"
+git -C "$T/repo" worktree add -q -b "$RBR" "$T/wt/$RID" master
+printf 'sha evidence\n' > "$T/wt/$RID/s.txt"
+git -C "$T/wt/$RID" add s.txt && git -C "$T/wt/$RID" commit -qm "sha evidence"
+cat > "$T/workspace/tasks/$RID.json" <<EOF
+{"id": "$RID", "state": "review", "goal": "run sha test", "owner": "specialist:code", "createdAt": 8,
+ "branch": "$RBR", "worktree": "$T/wt/$RID", "ciRunId": "R30", "scopePaths": ["s.txt"], "requester": "lead"}
+EOF
+OTHER='echo "{\"status\":\"completed\",\"conclusion\":\"success\",\"headSha\":\"1111111111111111111111111111111111111111\"}"'
+ORCH_CI_POLL_CMD="$OTHER" $O ci-sync "$RID" --apply >/dev/null 2>&1
+OUTSHA=$($O verdict "$RID" --verdict PASS --reason "x" 2>&1); rcsha=$?
+check "a green run for another commit cannot approve this tip" "$([ "$rcsha" = 4 ] && printf '%s' "$OUTSHA" | grep -q 'the green run built' && echo 1)" "$OUTSHA"
+
 rm -rf "$T"
 echo "ci-return tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]
