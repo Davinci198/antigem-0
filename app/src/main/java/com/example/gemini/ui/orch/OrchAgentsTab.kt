@@ -28,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -51,6 +53,7 @@ fun OrchAgentsTab(
     onRan: () -> Unit
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val enabled = laneHost?.enabledAgents?.collectAsState()?.value ?: AgentKind.entries.toSet()
     var tasks by remember { mutableStateOf<List<OrchTaskRow>>(emptyList()) }
@@ -238,6 +241,16 @@ fun OrchAgentsTab(
                 },
                 enabled = !busy && laneHost != null && selectedTask.isNotBlank() && selectedAgent in enabled
             ) { Text(if (busy) "Working…" else "Claim + dispatch") }
+            TextButton(
+                onClick = {
+                    val task = tasks.firstOrNull { it.id == selectedTask } ?: return@TextButton
+                    val report = task.reportPath.ifBlank { "/sdcard/AntiGem/orch/workspace/reports/${task.id}.md" }
+                    val prompt = buildAgentCliPrompt(task.id, task.goal, report)
+                    clipboard.setText(AnnotatedString(prompt))
+                    note = "CLI prompt copied. Paste it into the agent's terminal chat."
+                },
+                enabled = selectedTask.isNotBlank()
+            ) { Text("Copy CLI prompt") }
             TextButton(onClick = { reload += 1 }, enabled = !busy) { Text("Refresh") }
         }
         if (busy) {
@@ -280,6 +293,20 @@ fun OrchAgentsTab(
     }
 }
 
+private fun buildAgentCliPrompt(taskId: String, goal: String, report: String): String = buildString {
+    appendLine("You are the AntiGem orchestrator lane for task $taskId.")
+    appendLine("The orchestrator CLI is installed in this environment. Run these first:")
+    appendLine("  orch show $taskId        # prints worktree, branch, scope and report path")
+    appendLine("  orch board --json        # confirms the task is running")
+    appendLine("Goal: $goal")
+    appendLine("Report: $report")
+    appendLine("Work ONLY inside the worktree printed by `orch show`; do not touch other directories or tasks.")
+    appendLine("Make the change, run the relevant tests, and write the report at the path above.")
+    appendLine("When done, run: orch finish $taskId --report $report")
+    appendLine("This stages the worktree, commits on the task branch and moves the task to review.")
+    appendLine("Do not run verdict, merge, push or adb. Do not invent success; report exact exit codes and output.")
+}
+
 private fun buildLanePrompt(
     taskId: String,
     goal: String,
@@ -294,6 +321,7 @@ private fun buildLanePrompt(
     if (scope.isNotBlank()) appendLine("Scope: $scope")
     if (branch.isNotBlank()) appendLine("Branch: $branch")
     appendLine("Report path: $report")
+    appendLine("The orchestrator CLI is installed here: `orch show $taskId` prints the worktree, branch and report; `orch board --json` reads the board.")
     if (worktree != null) {
         appendLine("Worktree: $worktree")
         appendLine("Work only inside that directory. Make the change on the branch, leave a non-empty diff, and write the report to the report path.")
