@@ -282,6 +282,7 @@ def cmd_new(args):
         "branch": branch,
         "budgetMinutes": args.budget,
         "budgetModel": args.model,
+        "autoMerge": bool(getattr(args, "auto_merge", False)),
         "scopePaths": scope,
         "constraints": list(CONSTRAINTS),
         "deliverable": {
@@ -328,6 +329,8 @@ def board_rows():
             "ciRedCount": int(t.get("ciRedCount", 0) or 0),
             "reusedStash": t.get("reusedStash", "") if isinstance(t.get("reusedStash"), str) else "",
             "mergeCommit": t.get("mergeCommit", "") if isinstance(t.get("mergeCommit"), str) else "",
+            "autoMerge": bool(t.get("autoMerge", False)),
+            "ciConclusion": t.get("ciConclusion", "") if isinstance(t.get("ciConclusion"), str) else "",
             "verdict": t.get("verdict", "") if isinstance(t.get("verdict"), str) else "",
         })
     return rows
@@ -950,7 +953,8 @@ def _merge_locked(args):
             die(f"merge: git refused: {merged.stderr.strip()[:200]}", 3)
     new_tip = git("rev-parse", "master").stdout.strip()
     t["mergeCommit"] = new_tip
-    if args.push:
+    push_enabled = args.push and os.environ.get("ORCH_NO_PUSH") != "1"
+    if push_enabled:
         # Push the exact commit that was merged, not whatever master happens to be at push time.
         pushed = git("push", "origin", f"{new_tip}:refs/heads/master")
         if pushed.returncode != 0:
@@ -1902,6 +1906,7 @@ def build_parser():
     sp.add_argument("--scope", required=True, help="comma-separated absolute path prefixes")
     sp.add_argument("--budget", required=True, type=positive_int, metavar="N")
     sp.add_argument("--model", required=True)
+    sp.add_argument("--auto-merge", action="store_true", help="let the runner merge this task after PASS + green")
     sp.add_argument("--acceptance", default="", help="comma-separated predicates")
     sp.set_defaults(func=cmd_new)
 
