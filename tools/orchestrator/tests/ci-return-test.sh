@@ -113,6 +113,9 @@ task failed R8 "$BASE" 0 0
 $O retry "$ID" >/dev/null 2>&1
 OUTDirty=$($O claim "$ID" --reuse 2>&1); rcdirty=$?
 check "claim --reuse stashes a dirty worktree instead of dead-ending" "$([ "$rcdirty" = 0 ] && printf '%s' "$OUTDirty" | grep -q 'stashed the previous lane' && echo 1)" "$OUTDirty"
+check "the stash is named in the lane prompt" "$(printf '%s' "$OUTDirty" | grep -c "uncommitted work is in a stash")"
+STASHBOARD=$(ORCH_WORKSPACE="$T/workspace" $O board --json | python3 -c "import json,sys;d=json.load(sys.stdin);print(bool([t for t in d['tasks'] if t.get('reusedStash')]))")
+check "the stash is visible on the board" "$([ "$STASHBOARD" = "True" ] && echo 1)" "$STASHBOARD"
 rm -f "$WT/leftover.txt"
 
 # A new run id cannot inherit the previous green conclusion.
@@ -131,6 +134,9 @@ EOF
 OUTFAN=$(ORCH_CI_POLL_CMD="$RED" $O ci-sync "$ID" --apply 2>&1); rcfan=$?
 FANSTATE=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d['state'],d.get('reason'))")
 check "fan-out red escalates instead of queuing" "$([ "$rcfan" = 6 ] && [ "$FANSTATE" = "failed ci" ] && echo 1)" "$OUTFAN $FANSTATE"
+FANEV=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d.get('lastCiRunId'), bool(d.get('ciFailure')))")
+check "fan-out red keeps the run and its failure evidence" "$([ "$FANEV" = "R11 True" ] && echo 1)" "$FANEV"
+check "fan-out red names the exit that exists" "$(printf '%s' "$OUTFAN" | grep -c 'archive it and open a new fan-out')"
 
 
 # ci --run is a review-only act; a running task must refuse (README exit 5).

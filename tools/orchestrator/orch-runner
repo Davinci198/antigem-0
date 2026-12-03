@@ -208,6 +208,11 @@ def attempt(row):
     reuse = bool(int(task.get("retryCount", 0) or 0))
     args = ["claim", task_id, "--reuse"] if reuse else ["claim", task_id]
     code, out = orch(*args)
+    if code != 0 and reuse:
+        # The branch can be gone while the task still remembers a retry. A plain claim cuts a fresh
+        # branch from master; refusing here would leave the task queued forever.
+        print(f"[runner] reuse refused (exit {code}): {out.strip()[:160]}; claiming fresh")
+        code, out = orch("claim", task_id)
     if code != 0:
         print(f"[runner] claim refused (exit {code}): {out.strip()[:200]}")
         return False

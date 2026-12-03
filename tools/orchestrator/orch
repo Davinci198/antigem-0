@@ -302,6 +302,7 @@ def board_rows():
             "retryCount": int(t.get("retryCount", 0) or 0),
             "returnedBy": t.get("returnedBy", "") if isinstance(t.get("returnedBy"), str) else "",
             "ciRedCount": int(t.get("ciRedCount", 0) or 0),
+            "reusedStash": t.get("reusedStash", "") if isinstance(t.get("reusedStash"), str) else "",
             "verdict": t.get("verdict", "") if isinstance(t.get("verdict"), str) else "",
         })
     return rows
@@ -346,6 +347,8 @@ def print_lane_prompt(t):
     lane = lane_of(t.get("owner", ""))
     override = MODELS.get(t.get("budgetModel", ""))
     model_line = f"  model: {override}" if override else ""
+    if t.get("reusedStash"):
+        print(f"note: the previous lane's uncommitted work is in a stash ({t['reusedStash'][:80]})")
     print("Paste this into the specialist:")
     print(f"  agent={lane}{model_line}")
     print(
@@ -732,6 +735,25 @@ def _ci_return_locked(t, run_id, detail):
     if fresh.get("state") != "review" or fresh.get("ciRunId") != run_id:
         print(f"{t['id']}: changed while polling ({fresh.get('state')}); nothing written")
         return 6
+    if fresh.get("candidates"):
+        fresh["state"] = "failed"
+        fresh["reason"] = "ci"
+        fresh["ciRedCount"] = int(fresh.get("ciRedCount", 0) or 0) + 1
+        fresh["lastCiRunId"] = run_id
+        fresh["ciFailure"] = {
+            "run": run_id,
+            "conclusion": detail,
+            "at": now_ms(),
+            "baseSha": ci_head(fresh),
+            "baseTree": ci_tree(fresh),
+        }
+        fresh["finishedAt"] = now_ms()
+        save(fresh)
+        print(
+            f"{t['id']}: fan-out red -> failed (ci); archive it and open a new fan-out task (§4.3)"
+        )
+        return 6
+
     branch = fresh.get("branch", "")
     if not branch or git("rev-parse", "--verify", "-q", f"refs/heads/{branch}").returncode != 0:
         fresh["state"] = "failed"
@@ -749,15 +771,6 @@ def _ci_return_locked(t, run_id, detail):
         fresh["finishedAt"] = now_ms()
         save(fresh)
         print(f"{t['id']}: red but no worktree tree to compare a retry against -> failed (ci, lead decides)")
-        return 6
-    if fresh.get("candidates"):
-        fresh["state"] = "failed"
-        fresh["reason"] = "ci"
-        fresh["ciRedCount"] = int(fresh.get("ciRedCount", 0) or 0) + 1
-        fresh["lastCiRunId"] = run_id
-        fresh["finishedAt"] = now_ms()
-        save(fresh)
-        print(f"{t['id']}: fan-out red -> failed (ci, lead decides; §4.3)")
         return 6
     reds = int(fresh.get("ciRedCount", 0) or 0) + 1
     fresh["ciRedCount"] = reds
