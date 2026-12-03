@@ -15,6 +15,7 @@ Exit codes:
 """
 import argparse
 import contextlib
+import errno
 import fcntl
 from collections import Counter
 import hashlib
@@ -155,16 +156,48 @@ def task_lock(task_id):
     A reload-then-save window is still a window: two runners polling at once could both see `review`
     and the second would overwrite the first (a verdict wrote `merged` over a CI return in review).
     The lock is a file beside the record; readers never take it.
+
+    `/sdcard` is FUSE: `flock` there returns ENOSYS on this phone. Fall back to an atomic `mkdir`
+    lock in the same directory, with a stale-lock timeout, so the protocol also works when the
+    board is the shared sdcard copy.
     """
     ensure_dirs()
     full = resolve_id(str(task_id))
     path = os.path.join(TASKS, f".{full}.lock")
-    with open(path, "w", encoding="utf-8") as handle:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+    try:
+        with open(path, "w", encoding="utf-8") as handle:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        return
+    except OSError as error:
+        if error.errno not in (errno.ENOSYS, errno.EOPNOTSUPP, errno.ENOTSUP):
+            raise
+    lock_dir = path + ".d"
+    deadline = time.time() + 30
+    while True:
         try:
-            yield
-        finally:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            os.mkdir(lock_dir)
+            break
+        except FileExistsError:
+            if time.time() >= deadline:
+                try:
+                    if time.time() - os.path.getmtime(lock_dir) > 300:
+                        os.rmdir(lock_dir)
+                        continue
+                except OSError:
+                    pass
+                raise TimeoutError(f"task lock is held: {lock_dir}")
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        try:
+            os.rmdir(lock_dir)
+        except OSError:
+            pass
 
 
 def save(task):
