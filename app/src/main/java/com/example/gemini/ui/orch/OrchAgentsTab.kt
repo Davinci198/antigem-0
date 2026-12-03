@@ -221,9 +221,9 @@ fun OrchAgentsTab(
                         busy = false
                         when (saved) {
                             is OrchResult.Ok -> {
-                                pendingFinish = Triple(task.id, report, agent.name)
+                                pendingFinish = Triple(task.id, report, selectedAgent.name)
                                 note = "Turn finished. Report saved. Review the diff, then press Finish."
-                                onResult(OrchUiResult(true, "Lane ${agent.name}", lane.text))
+                                onResult(OrchUiResult(true, "Lane ${selectedAgent.name}", lane.text))
                             }
                             is OrchResult.Refused -> onResult(OrchUiResult(false, "Report", saved.message))
                             is OrchResult.Unavailable -> onResult(OrchUiResult(false, "Report", saved.reason))
