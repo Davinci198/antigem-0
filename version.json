@@ -1,11 +1,11 @@
 {
-  "version_code": 155,
-  "version_name": "1.4.10",
+  "version_code": 156,
+  "version_name": "1.4.11",
   "min_supported_version_code": 1,
   "changelog": [
-    "The task orchestrator now lives in the repository under tools/orchestrator: choosing hunks by id, one command that merges a task only after a recorded PASS and a green build on the exact commit, and a secrets-free agent roster for the app's own container",
-    "CI: task branches use a prefix the build already runs on, a hung Gradle build fails inside the hour instead of holding the queue, and an unreadable CI run no longer hides the rest of the board",
-    "No screen changed in this build: it carries the 1.4.9 interface fixes and the repository work above"
+    "\"Continue in another agent\" no longer claims the chat has no messages when it simply could not read it: an open chat now hands over what the screen shows, and an unreachable backend reports the reason instead of an empty transcript",
+    "Export and share keep working when the backend is down instead of failing with nothing",
+    "The release workflow no longer restores shared build cache while it holds the signing key, after a security review flagged the risk"
   ],
   "is_critical": false
 }
