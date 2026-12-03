@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gemini.data.orch.OrchEnv
+import com.example.gemini.data.orch.OrchRepoPreference
 import com.example.gemini.data.orch.OrchTaskRow
 import com.example.gemini.R
 import androidx.compose.ui.res.stringResource
@@ -141,6 +142,7 @@ fun OrchEnvBanner(
     error: String?,
     preparing: Boolean,
     onPrepare: () -> Unit,
+    onChooseRepo: () -> Unit,
     onRefresh: () -> Unit
 ) {
     Surface(
@@ -169,6 +171,17 @@ fun OrchEnvBanner(
             }
             if (env != null) {
                 Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "repo: ${env.repo}",
+                        fontSize = 10.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onChooseRepo) { Text("Choose") }
+                }
                 Text(
                     buildString {
                         append("python ")
@@ -204,6 +217,70 @@ fun OrchEnvBanner(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OrchRepoDialog(
+    current: String,
+    candidates: List<String>,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var path by remember { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Repository", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column(Modifier.fillMaxWidth().height(300.dp).verticalScroll(rememberScrollState())) {
+                Text(
+                    "Choose a folder under dev that contains .git, or type an absolute path.",
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                candidates.forEach { candidate ->
+                    Surface(
+                        onClick = { path = candidate },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (path == candidate) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                    ) {
+                        Text(
+                            candidate,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+                if (candidates.isEmpty()) {
+                    Text("No .git folder found under dev.", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = path,
+                    onValueChange = { path = it },
+                    label = { Text("Absolute path", fontSize = 11.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "The folder must contain .git. It is stored locally for this app; nothing is moved.",
+                    fontSize = 10.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(path.trim()) },
+                enabled = OrchRepoPreference.valid(path.trim())
+            ) { Text("Use this repository") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 enum class OrchFieldKind { TEXT, NUMBER, BOOL, CHOICE, TASK }

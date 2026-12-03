@@ -52,14 +52,21 @@ object OrchCli {
             is OrchResult.Unavailable -> return probed
         }
         val base = root.orchCli.substringBeforeLast('/')
+        val requested = OrchRepoPreference.get(context)
         val command = buildString {
             append("printf 'HOME %s\\n' \"\$HOME\"\n")
             append("printf 'PY %s\\n' \"\$(command -v python3 2>/dev/null)\"\n")
             append("printf 'GIT %s\\n' \"\$(command -v git 2>/dev/null)\"\n")
             append("printf 'GH %s\\n' \"\$(command -v gh 2>/dev/null)\"\n")
             append("printf 'TIMEOUT %s\\n' \"\$(command -v timeout 2>/dev/null)\"\n")
-            append("repo=\"\$HOME/dev/antigem\"\n")
-            append("if [ -e \"\$repo\" ] && [ ! -d \"\$repo/.git\" ] && [ -n \"\$(ls -A \"\$repo\" 2>/dev/null)\" ]; then repo=\"\$HOME/dev/antigem-repo\"; fi\n")
+            if (requested.isNotBlank() && OrchRepoPreference.valid(requested)) {
+                append("repo=")
+                append(OrchTaskRepository.shellQuote(requested))
+                append("\n")
+            } else {
+                append("repo=\"\$HOME/dev/antigem\"\n")
+                append("if [ -e \"\$repo\" ] && [ ! -d \"\$repo/.git\" ] && [ -n \"\$(ls -A \"\$repo\" 2>/dev/null)\" ]; then repo=\"\$HOME/dev/antigem-repo\"; fi\n")
+            }
             append("if [ -d \"\$repo/.git\" ]; then printf 'REPO yes\\n'; else printf 'REPO no\\n'; fi\n")
             append("printf 'REPOPATH %s\\n' \"\$repo\"\n")
             append("cfg=\"\"\n")
@@ -145,6 +152,17 @@ object OrchCli {
             .getOrElse { return OrchResult.Unavailable(it.message ?: it.javaClass.simpleName) }
             ?: return OrchResult.Unavailable("$tool could not be started")
         return OrchResult.Ok(OrchExec(result.exitCode, result.output, result.durationMs, command))
+    }
+
+    /** Git checkouts under ~/dev, so the panel can offer the folder the user actually keeps. */
+    suspend fun repoCandidates(context: Context): OrchResult<List<String>> {
+        val command = "find \"\$HOME/dev\" -maxdepth 4 -type d -name .git 2>/dev/null | " +
+            "sed 's#/.git$##' | sort | head -50"
+        val result = runCatching {
+            OrchTaskRepository.exec(context, command, 30L)
+        }.getOrElse { return OrchResult.Unavailable(it.message ?: it.javaClass.simpleName) }
+            ?: return OrchResult.Unavailable("the checkout list could not be read")
+        return OrchResult.Ok(result.output.lines().map { it.trim() }.filter { it.isNotBlank() }.distinct())
     }
 
     /**

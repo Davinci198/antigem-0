@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.example.gemini.data.orch.OrchCli
 import com.example.gemini.data.orch.OrchEnv
 import com.example.gemini.data.orch.OrchLaneHost
+import com.example.gemini.data.orch.OrchRepoPreference
 import com.example.gemini.data.orch.OrchResult
 import com.example.gemini.R
 import androidx.compose.ui.res.stringResource
@@ -48,6 +49,8 @@ fun OrchestratorScreen(laneHost: OrchLaneHost? = null) {
     var reload by remember { mutableIntStateOf(0) }
     var preparing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<OrchUiResult?>(null) }
+    var showRepoPicker by remember { mutableStateOf(false) }
+    var repoCandidates by remember { mutableStateOf<List<String>>(emptyList()) }
     val tabs = listOf(
         stringResource(R.string.orch_tab_board) to 0,
         stringResource(R.string.orch_tab_task) to 1,
@@ -114,6 +117,15 @@ fun OrchestratorScreen(laneHost: OrchLaneHost? = null) {
                     reload += 1
                 }
             },
+            onChooseRepo = {
+                scope.launch {
+                    repoCandidates = when (val list = OrchCli.repoCandidates(context)) {
+                        is OrchResult.Ok -> list.value
+                        else -> emptyList()
+                    }
+                    showRepoPicker = true
+                }
+            },
             onRefresh = { reload += 1 }
         )
         ScrollableTabRow(
@@ -140,4 +152,16 @@ fun OrchestratorScreen(laneHost: OrchLaneHost? = null) {
         }
     }
     result?.let { OrchResultDialog(it) { result = null } }
+    if (showRepoPicker) {
+        OrchRepoDialog(
+            current = env?.repo.orEmpty(),
+            candidates = repoCandidates,
+            onDismiss = { showRepoPicker = false },
+            onSave = { path ->
+                OrchRepoPreference.set(context, path)
+                showRepoPicker = false
+                reload += 1
+            }
+        )
+    }
 }
