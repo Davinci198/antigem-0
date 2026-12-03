@@ -96,6 +96,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     SERVERS(R.string.settings_section_servers_title, R.string.settings_section_servers_subtitle),
     WEBVIEW_EXTENSIONS(R.string.settings_section_plugins_title, R.string.settings_section_plugins_subtitle),
     SLASH_COMMANDS(R.string.settings_section_slash_title, R.string.settings_section_slash_subtitle),
+    SLASH_LIST(R.string.settings_slash_title, R.string.settings_slash_subtitle),
     MCP(R.string.settings_section_mcp_title, R.string.settings_section_mcp_subtitle),
     SKILLS_PLUGINS(R.string.settings_section_skills_title, R.string.settings_section_skills_subtitle),
     TERMINAL(R.string.settings_section_terminal_title, R.string.settings_section_terminal_subtitle),
@@ -124,7 +125,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     val parent: SettingsSection
         get() = when (this) {
             ADB_CONNECT, ANDROID_AUTOMATION, GLOBAL_CONTEXT, AGENT_MEMORY, AGENT_TOOLS, DSH -> AGENTS
-            ORCH_TASKS -> SLASH_COMMANDS
+            SLASH_LIST, ORCH_TASKS -> SLASH_COMMANDS
             HERMES_PLUGINS -> HERMES
             else -> MAIN
         }
@@ -455,7 +456,11 @@ fun SettingsDialog(
 
                     SettingsSection.WEBVIEW_EXTENSIONS -> WebViewExtensionsScreen(onChanged = onRefreshMcpServers)
 
-                    SettingsSection.SLASH_COMMANDS -> CustomSlashCommandsScreen(onOpenOrchestrator = { currentSection = SettingsSection.ORCH_TASKS })
+                    SettingsSection.SLASH_COMMANDS -> SlashHubScreen(
+                        onOpenSlash = { currentSection = SettingsSection.SLASH_LIST },
+                        onOpenOrchestrator = { currentSection = SettingsSection.ORCH_TASKS }
+                    )
+                    SettingsSection.SLASH_LIST -> CustomSlashCommandsScreen()
 
                     SettingsSection.MCP -> McpSubScreen(
                         mcpServers = mcpServers,

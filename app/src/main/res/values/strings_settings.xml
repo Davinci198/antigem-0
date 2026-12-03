@@ -581,4 +581,5 @@
     <string name="settings_working_animation_desc">Claude Code-style animated star and status word under the reply for as long as the agent works. Off: only the "…" indicator before the first output.</string>
     <string name="settings_working_animation_title">Working Animation</string>
     <string name="settings_yes_continue">Yes, Continue</string>
+    <string name="slash_hub_intro">Choose what to open.</string>
 </resources>

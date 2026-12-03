@@ -16,9 +16,8 @@ import com.example.gemini.data.remote.CustomSlashCommands
 import com.example.gemini.ui.browser.BrowserExtensionManager
 import com.example.gemini.R
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CustomSlashCommandsScreen(onOpenOrchestrator: (() -> Unit)? = null) {
+fun CustomSlashCommandsScreen() {
     val context = LocalContext.current
     LaunchedEffect(Unit) { CustomSlashCommands.init(context) }
     var editing by remember { mutableStateOf<CustomSlashCommand?>(null) }
@@ -26,22 +25,6 @@ fun CustomSlashCommandsScreen(onOpenOrchestrator: (() -> Unit)? = null) {
     var deleting by remember { mutableStateOf<CustomSlashCommand?>(null) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (onOpenOrchestrator != null) {
-            Surface(
-                onClick = onOpenOrchestrator,
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Orchestrator", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Tablou, comenzi, roster și modele, agenți și ghidul de utilizare",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        }
         Text(stringResource(R.string.misc_slash_intro), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.misc_slash_args_hint), style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
