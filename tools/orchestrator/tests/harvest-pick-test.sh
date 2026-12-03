@@ -342,6 +342,78 @@ EOF
 OUTE=$($O hunks "$ID6" 2>&1); rce2=$?
 check "empty new file is refused by hunks (exit 3)" "$([ "$rce2" = 3 ] && printf '%s' "$OUTE" | grep -q 'empty file change' && echo 1)" "$OUTE"
 
+
+# ── safety properties measured in review ────────────────────────────────────────────────────────
+# Two candidates change the same line differently: apply conflicts, everything is rolled back.
+ID7="77777777-8888-9999-aaaa-bbbbbbbbbbbb"
+git -C "$T/repo" checkout -qb "try/$ID7-lane-a"
+sed -i 's/^line05$/line05 FROM-A/' "$T/repo/app.txt"; git -C "$T/repo" commit -qam a
+git -C "$T/repo" checkout -q master 2>/dev/null || git -C "$T/repo" checkout -q main
+git -C "$T/repo" checkout -qb "try/$ID7-lane-b"
+sed -i 's/^line05$/line05 FROM-B/' "$T/repo/app.txt"; git -C "$T/repo" commit -qam b
+git -C "$T/repo" checkout -q master 2>/dev/null || git -C "$T/repo" checkout -q main
+cat > "$T/workspace/tasks/$ID7.json" <<EOF
+{"id": "$ID7", "goal": "conflict test", "state": "running", "owner": "fanout",
+ "scopePaths": ["app.txt"], "requester": "lead", "createdAt": 1,
+ "candidates": [
+   {"agent": "lane-a", "branch": "try/$ID7-lane-a", "worktree": "$T/wt/ca", "budgetMinutes": 5},
+   {"agent": "lane-b", "branch": "try/$ID7-lane-b", "worktree": "$T/wt/cb", "budgetMinutes": 5}]}
+EOF
+OUTC=$($O harvest "$ID7" --agents lane-a,lane-b 2>&1); rcc7=$?
+check "conflict: exits 3" "$([ "$rcc7" = 3 ] && echo 1)" "$OUTC"
+check "conflict: no harvest branch left" "$([ "$(git -C "$T/repo" branch --list "try/$ID7-harvested" | wc -l)" = 0 ] && echo 1)"
+check "conflict: no harvest worktree left" "$([ "$(git -C "$T/repo" worktree list | grep -c "$ID7-harvested")" = 0 ] && echo 1)"
+
+# The same change from two candidates: the second lands nothing and is refused, not credited twice.
+ID8="88888888-9999-aaaa-bbbb-cccccccccccc"
+git -C "$T/repo" checkout -qb "try/$ID8-lane-a"
+sed -i 's/^line03$/line03 SAME/' "$T/repo/app.txt"; git -C "$T/repo" commit -qam a
+git -C "$T/repo" checkout -q master 2>/dev/null || git -C "$T/repo" checkout -q main
+git -C "$T/repo" checkout -qb "try/$ID8-lane-b"
+sed -i 's/^line03$/line03 SAME/' "$T/repo/app.txt"; git -C "$T/repo" commit -qam b
+git -C "$T/repo" checkout -q master 2>/dev/null || git -C "$T/repo" checkout -q main
+cat > "$T/workspace/tasks/$ID8.json" <<EOF
+{"id": "$ID8", "goal": "duplicate test", "state": "running", "owner": "fanout",
+ "scopePaths": ["app.txt"], "requester": "lead", "createdAt": 1,
+ "candidates": [
+   {"agent": "lane-a", "branch": "try/$ID8-lane-a", "worktree": "$T/wt/da", "budgetMinutes": 5},
+   {"agent": "lane-b", "branch": "try/$ID8-lane-b", "worktree": "$T/wt/db", "budgetMinutes": 5}]}
+EOF
+OUTQ=$($O harvest "$ID8" --agents lane-a,lane-b 2>&1); rcq=$?
+check "duplicate: identical change from two candidates exits 3" "$([ "$rcq" = 3 ] && echo 1)" "$OUTQ"
+
+# A deletion hunk picked by id: the line goes away and the record says taken.
+ID9="99999999-aaaa-bbbb-cccc-dddddddddddd"
+git -C "$T/repo" checkout -qb "try/$ID9-specialist-code"
+sed -i '/^line07$/d' "$T/repo/app.txt"; git -C "$T/repo" commit -qam "delete line07"
+git -C "$T/repo" checkout -q master 2>/dev/null || git -C "$T/repo" checkout -q main
+cat > "$T/workspace/tasks/$ID9.json" <<EOF
+{"id": "$ID9", "goal": "deletion test", "state": "running", "owner": "fanout",
+ "scopePaths": ["app.txt"], "requester": "lead", "createdAt": 1,
+ "candidates": [{"agent": "specialist-code", "branch": "try/$ID9-specialist-code", "worktree": "$T/wt/dl", "budgetMinutes": 5}]}
+EOF
+L9=$($O hunks "$ID9" 2>&1); DID=$(printf '%s\n' "$L9" | awk '/^  app.txt#/{print $1}' | head -1)
+$O harvest "$ID9" --agents specialist-code --pick "specialist-code:$DID" >"$T/del.log" 2>&1; rcdel=$?
+check "deletion hunk applies" "$([ "$rcdel" = 0 ] && [ "$(grep -c '^line07$' "$T/wt/$ID9-harvested/app.txt")" = 0 ] && echo 1)" "$(cat "$T/del.log")"
+
+# A file whose mode and content both change cannot be selected: the mode would ride along unseen.
+ID10="aaaaaaaa-1111-2222-3333-444444444444"
+printf '#!/bin/sh\necho hi\n' > "$T/repo/script.sh"
+git -C "$T/repo" add script.sh && git -C "$T/repo" commit -qm "base script"
+git -C "$T/repo" checkout -qb "try/$ID10-specialist-code"
+sed -i 's/echo hi/echo bye/' "$T/repo/script.sh"
+git -C "$T/repo" add script.sh
+git -C "$T/repo" update-index --chmod=+x script.sh   # fileMode is off on this filesystem
+git -C "$T/repo" commit -qm "mode and content"
+git -C "$T/repo" checkout -q master 2>/dev/null || git -C "$T/repo" checkout -q main
+cat > "$T/workspace/tasks/$ID10.json" <<EOF
+{"id": "$ID10", "goal": "mode test", "state": "running", "owner": "fanout",
+ "scopePaths": ["script.sh"], "requester": "lead", "createdAt": 1,
+ "candidates": [{"agent": "specialist-code", "branch": "try/$ID10-specialist-code", "worktree": "$T/wt/m", "budgetMinutes": 5}]}
+EOF
+OUTM2=$($O hunks "$ID10" 2>&1); rcm2=$?
+check "mode+content is refused by hunks (exit 3)" "$([ "$rcm2" = 3 ] && printf '%s' "$OUTM2" | grep -q 'mode or rename change' && echo 1)" "$OUTM2"
+
 rm -rf "$T"
 echo "harvest-pick tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

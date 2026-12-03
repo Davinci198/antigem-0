@@ -969,6 +969,21 @@ def read_plan(path, task):
     return {"order": order, "picks": picks, "drops": {}, "reasons": reasons}
 
 
+def fork_hint(branch):
+    """Name the moved base when an apply fails because master moved past the candidate's fork.
+
+    Without this the message blames the hunk, and the operator retries the same stale selection.
+    """
+    merged = git("merge-base", "master", branch).stdout.strip()
+    head = git("rev-parse", "master").stdout.strip()
+    if merged and head and merged != head:
+        return (
+            f"\nbase: master is at {head[:12]}, the candidate forked at {merged[:12]}; "
+            f"re-list and re-plan"
+        )
+    return ""
+
+
 def task_candidate_branch(task, agent):
     for candidate in task.get("candidates", []):
         if candidate.get("agent") == agent:
@@ -1058,7 +1073,7 @@ def cmd_harvest(args):
     contributed = []
     expected_added = []
     picked_anything = False
-    whole_candidate = False
+    verification_skipped = False
 
     for agent in agents:
         diff = subprocess.run(
@@ -1083,7 +1098,18 @@ def cmd_harvest(args):
         if wanted is None:
             # Whole candidate: today's behaviour, one apply, but a diff that lands nothing is still a
             # lie — a candidate already in master must not be recorded as a contributor.
-            whole_candidate = True
+            whole_hunks, whole_unselectable = selectable_hunks(diff.stdout)
+            if whole_unselectable:
+                # A whole candidate can carry binary or mode changes; there are no added text lines to
+                # count for those, so the proof below cannot speak for this harvest.
+                verification_skipped = True
+            else:
+                expected_added.extend(
+                    (hunk["path"], line[1:].rstrip("\n"))
+                    for hunk in whole_hunks
+                    for line in hunk["body"]
+                    if line.startswith("+") and not line.startswith("+++")
+                )
             before_whole = subprocess.run(["git", "write-tree"], cwd=worktree,
                                           capture_output=True, text=True)
             applied = subprocess.run(
@@ -1093,7 +1119,8 @@ def cmd_harvest(args):
             if applied.returncode != 0:
                 rollback()
                 die(
-                    f"refused: harvest conflict applying {agent}: {applied.stderr.strip()[:200]}\n"
+                    f"refused: harvest conflict applying {agent}: {applied.stderr.strip()[:200]}"
+                    f"{fork_hint(task_candidate_branch(t, agent))}\n"
                     f"rule: a harvest is one clean result, not a half-applied one (§4.2)",
                     3,
                 )
@@ -1175,7 +1202,8 @@ def cmd_harvest(args):
             if applied.returncode != 0:
                 rollback()
                 die(
-                    f"refused: {hunk['id']} does not apply: {applied.stderr.strip()[:200]}\n"
+                    f"refused: {hunk['id']} does not apply: {applied.stderr.strip()[:200]}"
+                    f"{fork_hint(task_candidate_branch(t, agent))}\n"
                     f"rule: rollback on the first hunk that fails (§4.2)",
                     3,
                 )
@@ -1214,7 +1242,7 @@ def cmd_harvest(args):
         rollback()
         die(f"harvest: could not stage the result: {staged.stderr.strip()[:160]}", 3)
 
-    if picked_anything and not whole_candidate:
+    if (picked_anything or expected_added) and not verification_skipped:
         # The proof that the harvest contains what the lead chose: count added lines per file in the
         # staged tree and compare with the chosen hunks' added lines. A hunk that applied but was
         # overwritten by a later one leaves the tree changed and would pass a tree-hash check alone.
