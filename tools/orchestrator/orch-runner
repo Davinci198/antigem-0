@@ -88,7 +88,7 @@ def run_lane(task, prompt, log_file, budget_minutes):
     # float, so a test can set a budget smaller than the protocol's one-minute step
     budget_seconds = int(float(budget_minutes) * 60) if budget_minutes else 0
     os.makedirs(os.path.dirname(log_file), exist_ok=True)
-    with open(log_file, "w", encoding="utf-8") as log:
+    with open(log_file, "a", encoding="utf-8") as log:
         log.write(f"# task {task['id']}\n# lane: {LANE_CMD}\n")
         log.flush()
         try:
