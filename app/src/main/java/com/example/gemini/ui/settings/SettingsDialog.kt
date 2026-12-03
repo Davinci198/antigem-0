@@ -124,6 +124,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     val parent: SettingsSection
         get() = when (this) {
             ADB_CONNECT, ANDROID_AUTOMATION, GLOBAL_CONTEXT, AGENT_MEMORY, AGENT_TOOLS, DSH -> AGENTS
+            ORCH_TASKS -> UTILITIES
             HERMES_PLUGINS -> HERMES
             else -> MAIN
         }

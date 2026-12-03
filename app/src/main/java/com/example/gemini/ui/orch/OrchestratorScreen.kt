@@ -43,7 +43,6 @@ private val tabs = listOf(
  * the app's five agents as supervised lanes, and the offline guide. It reads the environment once
  * and disables what this flavor cannot do instead of failing commands the user cannot fix.
  */
-@Composable
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun OrchestratorScreen(laneHost: OrchLaneHost? = null) {

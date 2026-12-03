@@ -592,12 +592,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
         }
         val conversationId = store.currentConversation.value?.id ?: opened.id
         sendMessage(prompt)
-        val started = withTimeoutOrNull(5_000) { backend.isStreaming.first { it } }
-        if (started == true) {
-            val finished = withTimeoutOrNull(LANE_TIMEOUT_MS) { backend.isStreaming.first { !it } }
-            if (finished == null) {
-                return OrchLaneResult(false, "", "The turn did not finish within ${LANE_TIMEOUT_MS / 60_000} minutes.", conversationId, timedOut = true)
-            }
+        val started = withTimeoutOrNull(15_000) { backend.isStreaming.first { it } }
+        if (started == null) {
+            val notStarted = backend.conversationError.value
+            return OrchLaneResult(
+                false,
+                "",
+                notStarted ?: "The agent did not start a turn; nothing was sent.",
+                conversationId
+            )
+        }
+        val finished = withTimeoutOrNull(LANE_TIMEOUT_MS) { backend.isStreaming.first { !it } }
+        if (finished == null) {
+            return OrchLaneResult(false, "", "The turn did not finish within ${LANE_TIMEOUT_MS / 60_000} minutes.", conversationId, timedOut = true)
         }
         val error = backend.conversationError.value
         val last = backend.messages.value.lastOrNull {

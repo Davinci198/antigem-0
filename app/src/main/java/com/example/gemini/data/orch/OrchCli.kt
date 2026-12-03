@@ -131,7 +131,7 @@ object OrchCli {
             }
         }
         val result = runCatching {
-            OrchTaskRepository.exec(context, command, timeoutSeconds + 10, env.ifEmpty { null })
+            OrchTaskRepository.exec(context, command, timeoutSeconds + 10, env)
         }.onFailure { Log.w(TAG, "cannot run $tool: ${it.message}") }
             .getOrElse { return OrchResult.Unavailable(it.message ?: it.javaClass.simpleName) }
             ?: return OrchResult.Unavailable("$tool could not be started")
@@ -170,6 +170,18 @@ object OrchCli {
         }.getOrElse { return OrchResult.Unavailable(it.message ?: it.javaClass.simpleName) }
             ?: return OrchResult.Unavailable("git could not be started")
         return OrchResult.Ok(OrchExec(result.exitCode, result.output, result.durationMs, "git clone"))
+    }
+
+    /** Publish the CLI tools from the Termux checkout to /sdcard (what the panel executes). */
+    suspend fun syncTools(context: Context, env: OrchEnv): OrchResult<OrchExec> {
+        if (!env.termux) return OrchResult.Refused("the checkout lives in Termux; run orch-sync there")
+        val script = "${env.repo}/tools/orchestrator/orch-sync"
+        val command = "sh ${OrchTaskRepository.shellQuote(script)}"
+        val result = runCatching {
+            OrchTaskRepository.exec(context, command, 120L)
+        }.getOrElse { return OrchResult.Unavailable(it.message ?: it.javaClass.simpleName) }
+            ?: return OrchResult.Unavailable("orch-sync could not be started")
+        return OrchResult.Ok(OrchExec(result.exitCode, result.output, result.durationMs, command))
     }
 
     /** Write a report with base64 so no quote, newline or `$` in the model's text reaches the shell. */

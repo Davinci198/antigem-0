@@ -238,7 +238,6 @@ private val commands: List<OrchCommand> = listOf(
 
 private val groups = listOf("Create", "Run", "Review", "Fan-out", "Maintain")
 
-@Composable
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun OrchCommandsTab(env: OrchEnv?, onRan: () -> Unit) {

@@ -155,6 +155,17 @@ object OrchRosterRepository {
         else OrchResult.Refused(output.toString())
     }
 
+    /** Publish from the Termux source config; the container cannot do this, it only applies. */
+    suspend fun publish(context: Context, env: OrchEnv): OrchResult<String> {
+        if (!env.termux) return OrchResult.Refused("publishing reads the Termux config; run this in the Termux build")
+        return when (val result = OrchCli.tool(context, "orch-roster", emptyList(), 120L)) {
+            is OrchResult.Ok -> if (result.value.exitCode == 0) OrchResult.Ok(result.value.output.trim())
+            else OrchResult.Refused(result.value.output.ifBlank { "orch-roster exited ${result.value.exitCode}" })
+            is OrchResult.Refused -> result
+            is OrchResult.Unavailable -> result
+        }
+    }
+
     /** Verify the agent block (container) or the source config against the published roster (Termux). */
     suspend fun verify(context: Context, env: OrchEnv): OrchResult<String> {
         val args = if (env.termux) listOf("--verify") else {

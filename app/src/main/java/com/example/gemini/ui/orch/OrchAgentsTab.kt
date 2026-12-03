@@ -42,7 +42,6 @@ import com.example.gemini.domain.model.AgentKind
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-@Composable
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun OrchAgentsTab(
@@ -171,11 +170,22 @@ fun OrchAgentsTab(
                                 onResult(OrchUiResult(false, "Dispatch", "The repository is missing; claim cannot create a worktree. Prepare it first."))
                                 return@launch
                             }
-                            val claim = OrchCli.orch(context, listOf("claim", task.id), 180L)
-                            if (claim is OrchResult.Ok && claim.value.exitCode != 0) {
-                                busy = false
-                                onResult(OrchUiResult(false, "Claim", claim.value.output, claim.value.exitCode))
-                                return@launch
+                            when (val claim = OrchCli.orch(context, listOf("claim", task.id), 180L)) {
+                                is OrchResult.Ok -> if (claim.value.exitCode != 0) {
+                                    busy = false
+                                    onResult(OrchUiResult(false, "Claim", claim.value.output, claim.value.exitCode))
+                                    return@launch
+                                }
+                                is OrchResult.Refused -> {
+                                    busy = false
+                                    onResult(OrchUiResult(false, "Claim", claim.message))
+                                    return@launch
+                                }
+                                is OrchResult.Unavailable -> {
+                                    busy = false
+                                    onResult(OrchUiResult(false, "Claim", claim.reason))
+                                    return@launch
+                                }
                             }
                         }
                         when (val record = OrchCli.show(context, task.id)) {
@@ -200,14 +210,14 @@ fun OrchAgentsTab(
                                 return@launch
                             }
                         }
-                        val prompt = buildLanePrompt(task.id, goal, taskScope, worktree, branch, report, agent)
-                        val lane = host.dispatchLane(agent, prompt, worktree)
+                        val prompt = buildLanePrompt(task.id, goal, taskScope, worktree, branch, report, selectedAgent)
+                        val lane = host.dispatchLane(selectedAgent, prompt, worktree)
                         if (!lane.ok) {
                             busy = false
-                            onResult(OrchUiResult(false, "Lane ${agent.name}", lane.error ?: "no answer"))
+                            onResult(OrchUiResult(false, "Lane ${selectedAgent.name}", lane.error ?: "no answer"))
                             return@launch
                         }
-                        val saved = OrchCli.writeReport(context, report, "# Lane report — ${agent.name}\n\n${lane.text}\n")
+                        val saved = OrchCli.writeReport(context, report, "# Lane report — ${selectedAgent.name}\n\n${lane.text}\n")
                         busy = false
                         when (saved) {
                             is OrchResult.Ok -> {

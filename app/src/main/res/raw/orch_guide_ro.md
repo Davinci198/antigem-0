@@ -114,8 +114,9 @@ timeout, iar la sfârșit apelează `finish`. Nu rămâne nimic în fundal după
 ## 7. Agenții din aplicație
 
 AGY, Claude, OpenCode, Hermes și DSH pot primi o sarcină din panou. Panoul deschide un chat nou
-cu agentul ales, îi trimite promptul de lane (task, scope, worktree, raport) și, când turul s-a
-terminat, înregistrează `finish` cu raportul găsit.
+cu agentul ales, îi trimite promptul de lane (task, scope, worktree, raport) și așteaptă să se
+termine turul. Apoi îți arată răspunsul, salvează raportul și **tu** apeși `finish`, după ce ai
+văzut diff-ul.
 
 Ce rămâne manual, cinstit:
 

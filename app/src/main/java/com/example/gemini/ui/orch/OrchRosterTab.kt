@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gemini.data.orch.OrchCli
 import com.example.gemini.data.orch.OrchEnv
+import com.example.gemini.data.orch.OrchExec
 import com.example.gemini.data.orch.OrchResult
 import com.example.gemini.data.orch.OrchRoster
 import com.example.gemini.data.orch.OrchRosterRepository
@@ -72,9 +73,7 @@ fun OrchRosterTab(env: OrchEnv?, onResult: (OrchUiResult) -> Unit, onEnvReload: 
     ) {
         if (env == null) {
             Text("The orchestrator environment is not available yet.", fontSize = 12.5.sp)
-            return@Column
-        }
-        when {
+        } else when {
             loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.height(16.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.height(8.dp))
@@ -107,6 +106,26 @@ fun OrchRosterTab(env: OrchEnv?, onResult: (OrchUiResult) -> Unit, onEnvReload: 
                                     onResult(result.toRosterUi("Verify roster"))
                                 }
                             }, enabled = !busy) { Text("Verify") }
+                            if (env.termux) {
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        val result = OrchRosterRepository.publish(context, env)
+                                        busy = false
+                                        onResult(result.toRosterUi("Publish roster"))
+                                        reload += 1
+                                    }
+                                }, enabled = !busy) { Text("Publish") }
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        val result = OrchCli.syncTools(context, env)
+                                        busy = false
+                                        onResult(result.toRosterUi("Sync tools"))
+                                        onEnvReload()
+                                    }
+                                }, enabled = !busy) { Text("Sync tools") }
+                            }
                             if (!env.termux) {
                                 TextButton(onClick = {
                                     scope.launch {
@@ -245,7 +264,11 @@ private fun OrchModelDialog(
 }
 
 private fun OrchResult<*>.toRosterUi(title: String): OrchUiResult = when (this) {
-    is OrchResult.Ok<*> -> OrchUiResult(true, title, value.toString())
+    is OrchResult.Ok<*> -> {
+        val value = value
+        if (value is OrchExec) OrchUiResult(value.exitCode == 0, title, value.output, value.exitCode)
+        else OrchUiResult(true, title, value.toString())
+    }
     is OrchResult.Refused -> OrchUiResult(false, title, message)
     is OrchResult.Unavailable -> OrchUiResult(false, title, reason)
 }
