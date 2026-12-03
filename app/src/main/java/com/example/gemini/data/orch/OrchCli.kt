@@ -171,6 +171,20 @@ object OrchCli {
      */
     suspend fun prepareRepo(context: Context, env: OrchEnv): OrchResult<OrchExec> {
         if (env.repoReady) return OrchResult.Ok(OrchExec(0, "repository already present: ${env.repo}", 0L, ""))
+        val quoted = OrchTaskRepository.shellQuote(env.repo)
+        val check = runCatching {
+            OrchTaskRepository.exec(
+                context,
+                "if [ -e $quoted ] && [ ! -d $quoted/.git ] && [ -n \"\$(ls -A $quoted 2>/dev/null)\" ]; then echo BLOCKED; else echo OK; fi",
+                20L
+            )
+        }.getOrNull()
+        if (check?.output?.contains("BLOCKED") == true) {
+            return OrchResult.Refused(
+                "${env.repo} exists and is not a git repository. Choose a folder that contains .git, " +
+                    "or an empty/new path for a fresh clone."
+            )
+        }
         val script = buildString {
             append("set -e\n")
             append("mkdir -p ")
