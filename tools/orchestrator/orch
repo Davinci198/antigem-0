@@ -14,6 +14,8 @@ Exit codes:
   4  verdict PASS without a recorded ciRunId
 """
 import argparse
+import contextlib
+import fcntl
 from collections import Counter
 import hashlib
 import json
@@ -120,6 +122,24 @@ def task_path(task_id):
 def load(task_id):
     with open(task_path(task_id), encoding="utf-8") as f:
         return json.load(f)
+
+
+@contextlib.contextmanager
+def task_lock(task_id):
+    """Serialise the writers of one task file across processes.
+
+    A reload-then-save window is still a window: two runners polling at once could both see `review`
+    and the second would overwrite the first (a verdict wrote `merged` over a CI return in review).
+    The lock is a file beside the record; readers never take it.
+    """
+    ensure_dirs()
+    path = os.path.join(TASKS, f".{task_id}.lock")
+    with open(path, "w", encoding="utf-8") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 def save(task):
@@ -321,6 +341,29 @@ def cmd_board(args):
         )
 
 
+def print_lane_prompt(t):
+    lane = lane_of(t.get("owner", ""))
+    override = MODELS.get(t.get("budgetModel", ""))
+    model_line = f"  model: {override}" if override else ""
+    print("Paste this into the specialist:")
+    print(f"  agent={lane}{model_line}")
+    print(
+        f"""
+Work ONLY inside {t['worktree']}. Do not touch other directories. Do not run git
+commit/push, gradle or adb. Do not read, write or modify the user's memory (~/.memory).
+
+You are the implementer: apply the changes, do not ask for approval, do not answer with a plan.
+
+TASK: {t['goal']}
+Acceptance: {', '.join(t.get('acceptance') or []) or 'none'}
+Scope: {', '.join(t.get('scopePaths') or []) or 'none'}
+Report: {t['deliverable']['reportPath']}
+
+When done, report: files changed, exact numbers (do not estimate), what you deliberately left
+alone and why, and anything you could not do."""
+    )
+
+
 def cmd_claim(args):
     t = load(args.id)
     require_state(t, "queued", "claim")
@@ -331,7 +374,7 @@ def cmd_claim(args):
                 "harvest, not through one branch (protocol §4.2)",
                 2,
             )
-        if not (int(t.get("ciRedCount", 0) or 0) > 0 or t.get("returnedBy")):
+        if not (int(t.get("retryCount", 0) or 0) > 0 or t.get("returnedBy")):
             die(
                 "refused: claim --reuse is for a returned task; this one was never retried\n"
                 "rule: a fresh task gets a fresh branch (protocol §1.2)",
@@ -349,13 +392,23 @@ def cmd_claim(args):
             made = git("worktree", "add", wt, br)
             if made.returncode != 0:
                 die(f"claim --reuse: could not re-attach {wt}: {made.stderr.strip()[:160]}", 2)
+        top = git("rev-parse", "--show-toplevel", cwd=wt).stdout.strip()
+        if not top or os.path.realpath(top) != os.path.realpath(wt):
+            die(f"claim --reuse: {wt} is not a git worktree of this repository", 2)
+        on = git("rev-parse", "--abbrev-ref", "HEAD", cwd=wt).stdout.strip()
+        if on != br:
+            die(f"claim --reuse: {wt} is on {on or 'no branch'}, expected {br}", 2)
         dirty = git("status", "--porcelain", "--untracked-files=all", cwd=wt).stdout.strip()
         if dirty:
-            die(
-                f"claim --reuse: {wt} has uncommitted changes; the previous lane left work behind\n"
-                f"rule: a retry starts from committed state (protocol §1.2)\n{dirty[:300]}",
-                2,
-            )
+            # A lane killed at budget leaves edits. Refusing here has no exit: fail needs `running`,
+            # retry needs `failed`, verdict needs `review` — the task would sit `queued` forever.
+            # Keep the work in a stash and record it, so the retry starts clean without losing it.
+            stashed = git("stash", "push", "--include-untracked", "-m",
+                          f"orch: leftovers before retry of {t['id']}", cwd=wt)
+            if stashed.returncode != 0:
+                die(f"claim --reuse: {wt} is dirty and could not be stashed: {stashed.stderr.strip()[:200]}", 2)
+            t["reusedStash"] = stashed.stdout.strip().splitlines()[0] if stashed.stdout.strip() else "stashed"
+            print(f"warning: stashed the previous lane's leftovers in {wt} ({t['reusedStash'][:60]})")
         t["state"] = "running"
         t["startedAt"] = now_ms()
         save(t)
@@ -365,6 +418,8 @@ def cmd_claim(args):
             print(f"retry:    manual attempt {t.get('retryCount', 1)}")
         else:
             print(f"retry:    {t.get('retryCount', 1)} after CI red run {t.get('lastCiRunId', '?')}")
+        print()
+        print_lane_prompt(t)
         return
     # The contract says the runner spawns the specialist in `worktree` on `branch`. Spawning is the
     # harness's half; creating the workspace is ours, and it is the only state-changing git this
@@ -400,29 +455,7 @@ def cmd_claim(args):
     t["startedAt"] = now_ms()
     save(t)
 
-    lane = lane_of(t.get("owner", ""))
-    override = MODELS.get(t.get("budgetModel", ""))
-    model_line = f"  model: {override}" if override else ""
-    print(f"worktree: {t['worktree']} (created, branch {t['branch']} from master)")
-    print(f"branch:   {t['branch']}")
-    print()
-    print("Paste this into the specialist:")
-    print(f"  agent={lane}{model_line}")
-    print(
-        f"""
-Work ONLY inside {t['worktree']}. Do not touch other directories. Do not run git
-commit/push, gradle or adb. Do not read, write or modify the user's memory (~/.memory).
-
-You are the implementer: apply the changes, do not ask for approval, do not answer with a plan.
-
-TASK: {t['goal']}
-Acceptance: {', '.join(t['acceptance']) or 'none'}
-Scope: {', '.join(t['scopePaths']) or 'none'}
-Report: {t['deliverable']['reportPath']}
-
-When done, report: files changed, exact numbers (do not estimate), what you deliberately left
-alone and why, and anything you could not do."""
-    )
+    print_lane_prompt(t)
 
 
 def cmd_finish(args):
@@ -458,13 +491,13 @@ def cmd_finish(args):
             f"rule: the diff gate is checked in the task worktree (protocol §1.2)",
             3,
         )
-    base = (t.get("ciFailure") or {}).get("baseSha")
-    if base:
-        head = git("rev-parse", "HEAD", cwd=wt).stdout.strip()
-        if head == base:
+    base_tree = (t.get("ciFailure") or {}).get("baseTree")
+    if base_tree:
+        current = ci_tree(t)
+        if current and current == base_tree:
             die(
-                "finish: no new commit since the CI red; re-running the same tree only re-reds\n"
-                "rule: a retry must produce a new commit (protocol §1.2)",
+                "finish: the tree is the one that went red; re-running it only re-reds\n"
+                "rule: a retry must change what the build compiles (protocol §1.2)",
                 3,
             )
     diff = git("diff", "--stat", "master", cwd=wt).stdout.strip()
@@ -486,13 +519,18 @@ def cmd_finish(args):
 
 
 def cmd_ci(args):
-    t = load(args.id)
-    t["ciRunId"] = args.run
-    # The conclusion belongs to the run it was polled for; recording a new run cannot inherit it.
-    t.pop("ciConclusion", None)
-    t.pop("ciFailure", None)
-    save(t)
-    print(f"ciRunId={args.run} recorded for {t['id']}")
+    with task_lock(args.id):
+        t = load(args.id)
+        require_state(t, "review", "ci")
+        if t.get("ciRunId") == args.run:
+            print(f"ciRunId={args.run} already recorded for {t['id']}")
+            return
+        t["ciRunId"] = args.run
+        # The conclusion belongs to the run it was polled for; a different run cannot inherit it.
+        t.pop("ciConclusion", None)
+        t.pop("ciFailure", None)
+        save(t)
+        print(f"ciRunId={args.run} recorded for {t['id']}")
 
 
 def poll_ci(run_id):
@@ -566,10 +604,11 @@ def ci_sync_one(t, apply=False):
         print(f"{t['id']}: ci: green (run {run_id})")
         print(f"{t['id']}: next: reviewer verdict (a green build is not a PASS)")
         if apply:
-            fresh = load(t["id"])
-            if fresh.get("state") == "review" and fresh.get("ciRunId") == run_id:
-                fresh["ciConclusion"] = "success"
-                save(fresh)
+            with task_lock(t["id"]):
+                fresh = load(t["id"])
+                if fresh.get("state") == "review" and fresh.get("ciRunId") == run_id:
+                    fresh["ciConclusion"] = "success"
+                    save(fresh)
         return 0
     if result == "running":
         print(f"{t['id']}: ci: running (run {run_id}, {detail})")
@@ -603,6 +642,16 @@ def ci_head(task):
     return (task.get("deliverable") or {}).get("commit", "")
 
 
+def ci_tree(task):
+    """The worktree's tree id, staging first: this is what a build would compile."""
+    worktree = task.get("worktree") or ""
+    if not worktree or not os.path.isdir(worktree):
+        return ""
+    if git("add", "-A", cwd=worktree).returncode != 0:
+        return ""
+    return git("write-tree", cwd=worktree).stdout.strip()
+
+
 def ci_return(t, run_id, detail):
     """One write: a red CI returns the task to its specialist once, or escalates it.
 
@@ -610,9 +659,32 @@ def ci_return(t, run_id, detail):
     in that window; a stale dict would overwrite it. The run id and state are re-checked for the same
     reason. The branch and worktree are kept — `claim --reuse` is what re-enters them.
     """
+    with task_lock(t["id"]):
+        return _ci_return_locked(t, run_id, detail)
+
+
+def _ci_return_locked(t, run_id, detail):
     fresh = load(t["id"])
     if fresh.get("state") != "review" or fresh.get("ciRunId") != run_id:
         print(f"{t['id']}: changed while polling ({fresh.get('state')}); nothing written")
+        return 6
+    branch = fresh.get("branch", "")
+    if not branch or git("rev-parse", "--verify", "-q", f"refs/heads/{branch}").returncode != 0:
+        fresh["state"] = "failed"
+        fresh["reason"] = "ci"
+        fresh["lastCiRunId"] = run_id
+        fresh["finishedAt"] = now_ms()
+        save(fresh)
+        print(f"{t['id']}: red with no branch to return to -> failed (ci, lead decides)")
+        return 6
+    base_tree = ci_tree(fresh)
+    if not base_tree:
+        fresh["state"] = "failed"
+        fresh["reason"] = "ci"
+        fresh["lastCiRunId"] = run_id
+        fresh["finishedAt"] = now_ms()
+        save(fresh)
+        print(f"{t['id']}: red but no worktree tree to compare a retry against -> failed (ci, lead decides)")
         return 6
     if fresh.get("candidates"):
         fresh["state"] = "failed"
@@ -631,6 +703,7 @@ def ci_return(t, run_id, detail):
         "conclusion": detail,
         "at": now_ms(),
         "baseSha": ci_head(fresh),
+        "baseTree": base_tree,
     }
     if reds == 1:
         fresh["state"] = "queued"
@@ -680,6 +753,11 @@ def cmd_ci_sync(args):
 
 
 def cmd_verdict(args):
+    with task_lock(args.id):
+        _verdict_locked(args)
+
+
+def _verdict_locked(args):
     t = load(args.id)
     require_state(t, "review", "verdict")
     if args.verdict == "PASS":

@@ -49,6 +49,7 @@ check "the tested commit is recorded from the worktree" "$([ "$BASESHA" = "$BASE
 # ── reuse: the retried task re-enters its own branch
 OUTR=$($O claim "$ID" --reuse 2>&1); rcr=$?
 check "claim --reuse re-enters the branch" "$([ "$rcr" = 0 ] && printf '%s' "$OUTR" | grep -q 'reused' && echo 1)" "$OUTR"
+check "claim --reuse prints the lane prompt, not just bookkeeping" 1 "$(printf '%s' "$OUTR" | grep -c 'TASK: return loop test')"
 STATE2=$(python3 -c "import json;print(json.load(open('$T/workspace/tasks/$ID.json'))['state'])")
 check "claim --reuse sets running" "$([ "$STATE2" = "running" ] && echo 1)" "$STATE2"
 
@@ -111,7 +112,7 @@ printf 'junk\n' > "$WT/leftover.txt"
 task failed R8 "$BASE" 0 0
 $O retry "$ID" >/dev/null 2>&1
 OUTDirty=$($O claim "$ID" --reuse 2>&1); rcdirty=$?
-check "claim --reuse refuses a dirty worktree" "$([ "$rcdirty" = 2 ] && printf '%s' "$OUTDirty" | grep -q 'uncommitted changes' && echo 1)" "$OUTDirty"
+check "claim --reuse stashes a dirty worktree instead of dead-ending" "$([ "$rcdirty" = 0 ] && printf '%s' "$OUTDirty" | grep -q 'stashed the previous lane' && echo 1)" "$OUTDirty"
 rm -f "$WT/leftover.txt"
 
 # A new run id cannot inherit the previous green conclusion.
@@ -130,6 +131,35 @@ EOF
 OUTFAN=$(ORCH_CI_POLL_CMD="$RED" $O ci-sync "$ID" --apply 2>&1); rcfan=$?
 FANSTATE=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d['state'],d.get('reason'))")
 check "fan-out red escalates instead of queuing" "$([ "$rcfan" = 6 ] && [ "$FANSTATE" = "failed ci" ] && echo 1)" "$OUTFAN $FANSTATE"
+
+
+# ci --run is a review-only act; a running task must refuse (README exit 5).
+task running R12 "" 0 0
+OUTRUN=$($O ci "$ID" --run R12 2>&1); rcrun=$?
+check "ci --run outside review exits 5" "$([ "$rcrun" = 5 ] && echo 1)" "$OUTRUN"
+
+# Recording the same run id again keeps the conclusion it already has.
+task review R13 "$BASE" 0 0
+python3 -c "import json;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['ciConclusion']='success';json.dump(d,open(p,'w'))"
+$O ci "$ID" --run R13 >/dev/null 2>&1
+KEPT=$(python3 -c "import json;print(json.load(open('$T/workspace/tasks/$ID.json')).get('ciConclusion'))")
+check "same run id keeps its conclusion" "$([ "$KEPT" = "success" ] && echo 1)" "$KEPT"
+
+# A red with no branch to return to escalates instead of queuing an unclaimable task.
+git -C "$T/repo" worktree remove --force "$WT" >/dev/null 2>&1
+git -C "$T/repo" branch -D "$BR" >/dev/null 2>&1
+task review R14 "$BASE" 0 0
+OUTNB=$(ORCH_CI_POLL_CMD="$RED" $O ci-sync "$ID" --apply 2>&1); rcnb=$?
+NB=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d['state'],d.get('reason'))")
+check "red with a deleted branch escalates" "$([ "$rcnb" = 6 ] && [ "$NB" = "failed ci" ] && echo 1)" "$OUTNB $NB"
+
+# A plain directory where the worktree should be is not a worktree.
+git -C "$T/repo" worktree add -q -b "$BR" "$WT" master
+mkdir -p "$T/notaworktree"
+task queued R15 "$BASE" 1 0
+python3 -c "import json;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['worktree']='$T/notaworktree';json.dump(d,open(p,'w'))"
+OUTNW=$($O claim "$ID" --reuse 2>&1); rcnw=$?
+check "reuse refuses a directory that is not a worktree" "$([ "$rcnw" = 2 ] && printf '%s' "$OUTNW" | grep -q 'not a git worktree' && echo 1)" "$OUTNW"
 
 rm -rf "$T"
 echo "ci-return tests: $pass passed, $fail failed"

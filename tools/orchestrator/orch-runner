@@ -205,7 +205,7 @@ def attempt(row):
     print(f"[runner] claim {task_id[:8]} - {task['goal'][:60]}")
 
     # A task that came back from a red CI keeps its branch and worktree: re-enter them.
-    reuse = bool(task.get("ciRedCount")) or task.get("returnedBy") == "ci-auto"
+    reuse = bool(int(task.get("retryCount", 0) or 0))
     args = ["claim", task_id, "--reuse"] if reuse else ["claim", task_id]
     code, out = orch(*args)
     if code != 0:
