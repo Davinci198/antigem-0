@@ -125,6 +125,20 @@ def load(task_id):
 
 
 @contextlib.contextmanager
+def repo_lock():
+    """Serialise merges on the one master checkout: the task lock protects a record, not the ref."""
+    ensure_dirs()
+    path = os.path.join(REPO, ".git", "orch-merge.lock")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+@contextlib.contextmanager
 def task_lock(task_id):
     """Serialise the writers of one task file across processes.
 
@@ -303,6 +317,7 @@ def board_rows():
             "returnedBy": t.get("returnedBy", "") if isinstance(t.get("returnedBy"), str) else "",
             "ciRedCount": int(t.get("ciRedCount", 0) or 0),
             "reusedStash": t.get("reusedStash", "") if isinstance(t.get("reusedStash"), str) else "",
+            "mergeCommit": t.get("mergeCommit", "") if isinstance(t.get("mergeCommit"), str) else "",
             "verdict": t.get("verdict", "") if isinstance(t.get("verdict"), str) else "",
         })
     return rows
@@ -574,6 +589,12 @@ def cmd_ci(args):
     with task_lock(args.id):
         t = load(args.id)
         require_state(t, "review", "ci")
+        if t.get("verdict") == "PASS" and t.get("ciRunId") != args.run:
+            die(
+                f"ci: {t['id']} is already approved at {(t.get('approvedSha') or '')[:12]}; "
+                f"merge it or retry it before recording another run",
+                5,
+            )
         if t.get("ciRunId") == args.run:
             if getattr(args, "conclusion", "") == "success" and t.get("ciConclusion") != "success":
                 t["ciConclusion"] = "success"
@@ -607,7 +628,7 @@ def poll_ci(run_id):
     like "completed success" - and an unreadable answer is a refusal, not a guess.
     """
     template = os.environ.get(
-        "ORCH_CI_POLL_CMD", "gh run view {run} --json status,conclusion"
+        "ORCH_CI_POLL_CMD", "gh run view {run} --json status,conclusion,headSha"
     )
     # The template goes to a shell with the run id substituted, so the id must be an id, not a command.
     if not re.fullmatch(r"[0-9A-Za-z._-]+", str(run_id)):
@@ -633,21 +654,23 @@ def poll_ci(run_id):
         )
     out = res.stdout.strip()
     status = conclusion = ""
+    head = ""
     try:
         data = json.loads(out)
         status = str(data.get("status", "")).lower()
         conclusion = str(data.get("conclusion", "") or "").lower()
+        head = str(data.get("headSha", "") or "")
     except ValueError:
         parts = out.split()
         status = parts[0].lower() if parts else ""
         conclusion = parts[1].lower() if len(parts) > 1 else ""
     if status != "completed":
-        return "running", status or "unknown"
+        return "running", status or "unknown", head
     if conclusion == "success":
-        return "green", conclusion
+        return "green", conclusion, head
     if conclusion in ("failure", "timed_out", "startup_failure"):
-        return "red", conclusion
-    return "unknown", conclusion or status
+        return "red", conclusion, head
+    return "unknown", conclusion or status, head
 
 
 def ci_sync_one(t, apply=False):
@@ -664,7 +687,7 @@ def ci_sync_one(t, apply=False):
             f"rule: record the run with `orch ci {t['id']} --run ID` first",
             4,
         )
-    result, detail = poll_ci(run_id)
+    result, detail, run_sha = poll_ci(run_id)
     retry = int(t.get("retryCount", 0) or 0)
     if result == "green":
         print(f"{t['id']}: ci: green (run {run_id})")
@@ -672,9 +695,18 @@ def ci_sync_one(t, apply=False):
         if apply:
             with task_lock(t["id"]):
                 fresh = load(t["id"])
+                if fresh.get("state") == "review" and fresh.get("verdict") == "PASS":
+                    # Approval pinned a commit; a later run must not silently move the pin.
+                    print(
+                        f"{t['id']}: approved at {(fresh.get('approvedSha') or '')[:12]}; "
+                        f"a new green run does not re-pin it"
+                    )
+                    return 0
                 if fresh.get("state") == "review" and fresh.get("ciRunId") == run_id:
                     fresh["ciConclusion"] = "success"
                     fresh["ciGreenSha"] = ci_head(fresh)
+                    if run_sha:
+                        fresh["ciRunSha"] = run_sha
                     save(fresh)
         return 0
     if result == "running":
@@ -691,7 +723,7 @@ def ci_sync_one(t, apply=False):
             else:
                 print(f"{t['id']}: would: review -> failed (ci, escalated after {retry} retries)")
             return 6
-        return ci_return(t, run_id, detail)
+        return ci_return(t, run_id, detail, run_sha)
     die(
         f"ci-sync: run {run_id} ended as {detail or 'an unknown conclusion'}\n"
         f"rule: only success or failure says anything about the change (protocol §1.2)",
@@ -719,7 +751,7 @@ def ci_tree(task):
     return git("write-tree", cwd=worktree).stdout.strip()
 
 
-def ci_return(t, run_id, detail):
+def ci_return(t, run_id, detail, run_sha=""):
     """One write: a red CI returns the task to its specialist once, or escalates it.
 
     Reloads before saving, because a poll can take two minutes and a human may have recorded a verdict
@@ -727,10 +759,10 @@ def ci_return(t, run_id, detail):
     reason. The branch and worktree are kept — `claim --reuse` is what re-enters them.
     """
     with task_lock(t["id"]):
-        return _ci_return_locked(t, run_id, detail)
+        return _ci_return_locked(t, run_id, detail, run_sha)
 
 
-def _ci_return_locked(t, run_id, detail):
+def _ci_return_locked(t, run_id, detail, run_sha=""):
     fresh = load(t["id"])
     if fresh.get("state") != "review" or fresh.get("ciRunId") != run_id:
         print(f"{t['id']}: changed while polling ({fresh.get('state')}); nothing written")
@@ -743,6 +775,7 @@ def _ci_return_locked(t, run_id, detail):
         fresh["ciFailure"] = {
             "run": run_id,
             "conclusion": detail,
+            "runSha": run_sha,
             "at": now_ms(),
             "baseSha": ci_head(fresh),
             "baseTree": ci_tree(fresh),
@@ -829,6 +862,106 @@ def cmd_ci_sync(args):
     sys.exit(ci_sync_one(t, getattr(args, "apply", False)))
 
 
+def cmd_merge(args):
+    """The only place a task reaches master.
+
+    `verdict PASS` records approval; this runs git. It refuses unless the approval, the green run and
+    the branch tip are the same commit, the checkout is on master, master is an ancestor of the branch
+    (so the merge is a fast-forward), and the worktree has no tracked changes. Measured: git exits 128
+    on a non-fast-forward, 0 on "Already up to date", and fast-forwards HEAD when HEAD is another
+    branch — so none of those can be inferred from the exit code alone.
+    """
+    with task_lock(args.id), repo_lock():
+        _merge_locked(args)
+
+
+def _merge_locked(args):
+    t = load(args.id)
+    require_state(t, "review", "merge")
+    if t.get("verdict") != "PASS":
+        die(f"merge: verdict is {t.get('verdict') or 'none'}, expected PASS", 2)
+    if t.get("ciConclusion") != "success":
+        die(
+            "merge: CI is not green for this task; run `orch ci-sync <id> --apply` first",
+            4,
+        )
+    branch = t.get("branch", "")
+    tip = git("rev-parse", "--verify", "-q", f"refs/heads/{branch}").stdout.strip() if branch else ""
+    if not tip:
+        die(f"merge: branch {branch or '(none)'} does not exist", 2)
+    approved = t.get("approvedSha", "")
+    if not approved or approved != tip:
+        die(
+            f"merge: approval was for {approved[:12] or 'nothing'}, the branch tip is {tip[:12]}\n"
+            f"rule: merge the commit the reviewer approved (protocol §2)",
+            4,
+        )
+    run_sha = t.get("ciRunSha", "")
+    if t.get("ciConclusionBy") == "lead":
+        # A lead-recorded green carries no provider sha; the approval still pins the commit.
+        if run_sha and run_sha != tip:
+            die(f"merge: the green run built {run_sha[:12]}, the tip is {tip[:12]}", 4)
+    elif not run_sha or run_sha != tip:
+        die(
+            f"merge: no provider commit for this green run (or it built "
+            f"{run_sha[:12] or 'nothing'}); the tip is {tip[:12]}\n"
+            f"rule: a local sha is not evidence of what CI built (protocol §2)",
+            4,
+        )
+    green = t.get("ciGreenSha", "")
+    if not green or green != tip:
+        die(
+            f"merge: the green run was for {green[:12] or 'nothing'}, the branch tip is {tip[:12]}\n"
+            f"rule: merge exactly what CI built (protocol §2)",
+            4,
+        )
+    head_ref = git("symbolic-ref", "--short", "HEAD").stdout.strip()
+    if head_ref != "master":
+        die(
+            f"merge: the checkout is on {head_ref or 'a detached HEAD'}, not master; "
+            f"git would fast-forward the wrong branch",
+            2,
+        )
+    if git("status", "--porcelain", "--untracked-files=no").stdout.strip():
+        die("merge: the master checkout has tracked changes; commit or discard them first", 2)
+    if git("merge-base", "--is-ancestor", "master", branch).returncode != 0:
+        die(
+            f"merge: master is not an ancestor of {branch}; this is not a fast-forward. "
+            f"A human decides whether to rebase",
+            2,
+        )
+    master_tip = git("rev-parse", "master").stdout.strip()
+    if args.check:
+        print(f"{t['id']}: would fast-forward master {master_tip[:12]}..{tip[:12]} from {branch}")
+        return
+    if master_tip != tip:
+        merged = git("merge", "--ff-only", branch)
+        if merged.returncode != 0:
+            die(f"merge: git refused: {merged.stderr.strip()[:200]}", 3)
+    new_tip = git("rev-parse", "master").stdout.strip()
+    t["mergeCommit"] = new_tip
+    if args.push:
+        # Push the exact commit that was merged, not whatever master happens to be at push time.
+        pushed = git("push", "origin", f"{new_tip}:refs/heads/master")
+        if pushed.returncode != 0:
+            t["state"] = "merged"
+            t["mergedAt"] = now_ms()
+            t["pushError"] = pushed.stderr.strip()[:300]
+            save(t)
+            die(
+                f"merge: merged locally as {new_tip[:12]}, but the push failed: "
+                f"{pushed.stderr.strip().splitlines()[-1][:160] if pushed.stderr.strip() else 'unknown'}\n"
+                f"rule: local truth is recorded, remote is not updated; push again by hand",
+                7,
+            )
+        t["pushedAt"] = now_ms()
+    t["state"] = "merged"
+    t["mergedAt"] = now_ms()
+    save(t)
+    print(f"{t['id']}: merged {new_tip[:12]} (master {master_tip[:12]}..{new_tip[:12]})")
+    print(f"next: orch archive {t['id']}")
+
+
 def cmd_verdict(args):
     with task_lock(args.id):
         _verdict_locked(args)
@@ -846,6 +979,13 @@ def _verdict_locked(args):
             )
         branch = t.get("branch", "")
         tip = git("rev-parse", "--verify", "-q", f"refs/heads/{branch}").stdout.strip() if branch else ""
+        run_sha = t.get("ciRunSha", "")
+        if run_sha and tip and run_sha != tip:
+            die(
+                f"review -> merged: the green run built {run_sha[:12]}, the branch tip is {tip[:12]}\n"
+                f"rule: PASS certifies the commit CI built (protocol §2)",
+                4,
+            )
         green = t.get("ciGreenSha", "")
         if green and tip and green != tip:
             die(
@@ -860,10 +1000,12 @@ def _verdict_locked(args):
                 "rule: the presence of a run id is not a green build (protocol §1.2)",
                 4,
             )
-        t["state"] = "merged"
-        t["mergedAt"] = now_ms()
+        # Approval, not publication: `merged` is written only by `orch merge`, which is the one place
+        # that runs git. Before this, `merged` meant "reviewed" and master had never been touched.
         t["verdict"] = "PASS"
         t["reason"] = args.reason
+        t["approvedAt"] = now_ms()
+        t["approvedSha"] = tip
     else:
         t["state"] = "failed"
         t["finishedAt"] = now_ms()
@@ -1662,6 +1804,11 @@ def cmd_archive(args):
 
 def _cmd_archive_locked(args):
     t = load(args.id)
+    if t.get("state") == "merged" and t.get("pushError"):
+        die(
+            "refused: cannot archive a merge that was never pushed; push it, then archive",
+            2,
+        )
     if t.get("state") not in ("merged", "failed"):
         die(
             f"refused: cannot archive: task {t['id']} is {t.get('state')}, "
@@ -1785,7 +1932,13 @@ def build_parser():
     )
     sp.set_defaults(func=cmd_ci_sync)
 
-    sp = sub.add_parser("verdict", help="review -> merged|failed")
+    sp = sub.add_parser("merge", help="review -> merged: fast-forward master onto the approved, green tip")
+    sp.add_argument("id")
+    sp.add_argument("--check", action="store_true", help="print what would be merged; change nothing")
+    sp.add_argument("--no-push", dest="push", action="store_false", help="merge locally, do not push")
+    sp.set_defaults(func=cmd_merge)
+
+    sp = sub.add_parser("verdict", help="record the reviewer verdict (review -> merged|failed)")
     sp.add_argument("id")
     sp.add_argument(
         "--verdict", required=True, type=str.upper, choices=("PASS", "FAIL")

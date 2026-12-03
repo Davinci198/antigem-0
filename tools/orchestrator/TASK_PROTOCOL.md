@@ -38,7 +38,7 @@ queued ──(runner picks up)──► running ──(specialist finishes)─�
                                             ├─(budget exceeded / idle N min)──► failed
                                             └─(runner crash / kill)──────────► failed
 
-review ──(reviewer PASS + CI green)──► merged
+review ──(reviewer PASS + CI green + `orch merge`)──► merged
    │
    ├─(reviewer FAIL)──────────────────► failed (returns to same specialist once)
    │
@@ -57,7 +57,7 @@ failed ──(lead decides)──► queued (retry with narrower scope) | archiv
 | `running` → `failed` (budget) | Wall-clock since `startedAt` ≥ `budgetMinutes * 60_000` ms. Runner kills process, writes `finishedAt`, sets state. |
 | `running` → `failed` (idle) | No stdout/stderr from specialist process for `idleTimeoutMinutes = 5` (configurable, default 5). Runner kills, writes `finishedAt`, sets state. |
 | `running` → `failed` (crash) | Specialist process exits non-zero, or runner loses its handle. Runner writes `finishedAt`, sets state. |
-| `review` → `merged` | Reviewer writes `verdict: PASS` with reasons **and** CI on `branch` reports success (green). Lead then merges `branch` → `master` (fast-forward only). |
+| `review` → `merged` | Reviewer records `verdict: PASS` (approval at the tip, state stays `review`), CI on `branch` reports success pinned to that tip, and the lead runs `orch merge <id>`. It fast-forwards `master` onto the branch and records `mergeCommit`; a non-fast-forward is refused, never rebased. |
 | `review` → `failed` (reviewer) | Reviewer writes `verdict: FAIL` with reasons. Task returns to same specialist **once**; second FAIL → `lead` escalation (lead may requeue with narrowed scope or archive). |
 | `review` → `failed` (CI) | CI on harvested branch reports failure. Log attached to task. Returns to same specialist **once**; second CI red → `lead` escalation. |
 | `merged` → (archived) | Lead runs `git merge --ff-only` and pushes `master`. Task file moved to `workspace/tasks/archive/`. |
@@ -297,7 +297,7 @@ The board **never** shows a task as `running` if the runner has not received out
 4. **Report before review:** `running → review` transition is blocked if `reportPath` missing or invalid.
 5. **CI on exact branch:** The CI gate uses the commit at the tip of `branch` (or `try/<task>-harvested`). No "latest master" substitution.
 6. **Numbers are counted:** Any number in a report without a `how counted` command is a protocol violation.
-7. **No silent merges:** `merged` state is only reached via reviewer PASS + CI green + lead explicit merge action. No auto-merge.
+7. **No silent merges:** `merged` is reached only via reviewer PASS + CI green on the exact tip + an explicit `orch merge` (or, for a task created with `autoMerge: true`, the runner invoking that same command). No merge when master has moved past the branch; no merge path outside `orch merge`.
 
 ---
 

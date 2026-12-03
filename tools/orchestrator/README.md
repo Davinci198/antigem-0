@@ -1,18 +1,5 @@
 # orchestrator
 
-## In this repository
-
-This directory is the tracked copy. It is published to the phone with its own script, which reads the
-directory it lives in:
-
-```sh
-sh tools/orchestrator/orch-sync      # copies orch + protocol to /sdcard/AntiGem/orch
-```
-
-`workspace/` (the live board) and `__pycache__/` are ignored on purpose: the board is runtime state,
-not source. The test harness resolves the runner and the fake specialist from `$HOME`, so run the
-suites in the working checkout at `~/dev/orchestrator` and keep this directory in sync with it.
-
 The task bookkeeping for the Antigem work lanes: a protocol, a CLI that enforces it, a runner that
 drives a task as far as `review`, and a publisher that puts the CLI where the phone can see it.
 
@@ -45,7 +32,8 @@ python3 /sdcard/AntiGem/orch/orch board # the same board the phone shows
 | `claim <id>` | queued → running; creates worktree and branch (the only git write) | 2: branch exists; 5: wrong state |
 | `finish <id> --report <path>` | running → review | 3: report missing/empty, worktree missing, no diff |
 | `ci <id> --run <id>` | record the CI run id | 5: wrong state |
-| `verdict <id> --verdict PASS\|FAIL --reason` | review → merged / failed | 4: PASS without ciRunId; 5: wrong state |
+| `verdict <id> --verdict PASS\|FAIL --reason` | records approval (PASS) or fails the task | 4: PASS without a green run pinned to the tip; 5: wrong state |
+| `merge <id> [--check] [--no-push]` | review → merged: fast-forwards master onto the approved, green tip | 2: not a fast-forward/HEAD not master; 4: approval or CI pin mismatch; 7: local merge, push failed |
 | `fail <id> --reason budget\|idle\|crash\|reviewer` | running → failed | 5 |
 | `retry <id> [--scope]` | failed → queued, clears evidence, retryCount + 1 | 5 |
 | `fanout <id> --agents a,b [--budget]` | turn a queued task into a fan-out: one worktree/branch per candidate | 2: fewer than two agents, duplicates |
