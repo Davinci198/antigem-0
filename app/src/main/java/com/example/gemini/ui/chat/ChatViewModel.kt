@@ -589,7 +589,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Messages of any chat, open or not; the open one is read from the screen's state. */
     suspend fun loadConversationMessages(agent: AgentKind, conversationId: String): List<ChatMessage> {
-        if (store.currentConversation.value?.id == conversationId) return store.messages.value
+        if (store.currentConversation.value?.id == conversationId) return messages.value
         return when (agent) {
             AgentKind.CLAUDE -> claudeBackend.loadMessages(conversationId)
             AgentKind.OPENCODE -> openCodeBackend.loadMessages(conversationId)

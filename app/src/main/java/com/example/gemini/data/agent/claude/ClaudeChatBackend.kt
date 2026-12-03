@@ -813,7 +813,9 @@ class ClaudeChatBackend(
 
     /** Loads a Claude conversation's messages without opening it (sidebar export / share). */
     suspend fun loadMessages(conversationId: String): List<ChatMessage> {
-        val h = client.history(conversationId).getOrNull() ?: return emptyList()
+        // See OpenCodeChatBackend.loadMessages: a failed read is an error, not an empty chat.
+        val h = client.history(conversationId).getOrThrow()
+        if (!h.success) throw IllegalStateException(h.error ?: "the bridge did not return this chat")
         val t = ClaudeTranscript().apply { reset(conversationId) }
         h.entries.forEach { t.applyHistory(it) }
         t.finishHistory()

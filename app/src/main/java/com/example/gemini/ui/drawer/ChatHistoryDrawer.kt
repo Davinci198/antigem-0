@@ -1823,7 +1823,7 @@ private fun ChatHistoryItemRow(
                                 context = context,
                                 conversationId = conv.id,
                                 title = conv.title,
-                                activeMessages = if (isManagedConv) claudeActions?.loadMessages?.invoke(conv.id) else null,
+                                activeMessages = if (isManagedConv) runCatching { claudeActions?.loadMessages?.invoke(conv.id) }.getOrNull() else null,
                                 format = ConversationExportHelper.ExportFormat.MARKDOWN,
                                 snackbarHostState = snackbarHostState
                             )
@@ -1848,7 +1848,7 @@ private fun ChatHistoryItemRow(
                                 context = context,
                                 conversationId = conv.id,
                                 title = conv.title,
-                                activeMessages = if (isManagedConv) claudeActions?.loadMessages?.invoke(conv.id) else null,
+                                activeMessages = if (isManagedConv) runCatching { claudeActions?.loadMessages?.invoke(conv.id) }.getOrNull() else null,
                                 format = ConversationExportHelper.ExportFormat.HTML,
                                 snackbarHostState = snackbarHostState
                             )
@@ -1873,7 +1873,7 @@ private fun ChatHistoryItemRow(
                                 context = context,
                                 conversationId = conv.id,
                                 title = conv.title,
-                                activeMessages = if (isManagedConv) claudeActions?.loadMessages?.invoke(conv.id) else null,
+                                activeMessages = if (isManagedConv) runCatching { claudeActions?.loadMessages?.invoke(conv.id) }.getOrNull() else null,
                                 snackbarHostState = snackbarHostState
                             )
                         }
