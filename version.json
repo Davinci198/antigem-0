@@ -1,12 +1,11 @@
 {
-  "version_code": 158,
-  "version_name": "1.4.13",
+  "version_code": 159,
+  "version_name": "1.4.14",
   "min_supported_version_code": 1,
   "changelog": [
-    "Comenzi slash is now a hub: the / command editor and the Orchestrator panel are separate subsections",
-    "Install CLI copies orch, orch-roster and orch-runner into /usr/local/lib and puts wrappers in /usr/local/bin, so deleting the /sdcard copy no longer breaks the commands",
-    "The chosen repository is written to workspace/repo.env, so the terminal wrappers and the panel use the same checkout",
-    "The panel remembers the repository under dev and keeps the shared board in /sdcard/AntiGem/orch/workspace"
+    "Orchestrator task locking works on /sdcard FUSE: claim and finish no longer fail with Errno 38 on the shared board",
+    "The Agents tab copies a CLI prompt that tells an agent to run orch show, work in the task worktree and run orch finish in its own terminal",
+    "Install CLI copies the current orch, orch-roster and orch-runner into the container or Termux PATH, with the chosen repository in repo.env"
   ],
   "is_critical": false
 }
