@@ -229,8 +229,23 @@ def verify(document):
           f"digest {document['digest'][:12]})")
 
 
+def resolve_target(target):
+    """Accept a config, or a directory that holds one, so a trailing path is not a crash."""
+    if os.path.isdir(target):
+        candidate = os.path.join(target, "opencode", "opencode.json")
+        if os.path.isfile(candidate):
+            return candidate
+        die(
+            f"apply: {target} is a directory and has no opencode/opencode.json; "
+            f"pass the config file itself",
+            2,
+        )
+    return target
+
+
 def apply_to(target):
     """Merge the published agents into a container config, leaving everything else alone."""
+    target = resolve_target(target)
     roster_path = os.path.join(OUT, "roster.json")
     if not os.path.isfile(roster_path):
         die(f"apply: nothing published at {roster_path}; run orch-roster first", 1)
@@ -286,6 +301,7 @@ def apply_to(target):
 
 def verify_agents(target):
     """Compare the agents in a container config with the published roster: names, models, prompts."""
+    target = resolve_target(target)
     roster_path = os.path.join(OUT, "roster.json")
     try:
         published = json.load(open(roster_path, encoding="utf-8"))
