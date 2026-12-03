@@ -167,6 +167,14 @@ APPLIED=$(python3 -c "import json;d=json.load(open('$T/container-target.json'));
 check "apply merges agents and keeps the container's own config" "$([ "$rcapply" = 0 ] && [ "$APPLIED" = "['mine', 'one', 'two'] True keep" ] && echo 1)" "$APPLIED"
 check "apply leaves a backup of the target" "$([ "$(ls "$T"/container-target.json.bak-* 2>/dev/null | wc -l)" -ge 1 ] && echo 1)"
 
+
+# Parity for the container: compare its config to the roster, without needing the skills tree.
+$R --verify-agents "$T/container-target.json" >/dev/null 2>&1; rcvA=$?
+check "verify-agents accepts a config just applied" "$([ "$rcvA" = 0 ] && echo 1)"
+python3 -c "import json;p='$T/container-target.json';d=json.load(open(p));d['agent']['one']['prompt']='edited';json.dump(d,open(p,'w'))"
+$R --verify-agents "$T/container-target.json" >/dev/null 2>&1; rcvB=$?
+check "verify-agents fails on an edited prompt (exit 1)" "$([ "$rcvB" = 1 ] && echo 1)"
+
 rm -rf "$T"
 echo "roster tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

@@ -96,3 +96,14 @@ them. `--emit-config` writes `agents.block.json`, an `{"agent": {...}}` fragment
 into its own config: agents only, no providers, no keys. Inside the container, `--apply <config>`
 merges the published agents into that config (backup first, providers untouched, and it proves the
 written block matches the roster).
+
+## One board
+
+`/sdcard/AntiGem/orch/workspace` is authoritative: the app's container can only read there, and the
+terminal runs the published `orch`, so both see one board. The checkout's `workspace/` is a working
+copy, not the truth. The board is never created implicitly: if `/sdcard` is not mounted, `orch` refuses
+with exit 3 instead of manufacturing an empty board (the marker is `workspace/.board-id`).
+
+`orch-roster --apply <config>` merges the agents into a container config, and
+`orch-roster --verify-agents <config>` proves the agent names, models and prompt hashes match the
+published roster without needing the skills tree.

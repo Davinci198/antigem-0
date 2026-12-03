@@ -85,6 +85,14 @@ def lane_of(owner):
 
 
 def ensure_dirs():
+    if not os.path.isdir(BASE) and os.path.abspath(BASE).startswith("/sdcard"):
+        # An unmounted card looks like an empty directory tree. Creating the board there would let
+        # orch archive into a phantom and overwrite the real history on the next mount.
+        die(
+            f"board missing at {BASE}: /sdcard may not be mounted; refusing to create an empty board\n"
+            f"rule: a published board is never manufactured silently (§7.1)",
+            3,
+        )
     for d in (TASKS, REPORTS):
         os.makedirs(d, exist_ok=True)
 
