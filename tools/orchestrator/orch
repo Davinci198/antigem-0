@@ -47,7 +47,7 @@ OWNERS = (
     "specialist:research",
 )
 STATES = ("queued", "running", "review", "merged", "failed")
-FAIL_REASONS = ("budget", "idle", "crash", "reviewer", "ci")
+FAIL_REASONS = ("budget", "idle", "crash", "reviewer", "ci", "gate")
 CONSTRAINTS = ["no-gradle", "no-adb", "no-push", "no-commit"]
 
 # Same model map as dev/fanout/fanout: models that need an explicit override.
@@ -366,6 +366,11 @@ alone and why, and anything you could not do."""
 
 
 def cmd_claim(args):
+    with task_lock(args.id):
+        _cmd_claim_locked(args)
+
+
+def _cmd_claim_locked(args):
     t = load(args.id)
     require_state(t, "queued", "claim")
     if getattr(args, "reuse", False):
@@ -392,7 +397,20 @@ def cmd_claim(args):
         if not os.path.isdir(wt):
             made = git("worktree", "add", wt, br)
             if made.returncode != 0:
-                die(f"claim --reuse: could not re-attach {wt}: {made.stderr.strip()[:160]}", 2)
+                listing = git("worktree", "list", "--porcelain").stdout
+                where = [
+                    line[len("worktree "):]
+                    for block in listing.split("\n\n")
+                    if br in block
+                    for line in block.splitlines()
+                    if line.startswith("worktree ")
+                ]
+                hint = f"; the branch is checked out at {where[0]}" if where else ""
+                die(
+                    f"claim --reuse: could not re-attach {wt}: {made.stderr.strip()[:160]}{hint}\n"
+                    f"rule: remove that worktree, or let the lane that holds it finish (protocol §1.2)",
+                    2,
+                )
         top = git("rev-parse", "--show-toplevel", cwd=wt).stdout.strip()
         if not top or os.path.realpath(top) != os.path.realpath(wt):
             die(f"claim --reuse: {wt} is not a git worktree of this repository", 2)
@@ -460,6 +478,11 @@ def cmd_claim(args):
 
 
 def cmd_finish(args):
+    with task_lock(args.id):
+        _cmd_finish_locked(args)
+
+
+def _cmd_finish_locked(args):
     t = load(args.id)
     require_state(t, "running", "finish")
 
@@ -549,14 +572,28 @@ def cmd_ci(args):
         t = load(args.id)
         require_state(t, "review", "ci")
         if t.get("ciRunId") == args.run:
-            print(f"ciRunId={args.run} already recorded for {t['id']}")
+            if getattr(args, "conclusion", "") == "success" and t.get("ciConclusion") != "success":
+                t["ciConclusion"] = "success"
+                t["ciGreenSha"] = ci_head(t)
+                t["ciConclusionBy"] = "lead"
+                save(t)
+                print(f"ciRunId={args.run} already recorded; green recorded by lead for {t['id']}")
+            else:
+                print(f"ciRunId={args.run} already recorded for {t['id']}")
             return
         t["ciRunId"] = args.run
         # The conclusion belongs to the run it was polled for; a different run cannot inherit it.
         t.pop("ciConclusion", None)
         t.pop("ciFailure", None)
+        t.pop("ciGreenSha", None)
+        if getattr(args, "conclusion", "") == "success":
+            # No poller on this device (no gh, no auth, no network) must not make merging impossible:
+            # the lead who watched the build records it, and the commit is still pinned.
+            t["ciConclusion"] = "success"
+            t["ciGreenSha"] = ci_head(t)
+            t["ciConclusionBy"] = "lead"
         save(t)
-        print(f"ciRunId={args.run} recorded for {t['id']}")
+        print(f"ciRunId={args.run} recorded for {t['id']}" + (" (green by lead)" if t.get("ciConclusion") == "success" else ""))
 
 
 def poll_ci(run_id):
@@ -634,6 +671,7 @@ def ci_sync_one(t, apply=False):
                 fresh = load(t["id"])
                 if fresh.get("state") == "review" and fresh.get("ciRunId") == run_id:
                     fresh["ciConclusion"] = "success"
+                    fresh["ciGreenSha"] = ci_head(fresh)
                     save(fresh)
         return 0
     if result == "running":
@@ -793,6 +831,15 @@ def _verdict_locked(args):
                 "`orch ci <id> --run ID`",
                 4,
             )
+        branch = t.get("branch", "")
+        tip = git("rev-parse", "--verify", "-q", f"refs/heads/{branch}").stdout.strip() if branch else ""
+        green = t.get("ciGreenSha", "")
+        if green and tip and green != tip:
+            die(
+                f"review -> merged: the green run was for {green[:12]}, the branch tip is {tip[:12]}\n"
+                f"rule: PASS certifies what CI built, not what the branch became after (protocol §2)",
+                4,
+            )
         if t.get("ciConclusion") != "success":
             die(
                 "review -> merged needs a green CI run: record it with "
@@ -814,6 +861,11 @@ def _verdict_locked(args):
 
 
 def cmd_fail(args):
+    with task_lock(args.id):
+        _cmd_fail_locked(args)
+
+
+def _cmd_fail_locked(args):
     t = load(args.id)
     require_state(t, "running", "fail")
     t["state"] = "failed"
@@ -829,6 +881,11 @@ def cmd_show(args):
 
 
 def cmd_retry(args):
+    with task_lock(args.id):
+        _cmd_retry_locked(args)
+
+
+def _cmd_retry_locked(args):
     """failed -> queued, exactly the transition protocol 1.2 allows the lead to make.
 
     The reason the task failed is evidence, not state: it is dropped with the rest of the run's
@@ -849,7 +906,7 @@ def cmd_retry(args):
     t["returnedBy"] = "hand"
     for field in (
         "startedAt", "finishedAt", "mergedAt", "ciRunId", "verdict", "reason",
-        "lastCiRunId", "ciConclusion", "ciRedCount",
+        "lastCiRunId", "ciFailure", "ciConclusion", "ciGreenSha", "ciRedCount",
     ):
         t.pop(field, None)
     t["state"] = "queued"
@@ -1586,6 +1643,11 @@ def cmd_harvest(args):
 
 
 def cmd_archive(args):
+    with task_lock(args.id):
+        _cmd_archive_locked(args)
+
+
+def _cmd_archive_locked(args):
     t = load(args.id)
     if t.get("state") not in ("merged", "failed"):
         die(
@@ -1695,6 +1757,10 @@ def build_parser():
     sp = sub.add_parser("ci", help="record the CI run id")
     sp.add_argument("id")
     sp.add_argument("--run", required=True)
+    sp.add_argument(
+        "--conclusion", default="", choices=("", "success", "failure"),
+        help="record the conclusion by hand when no poller is available (lead only)",
+    )
     sp.set_defaults(func=cmd_ci)
 
     sp = sub.add_parser("ci-sync", help="poll a recorded CI run (read-only; says what red would do)")

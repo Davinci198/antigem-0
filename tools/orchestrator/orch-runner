@@ -236,6 +236,8 @@ def attempt(row):
     code, out = orch("finish", task_id, "--report", report_of(task), timeout=REPORT_TIMEOUT)
     if code != 0:
         print(f"[runner] finish refused (exit {code}): {out.strip()[:200]}")
+        # Leave it claimable again: `running` is re-selected by nothing, and retry needs `failed`.
+        orch("fail", task_id, "--reason", "gate")
         return False
     print(f"[runner] {task_id[:8]} -> review")
     return True

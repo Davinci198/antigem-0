@@ -182,6 +182,39 @@ PYFAN
 OUTFR=$($O retry "$ID" 2>&1); rcfr=$?
 check "retry refuses a fan-out (exit 2)" "$([ "$rcfr" = 2 ] && printf '%s' "$OUTFR" | grep -q 'fanout/harvest' && echo 1)" "$OUTFR"
 
+
+# A green recorded for one commit must not merge a branch that moved afterwards.
+git -C "$T/repo" worktree add -q -b "$BR" "$WT" master 2>/dev/null || true
+task review R17 "$BASE" 0 0
+ORCH_CI_POLL_CMD="$GREEN" $O ci-sync "$ID" --apply >/dev/null 2>&1
+printf 'moved\n' >> "$WT/app.txt" && git -C "$WT" commit -qam move
+OUTMOVED=$($O verdict "$ID" --verdict PASS --reason "x" 2>&1); rcmoved=$?
+check "PASS refuses a branch that moved after the green run" "$([ "$rcmoved" = 4 ] && printf '%s' "$OUTMOVED" | grep -q 'green run was for' && echo 1)" "$OUTMOVED"
+
+# Without a poller, the lead records the conclusion by hand and the commit is pinned.
+task review R18 "$BASE" 0 0
+ORCH_CI_POLL_CMD='exit 3' $O ci "$ID" --run R18 --conclusion success >/dev/null 2>&1
+BYLEAD=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d.get('ciConclusion'),d.get('ciConclusionBy'),bool(d.get('ciGreenSha')))")
+check "ci --run --conclusion success records a pinned green" "$([ "$BYLEAD" = "success lead True" ] && echo 1)" "$BYLEAD"
+OUTLEAD=$($O verdict "$ID" --verdict PASS --reason "watched the build" 2>&1); rclead=$?
+check "PASS accepts the lead-recorded green" "$([ "$rclead" = 0 ] && echo 1)" "$OUTLEAD"
+
+# A hand retry clears the old red evidence with the old cycle.
+task failed R19 "$BASE" 0 0
+python3 -c "import json;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['ciFailure']={'baseTree':'x'};json.dump(d,open(p,'w'))"
+$O retry "$ID" >/dev/null 2>&1
+CLEARED=$(python3 -c "import json;print(json.load(open('$T/workspace/tasks/$ID.json')).get('ciFailure'))")
+check "hand retry drops the old ciFailure" "$([ "$CLEARED" = "None" ] && echo 1)" "$CLEARED"
+
+# The no-new-work refusal names the tree, not just "no diff".
+task running R20 "" 0 0
+git -C "$WT" add -A >/dev/null 2>&1
+NOWTREE=$(git -C "$WT" write-tree)
+python3 -c "import json,sys;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['ciFailure']={'baseTree':'$NOWTREE'};json.dump(d,open(p,'w'))"
+printf '# report\n\nx\n' > "$T/report.md"
+OUTTREE=$($O finish "$ID" --report "$T/report.md" 2>&1); rctree=$?
+check "the no-new-work refusal is the tree gate" "$([ "$rctree" = 3 ] && printf '%s' "$OUTTREE" | grep -q 'the tree is the one that went red' && echo 1)" "$OUTTREE"
+
 rm -rf "$T"
 echo "ci-return tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]
