@@ -1,0 +1,226 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# The red-CI return loop: one write on the first red, escalation on the second, and a retry that
+# cannot come back without a new commit.
+set -u
+SRC="$(cd "$(dirname "$0")/.." && pwd)"
+T="${TMPDIR:-/data/data/com.termux/files/usr/tmp}/orch-ci-return.$$"
+rm -rf "$T"; mkdir -p "$T/repo" "$T/workspace/tasks" "$T/wt"
+git init -q -b master "$T/repo"
+git -C "$T/repo" config user.email test@localhost
+git -C "$T/repo" config user.name test
+printf 'alpha\nbeta\n' > "$T/repo/app.txt"
+git -C "$T/repo" add app.txt && git -C "$T/repo" commit -qm base
+BASE=$(git -C "$T/repo" rev-parse HEAD)
+
+ID="11111111-2222-3333-4444-555555555555"
+BR="try/$ID-specialist-code"
+WT="$T/wt/$ID-specialist-code"
+git -C "$T/repo" branch -q "$BR" master
+git -C "$T/repo" worktree add -q "$WT" "$BR"
+
+task() { # $1 state, $2 ciRunId, $3 commit
+  cat > "$T/workspace/tasks/$ID.json" <<EOF
+{
+  "id": "$ID", "goal": "return loop test", "state": "$1", "owner": "specialist:code",
+  "scopePaths": ["app.txt"], "requester": "lead", "createdAt": 1, "retryCount": $4,
+  "ciRedCount": $5, "branch": "$BR", "worktree": "$WT",
+  "deliverable": {"reportPath": "$T/report.md"},
+  "ciRunId": "$2"
+}
+EOF
+}
+
+export ORCH_REPO="$T/repo" ORCH_WORKSPACE="$T/workspace" ORCH_WT_ROOT="$T/wt"
+O="python3 $SRC/orch"
+RED='echo "{\"status\":\"completed\",\"conclusion\":\"failure\"}"'
+GREEN='echo "{\"status\":\"completed\",\"conclusion\":\"success\"}"'
+pass=0; fail=0
+check() { if [ "$2" = "1" ]; then echo "PASS  $1"; pass=$((pass+1)); else echo "FAIL  $1"; [ -n "${3:-}" ] && printf '%s\n' "$3" | sed 's/^/      /'; fail=$((fail+1)); fi; }
+
+# ── first red: review -> queued, evidence kept, branch kept
+task review R1 "$BASE" 0 0
+OUT=$(ORCH_CI_POLL_CMD="$RED" $O ci-sync "$ID" --apply 2>&1); rc=$?
+check "first red exits 0" "$([ "$rc" = 0 ] && echo 1)" "$OUT"
+STATE=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d['state'],d['retryCount'],d['ciRedCount'],d.get('lastCiRunId'),d['branch']=='$BR')")
+check "first red queues the task and keeps the evidence" "$([ "$STATE" = "queued 1 1 R1 True" ] && echo 1)" "$STATE"
+BASESHA=$(python3 -c "import json;print(json.load(open('$T/workspace/tasks/$ID.json'))['ciFailure']['baseSha'])")
+check "the tested commit is recorded from the worktree" "$([ "$BASESHA" = "$BASE" ] && echo 1)" "$BASESHA"
+
+# ── reuse: the retried task re-enters its own branch
+OUTR=$($O claim "$ID" --reuse 2>&1); rcr=$?
+check "claim --reuse re-enters the branch" "$([ "$rcr" = 0 ] && printf '%s' "$OUTR" | grep -q 'reused' && echo 1)" "$OUTR"
+check "claim --reuse prints the lane prompt, not just bookkeeping" 1 "$(printf '%s' "$OUTR" | grep -c 'TASK: return loop test')"
+STATE2=$(python3 -c "import json;print(json.load(open('$T/workspace/tasks/$ID.json'))['state'])")
+check "claim --reuse sets running" "$([ "$STATE2" = "running" ] && echo 1)" "$STATE2"
+
+# ── finish without a new commit is refused
+printf '# report\n\ndone\n' > "$T/report.md"
+OUTF=$($O finish "$ID" --report "$T/report.md" 2>&1); rcf=$?
+check "finish with no new commit exits 3" "$([ "$rcf" = 3 ] && echo 1)" "$OUTF"
+
+# ── a real commit passes the gate
+printf 'alpha\nbeta fixed\n' > "$WT/app.txt"
+git -C "$WT" commit -qam fix
+$O finish "$ID" --report "$T/report.md" >/dev/null 2>&1; rcf2=$?
+check "finish with a new commit reaches review" "$([ "$rcf2" = 0 ] && echo 1)"
+
+# ── second red: escalated, not queued
+task review R2 "$BASE" 1 1
+OUT2=$(ORCH_CI_POLL_CMD="$RED" $O ci-sync "$ID" --apply 2>&1); rc2=$?
+STATE3=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d['state'],d.get('reason'),d['ciRedCount'])")
+check "second red escalates (exit 6)" "$([ "$rc2" = 6 ] && echo 1)" "$OUT2"
+check "second red leaves failed with reason ci" "$([ "$STATE3" = "failed ci 2" ] && echo 1)" "$STATE3"
+
+# ── green records the conclusion; a PASS without it is refused
+task review R3 "$BASE" 0 0
+ORCH_CI_POLL_CMD="$GREEN" $O ci-sync "$ID" --apply >/dev/null 2>&1
+CONC=$(python3 -c "import json;print(json.load(open('$T/workspace/tasks/$ID.json')).get('ciConclusion'))")
+check "green records ciConclusion=success" "$([ "$CONC" = "success" ] && echo 1)" "$CONC"
+OUTV=$($O verdict "$ID" --verdict PASS --reason "reviewed" 2>&1); rcv=$?
+check "PASS on a green run reaches merged" "$([ "$rcv" = 0 ] && echo 1)" "$OUTV"
+
+task review R4 "$BASE" 0 0
+python3 -c "import json;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['ciConclusion']='cancelled';json.dump(d,open(p,'w'))"
+OUTV2=$($O verdict "$ID" --verdict PASS --reason "x" 2>&1); rcv2=$?
+check "PASS on a cancelled run is refused (exit 4)" "$([ "$rcv2" = 4 ] && echo 1)" "$OUTV2"
+
+# ── reuse refuses a fresh task and a deleted branch
+task queued R5 "$BASE" 0 0
+OUTF2=$($O claim "$ID" --reuse 2>&1); rcfr=$?
+check "claim --reuse on a fresh task exits 2" "$([ "$rcfr" = 2 ] && echo 1)" "$OUTF2"
+
+git -C "$T/repo" worktree remove --force "$WT" >/dev/null 2>&1
+git -C "$T/repo" branch -D "$BR" >/dev/null 2>&1
+task queued R6 "$BASE" 1 1
+OUTD=$($O claim "$ID" --reuse 2>&1); rcd=$?
+check "claim --reuse with a deleted branch exits 2" "$([ "$rcd" = 2 ] && echo 1)" "$OUTD"
+
+
+# Recreate the branch the deleted-branch case removed, so the reuse cases below have one.
+git -C "$T/repo" worktree add -q -b "$BR" "$WT" master 2>/dev/null || git -C "$T/repo" worktree add -q "$WT" "$BR" 2>/dev/null || true
+
+# A hand retry is recorded as one and can reuse its branch.
+task failed R7 "$BASE" 0 0
+$O retry "$ID" >/dev/null 2>&1
+RET=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d['state'],d.get('returnedBy'),d.get('ciRedCount'))")
+check "hand retry sets returnedBy=hand and clears the red cycle" "$([ "$RET" = "queued hand None" ] && echo 1)" "$RET"
+OUTHR=$($O claim "$ID" --reuse 2>&1); rchr=$?
+check "claim --reuse accepts a hand retry" "$([ "$rchr" = 0 ] && printf '%s' "$OUTHR" | grep -q 'manual attempt' && echo 1)" "$OUTHR"
+
+# Uncommitted work from the previous lane blocks the reuse instead of leaking into the retry.
+printf 'junk\n' > "$WT/leftover.txt"
+task failed R8 "$BASE" 0 0
+$O retry "$ID" >/dev/null 2>&1
+OUTDirty=$($O claim "$ID" --reuse 2>&1); rcdirty=$?
+check "claim --reuse stashes a dirty worktree instead of dead-ending" "$([ "$rcdirty" = 0 ] && printf '%s' "$OUTDirty" | grep -q 'stashed the previous lane' && echo 1)" "$OUTDirty"
+check "the stash is named in the lane prompt" "$(printf '%s' "$OUTDirty" | grep -c "uncommitted work is in a stash")"
+STASHBOARD=$(ORCH_WORKSPACE="$T/workspace" $O board --json | python3 -c "import json,sys;d=json.load(sys.stdin);print(bool([t for t in d['tasks'] if t.get('reusedStash')]))")
+check "the stash is visible on the board" "$([ "$STASHBOARD" = "True" ] && echo 1)" "$STASHBOARD"
+rm -f "$WT/leftover.txt"
+
+# A new run id cannot inherit the previous green conclusion.
+task review R9 "$BASE" 0 0
+python3 -c "import json;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['ciConclusion']='success';json.dump(d,open(p,'w'))"
+$O ci "$ID" --run R10 >/dev/null 2>&1
+OUTStale=$($O verdict "$ID" --verdict PASS --reason "x" 2>&1); rcstale=$?
+check "a new run id drops the old green conclusion" "$([ "$rcstale" = 4 ] && echo 1)" "$OUTStale"
+
+# A fan-out red goes to the lead: its branch is shared, so a per-lane retry is wrong.
+cat > "$T/workspace/tasks/$ID.json" <<EOF
+{"id": "$ID", "goal": "fanout red", "state": "review", "owner": "fanout", "createdAt": 1,
+ "ciRunId": "R11", "retryCount": 0, "ciRedCount": 0,
+ "candidates": [{"agent": "lane-a", "branch": "try/$ID-lane-a", "worktree": "$T/wt/a", "budgetMinutes": 5}]}
+EOF
+OUTFAN=$(ORCH_CI_POLL_CMD="$RED" $O ci-sync "$ID" --apply 2>&1); rcfan=$?
+FANSTATE=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d['state'],d.get('reason'))")
+check "fan-out red escalates instead of queuing" "$([ "$rcfan" = 6 ] && [ "$FANSTATE" = "failed ci" ] && echo 1)" "$OUTFAN $FANSTATE"
+FANEV=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d.get('lastCiRunId'), bool(d.get('ciFailure')))")
+check "fan-out red keeps the run and its failure evidence" "$([ "$FANEV" = "R11 True" ] && echo 1)" "$FANEV"
+check "fan-out red names the exit that exists" "$(printf '%s' "$OUTFAN" | grep -c 'archive it and open a new fan-out')"
+
+
+# ci --run is a review-only act; a running task must refuse (README exit 5).
+task running R12 "" 0 0
+OUTRUN=$($O ci "$ID" --run R12 2>&1); rcrun=$?
+check "ci --run outside review exits 5" "$([ "$rcrun" = 5 ] && echo 1)" "$OUTRUN"
+
+# Recording the same run id again keeps the conclusion it already has.
+task review R13 "$BASE" 0 0
+python3 -c "import json;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['ciConclusion']='success';json.dump(d,open(p,'w'))"
+$O ci "$ID" --run R13 >/dev/null 2>&1
+KEPT=$(python3 -c "import json;print(json.load(open('$T/workspace/tasks/$ID.json')).get('ciConclusion'))")
+check "same run id keeps its conclusion" "$([ "$KEPT" = "success" ] && echo 1)" "$KEPT"
+
+# A red with no branch to return to escalates instead of queuing an unclaimable task.
+git -C "$T/repo" worktree remove --force "$WT" >/dev/null 2>&1
+git -C "$T/repo" branch -D "$BR" >/dev/null 2>&1
+task review R14 "$BASE" 0 0
+OUTNB=$(ORCH_CI_POLL_CMD="$RED" $O ci-sync "$ID" --apply 2>&1); rcnb=$?
+NB=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d['state'],d.get('reason'))")
+check "red with a deleted branch escalates" "$([ "$rcnb" = 6 ] && [ "$NB" = "failed ci" ] && echo 1)" "$OUTNB $NB"
+
+# A plain directory where the worktree should be is not a worktree.
+git -C "$T/repo" worktree add -q -b "$BR" "$WT" master
+mkdir -p "$T/notaworktree"
+task queued R15 "$BASE" 1 0
+python3 -c "import json;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['worktree']='$T/notaworktree';json.dump(d,open(p,'w'))"
+OUTNW=$($O claim "$ID" --reuse 2>&1); rcnw=$?
+check "reuse refuses a directory that is not a worktree" "$([ "$rcnw" = 2 ] && printf '%s' "$OUTNW" | grep -q 'not a git worktree' && echo 1)" "$OUTNW"
+
+
+# finish puts the lane's work on the branch: CI has nothing to build otherwise.
+git -C "$T/repo" worktree add -q -b "$BR" "$WT" master 2>/dev/null || true
+task running R16 "" 0 0
+printf 'alpha\nbeta changed\n' > "$WT/app.txt"
+printf '# report\n\ndone\n' > "$T/report.md"
+$O finish "$ID" --report "$T/report.md" >/dev/null 2>&1; rcfc=$?
+ONBRANCH=$(git -C "$T/repo" log -1 --format=%s "$BR" 2>/dev/null)
+check "finish commits the lane's work on its branch" "$([ "$rcfc" = 0 ] && printf '%s' "$ONBRANCH" | grep -q "task: $ID" && echo 1)" "$ONBRANCH"
+
+# A fan-out cannot be retried through one branch.
+python3 - "$T/workspace/tasks/$ID.json" <<'PYFAN'
+import json, sys
+json.dump({"id": "11111111-2222-3333-4444-555555555555", "goal": "fanout", "state": "failed",
+           "owner": "fanout", "createdAt": 1, "retryCount": 0,
+           "candidates": [{"agent": "lane-a", "branch": "try/x-lane-a", "worktree": "/tmp/x"}]},
+          open(sys.argv[1], "w"))
+PYFAN
+OUTFR=$($O retry "$ID" 2>&1); rcfr=$?
+check "retry refuses a fan-out (exit 2)" "$([ "$rcfr" = 2 ] && printf '%s' "$OUTFR" | grep -q 'fanout/harvest' && echo 1)" "$OUTFR"
+
+
+# A green recorded for one commit must not merge a branch that moved afterwards.
+git -C "$T/repo" worktree add -q -b "$BR" "$WT" master 2>/dev/null || true
+task review R17 "$BASE" 0 0
+ORCH_CI_POLL_CMD="$GREEN" $O ci-sync "$ID" --apply >/dev/null 2>&1
+printf 'moved\n' >> "$WT/app.txt" && git -C "$WT" commit -qam move
+OUTMOVED=$($O verdict "$ID" --verdict PASS --reason "x" 2>&1); rcmoved=$?
+check "PASS refuses a branch that moved after the green run" "$([ "$rcmoved" = 4 ] && printf '%s' "$OUTMOVED" | grep -q 'green run was for' && echo 1)" "$OUTMOVED"
+
+# Without a poller, the lead records the conclusion by hand and the commit is pinned.
+task review R18 "$BASE" 0 0
+ORCH_CI_POLL_CMD='exit 3' $O ci "$ID" --run R18 --conclusion success >/dev/null 2>&1
+BYLEAD=$(python3 -c "import json;d=json.load(open('$T/workspace/tasks/$ID.json'));print(d.get('ciConclusion'),d.get('ciConclusionBy'),bool(d.get('ciGreenSha')))")
+check "ci --run --conclusion success records a pinned green" "$([ "$BYLEAD" = "success lead True" ] && echo 1)" "$BYLEAD"
+OUTLEAD=$($O verdict "$ID" --verdict PASS --reason "watched the build" 2>&1); rclead=$?
+check "PASS accepts the lead-recorded green" "$([ "$rclead" = 0 ] && echo 1)" "$OUTLEAD"
+
+# A hand retry clears the old red evidence with the old cycle.
+task failed R19 "$BASE" 0 0
+python3 -c "import json;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['ciFailure']={'baseTree':'x'};json.dump(d,open(p,'w'))"
+$O retry "$ID" >/dev/null 2>&1
+CLEARED=$(python3 -c "import json;print(json.load(open('$T/workspace/tasks/$ID.json')).get('ciFailure'))")
+check "hand retry drops the old ciFailure" "$([ "$CLEARED" = "None" ] && echo 1)" "$CLEARED"
+
+# The no-new-work refusal names the tree, not just "no diff".
+task running R20 "" 0 0
+git -C "$WT" add -A >/dev/null 2>&1
+NOWTREE=$(git -C "$WT" write-tree)
+python3 -c "import json,sys;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['ciFailure']={'baseTree':'$NOWTREE'};json.dump(d,open(p,'w'))"
+printf '# report\n\nx\n' > "$T/report.md"
+OUTTREE=$($O finish "$ID" --report "$T/report.md" 2>&1); rctree=$?
+check "the no-new-work refusal is the tree gate" "$([ "$rctree" = 3 ] && printf '%s' "$OUTTREE" | grep -q 'the tree is the one that went red' && echo 1)" "$OUTTREE"
+
+rm -rf "$T"
+echo "ci-return tests: $pass passed, $fail failed"
+[ "$fail" = 0 ]
