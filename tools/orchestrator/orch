@@ -36,6 +36,8 @@ ARCHIVE = os.path.join(TASKS, "archive")
 REPORTS = os.path.join(BASE, "reports")
 REPO = os.environ.get("ORCH_REPO") or os.path.join(os.path.expanduser("~"), "dev", "antigem")
 WT_ROOT = os.environ.get("ORCH_WT_ROOT") or os.path.join(os.path.expanduser("~"), "dev", "wt")
+# Task branches use a prefix the CI already triggers on: `try/**` was never built.
+BRANCH_PREFIX = "feat/orch-"
 
 # §1.1 - exact field values. Field NAMES are never renamed.
 OWNERS = (
@@ -78,7 +80,7 @@ def git(*args, cwd=REPO):
 
 
 def lane_of(owner):
-    """§1.1: branch is try/<id>-<owner-lane>; owner determines the lane."""
+    """§1.1: branch is feat/orch-<id>-<owner-lane>; owner determines the lane."""
     return re.sub(r"[^A-Za-z0-9._-]", "-", owner.replace(":", "-")) or "lane"
 
 
@@ -234,7 +236,7 @@ def cmd_new(args):
 
     task_id = str(uuid.uuid4())
     lane = lane_of(args.owner)
-    branch = f"try/{task_id}-{lane}"
+    branch = f"{BRANCH_PREFIX}{task_id}-{lane}"
     worktree = os.path.join(WT_ROOT, f"{task_id}-{lane}")
 
     # §8.1: no overlapping scopePaths between non-archived tasks.
@@ -1260,7 +1262,7 @@ def cmd_fanout(args):
         {
             "agent": agent,
             "worktree": os.path.join(WT_ROOT, f"{task_id}-{agent}"),
-            "branch": f"try/{task_id}-{agent}",
+            "branch": f"{BRANCH_PREFIX}{task_id}-{agent}",
             "budgetMinutes": args.budget,
             "budgetModel": agent,
         }
@@ -1516,7 +1518,7 @@ def cmd_harvest(args):
         )
 
     task_id = t["id"]
-    branch = f"try/{task_id}-harvested"
+    branch = f"{BRANCH_PREFIX}{task_id}-harvested"
     worktree = os.path.join(WT_ROOT, f"{task_id}-harvested")
     if git("rev-parse", "--verify", "-q", f"refs/heads/{branch}").returncode == 0:
         die(f"refused: harvest branch {branch} already exists (rule: one harvest per task, §4.2)", 2)
@@ -1555,7 +1557,7 @@ def cmd_harvest(args):
         )
         if diff.returncode != 0:
             rollback()
-            die(f"harvest: could not read try/{task_id}-{agent}: {diff.stderr.strip()[:160]}", 3)
+            die(f"harvest: could not read {task_candidate_branch(t, agent)}: {diff.stderr.strip()[:160]}", 3)
         if not diff.stdout.strip():
             if picks.get(agent):
                 rollback()
@@ -1962,7 +1964,7 @@ def build_parser():
     sp.add_argument("--agent", default="", help="one candidate; default: every candidate")
     sp.set_defaults(func=cmd_hunks)
 
-    sp = sub.add_parser("harvest", help="apply candidate branches into try/<id>-harvested (4.2)")
+    sp = sub.add_parser("harvest", help="apply candidate branches into the harvested branch (4.2)")
     sp.add_argument("id")
     sp.add_argument("--agents", default="", help="comma-separated candidates to take (not with --plan)")
     sp.add_argument(
