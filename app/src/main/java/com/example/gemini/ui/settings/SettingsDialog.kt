@@ -124,7 +124,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     val parent: SettingsSection
         get() = when (this) {
             ADB_CONNECT, ANDROID_AUTOMATION, GLOBAL_CONTEXT, AGENT_MEMORY, AGENT_TOOLS, DSH -> AGENTS
-            ORCH_TASKS -> UTILITIES
+            ORCH_TASKS -> SLASH_COMMANDS
             HERMES_PLUGINS -> HERMES
             else -> MAIN
         }
@@ -455,7 +455,7 @@ fun SettingsDialog(
 
                     SettingsSection.WEBVIEW_EXTENSIONS -> WebViewExtensionsScreen(onChanged = onRefreshMcpServers)
 
-                    SettingsSection.SLASH_COMMANDS -> CustomSlashCommandsScreen()
+                    SettingsSection.SLASH_COMMANDS -> CustomSlashCommandsScreen(onOpenOrchestrator = { currentSection = SettingsSection.ORCH_TASKS })
 
                     SettingsSection.MCP -> McpSubScreen(
                         mcpServers = mcpServers,
@@ -1005,17 +1005,6 @@ private fun UtilitiesSubScreen(
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.ANDROID_AUTOMATION) }
-        )
-        // The orchestrator's task board: rows, reports and the two verdicts. It reads the board from the plugin
-        // CLI in the app's own command environment, so it is here with the other on-device tools.
-        SettingsCategoryCard(
-            icon = Icons.Outlined.Checklist,
-            iconTint = Color(0xFF0288D1),
-            title = stringResource(R.string.orch_section_title),
-            subtitle = stringResource(R.string.orch_section_subtitle),
-            cardBg = cardBg,
-            cardBorder = cardBorder,
-            onClick = { onNavigate(SettingsSection.ORCH_TASKS) }
         )
     }
 }
