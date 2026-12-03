@@ -384,6 +384,25 @@ def main(argv):
         print(f"orch-runner: {reason}", file=sys.stderr)
         return 3
 
+    # A task the lead marked autoMerge, already PASSed and green, is merged here: this is the only
+    # step that removes the human merge, and it goes through the same `orch merge` gates.
+    merged_any = False
+    for ready in data.get("tasks", []):
+        if (
+            ready.get("state") == "review"
+            and ready.get("autoMerge")
+            and ready.get("verdict") == "PASS"
+            and ready.get("ciConclusion") == "success"
+        ):
+            code, out = orch("merge", ready["id"])
+            print(f"[runner] autoMerge {ready['id'][:8]}: {out.strip()[:160]}")
+            merged_any = merged_any or code == 0
+    if merged_any:
+        data, reason = board()
+        if data is None:
+            print(f"orch-runner: {reason}", file=sys.stderr)
+            return 3
+
     queued = [t for t in data.get("tasks", []) if t.get("state") == "queued"]
     if not queued:
         print("[runner] nothing queued")

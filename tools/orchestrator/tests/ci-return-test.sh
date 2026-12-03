@@ -330,6 +330,39 @@ OUTFR2=$(ORCH_CI_POLL_CMD="$GREEN" $O ci-sync "$PID" --apply 2>&1); rcfr2=$?
 KEPT2=$(python3 -c "import json;print(json.load(open('$T/workspace/tasks/$PID.json')).get('ciGreenSha'))")
 check "a green after approval does not re-pin the commit" "$([ "$rcfr2" = 0 ] && [ "$KEPT2" = "$PTIP" ] && printf '%s' "$OUTFR2" | grep -q 'does not re-pin' && echo 1)" "$OUTFR2"
 
+
+# autoMerge: the flag is recorded, and the runner merges a PASS+green task without a human.
+AID="18181818-4a4a-6c6c-8e8e-969696969696"
+ABR="try/$AID-specialist-code"
+git -C "$T/repo" checkout -q master 2>/dev/null || true
+git -C "$T/repo" worktree add -q -b "$ABR" "$T/wt/$AID" master
+printf 'auto\n' > "$T/wt/$AID/auto.txt" && git -C "$T/wt/$AID" add auto.txt && git -C "$T/wt/$AID" commit -qm auto
+ATIP=$(git -C "$T/repo" rev-parse "$ABR")
+S="$T/runner"; mkdir -p "$S/orch/workspace/tasks"; cp "$SRC/orch" "$S/orch/orch"
+cat > "$S/orch/workspace/tasks/$AID.json" <<EOF
+{"id": "$AID", "goal": "auto merge", "state": "review", "owner": "specialist:code", "createdAt": 11,
+ "branch": "$ABR", "worktree": "$T/wt/$AID", "verdict": "PASS", "approvedSha": "$ATIP",
+ "ciConclusion": "success", "ciConclusionBy": "lead", "ciGreenSha": "$ATIP", "autoMerge": true,
+ "scopePaths": ["auto.txt"], "requester": "lead", "retryCount": 0}
+EOF
+OUTAUTO=$(ORCH="$S/orch/orch" ORCH_WORKSPACE="$S/orch/workspace" ORCH_REPO="$T/repo" \
+  ORCH_WT_ROOT="$T/wt" ORCH_NO_PUSH=1 ORCH_LANE_CMD=true ORCH_MAX_TASKS=1 \
+  python3 "$SRC/orch-runner" 2>&1); rcauto=$?
+ASTATE=$(python3 -c "import json;print(json.load(open('$S/orch/workspace/tasks/$AID.json'))['state'])" 2>/dev/null)
+check "the runner merges an autoMerge task after PASS and green" "$([ "$ASTATE" = "merged" ] && [ "$(git -C "$T/repo" rev-parse master)" = "$ATIP" ] && echo 1)" "$ASTATE master=$(git -C "$T/repo" rev-parse master)"
+check "the runner logs the merge" "$(printf '%s' "$OUTAUTO" | grep -c 'autoMerge')"
+
+# The flag is off unless asked for.
+NID="19191919-4b4b-6d6d-8f8f-979797979797"
+ORCH_WORKSPACE="$T/workspace" python3 "$SRC/orch" new --goal flag --owner lead --scope a/b \
+  --budget 1 --model beam >/dev/null 2>&1
+FLAG=$(python3 -c "import json,glob,os;p=max(glob.glob('$T/workspace/tasks/[0-9a-f]*.json'),key=os.path.getmtime);print(json.load(open(p)).get('autoMerge'))")
+check "autoMerge defaults to false" "$([ "$FLAG" = "False" ] && echo 1)" "$FLAG"
+ORCH_WORKSPACE="$T/workspace" python3 "$SRC/orch" new --goal flag2 --owner lead --scope c/d \
+  --budget 1 --model beam --auto-merge >/dev/null 2>&1
+FLAG2=$(python3 -c "import json,glob,os;p=max(glob.glob('$T/workspace/tasks/[0-9a-f]*.json'),key=os.path.getmtime);print(json.load(open(p)).get('autoMerge'))")
+check "--auto-merge records the permission" "$([ "$FLAG2" = "True" ] && echo 1)" "$FLAG2"
+
 rm -rf "$T"
 echo "ci-return tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]
