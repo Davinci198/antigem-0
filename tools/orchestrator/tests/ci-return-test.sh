@@ -161,6 +161,27 @@ python3 -c "import json;p='$T/workspace/tasks/$ID.json';d=json.load(open(p));d['
 OUTNW=$($O claim "$ID" --reuse 2>&1); rcnw=$?
 check "reuse refuses a directory that is not a worktree" "$([ "$rcnw" = 2 ] && printf '%s' "$OUTNW" | grep -q 'not a git worktree' && echo 1)" "$OUTNW"
 
+
+# finish puts the lane's work on the branch: CI has nothing to build otherwise.
+git -C "$T/repo" worktree add -q -b "$BR" "$WT" master 2>/dev/null || true
+task running R16 "" 0 0
+printf 'alpha\nbeta changed\n' > "$WT/app.txt"
+printf '# report\n\ndone\n' > "$T/report.md"
+$O finish "$ID" --report "$T/report.md" >/dev/null 2>&1; rcfc=$?
+ONBRANCH=$(git -C "$T/repo" log -1 --format=%s "$BR" 2>/dev/null)
+check "finish commits the lane's work on its branch" "$([ "$rcfc" = 0 ] && printf '%s' "$ONBRANCH" | grep -q "task: $ID" && echo 1)" "$ONBRANCH"
+
+# A fan-out cannot be retried through one branch.
+python3 - "$T/workspace/tasks/$ID.json" <<'PYFAN'
+import json, sys
+json.dump({"id": "11111111-2222-3333-4444-555555555555", "goal": "fanout", "state": "failed",
+           "owner": "fanout", "createdAt": 1, "retryCount": 0,
+           "candidates": [{"agent": "lane-a", "branch": "try/x-lane-a", "worktree": "/tmp/x"}]},
+          open(sys.argv[1], "w"))
+PYFAN
+OUTFR=$($O retry "$ID" 2>&1); rcfr=$?
+check "retry refuses a fan-out (exit 2)" "$([ "$rcfr" = 2 ] && printf '%s' "$OUTFR" | grep -q 'fanout/harvest' && echo 1)" "$OUTFR"
+
 rm -rf "$T"
 echo "ci-return tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

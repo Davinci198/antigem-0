@@ -133,7 +133,8 @@ def task_lock(task_id):
     The lock is a file beside the record; readers never take it.
     """
     ensure_dirs()
-    path = os.path.join(TASKS, f".{task_id}.lock")
+    full = resolve_id(str(task_id))
+    path = os.path.join(TASKS, f".{full}.lock")
     with open(path, "w", encoding="utf-8") as handle:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
         try:
@@ -511,9 +512,34 @@ def cmd_finish(args):
             3,
         )
 
+    staged = git("add", "-A", cwd=wt)
+    if staged.returncode != 0:
+        die(f"finish: could not stage the worktree: {staged.stderr.strip()[:160]}", 3)
+    tree = git("write-tree", cwd=wt).stdout.strip()
+    if base_tree and tree and tree == base_tree:
+        die(
+            "finish: the tree is the one that went red; re-running it only re-reds\n"
+            "rule: a retry must change what the build compiles (protocol §1.2)",
+            3,
+        )
+    head_tree = git("rev-parse", "HEAD^{tree}", cwd=wt).stdout.strip()
+    commit = None
+    if tree != head_tree:
+        commit = subprocess.run(
+            ["git", "-c", "user.email=orch@localhost", "-c", "user.name=orch",
+             "commit", "-qm", f"task: {t['id']} - {t.get('goal', '')[:60]}"],
+            cwd=wt, capture_output=True, text=True,
+        )
+    if commit is not None and commit.returncode != 0:
+        die(
+            f"finish: could not commit the lane's work: {commit.stderr.strip()[:200]}\n"
+            f"rule: review means a branch CI can test (protocol §2)",
+            3,
+        )
     t["state"] = "review"
     t["finishedAt"] = now_ms()
     t["deliverable"]["reportPath"] = report
+    t["deliverable"]["commit"] = git("rev-parse", "HEAD", cwd=wt).stdout.strip()
     save(t)
     print(f"{t['id']} -> review")
 
@@ -811,13 +837,19 @@ def cmd_retry(args):
     """
     t = load(args.id)
     require_state(t, "failed", "retry")
+    if t.get("candidates"):
+        die(
+            "refused: a fan-out retries through fanout/harvest, not through one branch\n"
+            "rule: retry applies to a single-lane task (protocol §4.2)",
+            2,
+        )
     if args.scope:
         t["scopePaths"] = resolve_scope(args.scope)
     t["retryCount"] = int(t.get("retryCount", 0) or 0) + 1
     t["returnedBy"] = "hand"
     for field in (
         "startedAt", "finishedAt", "mergedAt", "ciRunId", "verdict", "reason",
-        "lastCiRunId", "ciFailure", "ciConclusion", "ciRedCount",
+        "lastCiRunId", "ciConclusion", "ciRedCount",
     ):
         t.pop(field, None)
     t["state"] = "queued"
