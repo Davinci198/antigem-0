@@ -105,6 +105,33 @@ check "--all polls every review task with a run" 0 "ci: green" \
 rm -f "$T/workspace/tasks/$ID.json"
 check "--all with an empty board says so" 0 "no review task has a recorded CI run" \
   ORCH_CI_POLL_CMD="$GREEN" "$ORCH" ci-sync --all
+# A run id goes through a shell template: it must be an id, not a command.
+record 0 "abc; touch /tmp/pwned"
+check "a run id with a shell metacharacter is refused" 2 "not a run id" \
+  ORCH_CI_POLL_CMD='echo ok' "$ORCH" ci-sync "$ID"
+
+# One unreadable run must not hide the rest of the board: two tasks, one broken poll, one red.
+record 0 "46999452049"
+BAD_ID="22222222-3333-4444-5555-666666666666"
+python3 - "$T/workspace/tasks/$BAD_ID.json" <<'PYBAD'
+import json, sys
+json.dump({
+    "id": "22222222-3333-4444-5555-666666666666", "goal": "bad run", "state": "review",
+    "owner": "specialist:code", "requester": "lead", "createdAt": 2, "retryCount": 0,
+    "ciRunId": "bad-run", "deliverable": {"reportPath": "x", "commit": "deadbeef"},
+}, open(sys.argv[1], "w"))
+PYBAD
+POLL='case "{run}" in bad*) echo boom >&2; exit 1;; *) echo "{\"status\":\"completed\",\"conclusion\":\"failure\"}";; esac'
+OUTALL=$(ORCH_CI_POLL_CMD="$POLL" "$ORCH" ci-sync --all 2>&1); rc_all=$?
+check "--all continues past an unreadable run" 6 "ci: red" \
+  ORCH_CI_POLL_CMD="$POLL" "$ORCH" ci-sync --all
+if printf '%s' "$OUTALL" | grep -q 'stopped (exit 3)\|poll failed'; then
+  echo "PASS  --all reports the broken run too"; pass=$((pass+1))
+else
+  echo "FAIL  --all reports the broken run too"; printf '%s\n' "$OUTALL" | sed 's/^/      /'; fail=$((fail+1))
+fi
+rm -f "$T/workspace/tasks/$BAD_ID.json"
+
 rm -rf "$T"
 echo "ci-sync tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

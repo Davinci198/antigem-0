@@ -45,7 +45,7 @@ OWNERS = (
     "specialist:research",
 )
 STATES = ("queued", "running", "review", "merged", "failed")
-FAIL_REASONS = ("budget", "idle", "crash", "reviewer")
+FAIL_REASONS = ("budget", "idle", "crash", "reviewer", "ci")
 CONSTRAINTS = ["no-gradle", "no-adb", "no-push", "no-commit"]
 
 # Same model map as dev/fanout/fanout: models that need an explicit override.
@@ -441,10 +441,13 @@ def poll_ci(run_id):
     template = os.environ.get(
         "ORCH_CI_POLL_CMD", "gh run view {run} --json status,conclusion"
     )
+    # The template goes to a shell with the run id substituted, so the id must be an id, not a command.
+    if not re.fullmatch(r"[0-9A-Za-z._-]+", str(run_id)):
+        die(f"ci-sync: {run_id!r} is not a run id (rule: ids are alphanumeric, §1.2)", 2)
     cmd = template.replace("{run}", str(run_id))
     try:
         res = subprocess.run(
-            cmd, shell=True, capture_output=True, text=True, timeout=120
+            cmd, shell=True, capture_output=True, text=True, timeout=120, cwd=REPO
         )
     except subprocess.TimeoutExpired:
         die(
@@ -532,7 +535,13 @@ def cmd_ci_sync(args):
             return
         worst = 0
         for t in pending:
-            worst = max(worst, ci_sync_one(t))
+            try:
+                worst = max(worst, ci_sync_one(t))
+            except SystemExit as stopped:
+                # A single unreadable run used to end the batch, hiding every later red.
+                code = stopped.code if isinstance(stopped.code, int) else 1
+                print(f"{t['id']}: ci-sync stopped (exit {code}); the rest of the board continues")
+                worst = max(worst, code)
         sys.exit(worst)
     t = load(args.id)
     require_state(t, "review", "ci-sync")
