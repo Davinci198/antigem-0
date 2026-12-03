@@ -73,3 +73,23 @@ SRC_ORCH=~/dev/orchestrator-stepfun/orch tests/run-tests.sh  # against another i
 
 Six scenarios in an isolated playground: happy path to review, over-budget, silent lane, crashing
 lane, retry/show, prefix resolution, empty queue. The last line is `runner tests: PASS` or `FAIL`.
+
+## The agent roster (for the app container)
+
+`orch-roster` publishes `/sdcard/AntiGem/orch/roster/roster.json`: agent name/model/mode/description
+plus the prompt **text** and its hash, providers as id/host/model ids, MCP as name/type/url, skills with
+a `SKILL.md` hash.
+
+The prompt text has to cross — a hash cannot rebuild an agent — so the generator guards it: it refuses
+a prompt containing a credential shape (`sk-`, `nvapi-`, `Bearer`, `AKIA`, `cai_`, `hms-`,
+`shuri_mcp_`), a private path, `/sdcard`, a URL or an IPv4 literal, and it refuses output containing a
+credential value read from the config. No API key is ever published; the container enters its own in
+Settings → OpenCode, then verifies parity:
+
+```sh
+ORCH_ROSTER_CONFIG=<its opencode.json> python3 /sdcard/AntiGem/orch/orch-roster --verify
+```
+
+It passes when only the keys differ (they are not in the roster) and fails on a different prompt, a
+missing agent or a moved skill hash. `--strict` also refuses broken skill symlinks instead of listing
+them.

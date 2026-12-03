@@ -25,7 +25,9 @@ OUT = os.environ.get("ORCH_ROSTER_OUT", "/sdcard/AntiGem/orch/roster")
 
 # Anything that looks like a credential must never reach the output.
 SECRET_SHAPES = re.compile(
-    r"sk-(?:proj-|ant-|live-)?[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._-]{10,}|AKIA[0-9A-Z]{16}",
+    r"sk-(?:proj-|ant-|live-)?[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._-]{10,}|AKIA[0-9A-Z]{16}|"
+    r"nvapi-[A-Za-z0-9_-]{16,}|\bcai_[A-Za-z0-9]{16,}|\bhms-[A-Za-z0-9_-]{16,}|"
+    r"\bshuri_mcp_[A-Za-z0-9_-]{8,}",
     re.IGNORECASE,
 )
 
@@ -62,7 +64,9 @@ def agents_of(config):
             "model": spec.get("model", ""),
             "mode": spec.get("mode", "subagent"),
             "description": spec.get("description", ""),
-            # The prompt is the behaviour; a hash lets the container prove it has the same one.
+            # The container must reconstruct the agent, so the text crosses; the hash proves parity
+            # and is what a verifier compares even if the text is later edited on one side.
+            "prompt": spec.get("prompt") or "",
             "promptSha": hashlib.sha256((spec.get("prompt") or "").encode()).hexdigest(),
         })
     return agents
@@ -128,8 +132,27 @@ def canonical(document):
     return json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+PROMPT_SHAPES = re.compile(
+    r"/data/data/|/storage/|/sdcard/|https?://|\b\d{1,3}(?:\.\d{1,3}){3}\b"
+)
+
+
+def prompt_is_publishable(name, text):
+    """A prompt is instruction, not a credential, but it can still name a machine or a path."""
+    if SECRET_SHAPES.search(text):
+        return f"agent {name}: the prompt contains a credential-shaped value"
+    found = PROMPT_SHAPES.search(text)
+    if found:
+        return f"agent {name}: the prompt contains {found.group(0)!r}; keep paths and hosts off /sdcard"
+    return ""
+
+
 def build():
     config = load_config()
+    for agent in agents_of(config):
+        problem = prompt_is_publishable(agent["name"], agent["prompt"])
+        if problem:
+            die(f"refused: {problem}", 4)
     document = {
         "generatedAt": int(time.time()),
         "agents": agents_of(config),
@@ -141,23 +164,38 @@ def build():
     content = {k: v for k, v in document.items() if k not in ("digest", "generatedAt")}
     document["digest"] = hashlib.sha256(canonical(content).encode()).hexdigest()
     text = canonical(document)
+    payload = canonical({k: v for k, v in document.items() if k != "digest"})
     # The precise check: no value from the config's credential fields may appear in the output.
     secrets = []
+    secret_key = re.compile(r"(?i)(api[_-]?key|token|secret|password|authorization|credential)")
+
+    def collect(node):
+        # Every string under a credential-shaped key, at any depth: headers, oauth blocks, settings.
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if secret_key.search(str(key)) and isinstance(value, str) and len(value.strip()) >= 6:
+                    secrets.append(value.strip())
+                else:
+                    collect(value)
+        elif isinstance(node, list):
+            for item in node:
+                collect(item)
+
     for spec in (config.get("providers") or {}).values():
         if isinstance(spec, dict):
-            value = str((spec.get("settings") or {}).get("apiKey", "")).strip()
-            if len(value) >= 8:
-                secrets.append(value)
+            collect(spec.get("settings") or {})
     for spec in (config.get("mcp") or {}).values():
         if isinstance(spec, dict):
-            for value in (spec.get("headers") or {}).values():
-                text_value = str(value).strip()
-                if len(text_value) >= 8:
-                    secrets.append(text_value)
+            collect(spec.get("headers") or {})
+            collect(spec.get("oauth") or {})
+            url = str(spec.get("url", ""))
+            # A token in the URL query is published with the URL unless it is caught here.
+            for value in re.findall(r"(?i)[?&](?:token|key|secret|password)=([^&\s]{6,})", url):
+                secrets.append(value)
     for secret in secrets:
-        if secret in text:
+        if secret in payload:
             die("refused: a credential value from the config appears in the roster", 4)
-    leaked = SECRET_SHAPES.search(text)
+    leaked = SECRET_SHAPES.search(payload)
     if leaked:
         die(f"refused: the roster contains a secret-shaped value ({leaked.group(0)[:6]}…)", 4)
     return document, text

@@ -213,7 +213,7 @@ python3 - "$BASE/fanout" "$FID" <<'PY2'
 import glob, json, sys
 base, task_id = sys.argv[1], sys.argv[2]
 d = json.load(open(glob.glob(base + "/orch/workspace/tasks/*.json")[0]))
-ok = d.get("branch") == f"try/{task_id}-harvested" and d.get("harvestedFrom") == ["lane-a", "lane-b"]
+ok = d.get("branch") == f"feat/orch-{task_id}-harvested" and d.get("harvestedFrom") == ["lane-a", "lane-b"]
 sys.exit(0 if ok else 1)
 PY2
 rc=$?

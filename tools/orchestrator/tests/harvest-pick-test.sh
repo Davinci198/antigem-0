@@ -74,7 +74,7 @@ SECOND=$(printf '%s\n' "$LIST" | awk '/^  app.txt#/{print $1}' | tail -1)
 # Take only the SECOND hunk of A, and all of B.
 OUT=$($O harvest "$ID" --agents specialist-code,mercury --pick "specialist-code:$SECOND" 2>&1); rc=$?
 check "harvest --pick exits 0" "$([ "$rc" = 0 ] && echo 1)" "$OUT"
-check "print names the harvested branch" "$(printf '%s' "$OUT" | grep -c 'harvested on try/')" "$OUT"
+check "print names the harvested branch" "$(printf '%s' "$OUT" | grep -c 'harvested on feat/orch-')" "$OUT"
 
 TREE="$T/wt/$ID-harvested/app.txt"
 check "picked hunk landed" "$(grep -c '^line13 A$' "$TREE")"
@@ -87,10 +87,10 @@ check "harvestedFrom lists contributors, not the dropped" "$([ "$(python3 -c "im
 
 # A stale id must refuse with exit 1 and leave no harvest branch behind.
 git -C "$T/repo" worktree remove --force "$T/wt/$ID-harvested" >/dev/null 2>&1
-git -C "$T/repo" branch -D "try/$ID-harvested" >/dev/null 2>&1
+git -C "$T/repo" branch -D "feat/orch-$ID-harvested" >/dev/null 2>&1
 OUT2=$($O harvest "$ID" --agents specialist-code --pick "specialist-code:app.txt#deadbeef" 2>&1); rc2=$?
 check "unknown id exits 1" "$([ "$rc2" = 1 ] && echo 1)" "$OUT2"
-check "unknown id leaves no branch" "$([ "$(git -C "$T/repo" branch --list "try/$ID-harvested" | wc -l)" = 0 ] && echo 1)"
+check "unknown id leaves no branch" "$([ "$(git -C "$T/repo" branch --list "feat/orch-$ID-harvested" | wc -l)" = 0 ] && echo 1)"
 
 # A pick on a candidate with binary changes must refuse, not silently drop the binary.
 git -C "$T/repo" checkout -q "$A"
@@ -124,7 +124,7 @@ EOF
 
 reset_harvest() { # $1 = id
   git -C "$T/repo" worktree remove --force "$T/wt/$1-harvested" >/dev/null 2>&1
-  git -C "$T/repo" branch -D "try/$1-harvested" >/dev/null 2>&1
+  git -C "$T/repo" branch -D "feat/orch-$1-harvested" >/dev/null 2>&1
 }
 
 task_json "$ID2"
