@@ -326,7 +326,7 @@ fun OrchCommandsTab(env: OrchEnv?, onRan: () -> Unit) {
                             val current = env ?: return@launch
                             val res = OrchCli.tool(
                                 context, "orch-runner", listOf("--dry-run"), 120L,
-                                mapOf("ORCH" to current.orchCli, "ORCH_MAX_TASKS" to "1")
+                                mapOf("ORCH" to current.orchCli, "ORCH_MAX_TASKS" to "1") + current.gitEnv()
                             )
                             result = res.toUi("Runner dry run", "orch-runner")
                         }
@@ -372,7 +372,7 @@ fun OrchCommandsTab(env: OrchEnv?, onRan: () -> Unit) {
                             "ORCH" to runner.orchCli,
                             "ORCH_MAX_TASKS" to "1",
                             "ORCH_LANE_CMD" to laneCommand
-                        )
+                        ) + runner.gitEnv()
                     )
                     result = res.toUi("Runner", "orch-runner")
                     onRan()
@@ -404,7 +404,7 @@ private fun OrchCommandDialog(
     fun start(args: List<String>) {
         running = true
         scope.launch {
-            val res = OrchCli.orch(context, args, command.timeoutSeconds)
+            val res = OrchCli.orch(context, args, command.timeoutSeconds, env?.gitEnv().orEmpty())
             running = false
             onResult(res.toUi(command.title, "orch ${command.id}"))
         }

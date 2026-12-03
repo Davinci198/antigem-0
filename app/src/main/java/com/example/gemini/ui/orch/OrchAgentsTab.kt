@@ -170,7 +170,7 @@ fun OrchAgentsTab(
                                 onResult(OrchUiResult(false, "Dispatch", "The repository is missing; claim cannot create a worktree. Prepare it first."))
                                 return@launch
                             }
-                            when (val claim = OrchCli.orch(context, listOf("claim", task.id), 180L)) {
+                            when (val claim = OrchCli.orch(context, listOf("claim", task.id), 180L, env?.gitEnv().orEmpty())) {
                                 is OrchResult.Ok -> if (claim.value.exitCode != 0) {
                                     busy = false
                                     onResult(OrchUiResult(false, "Claim", claim.value.output, claim.value.exitCode))
@@ -188,7 +188,7 @@ fun OrchAgentsTab(
                                 }
                             }
                         }
-                        when (val record = OrchCli.show(context, task.id)) {
+                        when (val record = OrchCli.show(context, task.id, env)) {
                             is OrchResult.Ok -> {
                                 worktree = record.value.optString("worktree").takeIf { it.isNotBlank() }
                                 branch = record.value.optString("branch")
@@ -261,7 +261,7 @@ fun OrchAgentsTab(
                     TextButton(onClick = {
                         busy = true
                         scope.launch {
-                            val result = OrchCli.orch(context, listOf("finish", "--report", report, taskId), 180L)
+                            val result = OrchCli.orch(context, listOf("finish", "--report", report, taskId), 180L, env?.gitEnv().orEmpty())
                             busy = false
                             when (result) {
                                 is OrchResult.Ok -> onResult(OrchUiResult(result.value.exitCode == 0, "Finish", result.value.output, result.value.exitCode))

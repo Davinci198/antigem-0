@@ -25,6 +25,12 @@ data class OrchEnv(
     val runner: String get() = "$baseDir/orch-runner"
     val roster: String get() = "$baseDir/orch-roster"
     val baseReady: Boolean get() = orchCli.isNotBlank()
+
+    /** git verbs must use this checkout, even when the default ~/dev/antigem is an unrelated folder. */
+    fun gitEnv(): Map<String, String> = mapOf(
+        "ORCH_REPO" to repo,
+        "ORCH_WT_ROOT" to wtRoot
+    )
 }
 
 /**
@@ -52,7 +58,10 @@ object OrchCli {
             append("printf 'GIT %s\\n' \"\$(command -v git 2>/dev/null)\"\n")
             append("printf 'GH %s\\n' \"\$(command -v gh 2>/dev/null)\"\n")
             append("printf 'TIMEOUT %s\\n' \"\$(command -v timeout 2>/dev/null)\"\n")
-            append("if [ -d \"\$HOME/dev/antigem/.git\" ]; then printf 'REPO yes\\n'; else printf 'REPO no\\n'; fi\n")
+            append("repo=\"\$HOME/dev/antigem\"\n")
+            append("if [ -e \"\$repo\" ] && [ ! -d \"\$repo/.git\" ] && [ -n \"\$(ls -A \"\$repo\" 2>/dev/null)\" ]; then repo=\"\$HOME/dev/antigem-repo\"; fi\n")
+            append("if [ -d \"\$repo/.git\" ]; then printf 'REPO yes\\n'; else printf 'REPO no\\n'; fi\n")
+            append("printf 'REPOPATH %s\\n' \"\$repo\"\n")
             append("cfg=\"\"\n")
             append("for p in /root/.antigem_bridge/opencode/opencode.json /root/.config/opencode/opencode.json \"\$HOME/.config/opencode/opencode.json\"; do\n")
             append("  if [ -f \"\$p\" ]; then cfg=\"\$p\"; break; fi\n")
@@ -73,7 +82,7 @@ object OrchCli {
                 orchCli = root.orchCli,
                 baseDir = base,
                 workspace = "$base/workspace",
-                repo = "$home/dev/antigem",
+                repo = values["REPOPATH"]?.takeIf { it.isNotBlank() } ?: "$home/dev/antigem",
                 wtRoot = "$home/dev/wt",
                 config = values["CFG"].orEmpty(),
                 python = values["PY"].orEmpty(),
@@ -202,9 +211,9 @@ object OrchCli {
     }
 
     /** The task record as JSON, for the worktree/report fields the board row does not carry. */
-    suspend fun show(context: Context, taskId: String): OrchResult<org.json.JSONObject> {
+    suspend fun show(context: Context, taskId: String, env: OrchEnv? = null): OrchResult<org.json.JSONObject> {
         if (!OrchTaskRepository.isSafeId(taskId)) return OrchResult.Refused("bad task id")
-        return when (val result = orch(context, listOf("show", taskId), 30L)) {
+        return when (val result = orch(context, listOf("show", taskId), 30L, env?.gitEnv().orEmpty())) {
             is OrchResult.Ok -> {
                 val parsed = OrchTaskRepository.jsonObjectOf(result.value.output)
                 if (parsed == null) OrchResult.Refused("orch show printed no JSON")
