@@ -761,6 +761,18 @@ private fun MainSettingsMenu(
 
         if (agyOn) {
         SettingsGroupHeader("Antigravity", GeminiBlue, stringResource(R.string.settings_antigravity_group_subtitle))
+        // Orchestrator panel, first row under the Antigravity group header.
+        SettingsCategoryCard(
+            icon = Icons.Outlined.Hub,
+            iconTint = GeminiBlue,
+            title = stringResource(R.string.orch_section_title),
+            subtitle = stringResource(R.string.orch_section_subtitle),
+            badgeText = "Beta",
+            badgeColor = GeminiBlue,
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = { onNavigate(SettingsSection.ORCH_TASKS) }
+        )
         // Section 3: MCP Servers & Tools
         val activeMcpCount = mcpServers.count { it.isEnabled }
         val totalMcpCount = mcpServers.size
