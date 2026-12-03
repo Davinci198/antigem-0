@@ -210,6 +210,11 @@ fun OrchAgentsTab(
                                 return@launch
                             }
                         }
+                        if (worktree != null && env != null && !worktree.startsWith(env.wtRoot)) {
+                            busy = false
+                            onResult(OrchUiResult(false, "Lane", "This task's worktree belongs to another environment: $worktree. Run it where it was claimed."))
+                            return@launch
+                        }
                         val prompt = buildLanePrompt(task.id, goal, taskScope, worktree, branch, report, selectedAgent)
                         val lane = host.dispatchLane(selectedAgent, prompt, worktree)
                         if (!lane.ok) {

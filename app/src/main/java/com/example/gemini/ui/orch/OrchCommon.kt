@@ -37,9 +37,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.gemini.R
 import com.example.gemini.data.orch.OrchEnv
 import com.example.gemini.data.orch.OrchTaskRow
+import com.example.gemini.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Switch
 
@@ -164,7 +165,7 @@ fun OrchEnvBanner(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onRefresh, enabled = !preparing) { Text("Refresh") }
+                TextButton(onClick = onRefresh, enabled = !preparing) { Text(stringResource(R.string.orch_refresh)) }
             }
             if (env != null) {
                 Spacer(Modifier.height(4.dp))
@@ -185,7 +186,7 @@ fun OrchEnvBanner(
                 if (!env.repoReady && env.git.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "The container has no checkout at ${env.repo}. Claim, finish, merge, fan-out and harvest need it.",
+                        stringResource(R.string.orch_repo_missing, env.repo),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -194,10 +195,10 @@ fun OrchEnvBanner(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text("Cloning…", fontSize = 11.5.sp)
+                            Text(stringResource(R.string.orch_cloning), fontSize = 11.5.sp)
                         }
                     } else {
-                        TextButton(onClick = onPrepare) { Text("Prepare repository") }
+                        TextButton(onClick = onPrepare) { Text(stringResource(R.string.orch_prepare_repo)) }
                     }
                 }
             }

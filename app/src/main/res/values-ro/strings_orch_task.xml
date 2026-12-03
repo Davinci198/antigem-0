@@ -45,4 +45,15 @@
     <string name="orch_review_title">O sarcină așteaptă verdictul tău</string>
     <string name="orch_review_text">%1$s · %2$s</string>
     <string name="orch_retry_action">Reîncearcă</string>
+
+    <string name="orch_panel_title">Orchestrator</string>
+    <string name="orch_panel_subtitle">Tablou, comenzi, roster, modele și agenți</string>
+    <string name="orch_tab_board">Tablou</string>
+    <string name="orch_tab_task">Sarcină</string>
+    <string name="orch_tab_roster">Roster</string>
+    <string name="orch_tab_agents">Agenți</string>
+    <string name="orch_tab_guide">Ghid</string>
+    <string name="orch_prepare_repo">Pregătește repository-ul</string>
+    <string name="orch_cloning">Se clonează…</string>
+    <string name="orch_repo_missing">Containerul nu are un checkout la %1$s. Claim, finish, merge, fan-out și harvest au nevoie de el.</string>
 </resources>

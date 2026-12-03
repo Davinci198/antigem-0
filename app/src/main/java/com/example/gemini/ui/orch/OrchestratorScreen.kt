@@ -28,15 +28,9 @@ import com.example.gemini.data.orch.OrchCli
 import com.example.gemini.data.orch.OrchEnv
 import com.example.gemini.data.orch.OrchLaneHost
 import com.example.gemini.data.orch.OrchResult
+import com.example.gemini.R
+import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.launch
-
-private val tabs = listOf(
-    "Board" to 0,
-    "Task" to 1,
-    "Roster" to 2,
-    "Agents" to 3,
-    "Guide" to 4
-)
 
 /**
  * The central orchestrator surface: the live board, every `orch` verb, the roster and its models,
@@ -54,6 +48,13 @@ fun OrchestratorScreen(laneHost: OrchLaneHost? = null) {
     var reload by remember { mutableIntStateOf(0) }
     var preparing by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<OrchUiResult?>(null) }
+    val tabs = listOf(
+        stringResource(R.string.orch_tab_board) to 0,
+        stringResource(R.string.orch_tab_task) to 1,
+        stringResource(R.string.orch_tab_roster) to 2,
+        stringResource(R.string.orch_tab_agents) to 3,
+        stringResource(R.string.orch_tab_guide) to 4
+    )
 
     LaunchedEffect(reload) {
         error = null
@@ -77,13 +78,13 @@ fun OrchestratorScreen(laneHost: OrchLaneHost? = null) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Orchestrator",
+                    stringResource(R.string.orch_panel_title),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    "Board, commands, roster, agents and the guide",
+                    stringResource(R.string.orch_panel_subtitle),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
