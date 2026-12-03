@@ -235,7 +235,7 @@ cat > "$T/workspace/tasks/$MID.json" <<EOF
 {"id": "$MID", "goal": "merge test", "state": "review", "owner": "specialist:code",
  "scopePaths": ["m.txt"], "requester": "lead", "createdAt": 5, "retryCount": 0,
  "branch": "$MBR", "worktree": "$T/wt/$MID", "verdict": "PASS", "reason": "ok",
- "ciConclusion": "success", "ciGreenSha": "$MTIP"}
+ "approvedSha": "$MTIP", "ciConclusion": "success", "ciGreenSha": "$MTIP", "ciConclusionBy": "lead"}
 EOF
 MASTER_BEFORE=$(git -C "$T/repo" rev-parse master)
 $O merge "$MID" --check >/dev/null 2>&1
@@ -253,8 +253,8 @@ TIP2=$(git -C "$T/repo" rev-parse "$MBR2")
 printf 'master moved\n' > "$T/repo/mm.txt" && git -C "$T/repo" add mm.txt && git -C "$T/repo" commit -qm "master moved"
 cat > "$T/workspace/tasks/$MID2.json" <<EOF
 {"id": "$MID2", "state": "review", "goal": "ff test", "owner": "specialist:code", "createdAt": 6,
- "branch": "$MBR2", "worktree": "$T/wt/$MID2", "verdict": "PASS",
- "ciConclusion": "success", "ciGreenSha": "$TIP2", "scopePaths": ["x.txt"], "requester": "lead"}
+ "branch": "$MBR2", "worktree": "$T/wt/$MID2", "verdict": "PASS", "approvedSha": "$TIP2",
+ "ciConclusion": "success", "ciGreenSha": "$TIP2", "ciConclusionBy": "lead", "scopePaths": ["x.txt"], "requester": "lead"}
 EOF
 OUTFF=$($O merge "$MID2" --no-push 2>&1); rcff=$?
 check "a non-fast-forward merge is refused (exit 2)" "$([ "$rcff" = 2 ] && echo 1)" "$OUTFF"
@@ -264,16 +264,16 @@ MID3="14141414-3636-5858-7a7a-929292929292"
 MBR3="try/$MID3-specialist-code"
 git -C "$T/repo" worktree add -q -b "$MBR3" "$T/wt/$MID3" master
 printf 'y\n' > "$T/wt/$MID3/y.txt" && git -C "$T/wt/$MID3" add y.txt && git -C "$T/wt/$MID3" commit -qm y
+TIP3=$(git -C "$T/repo" rev-parse "$MBR3")
 cat > "$T/workspace/tasks/$MID3.json" <<EOF
 {"id": "$MID3", "state": "review", "goal": "stale test", "owner": "specialist:code", "createdAt": 7,
- "branch": "$MBR3", "worktree": "$T/wt/$MID3", "verdict": "PASS",
- "ciConclusion": "success", "ciGreenSha": "$(git -C "$T/repo" rev-parse master)", "scopePaths": ["y.txt"], "requester": "lead"}
+ "branch": "$MBR3", "worktree": "$T/wt/$MID3", "verdict": "PASS", "approvedSha": "$TIP3",
+ "ciConclusion": "success", "ciGreenSha": "$(git -C "$T/repo" rev-parse master)", "ciConclusionBy": "lead", "scopePaths": ["y.txt"], "requester": "lead"}
 EOF
 OUTSTALE=$($O merge "$MID3" --check 2>&1); rcstale2=$?
 check "merge refuses a green run older than the tip (exit 4)" "$([ "$rcstale2" = 4 ] && printf '%s' "$OUTSTALE" | grep -q 'green run was for' && echo 1)" "$OUTSTALE"
 
 # the checkout must be on master
-TIP3=$(git -C "$T/repo" rev-parse "$MBR3")
 python3 -c "import json;p='$T/workspace/tasks/$MID3.json';d=json.load(open(p));d['ciGreenSha']='$TIP3';json.dump(d,open(p,'w'))"
 git -C "$T/repo" checkout -q -b side
 OUTSIDE=$($O merge "$MID3" --check 2>&1); rcside=$?
@@ -296,6 +296,39 @@ OTHER='echo "{\"status\":\"completed\",\"conclusion\":\"success\",\"headSha\":\"
 ORCH_CI_POLL_CMD="$OTHER" $O ci-sync "$RID" --apply >/dev/null 2>&1
 OUTSHA=$($O verdict "$RID" --verdict PASS --reason "x" 2>&1); rcsha=$?
 check "a green run for another commit cannot approve this tip" "$([ "$rcsha" = 4 ] && printf '%s' "$OUTSHA" | grep -q 'the green run built' && echo 1)" "$OUTSHA"
+
+
+# Approval is pinned: a commit after PASS cannot be merged on the old approval.
+AID="16161616-3838-5a5a-7c7c-949494949494"
+ABR="try/$AID-specialist-code"
+git -C "$T/repo" worktree add -q -b "$ABR" "$T/wt/$AID" master
+printf 'a\n' > "$T/wt/$AID/a.txt" && git -C "$T/wt/$AID" add a.txt && git -C "$T/wt/$AID" commit -qm a
+ATIP=$(git -C "$T/repo" rev-parse "$ABR")
+cat > "$T/workspace/tasks/$AID.json" <<EOF
+{"id": "$AID", "state": "review", "goal": "approval pin", "owner": "specialist:code", "createdAt": 9,
+ "branch": "$ABR", "worktree": "$T/wt/$AID", "verdict": "PASS", "approvedSha": "$ATIP",
+ "ciConclusion": "success", "ciGreenSha": "$ATIP", "ciConclusionBy": "lead",
+ "scopePaths": ["a.txt"], "requester": "lead"}
+EOF
+printf 'b\n' > "$T/wt/$AID/a.txt" && git -C "$T/wt/$AID" commit -qam b
+OUTAP=$($O merge "$AID" --no-push 2>&1); rcap=$?
+check "merge refuses a tip the reviewer never approved" "$([ "$rcap" = 4 ] && printf '%s' "$OUTAP" | grep -q 'reviewer approved' && echo 1)" "$OUTAP"
+
+# A green recorded after approval must not move the pin.
+PID="17171717-3939-5b5b-7d7d-959595959595"
+PBR="try/$PID-specialist-code"
+git -C "$T/repo" worktree add -q -b "$PBR" "$T/wt/$PID" master
+printf 'p\n' > "$T/wt/$PID/p.txt" && git -C "$T/wt/$PID" add p.txt && git -C "$T/wt/$PID" commit -qm p
+PTIP=$(git -C "$T/repo" rev-parse "$PBR")
+cat > "$T/workspace/tasks/$PID.json" <<EOF
+{"id": "$PID", "state": "review", "goal": "pin freeze", "owner": "specialist:code", "createdAt": 10,
+ "branch": "$PBR", "worktree": "$T/wt/$PID", "verdict": "PASS", "approvedSha": "$PTIP",
+ "ciRunId": "R40", "ciConclusion": "success", "ciGreenSha": "$PTIP",
+ "scopePaths": ["p.txt"], "requester": "lead"}
+EOF
+OUTFR2=$(ORCH_CI_POLL_CMD="$GREEN" $O ci-sync "$PID" --apply 2>&1); rcfr2=$?
+KEPT2=$(python3 -c "import json;print(json.load(open('$T/workspace/tasks/$PID.json')).get('ciGreenSha'))")
+check "a green after approval does not re-pin the commit" "$([ "$rcfr2" = 0 ] && [ "$KEPT2" = "$PTIP" ] && printf '%s' "$OUTFR2" | grep -q 'does not re-pin' && echo 1)" "$OUTFR2"
 
 rm -rf "$T"
 echo "ci-return tests: $pass passed, $fail failed"

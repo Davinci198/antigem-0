@@ -125,6 +125,20 @@ def load(task_id):
 
 
 @contextlib.contextmanager
+def repo_lock():
+    """Serialise merges on the one master checkout: the task lock protects a record, not the ref."""
+    ensure_dirs()
+    path = os.path.join(REPO, ".git", "orch-merge.lock")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+@contextlib.contextmanager
 def task_lock(task_id):
     """Serialise the writers of one task file across processes.
 
@@ -575,6 +589,12 @@ def cmd_ci(args):
     with task_lock(args.id):
         t = load(args.id)
         require_state(t, "review", "ci")
+        if t.get("verdict") == "PASS" and t.get("ciRunId") != args.run:
+            die(
+                f"ci: {t['id']} is already approved at {(t.get('approvedSha') or '')[:12]}; "
+                f"merge it or retry it before recording another run",
+                5,
+            )
         if t.get("ciRunId") == args.run:
             if getattr(args, "conclusion", "") == "success" and t.get("ciConclusion") != "success":
                 t["ciConclusion"] = "success"
@@ -675,6 +695,13 @@ def ci_sync_one(t, apply=False):
         if apply:
             with task_lock(t["id"]):
                 fresh = load(t["id"])
+                if fresh.get("state") == "review" and fresh.get("verdict") == "PASS":
+                    # Approval pinned a commit; a later run must not silently move the pin.
+                    print(
+                        f"{t['id']}: approved at {(fresh.get('approvedSha') or '')[:12]}; "
+                        f"a new green run does not re-pin it"
+                    )
+                    return 0
                 if fresh.get("state") == "review" and fresh.get("ciRunId") == run_id:
                     fresh["ciConclusion"] = "success"
                     fresh["ciGreenSha"] = ci_head(fresh)
@@ -844,7 +871,7 @@ def cmd_merge(args):
     on a non-fast-forward, 0 on "Already up to date", and fast-forwards HEAD when HEAD is another
     branch — so none of those can be inferred from the exit code alone.
     """
-    with task_lock(args.id):
+    with task_lock(args.id), repo_lock():
         _merge_locked(args)
 
 
@@ -862,10 +889,23 @@ def _merge_locked(args):
     tip = git("rev-parse", "--verify", "-q", f"refs/heads/{branch}").stdout.strip() if branch else ""
     if not tip:
         die(f"merge: branch {branch or '(none)'} does not exist", 2)
-    run_sha = t.get("ciRunSha", "")
-    if run_sha and run_sha != tip:
+    approved = t.get("approvedSha", "")
+    if not approved or approved != tip:
         die(
-            f"merge: the green run built {run_sha[:12]}, the branch tip is {tip[:12]}",
+            f"merge: approval was for {approved[:12] or 'nothing'}, the branch tip is {tip[:12]}\n"
+            f"rule: merge the commit the reviewer approved (protocol §2)",
+            4,
+        )
+    run_sha = t.get("ciRunSha", "")
+    if t.get("ciConclusionBy") == "lead":
+        # A lead-recorded green carries no provider sha; the approval still pins the commit.
+        if run_sha and run_sha != tip:
+            die(f"merge: the green run built {run_sha[:12]}, the tip is {tip[:12]}", 4)
+    elif not run_sha or run_sha != tip:
+        die(
+            f"merge: no provider commit for this green run (or it built "
+            f"{run_sha[:12] or 'nothing'}); the tip is {tip[:12]}\n"
+            f"rule: a local sha is not evidence of what CI built (protocol §2)",
             4,
         )
     green = t.get("ciGreenSha", "")
@@ -901,7 +941,8 @@ def _merge_locked(args):
     new_tip = git("rev-parse", "master").stdout.strip()
     t["mergeCommit"] = new_tip
     if args.push:
-        pushed = git("push", "origin", "master")
+        # Push the exact commit that was merged, not whatever master happens to be at push time.
+        pushed = git("push", "origin", f"{new_tip}:refs/heads/master")
         if pushed.returncode != 0:
             t["state"] = "merged"
             t["mergedAt"] = now_ms()
@@ -1763,6 +1804,11 @@ def cmd_archive(args):
 
 def _cmd_archive_locked(args):
     t = load(args.id)
+    if t.get("state") == "merged" and t.get("pushError"):
+        die(
+            "refused: cannot archive a merge that was never pushed; push it, then archive",
+            2,
+        )
     if t.get("state") not in ("merged", "failed"):
         die(
             f"refused: cannot archive: task {t['id']} is {t.get('state')}, "
