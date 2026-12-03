@@ -79,7 +79,10 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          cache-read-only: false
+          # Write-only on purpose: this job holds GITHUB_TOKEN and the release keystore, so it must
+          # not restore cache state another ref wrote (cache poisoning). Branches still get a warm
+          # Gradle User Home because this job keeps writing it.
+          cache-write-only: true
 
       # No configuration-cache entry here, on purpose. This workflow starts on a push that changes
       # version.json, and `app/build.gradle.kts` reads that file while configuring - so the only
