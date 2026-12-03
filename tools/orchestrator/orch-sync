@@ -14,8 +14,10 @@ DST="/sdcard/AntiGem/orch"
 
 mkdir -p "$DST/workspace/tasks" "$DST/workspace/tasks/archive" "$DST/workspace/reports"
 cp "$SRC/orch" "$DST/orch"
+[ -f "$SRC/orch-roster" ] && cp "$SRC/orch-roster" "$DST/orch-roster"
 cp "$SRC/TASK_PROTOCOL.md" "$DST/TASK_PROTOCOL.md" 2>/dev/null || true
 chmod 700 "$DST/orch"
+[ -f "$DST/orch-roster" ] && chmod 700 "$DST/orch-roster"
 
 echo "published: $DST/orch"
 echo "board:     python3 $DST/orch board"

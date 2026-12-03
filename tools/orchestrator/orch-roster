@@ -1,0 +1,217 @@
+#!/data/data/com.termux/files/usr/bin/python3
+"""Publish a secrets-free roster of the agent config for the app container.
+
+Termux is the source of truth; the container reads what this writes under /sdcard and refuses to
+apply it unless the digest matches what Termux computed. Nothing here needs the network, and nothing
+written may contain a credential: `/sdcard` is readable by every app with storage permission.
+
+  orch-roster            write the roster and print its digest
+  orch-roster --verify   recompute and compare with the published copy (exit 1 on drift)
+
+Paths are overridable for tests: ORCH_ROSTER_CONFIG, ORCH_ROSTER_SKILLS, ORCH_ROSTER_OUT.
+"""
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+
+CONFIG = os.environ.get(
+    "ORCH_ROSTER_CONFIG", os.path.expanduser("~/.config/opencode/opencode.json")
+)
+SKILLS = os.environ.get("ORCH_ROSTER_SKILLS", os.path.expanduser("~/.agents/skills"))
+OUT = os.environ.get("ORCH_ROSTER_OUT", "/sdcard/AntiGem/orch/roster")
+
+# Anything that looks like a credential must never reach the output.
+SECRET_SHAPES = re.compile(
+    r"sk-(?:proj-|ant-|live-)?[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._-]{10,}|AKIA[0-9A-Z]{16}",
+    re.IGNORECASE,
+)
+
+
+def die(message, code=1):
+    print(f"orch-roster: {message}", file=sys.stderr)
+    sys.exit(code)
+
+
+def skill_digest(path):
+    """Hash of a SKILL.md, resolved through a symlink: a link to a 0700 home resolves to nothing."""
+    entry = os.path.join(path, "SKILL.md")
+    if not os.path.isfile(entry):
+        return ""
+    with open(entry, "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
+
+
+def load_config():
+    try:
+        with open(CONFIG, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError) as error:
+        die(f"cannot read {CONFIG}: {error}", 2)
+
+
+def agents_of(config):
+    agents = []
+    for name, spec in sorted((config.get("agent") or {}).items()):
+        if not isinstance(spec, dict):
+            continue
+        agents.append({
+            "name": name,
+            "model": spec.get("model", ""),
+            "mode": spec.get("mode", "subagent"),
+            "description": spec.get("description", ""),
+            # The prompt is the behaviour; a hash lets the container prove it has the same one.
+            "promptSha": hashlib.sha256((spec.get("prompt") or "").encode()).hexdigest(),
+        })
+    return agents
+
+
+def providers_of(config):
+    out = []
+    for name, spec in sorted((config.get("providers") or {}).items()):
+        if not isinstance(spec, dict):
+            continue
+        base = str((spec.get("settings") or {}).get("baseURL", ""))
+        host = re.sub(r"^https?://", "", base).split("/")[0]
+        out.append({
+            "id": name,
+            "name": spec.get("name", name),
+            "host": host,
+            "models": sorted((spec.get("models") or {}).keys()),
+        })
+    return out
+
+
+def mcp_of(config):
+    out = []
+    for name, spec in sorted((config.get("mcp") or {}).items()):
+        if not isinstance(spec, dict):
+            continue
+        out.append({"name": name, "type": spec.get("type", ""), "url": spec.get("url", "")})
+    return out
+
+
+def skills_of(root):
+    """Every directory that holds a SKILL.md, at any depth.
+
+    `~/.agents/skills` is not a flat list: it mixes leaf skills with grouping directories (a category
+    such as `autonomous-ai-agents` has no SKILL.md of its own and never should). A entry whose symlink
+    resolves to nothing is a broken skill and is reported, not silently dropped.
+    """
+    found = []
+    broken = []
+    if not os.path.isdir(root):
+        return found, broken
+    # A dangling symlink is neither a directory nor a file to os.walk; find it with scandir.
+    for base, _dirs, _files in os.walk(root, followlinks=False):
+        with os.scandir(base) as entries:
+            for entry in entries:
+                if entry.is_symlink() and not os.path.exists(entry.path):
+                    broken.append(os.path.relpath(entry.path, root))
+    for base, dirs, files in os.walk(root, followlinks=True):
+        if os.path.islink(base) and not os.path.exists(base):
+            broken.append(os.path.relpath(base, root))
+            dirs[:] = []
+            continue
+        if "SKILL.md" in files:
+            rel = os.path.relpath(base, root)
+            with open(os.path.join(base, "SKILL.md"), "rb") as handle:
+                digest = hashlib.sha256(handle.read()).hexdigest()
+            found.append({"name": rel, "sha": digest})
+            dirs[:] = []  # a skill does not contain skills
+    return sorted(found, key=lambda item: item["name"]), broken
+
+
+def canonical(document):
+    return json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def build():
+    config = load_config()
+    document = {
+        "generatedAt": int(time.time()),
+        "agents": agents_of(config),
+        "providers": providers_of(config),
+        "mcp": mcp_of(config),
+        "skills": skills_of(SKILLS)[0],
+        "brokenSkills": skills_of(SKILLS)[1],
+    }
+    content = {k: v for k, v in document.items() if k not in ("digest", "generatedAt")}
+    document["digest"] = hashlib.sha256(canonical(content).encode()).hexdigest()
+    text = canonical(document)
+    # The precise check: no value from the config's credential fields may appear in the output.
+    secrets = []
+    for spec in (config.get("providers") or {}).values():
+        if isinstance(spec, dict):
+            value = str((spec.get("settings") or {}).get("apiKey", "")).strip()
+            if len(value) >= 8:
+                secrets.append(value)
+    for spec in (config.get("mcp") or {}).values():
+        if isinstance(spec, dict):
+            for value in (spec.get("headers") or {}).values():
+                text_value = str(value).strip()
+                if len(text_value) >= 8:
+                    secrets.append(text_value)
+    for secret in secrets:
+        if secret in text:
+            die("refused: a credential value from the config appears in the roster", 4)
+    leaked = SECRET_SHAPES.search(text)
+    if leaked:
+        die(f"refused: the roster contains a secret-shaped value ({leaked.group(0)[:6]}…)", 4)
+    return document, text
+
+
+def write(document, text):
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, "roster.json")
+    tmp = f"{path}.tmp.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        handle.write(text + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, path)
+    return path
+
+
+def verify(document):
+    path = os.path.join(OUT, "roster.json")
+    if not os.path.isfile(path):
+        die(f"verify: nothing published at {path}", 1)
+    with open(path, encoding="utf-8") as handle:
+        published = json.load(handle)
+    if published.get("digest") != document["digest"]:
+        die(
+            f"verify: published roster is {str(published.get('digest'))[:12]}, "
+            f"the config is {document['digest'][:12]}; run orch-roster again",
+            1,
+        )
+    print(f"roster: in sync ({len(document['agents'])} agents, {len(document['skills'])} skills, "
+          f"digest {document['digest'][:12]})")
+
+
+def main(argv):
+    document, text = build()
+    if "--strict" in argv and document["brokenSkills"]:
+        die(f"refused: broken skills: {', '.join(document['brokenSkills'])}", 3)
+    if document["brokenSkills"]:
+        print(
+            "warning: broken skills are listed but not published as usable: "
+            + ", ".join(document["brokenSkills"]),
+            file=sys.stderr,
+        )
+    if "--verify" in argv:
+        verify(document)
+        return 0
+    path = write(document, text)
+    print(f"published: {path}")
+    print(f"agents: {len(document['agents'])}  providers: {len(document['providers'])}  "
+          f"skills: {len(document['skills'])}")
+    print(f"digest: {document['digest']}")
+    print("secrets: none in the roster; provider keys are entered in the container")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

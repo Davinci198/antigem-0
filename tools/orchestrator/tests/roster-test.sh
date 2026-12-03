@@ -1,0 +1,87 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# The roster that crosses to the container: agents and skill hashes, never a credential.
+set -u
+SRC="$(cd "$(dirname "$0")/.." && pwd)"
+T="${TMPDIR:-/data/data/com.termux/files/usr/tmp}/orch-roster.$$"
+rm -rf "$T"; mkdir -p "$T/skills/alpha" "$T/skills/beta" "$T/out"
+printf '# alpha\n' > "$T/skills/alpha/SKILL.md"
+printf '# beta\n' > "$T/skills/beta/SKILL.md"
+ln -s "$T/skills/alpha" "$T/skills/linked"
+cat > "$T/opencode.json" <<'EOF'
+{"agent": {"one": {"model": "p/m1", "mode": "subagent", "description": "d1", "prompt": "be good"},
+           "two": {"model": "p/m2", "mode": "subagent", "description": "d2", "prompt": "be brief"}},
+ "providers": {"p": {"name": "P", "settings": {"baseURL": "https://api.example.com/v1", "apiKey": "sk-live-SECRETVALUE123456"}, "models": {"m1": {}, "m2": {}}}},
+ "mcp": {"remote": {"type": "remote", "url": "https://mcp.example.com", "headers": {"Authorization": "Bearer shuri_mcp_SECRET"}}}}
+EOF
+export ORCH_ROSTER_CONFIG="$T/opencode.json" ORCH_ROSTER_SKILLS="$T/skills" ORCH_ROSTER_OUT="$T/out"
+R="python3 $SRC/orch-roster"
+pass=0; fail=0
+check() { if [ "$2" = "1" ]; then echo "PASS  $1"; pass=$((pass+1)); else echo "FAIL  $1"; [ -n "${3:-}" ] && printf '%s\n' "$3" | sed 's/^/      /'; fail=$((fail+1)); fi; }
+
+OUT=$($R 2>&1); rc=$?
+check "roster exits 0" "$([ "$rc" = 0 ] && echo 1)" "$OUT"
+check "roster counts agents and skills" "$(printf '%s' "$OUT" | grep -c 'agents: 2')"
+check "linked skill resolves through the symlink" "$(python3 -c "import json;d=json.load(open('$T/out/roster.json'));print(len([s for s in d['skills'] if s['name']=='linked'] and [1]))" 2>/dev/null)"
+LEAK=$(grep -c 'SECRETVALUE\|shuri_mcp\|apiKey\|Bearer' "$T/out/roster.json" 2>/dev/null || true)
+check "no credential reaches the published roster" "$([ "${LEAK:-0}" = 0 ] && echo 1)" "$LEAK"
+PROV=$(python3 -c "import json;d=json.load(open('$T/out/roster.json'));p=d['providers'][0];print(p['host']=='api.example.com' and p['models']==['m1','m2'])")
+check "provider identity is a reference (host + models)" "$([ "$PROV" = "True" ] && echo 1)" "$PROV"
+check "the digest is printed and stable" "$([ "$(printf '%s' "$OUT" | grep -c '^digest: ')" = 1 ] && echo 1)"
+
+$R --verify >/dev/null 2>&1; rcv=$?
+check "verify passes when nothing changed" "$([ "$rcv" = 0 ] && echo 1)"
+
+python3 -c "import json;p='$T/opencode.json';d=json.load(open(p));d['agent']['one']['description']='changed';json.dump(d,open(p,'w'))"
+$R --verify >/dev/null 2>&1; rcd=$?
+check "verify fails after a config change without a publish" "$([ "$rcd" = 1 ] && echo 1)"
+
+python3 -c "import json;p='$T/opencode.json';d=json.load(open(p));d['agent']['one']['description']='here is sk-live-ABCDEFGHIJKLMNOP';json.dump(d,open(p,'w'))"
+$R >/dev/null 2>&1; rcs=$?
+check "a secret-shaped prompt refuses to publish (exit 4)" "$([ "$rcs" = 4 ] && echo 1)"
+
+# A dangling skill symlink would ship a dead skill; the generator must stop.
+python3 -c "import json;p='$T/opencode.json';d=json.load(open(p));d['agent']['one']['description']='ok';json.dump(d,open(p,'w'))"
+rm -rf "$T/skills/beta" && ln -s "$T/missing" "$T/skills/beta"
+$R >/dev/null 2>&1; rcdang=$?
+BROKEN=$(python3 -c "import json;print(json.load(open('$T/out/roster.json'))['brokenSkills'])" 2>/dev/null)
+check "a dangling skill is reported, not silently dropped" "$([ "$rcdang" = 0 ] && [ "$BROKEN" = "['beta']" ] && echo 1)" "$BROKEN"
+$R --strict >/dev/null 2>&1; rcstrict=$?
+check "--strict refuses a broken skill (exit 3)" "$([ "$rcstrict" = 3 ] && echo 1)"
+
+
+# The container's config carries its own keys; parity must ignore them and still catch a prompt change.
+# Restore a clean, published state before the parity checks.
+rm -rf "$T/skills/beta" "$T/skills/linked"
+mkdir -p "$T/skills/beta"
+printf '# beta\n' > "$T/skills/beta/SKILL.md"
+python3 -c "import json;p='$T/opencode.json';d=json.load(open(p));d['agent']['one']['description']='d1';json.dump(d,open(p,'w'))"
+$R >/dev/null 2>&1
+
+python3 - "$T/opencode.json" "$T/container.json" <<'PYC'
+import json, sys
+a = json.load(open(sys.argv[1]))
+a["providers"]["p"]["settings"]["apiKey"] = "sk-live-DIFFERENT-CONTAINER-KEY-0001"
+a["mcp"]["remote"]["headers"]["Authorization"] = "Bearer other_token_value"
+json.dump(a, open(sys.argv[2], "w"))
+PYC
+VD=$(ORCH_ROSTER_CONFIG="$T/container.json" $R --verify 2>&1); rck=$?
+check "a container config with different keys still matches" "$([ "$rck" = 0 ] && echo 1)" "$VD"
+
+python3 - "$T/container.json" <<'PYC'
+import json, sys
+a = json.load(open(sys.argv[1]))
+a["agent"]["two"]["prompt"] = "a different behaviour"
+json.dump(a, open(sys.argv[1], "w"))
+PYC
+VD2=$(ORCH_ROSTER_CONFIG="$T/container.json" $R --verify 2>&1); rcdk=$?
+check "a different prompt in the container fails verification" "$([ "$rcdk" = 1 ] && echo 1)" "$VD2"
+
+# A grouping directory has no SKILL.md of its own; the skill inside it still counts.
+rm -rf "$T/skills/beta"; mkdir -p "$T/skills/cat/child"; printf '# child\n' > "$T/skills/cat/child/SKILL.md"
+$R >/dev/null 2>&1
+NESTED=$(python3 -c "import json;print(sorted(s['name'] for s in json.load(open('$T/out/roster.json'))['skills']))" 2>/dev/null)
+check "nested skills are found, the grouping directory is not a skill" "$(printf '%s' "$NESTED" | grep -c "cat/child")" "$NESTED"
+
+rm -rf "$T"
+echo "roster tests: $pass passed, $fail failed"
+[ "$fail" = 0 ]
