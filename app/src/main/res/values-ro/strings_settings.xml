@@ -581,4 +581,5 @@
     <string name="settings_working_animation_desc">Stea animată și cuvânt de status sub răspuns, în stil Claude Code, cât timp agentul lucrează. Oprit: doar indicatorul "…" înainte de prima ieșire.</string>
     <string name="settings_working_animation_title">Animație de lucru</string>
     <string name="settings_yes_continue">Da, continuă</string>
+    <string name="slash_hub_intro">Alege ce vrei să deschizi.</string>
 </resources>
