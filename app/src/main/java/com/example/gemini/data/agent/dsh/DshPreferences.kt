@@ -99,6 +99,8 @@ class DshPreferences(context: Context) {
             .putString(KEY_CUSTOM_NAME, route.custom?.name)
             .putString(KEY_CUSTOM_API, route.custom?.api)
             .putString(KEY_CUSTOM_BASE_URL, route.custom?.baseUrl)
+            .putInt(KEY_CUSTOM_CONTEXT, route.custom?.contextWindow ?: 0)
+            .putInt(KEY_CUSTOM_MAX_TOKENS, route.custom?.maxTokens ?: 0)
             .apply()
         _route.value = route
     }
@@ -119,6 +121,8 @@ class DshPreferences(context: Context) {
                     name = customName,
                     api = prefs.getString(KEY_CUSTOM_API, null).orEmpty().ifBlank { DEFAULT_CUSTOM_API },
                     baseUrl = customBaseUrl,
+                    contextWindow = prefs.getInt(KEY_CUSTOM_CONTEXT, 0),
+                    maxTokens = prefs.getInt(KEY_CUSTOM_MAX_TOKENS, 0),
                 )
             } else {
                 null
@@ -143,6 +147,8 @@ class DshPreferences(context: Context) {
         private const val KEY_CUSTOM_NAME = "custom_name"
         private const val KEY_CUSTOM_API = "custom_api"
         private const val KEY_CUSTOM_BASE_URL = "custom_base_url"
+        private const val KEY_CUSTOM_CONTEXT = "custom_context_window"
+        private const val KEY_CUSTOM_MAX_TOKENS = "custom_max_tokens"
 
         /** DSH's own provider; its credentials service picks the key out of the environment. */
         const val DEFAULT_PROVIDER = "deepseek-official"

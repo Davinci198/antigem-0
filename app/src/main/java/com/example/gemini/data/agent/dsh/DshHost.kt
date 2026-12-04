@@ -60,6 +60,9 @@ data class DshCustomRoute(
     val name: String,
     val api: String,
     val baseUrl: String,
+    /** Context window and completion budget the provider's model declares; 0 keeps DSH's defaults. */
+    val contextWindow: Int = 0,
+    val maxTokens: Int = 0,
 )
 
 /** Everything a host needs to boot one DSH session. */
@@ -279,6 +282,8 @@ class ProotDshHost(
                     appendLine("      baseURL: ${yamlQuote(custom.baseUrl)}")
                     appendLine("      models:")
                     appendLine("        - id: ${yamlQuote(route.model)}")
+                    if (custom.contextWindow > 0) appendLine("          contextWindow: ${custom.contextWindow}")
+                    if (custom.maxTokens > 0) appendLine("          maxTokens: ${custom.maxTokens}")
                 },
             )
         }

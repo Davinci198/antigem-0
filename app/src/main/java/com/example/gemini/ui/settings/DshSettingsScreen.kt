@@ -105,6 +105,12 @@ fun DshSettingsScreen() {
     var provider by remember(route) { mutableStateOf(route.provider) }
     var baseUrl by remember(route) { mutableStateOf(route.custom?.baseUrl.orEmpty()) }
     var apiType by remember(route) { mutableStateOf(route.custom?.api ?: DshPreferences.DEFAULT_CUSTOM_API) }
+    var contextWindow by remember(route) {
+        mutableStateOf(route.custom?.contextWindow?.takeIf { it > 0 }?.toString().orEmpty())
+    }
+    var maxTokens by remember(route) {
+        mutableStateOf(route.custom?.maxTokens?.takeIf { it > 0 }?.toString().orEmpty())
+    }
     var model by remember(route) { mutableStateOf(route.model) }
     var apiKey by remember(route) { mutableStateOf(route.apiKey) }
     var report by remember { mutableStateOf<String?>(null) }
@@ -213,6 +219,22 @@ fun DshSettingsScreen() {
             if (baseUrl.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = contextWindow,
+                        onValueChange = { contextWindow = it.filter(Char::isDigit) },
+                        label = { Text(stringResource(R.string.dsh_settings_context_window), fontSize = 10.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = maxTokens,
+                        onValueChange = { maxTokens = it.filter(Char::isDigit) },
+                        label = { Text(stringResource(R.string.dsh_settings_max_tokens), fontSize = 10.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                         "openai-completions" to "OpenAI chat",
                         "openai-responses" to "OpenAI Responses",
@@ -244,6 +266,8 @@ fun DshSettingsScreen() {
                             name = provider.trim().ifBlank { "custom" },
                             api = apiType,
                             baseUrl = it,
+                            contextWindow = contextWindow.toIntOrNull() ?: 0,
+                            maxTokens = maxTokens.toIntOrNull() ?: 0,
                         )
                     }
                     prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), custom))
@@ -272,6 +296,8 @@ fun DshSettingsScreen() {
                     apiKey = route.apiKey
                     baseUrl = route.custom?.baseUrl.orEmpty()
                     apiType = route.custom?.api ?: DshPreferences.DEFAULT_CUSTOM_API
+                    contextWindow = route.custom?.contextWindow?.takeIf { it > 0 }?.toString().orEmpty()
+                    maxTokens = route.custom?.maxTokens?.takeIf { it > 0 }?.toString().orEmpty()
                 }) { Text(stringResource(R.string.dsh_settings_reset)) }
             }
             val customRoute = route.custom

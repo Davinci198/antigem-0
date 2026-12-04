@@ -96,6 +96,8 @@
     <string name="dsh_settings_update_action">Update the harness</string>
     <string name="dsh_settings_version_label">Harness version</string>
     <string name="dsh_settings_version_action">Install this version</string>
+    <string name="dsh_settings_context_window">Context window (tokens, optional)</string>
+    <string name="dsh_settings_max_tokens">Max output tokens (optional)</string>
     <string name="dsh_settings_idle_stop">Close the harness when idle</string>
     <string name="dsh_settings_idle_stop_on">After %1$d minutes without a turn</string>
     <string name="dsh_settings_idle_stop_off">Never; the process stays warm</string>
