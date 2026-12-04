@@ -601,6 +601,11 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    private fun cleanLaneText(text: String): String =
+        text.replace(Regex("(?s)<!--.*?-->"), "")
+            .replace(Regex("\n{3,}"), "\n\n")
+            .trim()
+
     private fun agentKind(type: SimpleAgentType): AgentKind = when (type) {
         SimpleAgentType.ANTIGRAVITY -> AgentKind.AGY
         SimpleAgentType.CLAUDE -> AgentKind.CLAUDE
@@ -636,21 +641,27 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
             return
         }
         log("Agentul a terminat turnul.")
-        val saved = OrchCli.writeReport(
-            getApplication<Application>(),
-            report,
-            "# Lane report - ${kind.name}\n\n${lane.text}\n"
-        )
-        if (saved !is OrchResult.Ok) {
-            val why = when (saved) {
-                is OrchResult.Refused -> saved.message
-                is OrchResult.Unavailable -> saved.reason
-                else -> "eroare necunoscută"
+        val reportFile = java.io.File(report)
+        val existingBytes = runCatching { reportFile.length() }.getOrDefault(0L)
+        if (existingBytes > 0L) {
+            log("Raportul există deja (${existingBytes} B), scris de agent - nu îl suprascriu.")
+        } else {
+            val saved = OrchCli.writeReport(
+                getApplication<Application>(),
+                report,
+                "# Lane report - ${kind.name}\n\n${cleanLaneText(lane.text)}\n"
+            )
+            if (saved !is OrchResult.Ok) {
+                val why = when (saved) {
+                    is OrchResult.Refused -> saved.message
+                    is OrchResult.Unavailable -> saved.reason
+                    else -> "eroare necunoscută"
+                }
+                blockStep(2, "Nu am putut scrie raportul: $why")
+                return
             }
-            blockStep(2, "Nu am putut scrie raportul: $why")
-            return
+            log("Raport scris: $report")
         }
-        log("Raport scris: $report")
         setStep(2, StepStatus.DONE, "Agentul a lucrat; raport scris.")
         if (_state.value.reviewOnly) {
             setStep(3, StepStatus.DONE, "Review only: raport scris, fără finish (nu există diff).")
