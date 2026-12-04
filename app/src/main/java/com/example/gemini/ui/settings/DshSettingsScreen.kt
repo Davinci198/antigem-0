@@ -130,6 +130,12 @@ fun DshSettingsScreen() {
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.tertiary
                 )
+                // installAgent clears the marker first, so this is a real re-install, not the no-op the
+                // old "install" path would have been while the payload was already on disk.
+                FilledTonalButton(
+                    onClick = { AgentProvisioner.installAgent(context, "dsh") },
+                    enabled = busy == null
+                ) { Text(stringResource(R.string.dsh_settings_update_action)) }
             }
             Line(stringResource(R.string.dsh_settings_payload), DshGuestPaths.DSH_PAYLOAD)
             Line(stringResource(R.string.dsh_settings_workspace), DshGuestPaths.SHARED_WORKSPACE)
@@ -215,6 +221,16 @@ fun DshSettingsScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            val idleStop by prefs.idleStopMinutes.collectAsState()
+            Toggle(
+                title = stringResource(R.string.dsh_settings_idle_stop),
+                subtitle = if (idleStop > 0) stringResource(R.string.dsh_settings_idle_stop_on, idleStop)
+                else stringResource(R.string.dsh_settings_idle_stop_off),
+                checked = idleStop > 0,
+                onChange = {
+                    prefs.setIdleStopMinutes(if (it) DshPreferences.DEFAULT_IDLE_STOP_MINUTES else 0)
+                }
+            )
             Toggle(
                 title = stringResource(R.string.dsh_settings_full_access),
                 subtitle = if (fullAccess) stringResource(R.string.dsh_settings_full_on)

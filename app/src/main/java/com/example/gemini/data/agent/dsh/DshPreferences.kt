@@ -49,6 +49,27 @@ class DshPreferences(context: Context) {
      */
     fun fullAccessNow(): Boolean = prefs.getBoolean(KEY_FULL_ACCESS, false)
 
+    /**
+     * Minutes a warm harness may sit unused before the backend closes it; 0 keeps it alive.
+     *
+     * A warm process is what makes the next message fast, but it also holds a Node runtime and the
+     * model connection. Upstream has the same setting (default 30 minutes).
+     */
+    private val _idleStopMinutes = MutableStateFlow(readIdleStopMinutes())
+    val idleStopMinutes: StateFlow<Int> = _idleStopMinutes.asStateFlow()
+
+    fun setIdleStopMinutes(minutes: Int) {
+        val safe = minutes.coerceIn(0, 24 * 60)
+        prefs.edit().putInt(KEY_IDLE_STOP_MINUTES, safe).apply()
+        _idleStopMinutes.value = safe
+    }
+
+    /** Read from storage, for the second instance the backend holds (see [fullAccessNow]). */
+    fun idleStopMinutesNow(): Int = readIdleStopMinutes()
+
+    private fun readIdleStopMinutes(): Int =
+        prefs.getInt(KEY_IDLE_STOP_MINUTES, DEFAULT_IDLE_STOP_MINUTES).coerceIn(0, 24 * 60)
+
     fun setHost(kind: DshHostKind) {
         prefs.edit().putString(KEY_HOST, kind.name).apply()
         _host.value = kind
@@ -99,6 +120,7 @@ class DshPreferences(context: Context) {
         private const val PREFS = "dsh_prefs"
         private const val KEY_HOST = "host"
         private const val KEY_FULL_ACCESS = "full_access"
+        private const val KEY_IDLE_STOP_MINUTES = "idle_stop_minutes"
         private const val KEY_PROVIDER = "provider"
         private const val KEY_MODEL = "model"
         private const val KEY_API_KEY = "api_key"
@@ -110,5 +132,8 @@ class DshPreferences(context: Context) {
         const val DEFAULT_PROVIDER = "deepseek-official"
         const val DEFAULT_MODEL = "deepseek-v4-flash"
         const val DEFAULT_CUSTOM_API = "openai-completions"
+
+        /** Matches upstream: half an hour of no turn closes the harness. */
+        const val DEFAULT_IDLE_STOP_MINUTES = 30
     }
 }

@@ -96,6 +96,10 @@
     <string name="dsh_settings_bridge_off">Direct în container (proot)</string>
     <string name="dsh_settings_bridge_unsupported">Bridge-ul încă nu servește sesiuni DSH, așa că aplicația folosește hostul din interior.</string>
     <string name="dsh_settings_update_available">Actualizare disponibilă: instalat %1$s, build-ul așteaptă %2$s</string>
+    <string name="dsh_settings_update_action">Actualizează harness-ul</string>
+    <string name="dsh_settings_idle_stop">Închide harness-ul când e inactiv</string>
+    <string name="dsh_settings_idle_stop_on">După %1$d minute fără niciun turn</string>
+    <string name="dsh_settings_idle_stop_off">Niciodată; procesul rămâne pornit</string>
     <string name="dsh_settings_full_access">Acces complet</string>
     <string name="dsh_settings_full_on">danger-full-access: sesiunea poate scrie în afara spațiului de lucru. Se aplică la sesiunea următoare.</string>
     <string name="dsh_settings_full_off">workspace-write: sesiunea rămâne în spațiul de lucru</string>

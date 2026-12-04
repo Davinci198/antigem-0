@@ -144,6 +144,8 @@ class DshChatBackend(
 
     private var activeSession: DshSession? = null
     private var activeTurn: Job? = null
+    /** Pending close of the warm process, reset on every turn. */
+    private var idleStopJob: Job? = null
 
     /**
      * A booted `dsh --profile sdk` process kept alive for the next turn.
@@ -334,6 +336,7 @@ class DshChatBackend(
     }
 
     fun stop() {
+        idleStopJob?.cancel()
         stopStreaming()
         dropWarm()
         // The watcher thread outlives the ViewModel otherwise: it keeps importing and merging for a screen
@@ -559,6 +562,7 @@ class DshChatBackend(
     override fun sendMessage(content: String) {
         val conversation = store.currentConversation.value ?: return
         if (_isStreaming.value || content.isBlank()) return
+        idleStopJob?.cancel()
 
         val userMessage = ChatMessage(
             conversationId = conversation.id,
@@ -602,6 +606,8 @@ class DshChatBackend(
 
     /** Shuts the kept process down, e.g. when the conversation is closed or the app stops. */
     private fun dropWarm() {
+        idleStopJob?.cancel()
+        idleStopJob = null
         val kept = warm ?: return
         // Closing here closes the pipe the answer is streaming on: a "new chat", a conversation switch or a
         // model change mid-answer killed it and the user saw a truncated turn.
@@ -1139,6 +1145,25 @@ class DshChatBackend(
         _isStreaming.value = false
         setMessages(_messages.value.map { if (it.isStreaming) it.copy(isStreaming = false) else it })
         saveMessages()
+        scheduleIdleStop()
+    }
+
+    /**
+     * Closes the warm harness after it has been unused for [DshPreferences.idleStopMinutes].
+     *
+     * Without this a Node runtime, its plugins and the model connection stayed alive until the app
+     * died, which is what upstream's idle stop exists to prevent.
+     */
+    private fun scheduleIdleStop() {
+        idleStopJob?.cancel()
+        val minutes = prefs.idleStopMinutesNow()
+        if (minutes <= 0) return
+        idleStopJob = backendScope.launch {
+            delay(minutes * 60_000L)
+            if (_isStreaming.value) return@launch
+            Log.i(TAG, "idle stop: closing the warm harness after $minutes min")
+            dropWarm()
+        }
     }
 
     private fun failTurn(message: String) {

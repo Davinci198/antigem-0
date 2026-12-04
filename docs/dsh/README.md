@@ -52,9 +52,10 @@ value look like "not a path" and every lane silently ran in the shared folder.
 | Attachments and images | `/attachment` + image blocks | native chat sends text only |
 | Provider editor | `providers.go`, `DshProvidersPage` | settings screen, writes profile patch |
 | Plugins / MCP native pages | `DshPluginsPage`, `DshMcpPage` | reachable only through the WebView |
-| Update / rollback | install job + version check | `AgentProvisioner` can only install |
+| Update / rollback | install job + version check | update button re-installs the pinned version; no rollback |
 | Cancel that kills shell jobs | `/cancel` returns `killedJobs` | stop closes the process |
-| Attention feed, idle stop | `attention.go`, `/config` | not implemented |
+| Attention feed | `attention.go` | not implemented |
+| Idle stop | configurable, 30 min default | implemented: closes the warm process after the set idle time |
 
 ## How to test a change without a local build
 

@@ -93,6 +93,10 @@
     <string name="dsh_settings_bridge_off">Directly inside the container (proot)</string>
     <string name="dsh_settings_bridge_unsupported">The bridge does not serve DSH sessions yet, so the app falls back to the in-app host.</string>
     <string name="dsh_settings_update_available">Update available: installed %1$s, this build expects %2$s</string>
+    <string name="dsh_settings_update_action">Update the harness</string>
+    <string name="dsh_settings_idle_stop">Close the harness when idle</string>
+    <string name="dsh_settings_idle_stop_on">After %1$d minutes without a turn</string>
+    <string name="dsh_settings_idle_stop_off">Never; the process stays warm</string>
     <string name="dsh_settings_full_access">Full access</string>
     <string name="dsh_settings_full_on">danger-full-access: the session may write outside its workspace. Takes effect on the next session.</string>
     <string name="dsh_settings_full_off">workspace-write: the session stays inside its workspace</string>
