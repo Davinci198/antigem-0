@@ -15,6 +15,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -427,6 +430,8 @@ fun DshSettingsScreen() {
             }
         }
 
+        DshSessionsCard(context) { report = it }
+
         // ── MCP servers ─────────────────────────────────────────────────────
         Card {
             Text(stringResource(R.string.dsh_settings_mcp_title), fontWeight = FontWeight.SemiBold)
@@ -542,4 +547,127 @@ private fun parseEfforts(raw: String): Map<String, String> {
             if (level !in allowed || wire.isEmpty()) null else level to wire
         }
         .toMap()
+}
+
+/**
+ * The chats the harness keeps on disk, with the three operations that need no harness process:
+ * rename, archive and delete. They edit the same files the web page reads, so the two surfaces stay
+ * in agreement.
+ */
+@Composable
+private fun DshSessionsCard(context: android.content.Context, onReport: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var sessions by remember { mutableStateOf<List<com.example.gemini.data.agent.dsh.DshDiskSessions.DiskSession>>(emptyList()) }
+    var archived by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var loading by remember { mutableStateOf(true) }
+    var renaming by remember { mutableStateOf<com.example.gemini.data.agent.dsh.DshDiskSessions.DiskSession?>(null) }
+    var deleting by remember { mutableStateOf<com.example.gemini.data.agent.dsh.DshDiskSessions.DiskSession?>(null) }
+    var newTitle by remember { mutableStateOf("") }
+
+    fun refresh() {
+        scope.launch {
+            sessions = runCatching { com.example.gemini.data.agent.dsh.DshDiskSessions.list(context) }
+                .getOrDefault(emptyList())
+            archived = com.example.gemini.data.agent.dsh.DshMaintenance.archivedSessionIds(context)
+            loading = false
+        }
+    }
+    LaunchedEffect(Unit) { refresh() }
+
+    Card {
+        Text(stringResource(R.string.dsh_sessions_title), fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(R.string.dsh_sessions_hint),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (loading) {
+            Text(stringResource(R.string.dsh_sessions_loading), fontSize = 12.sp)
+        } else if (sessions.isEmpty()) {
+            Text(stringResource(R.string.dsh_sessions_empty), fontSize = 12.sp)
+        }
+        sessions.sortedByDescending { it.updatedAt }.take(20).forEach { session ->
+            val title = session.title ?: session.id.take(8)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    (if (session.id in archived) "📦 " else "") + title,
+                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = {
+                    newTitle = session.title.orEmpty()
+                    renaming = session
+                }) { Text(stringResource(R.string.dsh_sessions_rename), fontSize = 11.sp) }
+                TextButton(onClick = {
+                    val nowArchived = session.id !in archived
+                    val ok = com.example.gemini.data.agent.dsh.DshMaintenance.archiveSession(context, session.id, nowArchived)
+                    onReport(
+                        if (ok) context.getString(if (nowArchived) R.string.dsh_sessions_archived else R.string.dsh_sessions_unarchived)
+                        else context.getString(R.string.dsh_sessions_failed)
+                    )
+                    refresh()
+                }) {
+                    Text(
+                        stringResource(if (session.id in archived) R.string.dsh_sessions_unarchive else R.string.dsh_sessions_archive),
+                        fontSize = 11.sp
+                    )
+                }
+                TextButton(onClick = { deleting = session }) {
+                    Text(stringResource(R.string.dsh_sessions_delete), fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+
+    renaming?.let { session ->
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text(stringResource(R.string.dsh_sessions_rename)) },
+            text = {
+                OutlinedTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.dsh_sessions_new_title)) }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ok = com.example.gemini.data.agent.dsh.DshMaintenance.renameSession(
+                        context, session.id, newTitle.trim()
+                    )
+                    onReport(
+                        if (ok) context.getString(R.string.dsh_sessions_renamed)
+                        else context.getString(R.string.dsh_sessions_failed)
+                    )
+                    renaming = null
+                    refresh()
+                }) { Text(stringResource(R.string.dsh_sessions_save)) }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.dsh_settings_reset)) } }
+        )
+    }
+
+    deleting?.let { session ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.dsh_sessions_delete)) },
+            text = { Text(stringResource(R.string.dsh_sessions_delete_confirm, session.title ?: session.id.take(8))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ok = com.example.gemini.data.agent.dsh.DshMaintenance.deleteSession(context, session.id)
+                    onReport(
+                        if (ok) context.getString(R.string.dsh_sessions_deleted)
+                        else context.getString(R.string.dsh_sessions_failed)
+                    )
+                    deleting = null
+                    refresh()
+                }) { Text(stringResource(R.string.dsh_sessions_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.dsh_settings_reset)) } }
+        )
+    }
 }

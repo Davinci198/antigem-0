@@ -115,6 +115,51 @@ object DshMaintenance {
         return after != before && runCatching { file.writeText(after) }.isSuccess
     }
 
+    /** Session ids the harness's workspace file marks as archived. */
+    fun archivedSessionIds(context: Context): Set<String> {
+        val file = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/storages/workspace.json")
+        if (!file.isFile) return emptySet()
+        return runCatching {
+            val root = Json.parseToJsonElement(file.readText()) as? JsonObject ?: return@runCatching emptySet()
+            val global = root["global"] as? JsonObject ?: return@runCatching emptySet()
+            val ids = global["archivedSessionIds"] as? kotlinx.serialization.json.JsonArray
+                ?: return@runCatching emptySet()
+            ids.mapNotNull { (it as? JsonPrimitive)?.content }.toSet()
+        }.getOrDefault(emptySet())
+    }
+
+    /**
+     * Marks a stored chat archived (or brings it back). The harness keeps that fact in
+     * `storages/workspace.json` under `global.archivedSessionIds`, not in the session folder, so this
+     * edits that one array and leaves every other key byte-for-byte as it was.
+     */
+    fun archiveSession(context: Context, sessionId: String, archived: Boolean): Boolean {
+        if (sessionId.isBlank()) return false
+        val file = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/storages/workspace.json")
+        if (!file.isFile) return false
+        val before = runCatching { file.readText() }.getOrNull() ?: return false
+        val root = runCatching { Json.parseToJsonElement(before) as? JsonObject }.getOrNull() ?: return false
+        val global = root["global"] as? JsonObject ?: return false
+        val current = (global["archivedSessionIds"] as? kotlinx.serialization.json.JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.content }?.toMutableSet() ?: mutableSetOf()
+        if (archived) current += sessionId else current -= sessionId
+        val newGlobal = buildJsonObject {
+            global.forEach { (key, value) ->
+                if (key != "archivedSessionIds") put(key, value)
+            }
+            put(
+                "archivedSessionIds",
+                kotlinx.serialization.json.JsonArray(current.sorted().map { JsonPrimitive(it) }),
+            )
+        }
+        val newRoot = buildJsonObject {
+            root.forEach { (key, value) -> if (key != "global") put(key, value) }
+            put("global", newGlobal)
+        }
+        val after = newRoot.toString()
+        return after != before && runCatching { file.writeText(after) }.isSuccess
+    }
+
     /** Removes every folder of a session and its title cache; the page reload rebuilds its list. */
     fun deleteSession(context: Context, sessionId: String): Boolean {
         if (sessionId.isBlank()) return false

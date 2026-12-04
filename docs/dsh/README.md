@@ -49,6 +49,7 @@ value look like "not a path" and every lane silently ran in the shared folder.
 | Gap | Upstream has | Where it would go |
 | --- | --- | --- |
 | Paged transcript / older history | `sessions.go` pages by `seq` | implemented: last 60 messages load first, "Load older" fetches the previous page |
+| Session rename / archive / delete | `/sessions/{id}/…` | implemented against the on-disk store, from Settings |
 | Attachments and images | `/attachment` + image blocks | files by path; images written to the harness's attachment store and sent as real image blocks |
 | Provider editor | `providers.go`, `DshProvidersPage` | base URL + wire protocol + key + `/models` probe + per-model context window, max output and thinking levels |
 | Plugins / MCP native pages | `DshPluginsPage`, `DshMcpPage` | MCP on/off, plugin on/off, and native install/remove through `dsh plugin --profile sdk` |
