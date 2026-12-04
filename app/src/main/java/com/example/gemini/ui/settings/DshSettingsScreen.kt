@@ -20,6 +20,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -714,4 +715,36 @@ private fun parseEfforts(raw: String): Map<String, String> {
             if (level !in allowed || wire.isEmpty()) null else level to wire
         }
         .toMap()
+}
+
+/** The row the Agents screen uses to open this screen; kept here so both stay one piece of UI. */
+@Composable
+fun DshSettingsEntryRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val prefs = remember { DshPreferences(context) }
+    val route by prefs.route.collectAsState()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Outlined.Build, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.dsh_settings_title), fontWeight = FontWeight.SemiBold)
+            Text(
+                if (route.provider.isBlank()) stringResource(R.string.dsh_settings_subtitle)
+                else "${route.provider} · ${route.model}",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        IconButton(onClick = onClick) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = stringResource(R.string.dsh_settings_open)
+            )
+        }
+    }
 }
