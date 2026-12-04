@@ -51,7 +51,7 @@ value look like "not a path" and every lane silently ran in the shared folder.
 | Paged transcript / older history | `sessions.go` pages by `seq` | implemented: last 60 messages load first, "Load older" fetches the previous page |
 | Attachments and images | `/attachment` + image blocks | files by path; images written to the harness's attachment store and sent as real image blocks |
 | Provider editor | `providers.go`, `DshProvidersPage` | base URL + wire protocol + key + `/models` probe; per-model context/efforts still absent |
-| Plugins / MCP native pages | `DshPluginsPage`, `DshMcpPage` | MCP servers and plugin bundles both have a native on/off list in Settings; the full plugin installer stays in the WebView |
+| Plugins / MCP native pages | `DshPluginsPage`, `DshMcpPage` | MCP on/off, plugin on/off, and native install/remove through `dsh plugin --profile sdk` |
 | Update / rollback | install job + version check | update button re-installs the pinned version; no rollback |
 | Cancel that kills shell jobs | `/cancel` returns `killedJobs` | stop closes the process |
 | Attention feed | `attention.go` | partial: a finished DSH turn posts a notification when the app is in the background |

@@ -1239,6 +1239,65 @@ PYEOF
         }
     }
 
+    /**
+     * Installs, updates or removes a plugin bundle in the sdk profile with the harness's own command.
+     *
+     * `dsh plugin --profile sdk <action> <spec>` forwards to pnpm in the profile directory, so the
+     * result is exactly what the harness's own plugin page would produce; the app only supplies the
+     * spec and shows the log. The package is also added to `dsh.profile.bundles` when it is not
+     * there, because installing a bundle does not by itself make the profile load it.
+     */
+    fun runDshPlugin(context: Context, action: String, spec: String, log: (String) -> Unit = {}) {
+        val appContext = context.applicationContext
+        if (LocalEnvironmentManager.isTermuxPackage(appContext)) return
+        if (!LocalEnvironmentManager.isUbuntuInstalled(appContext)) return
+        if (action !in setOf("add", "remove", "update")) {
+            log("[dsh] unknown plugin action '$action'")
+            return
+        }
+        val clean = spec.trim()
+        if (!Regex("^@?[A-Za-z0-9][A-Za-z0-9._/-]*(@[A-Za-z0-9.^~-]+)?$").matches(clean)) {
+            log("[dsh] '$clean' is not a package spec this installer accepts")
+            return
+        }
+        scope.launch {
+            try {
+                _busy.value = "dsh-plugin"
+                provisionMutex.withLock {
+                    log("[dsh] dsh plugin --profile sdk $action $clean")
+                    val out = runGuest(
+                        context = appContext,
+                        agent = "dsh",
+                        log = log,
+                        timeoutSeconds = NPM_INSTALL_TIMEOUT_SECONDS,
+                        script = """
+                            set -e
+                            export PATH=/usr/local/bin:${'$'}PATH
+                            dsh plugin --profile sdk $action $clean
+                            echo "plugin $action done"
+                        """.trimIndent(),
+                    )
+                    if (out == null) {
+                        log("[dsh] plugin $action failed; the log above has the reason")
+                        return@withLock
+                    }
+                    if (action == "add") {
+                        val name = packageNameOf(clean)
+                        log("[dsh] " + DshPlugins.setEnabled(appContext, name, true))
+                    }
+                }
+            } finally {
+                _busy.value = null
+            }
+        }
+    }
+
+    /** `@scope/name@1.2` -> `@scope/name`; `name@1.2` -> `name`. */
+    private fun packageNameOf(spec: String): String {
+        val at = spec.indexOf('@', startIndex = if (spec.startsWith("@")) 1 else 0)
+        return if (at > 0) spec.substring(0, at) else spec
+    }
+
     private const val MAX_AUTO_ATTEMPTS = 2
     /** Bump when assets/mtop.py changes, so the copy is refreshed on the next provision. */
     private const val MTOP_VERSION = "2procwatch-4"

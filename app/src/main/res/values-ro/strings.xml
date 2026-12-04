@@ -112,6 +112,9 @@
     <string name="dsh_settings_plugins_title">Bundle de pluginuri</string>
     <string name="dsh_settings_plugins_hint">Ce încarcă profilul sdk. Oprit înseamnă scos din lista profilului; se aplică la următoarea pornire a harness-ului.</string>
     <string name="dsh_settings_plugins_empty">Profilul sdk nu există încă. Deschide un chat DSH o dată, apoi revino.</string>
+    <string name="dsh_settings_plugin_spec">Pachet npm (nume sau nume@versiune)</string>
+    <string name="dsh_settings_plugin_add">Instalează</string>
+    <string name="dsh_settings_plugin_remove">Scoate</string>
     <string name="dsh_settings_test_ok">Funcționează: HTTP %1$d în %2$d ms, %3$d modele</string>
     <string name="dsh_settings_test_failed">Eșec (HTTP %1$d): %2$s</string>
     <string name="dsh_settings_full_access">Acces complet</string>

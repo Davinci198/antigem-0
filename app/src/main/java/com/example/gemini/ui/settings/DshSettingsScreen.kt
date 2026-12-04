@@ -351,6 +351,37 @@ fun DshSettingsScreen() {
                     )
                 }
             }
+            // Installing goes through the harness's own `dsh plugin` command, so the result is what
+            // its plugin page would produce; the app only supplies the package spec.
+            var pluginSpec by remember { mutableStateOf("") }
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(
+                value = pluginSpec,
+                onValueChange = { pluginSpec = it },
+                label = { Text(stringResource(R.string.dsh_settings_plugin_spec)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(
+                    enabled = busy == null && pluginSpec.isNotBlank(),
+                    onClick = {
+                        report = "Installing $pluginSpec…"
+                        AgentProvisioner.runDshPlugin(context, "add", pluginSpec)
+                        pluginSpec = ""
+                        bundles = DshPlugins.bundles(context)
+                    }
+                ) { Text(stringResource(R.string.dsh_settings_plugin_add), fontSize = 12.sp) }
+                FilledTonalButton(
+                    enabled = busy == null && pluginSpec.isNotBlank(),
+                    onClick = {
+                        report = "Removing $pluginSpec…"
+                        AgentProvisioner.runDshPlugin(context, "remove", pluginSpec)
+                        pluginSpec = ""
+                        bundles = DshPlugins.bundles(context)
+                    }
+                ) { Text(stringResource(R.string.dsh_settings_plugin_remove), fontSize = 12.sp) }
+            }
         }
 
         // ── MCP servers ─────────────────────────────────────────────────────
