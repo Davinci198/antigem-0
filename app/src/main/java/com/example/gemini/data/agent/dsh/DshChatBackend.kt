@@ -381,12 +381,13 @@ class DshChatBackend(
     override fun startNewChat() {
         detach()
         val id = UUID.randomUUID().toString()
-        // DSH sessions all live in the shared workspace on purpose. The harness web page groups
+        // A chat started by hand lives in the shared workspace on purpose. The harness web page groups
         // conversations by the directory they ran in and restores its own "open conversation" per
         // origin; a folder per chat split the chat and the page across workspaces, and the page then
         // restored another conversation, opened one of its own, or answered "this session is already
         // in use". One workspace keeps both surfaces in the same list, which is how DSH is meant to be
-        // used. Existing chats keep the folder they were created in (their sessions live there).
+        // used. A chat that an orchestrator lane pointed at its worktree keeps that folder instead
+        // (see [dshGuestWorkspace]): an agent told to stay in a task tree must not write in the main one.
         val conversation = Conversation(
             id = id,
             sessionId = UUID.randomUUID().toString(),
@@ -776,7 +777,7 @@ class DshChatBackend(
             // A chat carries the directory the harness ran it in: sessions are filed per workspace, so
             // an imported chat only resumes under the directory it was created in. A chat with none
             // falls back to the shared workspace, which is where this app starts every new one.
-            val workspace = conversation.workspaceUri.takeIf { it.startsWith("/") } ?: DshGuestPaths.SHARED_WORKSPACE
+            val workspace = dshGuestWorkspace(conversation)
             // Page-owned turn: when the page harness is up and shows this conversation, submit the prompt
             // through it. The turn then runs in the process that owns the session, so the open page shows
             // it live and nothing has to restart. Falls back to the SDK only when the harness did not
@@ -1597,7 +1598,7 @@ class DshChatBackend(
         if (conversation.agent != AgentKind.DEEPSEEK_HARNESS) return
         if (!prewarming.compareAndSet(false, true)) return
         val route = resolvedRoute(prefs.route.value)
-        val workspace = conversation.workspaceUri.takeIf { it.startsWith("/") } ?: DshGuestPaths.SHARED_WORKSPACE
+        val workspace = dshGuestWorkspace(conversation)
         prewarmConversationId = conversation.id
         prewarmJob = backendScope.launch {
             try {
@@ -1712,7 +1713,12 @@ class DshChatBackend(
     private suspend fun host(): DshHost = when (prefs.host.value) {
         DshHostKind.BRIDGE -> {
             val bridge = BridgeDshHost(bridgeUrl = { AuthPreferences.currentBridgeHttpUrl })
-            if (runCatching { bridge.available() }.getOrDefault(false)) bridge else prootHost()
+            if (runCatching { bridge.available() }.getOrDefault(false)) bridge else {
+                // The bridge answers /api/dsh/* with 503 today, so this switch is honoured by falling
+                // back. Say it in the log: a silent fallback made the option look like it worked.
+                Log.w(TAG, "BRIDGE host selected but the bridge does not serve DSH sessions; using the in-app host")
+                prootHost()
+            }
         }
         DshHostKind.PROOT -> prootHost()
     }
