@@ -607,6 +607,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         com.example.gemini.data.AppVisibility.onResume()
+        val finished = com.example.gemini.data.notifications.AgentNotifications.takePending()
+        if (finished.isNotEmpty()) {
+            android.widget.Toast.makeText(this, finished.joinToString("\n"), android.widget.Toast.LENGTH_LONG).show()
+        }
         instanceRef = java.lang.ref.WeakReference(this)
         if (com.example.gemini.ui.components.PermissionUtils.hasNotificationPermission(this)) {
             com.example.gemini.data.service.TermuxService.start(this)
