@@ -459,7 +459,7 @@ func main() {
 			_, _ = w.Write([]byte(`{"success":false,"disabled":true,"error":"DeepSeek Harness is turned off in the app"}`))
 			return
 		}
-		_, _ = w.Write([]byte(`{"success":false,"unsupported":true,"error":"This bridge build runs DSH sessions in the app, not here"}`))
+		_, _ = w.Write([]byte(`{"success":false,"unsupported":true,"error":"This bridge build runs DSH sessions in the app, not here","reason":"DSH_HOME lives inside the app's private rootfs (/data/data/com.antigem/files/ubuntu/root/.dsh); a bridge running under another uid cannot read it, so session management stays app-side"}`))
 	})
 
 	// Custom AntiGem plugins on disk: list, install (ZIP or GitHub repository), update, remove, export

@@ -55,6 +55,7 @@ value look like "not a path" and every lane silently ran in the shared folder.
 | Context meter | `context` per session | partial: live input tokens always; the window only when a custom route declares it, because DSH publishes none for built-in providers |
 | Attachments and images | `/attachment` + image blocks | files by path; images written to the harness's attachment store and sent as real image blocks |
 | Provider editor | `providers.go`, `DshProvidersPage` | base URL + wire protocol + key + `/models` probe + per-model context window, max output and thinking levels |
+| `/api/dsh/*` management routes | `handlers.go` | **blocked by design**: the app's DSH_HOME is inside its private rootfs, unreadable from a bridge running under another uid; management is app-side |
 | Plugins / MCP native pages | `DshPluginsPage`, `DshMcpPage` | MCP on/off, plugin on/off, and native install/remove through `dsh plugin --profile sdk` |
 | Update / rollback | install job + version check | update button re-installs the pinned version; no rollback |
 | Cancel that kills shell jobs | `/cancel` returns `killedJobs` | stop closes the process |
