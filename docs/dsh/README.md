@@ -50,7 +50,7 @@ value look like "not a path" and every lane silently ran in the shared folder.
 | --- | --- | --- |
 | Paged transcript / older history | `sessions.go` pages by `seq` | implemented: last 60 messages load first, "Load older" fetches the previous page |
 | Attachments and images | `/attachment` + image blocks | files by path; images written to the harness's attachment store and sent as real image blocks |
-| Provider editor | `providers.go`, `DshProvidersPage` | settings screen, writes profile patch |
+| Provider editor | `providers.go`, `DshProvidersPage` | base URL + wire protocol + key + `/models` probe; per-model context/efforts still absent |
 | Plugins / MCP native pages | `DshPluginsPage`, `DshMcpPage` | MCP servers and plugin bundles both have a native on/off list in Settings; the full plugin installer stays in the WebView |
 | Update / rollback | install job + version check | update button re-installs the pinned version; no rollback |
 | Cancel that kills shell jobs | `/cancel` returns `killedJobs` | stop closes the process |

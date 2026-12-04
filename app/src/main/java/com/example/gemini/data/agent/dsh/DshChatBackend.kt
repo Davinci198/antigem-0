@@ -433,8 +433,14 @@ class DshChatBackend(
      * What the bundle reads out of the guest's environment on every boot. Shared with the web
      * surface, so the tools and the sandbox mode do not depend on which one opened the session.
      */
-    private fun guestEnvironment(): Map<String, String> =
-        DshGuestEnvironment.of(application, prefs.fullAccessNow())
+    private fun guestEnvironment(route: DshModelRoute = prefs.route.value): Map<String, String> {
+        val base = DshGuestEnvironment.of(application, prefs.fullAccessNow())
+        val custom = route.custom ?: return base
+        if (route.apiKey.isBlank()) return base
+        // DSH reads a provider's key from the environment variable its patch declares; the app holds
+        // the key, so it is passed per session and never written into the profile file.
+        return base + (prefs.keyEnvFor(route) to route.apiKey)
+    }
 
     override fun selectConversation(id: String) {
         val conversation = _conversations.value.firstOrNull { it.id == id } ?: return
@@ -583,8 +589,14 @@ class DshChatBackend(
      * and saved that as the route's `custom` endpoint; such a route is dropped here so
      * the chat resolves through DSH's own provider configuration instead.
      */
-    private fun resolvedRoute(base: DshModelRoute): DshModelRoute =
-        if (base.custom == null) base else base.copy(apiKey = "", custom = null)
+    private fun resolvedRoute(base: DshModelRoute): DshModelRoute {
+        val custom = base.custom ?: return base
+        // Older builds pointed every non-official route at the bridge's loopback gateway, which no
+        // longer serves model calls; such a route is dropped so the chat resolves through DSH's own
+        // configuration. A route the user typed in Settings points elsewhere and is kept.
+        val legacy = custom.baseUrl.contains("127.0.0.1") || custom.baseUrl.contains("localhost")
+        return if (legacy) base.copy(apiKey = "", custom = null) else base
+    }
 
     // ── a turn ──────────────────────────────────────────────────────────────
 
@@ -919,7 +931,7 @@ class DshChatBackend(
                     setupId = conversation.sessionId,
                     workspace = workspace,
                     route = route,
-                    environment = guestEnvironment(),
+                    environment = guestEnvironment(route),
                 ),
             ).also { warm = WarmSession(conversation.id, route, workspace, it, ready = false) }
             Log.i(TAG, "bootMs=${System.currentTimeMillis() - bootStarted} reused=${kept != null}")
@@ -1735,7 +1747,7 @@ class DshChatBackend(
                         setupId = conversation.sessionId,
                         workspace = workspace,
                         route = route,
-                        environment = guestEnvironment(),
+                        environment = guestEnvironment(route),
                     ),
                 )
                 if (warm == null) {

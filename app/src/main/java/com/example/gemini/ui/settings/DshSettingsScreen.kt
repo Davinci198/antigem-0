@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
+import com.example.gemini.data.agent.dsh.DshCustomRoute
 import com.example.gemini.data.agent.dsh.DshGuestPaths
 import com.example.gemini.data.agent.dsh.DshHostKind
 import com.example.gemini.data.agent.dsh.DshMaintenance
@@ -102,6 +104,7 @@ fun DshSettingsScreen() {
 
     var provider by remember(route) { mutableStateOf(route.provider) }
     var baseUrl by remember(route) { mutableStateOf(route.custom?.baseUrl.orEmpty()) }
+    var apiType by remember(route) { mutableStateOf(route.custom?.api ?: DshPreferences.DEFAULT_CUSTOM_API) }
     var model by remember(route) { mutableStateOf(route.model) }
     var apiKey by remember(route) { mutableStateOf(route.apiKey) }
     var report by remember { mutableStateOf<String?>(null) }
@@ -207,6 +210,22 @@ fun DshSettingsScreen() {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            if (baseUrl.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        "openai-completions" to "OpenAI chat",
+                        "openai-responses" to "OpenAI Responses",
+                        "anthropic-messages" to "Anthropic",
+                    ).forEach { (api, label) ->
+                        FilterChip(
+                            selected = apiType == api,
+                            onClick = { apiType = api },
+                            label = { Text(label, fontSize = 11.sp) }
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = apiKey,
@@ -218,15 +237,22 @@ fun DshSettingsScreen() {
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
-                    // Only the provider name and model are saved: DSH resolves endpoints and keys from
-                    // its own store, and a route the app wrote as "custom" would be stripped before the
-                    // turn anyway. The base URL above exists to test an endpoint, not to save it.
-                    prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), route.custom))
+                    // A base URL turns the route into a custom provider: the host writes it into the sdk
+                    // profile patch and the key is passed per session through the environment DSH reads.
+                    val custom = baseUrl.trim().takeIf { it.isNotBlank() }?.let {
+                        DshCustomRoute(
+                            name = provider.trim().ifBlank { "custom" },
+                            api = apiType,
+                            baseUrl = it,
+                        )
+                    }
+                    prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), custom))
                     val def = context.getString(R.string.setui_dsh_harness_default)
                     report = context.getString(R.string.setui_dsh_route_saved, provider.trim().ifBlank { def }, model.trim())
                 }) { Text(stringResource(R.string.dsh_settings_save_route)) }
                 FilledTonalButton(
-                    enabled = baseUrl.isNotBlank() && busy == null && testing == null,
+                    // The probe asks <base>/models, which only OpenAI-shaped endpoints answer.
+                    enabled = baseUrl.isNotBlank() && apiType.startsWith("openai") && busy == null && testing == null,
                     onClick = {
                         testing = "…"
                         scope.launch {
@@ -245,6 +271,7 @@ fun DshSettingsScreen() {
                     model = route.model
                     apiKey = route.apiKey
                     baseUrl = route.custom?.baseUrl.orEmpty()
+                    apiType = route.custom?.api ?: DshPreferences.DEFAULT_CUSTOM_API
                 }) { Text(stringResource(R.string.dsh_settings_reset)) }
             }
             val customRoute = route.custom
