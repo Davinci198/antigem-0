@@ -560,6 +560,47 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    /** Review tasks have no diff, so finish cannot run; closing them is fail (running) then archive. */
+    private suspend fun closeReviewTask(env: OrchEnv, id: String) {
+        log("$ orch fail $id --reason reviewer")
+        val failed = OrchCli.orch(
+            getApplication<Application>(),
+            listOf("fail", id, "--reason", "reviewer"),
+            60,
+            env.gitEnv()
+        )
+        val failedOk = failed is OrchResult.Ok && failed.value.exitCode == 0
+        if (!failedOk) {
+            val why = when (failed) {
+                is OrchResult.Ok -> failureReason(failed.value.output, failed.value.exitCode)
+                is OrchResult.Refused -> failed.message
+                is OrchResult.Unavailable -> failed.reason
+            }
+            blockStep(3, why)
+            return
+        }
+        log("$ orch archive $id")
+        val archived = OrchCli.orch(
+            getApplication<Application>(),
+            listOf("archive", id),
+            60,
+            env.gitEnv()
+        )
+        if (archived is OrchResult.Ok && archived.value.exitCode == 0) {
+            setStep(5, StepStatus.SKIPPED, "Review: fără verdict.")
+            setStep(6, StepStatus.DONE, "Review arhivat.")
+            _state.update { it.copy(taskId = null) }
+            log("Task arhivat. Folderul e liber pentru un task nou.")
+        } else {
+            val why = when (archived) {
+                is OrchResult.Ok -> failureReason(archived.value.output, archived.value.exitCode)
+                is OrchResult.Refused -> archived.message
+                is OrchResult.Unavailable -> archived.reason
+            }
+            blockStep(6, why)
+        }
+    }
+
     private fun agentKind(type: SimpleAgentType): AgentKind = when (type) {
         SimpleAgentType.ANTIGRAVITY -> AgentKind.AGY
         SimpleAgentType.CLAUDE -> AgentKind.CLAUDE
@@ -614,7 +655,8 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
         if (_state.value.reviewOnly) {
             setStep(3, StepStatus.DONE, "Review only: raport scris, fără finish (nu există diff).")
             setStep(4, StepStatus.SKIPPED, "Review only: fără CI, fără merge.")
-            log("Review complet. Citește raportul; taskul rămâne în running.")
+            log("Review complet. Închid taskul ca să eliberez folderul.")
+            closeReviewTask(env, id)
             return
         }
         setStep(3, StepStatus.RUNNING, "Finish: raport + diff.")
