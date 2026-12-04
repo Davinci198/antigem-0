@@ -137,6 +137,9 @@
     <string name="dsh_sessions_deleted">Chat deleted.</string>
     <string name="dsh_sessions_failed">Could not update the stored chat.</string>
     <string name="dsh_sessions_delete_confirm">Delete “%1$s” from disk? The harness cannot undo this.</string>
+    <string name="dsh_skills_title">Skills on disk</string>
+    <string name="dsh_skills_hint">Folders the harness exposes as skills, read from $DSH_HOME/skills. Adding one is a folder with a SKILL.md.</string>
+    <string name="dsh_skills_empty">No skill folder in the container yet.</string>
     <string name="dsh_settings_test_ok">Works: HTTP %1$d in %2$d ms, %3$d models</string>
     <string name="dsh_settings_test_failed">Failed (HTTP %1$d): %2$s</string>
     <string name="dsh_settings_full_access">Full access</string>

@@ -49,6 +49,7 @@ import com.example.gemini.data.agent.dsh.DshMaintenance
 import com.example.gemini.data.agent.dsh.DshModelRoute
 import com.example.gemini.data.agent.dsh.DshPreferences
 import com.example.gemini.data.agent.dsh.DshPlugins
+import com.example.gemini.data.agent.dsh.DshSkills
 import com.example.gemini.data.agent.dsh.DshProviderProbe
 import com.example.gemini.data.local.AgentProvisioner
 import kotlinx.coroutines.launch
@@ -427,6 +428,29 @@ fun DshSettingsScreen() {
                         bundles = DshPlugins.bundles(context)
                     }
                 ) { Text(stringResource(R.string.dsh_settings_plugin_remove), fontSize = 12.sp) }
+            }
+        }
+
+        Card {
+            Text(stringResource(R.string.dsh_skills_title), fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(R.string.dsh_skills_hint),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            val skills = remember { DshSkills.list(context) }
+            if (skills.isEmpty()) {
+                Text(stringResource(R.string.dsh_skills_empty), fontSize = 12.sp)
+            }
+            skills.take(20).forEach { skill ->
+                Text(skill.name, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                if (skill.description.isNotBlank()) {
+                    Text(
+                        skill.description.take(140),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 

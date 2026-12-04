@@ -140,6 +140,9 @@
     <string name="dsh_sessions_deleted">Chat șters.</string>
     <string name="dsh_sessions_failed">Nu am putut modifica chat-ul salvat.</string>
     <string name="dsh_sessions_delete_confirm">Ștergi „%1$s” de pe disc? Harness-ul nu poate anula asta.</string>
+    <string name="dsh_skills_title">Skill-uri pe disc</string>
+    <string name="dsh_skills_hint">Foldere pe care harness-ul le expune ca skill-uri, citite din $DSH_HOME/skills. Adăugarea unuia înseamnă un folder cu SKILL.md.</string>
+    <string name="dsh_skills_empty">Niciun folder de skill în container încă.</string>
     <string name="dsh_settings_test_ok">Funcționează: HTTP %1$d în %2$d ms, %3$d modele</string>
     <string name="dsh_settings_test_failed">Eșec (HTTP %1$d): %2$s</string>
     <string name="dsh_settings_full_access">Acces complet</string>
