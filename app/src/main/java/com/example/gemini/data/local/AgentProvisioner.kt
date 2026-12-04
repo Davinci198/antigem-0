@@ -5,6 +5,7 @@ import android.system.Os
 import android.util.Log
 import com.example.gemini.data.agent.dsh.DshCompatPatch
 import com.example.gemini.data.agent.dsh.DshConfigParser
+import com.example.gemini.data.agent.dsh.DshPlugins
 import com.example.gemini.data.agent.dsh.DshProfilePatch
 import com.example.gemini.data.agent.dsh.DshGuestPaths
 import kotlinx.coroutines.CoroutineScope
