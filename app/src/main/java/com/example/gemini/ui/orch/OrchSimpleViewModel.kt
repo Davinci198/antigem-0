@@ -1,0 +1,452 @@
+package com.example.gemini.ui.orch
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.gemini.data.orch.OrchCli
+import com.example.gemini.data.orch.OrchEnv
+import com.example.gemini.data.orch.OrchResult
+import com.example.gemini.data.orch.OrchRosterRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** The five agents a beginner can pick as the main agent, with the environment each one owns. */
+enum class SimpleAgentType(
+    val label: String,
+    val description: String,
+    val environment: String,
+    val defaultFolder: String,
+    val recommended: Boolean
+) {
+    ANTIGRAVITY(
+        "Antigravity (agy)",
+        "Direct în aplicație, prin gRPC. Bun pentru început.",
+        "Container / App",
+        "/root/dev/antigem-0",
+        true
+    ),
+    CLAUDE(
+        "Claude Code",
+        "CLI oficial Anthropic, un proces per chat.",
+        "Container / App",
+        "/root/dev/antigem-0",
+        false
+    ),
+    OPENCODE(
+        "OpenCode",
+        "Rulează în container, bun pentru cod + terminal.",
+        "Container",
+        "/root/dev/antigem-0",
+        false
+    ),
+    HERMES(
+        "Hermes",
+        "Agent din aplicație, prin bridge.",
+        "App / Bridge",
+        "~/dev/antigem",
+        false
+    ),
+    DSH(
+        "DSH - DeepSeek Harness",
+        "Agent din aplicație, workspace prin bridge.",
+        "App / Bridge",
+        "~/dev/antigem",
+        false
+    )
+}
+
+enum class SimpleTaskType(val label: String, val owner: String, val budget: String, val hint: String) {
+    NEW_CODE("Cod nou", "specialist-code", "30", "Adaugă o funcționalitate nouă, de la zero."),
+    BUG("Repară bug", "specialist-code", "20", "Găsește cauza și repară o eroare existentă."),
+    DOCS("Documentație", "specialist-writer", "15", "Scrie sau actualizează explicații pentru cod.")
+}
+
+/**
+ * Where a subagent gets its model from. `models` is the static list used when the roster cannot
+ * describe that provider; OpenCode is always filled from the published roster.
+ */
+enum class SubagentProvider(
+    val label: String,
+    val staticModels: List<String>,
+    val hint: String
+) {
+    AUTO(
+        "Auto",
+        listOf("Auto"),
+        "Orchestratorul alege cel mai potrivit provider + model din cei configurați"
+    ),
+    AGY(
+        "Antigravity (agy)",
+        listOf("gemini-3-pro", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash"),
+        "Modele Google, din setările Antigravity"
+    ),
+    CLAUDE(
+        "Claude Code",
+        listOf("claude-sonnet-4-5", "claude-opus-4-1", "claude-haiku-4-5"),
+        "Modele Anthropic + provideri compatibili, din setările Claude Code"
+    ),
+    OPENCODE(
+        "OpenCode",
+        listOf(
+            "opencode-go/beam-contributor",
+            "opencode-go/flash",
+            "openai/gpt-5",
+            "anthropic/claude-sonnet",
+            "google/gemini-2.5-pro",
+            "deepseek/deepseek-chat"
+        ),
+        "Modele din config OpenCode (~/.config/opencode/opencode.json)"
+    ),
+    HERMES(
+        "Hermes",
+        listOf("hermes-4-70b", "hermes-3-llama-3.1-70b", "hermes-auto"),
+        "Modele din setările Hermes"
+    ),
+    DSH(
+        "DSH - DeepSeek Harness",
+        listOf("deepseek-chat", "deepseek-reasoner", "deepseek-coder"),
+        "Modele DeepSeek, din setările DSH"
+    )
+}
+
+data class SubagentConfig(
+    val id: String,
+    val title: String,
+    val role: String,
+    val enabled: Boolean = true,
+    val provider: SubagentProvider = SubagentProvider.AUTO,
+    val model: String = "Auto"
+) {
+    val modelLabel: String get() = if (model.isBlank()) "Auto" else model
+    val summary: String get() = if (provider == SubagentProvider.AUTO) "Auto" else "$provider/$modelLabel"
+}
+
+enum class StepStatus { WAITING, RUNNING, DONE, BLOCKED, SKIPPED }
+
+data class OrchStep(
+    val title: String,
+    val command: String,
+    val status: StepStatus = StepStatus.WAITING,
+    val note: String = ""
+)
+
+enum class TerminalState { NORMAL, FULLSCREEN, MINIMIZED }
+
+data class SimpleOrchState(
+    val agent: SimpleAgentType = SimpleAgentType.ANTIGRAVITY,
+    val taskType: SimpleTaskType = SimpleTaskType.NEW_CODE,
+    val subject: String = "",
+    val folder: String = "/root/dev/antigem-0",
+    val budget: String = "30",
+    val subagents: List<SubagentConfig> = defaultSubagents(),
+    val allowCommit: Boolean = true,
+    val allowPush: Boolean = false,
+    val allowMerge: Boolean = false,
+    val terminalState: TerminalState = TerminalState.NORMAL,
+    val terminalLines: List<String> = emptyList(),
+    val steps: List<OrchStep> = defaultSteps(true),
+    val expanded: Set<Int> = setOf(0, 1),
+    val advancedMode: Boolean = false,
+    val env: OrchEnv? = null,
+    val orchReady: Boolean = false,
+    val envError: String? = null,
+    val rosterModels: List<String> = emptyList(),
+    val rosterLoaded: Boolean = false,
+    val running: Boolean = false,
+    val taskId: String? = null,
+    val message: String? = null,
+    val error: String? = null
+)
+
+fun defaultSubagents(): List<SubagentConfig> = listOf(
+    SubagentConfig("code", "Specialist Cod", "Scrie și repară cod"),
+    SubagentConfig("research", "Cercetător / Analiză", "Citește codul și propune"),
+    SubagentConfig("qa", "Tester / QA", "Verifică rezultatul"),
+    SubagentConfig("docs", "Documentație", "Scrie explicații")
+)
+
+fun defaultSteps(expandedFirst: Boolean): List<OrchStep> = listOf(
+    OrchStep("Creează task", "orch new"),
+    OrchStep("Creează worktree + branch feat/orch-...", "orch claim"),
+    OrchStep("Subagenții lucrează în paralel (fan-out)", "orch fanout"),
+    OrchStep("Raport + diff", "orch finish"),
+    OrchStep("Verificare CI", "orch ci"),
+    OrchStep("Verdict PASS/FAIL + Merge / Așteaptă decizia ta", "orch verdict"),
+    OrchStep("Arhivare", "orch archive")
+)
+
+/**
+ * One state for the whole beginner screen. The terminal lives here on purpose: switching to
+ * fullscreen or minimizing never drops a line.
+ *
+ * Real calls only: `orch new` runs through [OrchCli]. The steps after it need a runner and a lane
+ * host, so they stay marked TODO instead of pretending to finish.
+ */
+class OrchSimpleViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val _state = MutableStateFlow(SimpleOrchState())
+    val state: StateFlow<SimpleOrchState> = _state.asStateFlow()
+
+    init {
+        log("orch simplu - ecran pentru începători")
+        log("Alege agentul, scrie subiectul, apasă Pornește automat.")
+        loadEnvironment()
+    }
+
+    private fun log(line: String) {
+        if (line.isBlank()) return
+        _state.update { it.copy(terminalLines = (it.terminalLines + line).takeLast(400)) }
+    }
+
+    private fun loadEnvironment() {
+        viewModelScope.launch {
+            when (val probed = OrchCli.env(getApplication<Application>())) {
+                is OrchResult.Ok -> {
+                    _state.update { it.copy(env = probed.value, orchReady = true, envError = null) }
+                    log("CLI detectat: ${probed.value.orchCli}")
+                    log("Repo: ${probed.value.repo}")
+                    loadRoster(probed.value)
+                }
+                is OrchResult.Refused -> {
+                    _state.update { it.copy(env = null, orchReady = false, envError = probed.message) }
+                    log("CLI indisponibil: ${probed.message}")
+                }
+                is OrchResult.Unavailable -> {
+                    _state.update { it.copy(env = null, orchReady = false, envError = probed.reason) }
+                    log("CLI indisponibil: ${probed.reason}")
+                }
+            }
+        }
+    }
+
+    private fun loadRoster(env: OrchEnv) {
+        viewModelScope.launch {
+            when (val roster = OrchRosterRepository.read(getApplication<Application>(), env)) {
+                is OrchResult.Ok -> {
+                    val models = roster.value.modelSuggestions
+                    _state.update { it.copy(rosterModels = models, rosterLoaded = true) }
+                    log("Roster: ${roster.value.agents.size} agenți, ${models.size} modele.")
+                }
+                else -> {
+                    _state.update { it.copy(rosterLoaded = false) }
+                    log("Roster indisponibil - lista OpenCode rămâne cea implicită.")
+                }
+            }
+        }
+    }
+
+    fun setAgent(agent: SimpleAgentType) {
+        _state.update {
+            val folder = if (it.agent == agent) it.folder else agent.defaultFolder
+            it.copy(agent = agent, folder = folder)
+        }
+        log("Agent principal: ${agent.label} - mediu ${agent.environment}")
+    }
+
+    fun setTaskType(type: SimpleTaskType) {
+        _state.update { it.copy(taskType = type, budget = type.budget) }
+    }
+
+    fun setSubject(text: String) = _state.update { it.copy(subject = text) }
+
+    fun setFolder(path: String) = _state.update { it.copy(folder = path) }
+
+    fun toggleSection(index: Int) = _state.update {
+        it.copy(expanded = if (index in it.expanded) it.expanded - index else it.expanded + index)
+    }
+
+    fun expandAll() = _state.update { it.copy(expanded = setOf(0, 1, 2, 3, 4, 5)) }
+
+    fun collapseAll() = _state.update { it.copy(expanded = emptySet()) }
+
+    fun setAdvanced(enabled: Boolean) = _state.update {
+        val expanded = if (!enabled) it.expanded - 6 else it.expanded + 6
+        it.copy(advancedMode = enabled, expanded = expanded)
+    }
+
+    fun setSubagentEnabled(id: String, enabled: Boolean) = updateSubagent(id) { it.copy(enabled = enabled) }
+
+    fun setSubagentProvider(id: String, provider: SubagentProvider) = updateSubagent(id) {
+        val models = modelsFor(provider)
+        it.copy(provider = provider, model = models.firstOrNull() ?: "Auto")
+    }
+
+    fun setSubagentModel(id: String, model: String) = updateSubagent(id) { it.copy(model = model) }
+
+    fun applyProviderToAll(provider: SubagentProvider) {
+        _state.update { state ->
+            val models = modelsFor(provider, state.rosterModels)
+            state.copy(
+                subagents = state.subagents.map {
+                    it.copy(provider = provider, model = models.firstOrNull() ?: "Auto")
+                }
+            )
+        }
+        log("Provider aplicat tuturor subagenților: ${provider.label}")
+    }
+
+    private fun updateSubagent(id: String, change: (SubagentConfig) -> SubagentConfig) {
+        _state.update { state ->
+            state.copy(subagents = state.subagents.map { if (it.id == id) change(it) else it })
+        }
+    }
+
+    fun modelsFor(provider: SubagentProvider, roster: List<String> = _state.value.rosterModels): List<String> =
+        when (provider) {
+            SubagentProvider.AUTO -> listOf("Auto")
+            SubagentProvider.OPENCODE ->
+                if (roster.isNotEmpty()) roster else provider.staticModels
+            else -> provider.staticModels
+        }
+
+    fun providerConfigured(provider: SubagentProvider): Boolean = when (provider) {
+        SubagentProvider.AUTO -> true
+        SubagentProvider.OPENCODE -> _state.value.rosterLoaded
+        else -> true // TODO: read Claude/Hermes/DSH settings when their repositories expose a model list.
+    }
+
+    fun setCommit(on: Boolean) = _state.update { it.copy(allowCommit = on) }
+
+    fun setPush(on: Boolean) = _state.update { it.copy(allowPush = on) }
+
+    fun setMerge(on: Boolean) = _state.update { it.copy(allowMerge = on) }
+
+    fun setTerminalState(terminal: TerminalState) = _state.update { it.copy(terminalState = terminal) }
+
+    fun clearTerminal() = _state.update { it.copy(terminalLines = emptyList()) }
+
+    fun dismissMessage() = _state.update { it.copy(message = null, error = null) }
+
+    fun logLine(line: String) = log(line)
+
+    fun commandsPreview(): String {
+        val s = _state.value
+        val id = s.taskId ?: "<id>"
+        val model = s.subagents.firstOrNull { it.enabled && it.provider != SubagentProvider.AUTO }
+            ?.modelLabel ?: "auto"
+        val lines = mutableListOf(
+            "orch new --goal ${quote(s.subject.ifBlank { "<subiect>" })} --owner ${s.taskType.owner} " +
+                "--scope ${quote(s.folder.ifBlank { "<folder>" })} --budget ${s.budget} --model $model",
+            "orch claim $id",
+            "orch finish $id --report ${quote("$folderReports/<id>.md")}",
+            "orch ci $id --run <ci-run-id> --conclusion success",
+            "orch verdict $id --verdict PASS --reason ${quote("reviewed")}"
+        )
+        if (s.allowMerge) {
+            lines += if (s.allowPush) "orch merge $id" else "orch merge $id --no-push"
+        } else {
+            lines += "# Merge nebifat: fluxul se oprește la Verdict / Review. Nu se cheamă orch merge."
+        }
+        lines += "orch archive $id"
+        return lines.joinToString("\n")
+    }
+
+    private val folderReports: String get() = "${_state.value.folder.trimEnd('/')}/.orch-reports"
+
+    fun start() {
+        val s = _state.value
+        if (s.running) return
+        if (s.subject.isBlank()) {
+            _state.update { it.copy(error = "Scrie mai întâi subiectul task-ului.") }
+            return
+        }
+        if (s.folder.isBlank()) {
+            _state.update { it.copy(error = "Alege folderul în care lucrează subagenții.") }
+            return
+        }
+        val env = s.env
+        if (env == null || !s.orchReady) {
+            _state.update {
+                it.copy(error = "Orchestratorul nu e disponibil în acest mediu. Rulează Install CLI din panoul vechi.")
+            }
+            return
+        }
+        _state.update {
+            it.copy(
+                running = true,
+                expanded = setOf(4),
+                steps = defaultSteps(true).mapIndexed { index, step ->
+                    if (index == 0) step.copy(status = StepStatus.RUNNING) else step
+                }
+            )
+        }
+        val args = buildList {
+            add("new")
+            add("--goal"); add(s.subject.trim())
+            add("--owner"); add(s.taskType.owner)
+            add("--scope"); add(s.folder.trim())
+            add("--budget"); add(s.budget)
+            val model = s.subagents.firstOrNull { it.enabled && it.provider != SubagentProvider.AUTO }?.model
+            if (!model.isNullOrBlank()) { add("--model"); add(model) }
+        }
+        log("$ orch ${args.joinToString(" ") { quote(it) }}")
+        viewModelScope.launch {
+            when (val result = OrchCli.orch(getApplication<Application>(), args, 90)) {
+                is OrchResult.Ok -> {
+                    val output = result.value.output.trim()
+                    if (output.isNotEmpty()) log(output)
+                    val id = extractTaskId(output)
+                    if (result.value.exitCode == 0 && id != null) {
+                        _state.update {
+                            it.copy(
+                                running = false,
+                                taskId = id,
+                                steps = it.steps.mapIndexed { index, step ->
+                                    when (index) {
+                                        0 -> step.copy(status = StepStatus.DONE)
+                                        1 -> step.copy(
+                                            status = StepStatus.WAITING,
+                                            note = "TODO: claim + worktree se pornesc din panoul complet."
+                                        )
+                                        else -> step
+                                    }
+                                }
+                            )
+                        }
+                        log("Task creat: $id")
+                        log("Pasul următor: orch claim $id (worktree + branch).")
+                        log("Nu se simulează pașii următori: fan-out, finish și CI cer agentul pornit.")
+                    } else {
+                        _state.update {
+                            it.copy(
+                                running = false,
+                                steps = it.steps.mapIndexed { index, step ->
+                                    if (index == 0) step.copy(status = StepStatus.BLOCKED) else step
+                                }
+                            )
+                        }
+                        log("orch new a ieșit cu cod ${result.value.exitCode}.")
+                    }
+                }
+                is OrchResult.Refused -> failStart(result.message)
+                is OrchResult.Unavailable -> failStart(result.reason)
+            }
+        }
+    }
+
+    private fun failStart(reason: String) {
+        _state.update {
+            it.copy(
+                running = false,
+                error = reason,
+                steps = it.steps.mapIndexed { index, step ->
+                    if (index == 0) step.copy(status = StepStatus.BLOCKED) else step
+                }
+            )
+        }
+        log("Eroare: $reason")
+    }
+
+    private fun extractTaskId(output: String): String? {
+        Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+            .find(output)?.let { return it.value }
+        Regex("(?i)\\bid\\s*[:=]\\s*([0-9a-fA-F-]{6,})").find(output)?.let { return it.groupValues[1] }
+        return null
+    }
+
+    private fun quote(value: String): String =
+        if (value.isBlank()) "''" else "'" + value.replace("'", "'\\''") + "'"
+}
