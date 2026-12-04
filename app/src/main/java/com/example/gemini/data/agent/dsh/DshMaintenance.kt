@@ -18,6 +18,11 @@ import kotlinx.serialization.json.buildJsonObject
  */
 object DshMaintenance {
 
+    /** Background work that must outlive one screen tap (the guest rename call). */
+    private val ioScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+    )
+
     fun rootfs(context: Context): File = File(context.filesDir, "ubuntu")
 
     fun sdkPatchFile(context: Context): File =
@@ -100,10 +105,12 @@ object DshMaintenance {
      * Renames a stored chat. The app's own map is the durable half (the harness rewrites its cache
      * from the log), and the cache is edited too so the web page shows it until that rebuild.
      */
-    suspend fun renameSession(context: Context, sessionId: String, title: String): Boolean {
+    fun renameSession(context: Context, sessionId: String, title: String): Boolean {
         setCustomTitle(context, sessionId, title.trim())
         // The log is the harness's source of truth for titles; the cache below is derived from it.
-        runCatching { DshDiskSessions.rename(context, sessionId, title.trim()) }
+        // Appending is a guest call (a Node start), so it runs off the caller's thread.
+        val appContext = context.applicationContext
+        ioScope.launch { runCatching { DshDiskSessions.rename(appContext, sessionId, title.trim()) } }
         val file = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') +
             "/storages/session_projcache/sessions/$sessionId.json")
         if (!file.isFile) return true
