@@ -101,6 +101,10 @@ class DshPreferences(context: Context) {
             .putString(KEY_CUSTOM_BASE_URL, route.custom?.baseUrl)
             .putInt(KEY_CUSTOM_CONTEXT, route.custom?.contextWindow ?: 0)
             .putInt(KEY_CUSTOM_MAX_TOKENS, route.custom?.maxTokens ?: 0)
+            .putString(
+                KEY_CUSTOM_EFFORTS,
+                route.custom?.reasoningEfforts?.entries?.joinToString(";") { "${it.key}=${it.value}" },
+            )
             .apply()
         _route.value = route
     }
@@ -123,6 +127,7 @@ class DshPreferences(context: Context) {
                     baseUrl = customBaseUrl,
                     contextWindow = prefs.getInt(KEY_CUSTOM_CONTEXT, 0),
                     maxTokens = prefs.getInt(KEY_CUSTOM_MAX_TOKENS, 0),
+                    reasoningEfforts = parseEfforts(prefs.getString(KEY_CUSTOM_EFFORTS, null)),
                 )
             } else {
                 null
@@ -134,6 +139,16 @@ class DshPreferences(context: Context) {
     fun keyEnvFor(route: DshModelRoute): String =
         route.custom?.let { it.name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY" }
             ?: "DEEPSEEK_API_KEY"
+
+    /** `low=low;high=high` -> the map the harness expects; malformed pairs are dropped. */
+    private fun parseEfforts(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return raw.split(';').mapNotNull { pair ->
+            val level = pair.substringBefore('=', "").trim()
+            val wire = pair.substringAfter('=', "").trim()
+            if (level.isBlank() || wire.isBlank()) null else level to wire
+        }.toMap()
+    }
 
     companion object {
         private const val PREFS = "dsh_prefs"
@@ -149,6 +164,7 @@ class DshPreferences(context: Context) {
         private const val KEY_CUSTOM_BASE_URL = "custom_base_url"
         private const val KEY_CUSTOM_CONTEXT = "custom_context_window"
         private const val KEY_CUSTOM_MAX_TOKENS = "custom_max_tokens"
+        private const val KEY_CUSTOM_EFFORTS = "custom_efforts"
 
         /** DSH's own provider; its credentials service picks the key out of the environment. */
         const val DEFAULT_PROVIDER = "deepseek-official"

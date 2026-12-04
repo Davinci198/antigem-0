@@ -63,6 +63,11 @@ data class DshCustomRoute(
     /** Context window and completion budget the provider's model declares; 0 keeps DSH's defaults. */
     val contextWindow: Int = 0,
     val maxTokens: Int = 0,
+    /**
+     * Thinking levels the model offers, mapped to the value its wire protocol expects (`high` -> `high`).
+     * DSH refuses an empty map entry and an empty wire value, so both are validated before writing.
+     */
+    val reasoningEfforts: Map<String, String> = emptyMap(),
 )
 
 /** Everything a host needs to boot one DSH session. */
@@ -284,6 +289,12 @@ class ProotDshHost(
                     appendLine("        - id: ${yamlQuote(route.model)}")
                     if (custom.contextWindow > 0) appendLine("          contextWindow: ${custom.contextWindow}")
                     if (custom.maxTokens > 0) appendLine("          maxTokens: ${custom.maxTokens}")
+                    if (custom.reasoningEfforts.isNotEmpty()) {
+                        appendLine("          reasoningEfforts:")
+                        custom.reasoningEfforts.forEach { (level, wire) ->
+                            appendLine("            $level: ${yamlQuote(wire)}")
+                        }
+                    }
                 },
             )
         }

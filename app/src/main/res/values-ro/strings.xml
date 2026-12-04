@@ -101,6 +101,7 @@
     <string name="dsh_settings_version_action">Instalează această versiune</string>
     <string name="dsh_settings_context_window">Fereastră de context (tokeni, opțional)</string>
     <string name="dsh_settings_max_tokens">Tokeni maximi la răspuns (opțional)</string>
+    <string name="dsh_settings_efforts">Niveluri de gândire (nivel=valoare, ex. low=low; high=high)</string>
     <string name="dsh_settings_idle_stop">Închide harness-ul când e inactiv</string>
     <string name="dsh_settings_idle_stop_on">După %1$d minute fără niciun turn</string>
     <string name="dsh_settings_idle_stop_off">Niciodată; procesul rămâne pornit</string>

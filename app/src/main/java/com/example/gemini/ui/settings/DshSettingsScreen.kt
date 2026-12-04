@@ -111,6 +111,13 @@ fun DshSettingsScreen() {
     var maxTokens by remember(route) {
         mutableStateOf(route.custom?.maxTokens?.takeIf { it > 0 }?.toString().orEmpty())
     }
+    var efforts by remember(route) {
+        mutableStateOf(
+            route.custom?.reasoningEfforts?.entries
+                ?.joinToString("; ") { "${it.key}=${it.value}" }
+                .orEmpty()
+        )
+    }
     var model by remember(route) { mutableStateOf(route.model) }
     var apiKey by remember(route) { mutableStateOf(route.apiKey) }
     var report by remember { mutableStateOf<String?>(null) }
@@ -234,6 +241,13 @@ fun DshSettingsScreen() {
                         modifier = Modifier.weight(1f)
                     )
                 }
+                OutlinedTextField(
+                    value = efforts,
+                    onValueChange = { efforts = it },
+                    label = { Text(stringResource(R.string.dsh_settings_efforts), fontSize = 10.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                         "openai-completions" to "OpenAI chat",
@@ -268,6 +282,7 @@ fun DshSettingsScreen() {
                             baseUrl = it,
                             contextWindow = contextWindow.toIntOrNull() ?: 0,
                             maxTokens = maxTokens.toIntOrNull() ?: 0,
+                            reasoningEfforts = parseEfforts(efforts),
                         )
                     }
                     prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), custom))
@@ -298,6 +313,8 @@ fun DshSettingsScreen() {
                     apiType = route.custom?.api ?: DshPreferences.DEFAULT_CUSTOM_API
                     contextWindow = route.custom?.contextWindow?.takeIf { it > 0 }?.toString().orEmpty()
                     maxTokens = route.custom?.maxTokens?.takeIf { it > 0 }?.toString().orEmpty()
+                    efforts = route.custom?.reasoningEfforts?.entries
+                        ?.joinToString("; ") { "${it.key}=${it.value}" }.orEmpty()
                 }) { Text(stringResource(R.string.dsh_settings_reset)) }
             }
             val customRoute = route.custom
@@ -513,4 +530,16 @@ private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: 
         }
         Switch(checked = checked, onCheckedChange = onChange)
     }
+}
+
+/** `low=low; high=high` -> the map DSH validates; unknown levels and empty wire values are dropped. */
+private fun parseEfforts(raw: String): Map<String, String> {
+    val allowed = setOf("minimal", "low", "medium", "high", "xhigh", "max")
+    return raw.split(';', ',')
+        .mapNotNull { pair ->
+            val level = pair.substringBefore('=', "").trim().lowercase()
+            val wire = pair.substringAfter('=', "").trim()
+            if (level !in allowed || wire.isEmpty()) null else level to wire
+        }
+        .toMap()
 }
