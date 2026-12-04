@@ -417,29 +417,33 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
                     if (output.isNotEmpty()) log(output)
                     if (result.value.exitCode == 0) {
                         val id = extractTaskId(output)
-                        _state.update {
-                            it.copy(
-                                running = false,
-                                taskId = id,
-                                steps = it.steps.mapIndexed { index, step ->
-                                    when (index) {
-                                        0 -> step.copy(status = StepStatus.DONE)
-                                        1 -> step.copy(
-                                            status = StepStatus.WAITING,
-                                            note = "TODO: claim + worktree se pornesc din panoul complet."
-                                        )
-                                        else -> step
+                        if (id == null) {
+                            _state.update {
+                                it.copy(
+                                    running = false,
+                                    steps = it.steps.mapIndexed { index, step ->
+                                        if (index == 0) step.copy(status = StepStatus.DONE) else step
                                     }
-                                }
-                            )
-                        }
-                        if (id != null) {
-                            log("Task creat: $id")
-                            log("Pasul următor: orch claim $id (worktree + branch).")
-                        } else {
+                                )
+                            }
                             log("Comandă reușită, dar id-ul task-ului nu a putut fi citit din output.")
+                        } else {
+                            _state.update {
+                                it.copy(
+                                    taskId = id,
+                                    steps = it.steps.mapIndexed { index, step ->
+                                        when (index) {
+                                            0 -> step.copy(status = StepStatus.DONE)
+                                            1 -> step.copy(status = StepStatus.RUNNING)
+                                            else -> step
+                                        }
+                                    }
+                                )
+                            }
+                            log("Task creat: $id")
+                            claimTask(env, id)
+                            _state.update { it.copy(running = false) }
                         }
-                        log("Nu se simulează pașii următori: fan-out, finish și CI cer agentul pornit.")
                     } else {
                         val reason = failureReason(output, result.value.exitCode)
                         _state.update {
@@ -471,6 +475,52 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
             )
         }
         log("Eroare: $reason")
+    }
+
+    /** Step 2 is a real command: claim creates the worktree and the branch. */
+    private suspend fun claimTask(env: OrchEnv, id: String) {
+        log("$ orch claim $id")
+        when (val claimed = OrchCli.orch(getApplication<Application>(), listOf("claim", id), 180, env.gitEnv())) {
+            is OrchResult.Ok -> {
+                val out = claimed.value.output.trim()
+                if (out.isNotEmpty()) log(out)
+                if (claimed.value.exitCode == 0) {
+                    _state.update {
+                        it.copy(steps = it.steps.mapIndexed { index, step ->
+                            when (index) {
+                                1 -> step.copy(status = StepStatus.DONE)
+                                2 -> step.copy(
+                                    status = StepStatus.WAITING,
+                                    note = "TODO: pornește agentul ca să lucreze în worktree."
+                                )
+                                else -> step
+                            }
+                        })
+                    }
+                    val details = OrchCli.show(getApplication<Application>(), id, env)
+                    if (details is OrchResult.Ok) {
+                        val worktree = details.value.optString("worktree")
+                        val branch = details.value.optString("branch")
+                        if (worktree.isNotBlank()) log("Worktree: $worktree")
+                        if (branch.isNotBlank()) log("Branch: $branch")
+                    }
+                    log("Worktree + branch gata. Următorul pas are nevoie de agent să scrie raportul.")
+                } else {
+                    blockStep(1, failureReason(out, claimed.value.exitCode))
+                }
+            }
+            is OrchResult.Refused -> blockStep(1, claimed.message)
+            is OrchResult.Unavailable -> blockStep(1, claimed.reason)
+        }
+    }
+
+    private fun blockStep(index: Int, reason: String) {
+        _state.update {
+            it.copy(steps = it.steps.mapIndexed { i, step ->
+                if (i == index) step.copy(status = StepStatus.BLOCKED, note = reason) else step
+            })
+        }
+        log(reason)
     }
 
     private fun failureReason(output: String, code: Int): String {
