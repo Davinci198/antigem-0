@@ -141,6 +141,30 @@ class ProotDshHost(
     /** Sessions this host still has open. The chat keeps one at a time. */
     private val open = java.util.Collections.synchronizedList(mutableListOf<DshSession>())
 
+    /**
+     * Best-effort sweep of the shell jobs a killed harness left behind.
+     *
+     * The SDK has no cancel method, so `stop` closes the process; a `bash` command the harness
+     * started can outlive it. `pkill` is not in every guest image, so the guard keeps a missing
+     * binary silent instead of turning a stop into an error.
+     */
+    private fun killLeftoverJobs() {
+        runCatching {
+            val process = LocalEnvironmentManager.startGuestProcess(
+                context = context,
+                guestArgv = listOf(
+                    "/bin/sh",
+                    "-c",
+                    "command -v pkill >/dev/null 2>&1 && pkill -f -- '--profile sdk' ; true",
+                ),
+                guestCwd = "/root",
+                environment = mapOf("DSH_HOME" to DshGuestPaths.DSH_HOME),
+            )
+            process.waitFor(8, TimeUnit.SECONDS)
+            process.destroy()
+        }.onFailure { Log.w("DshHost", "could not sweep leftover dsh jobs: ${it.message}") }
+    }
+
     override suspend fun available(): Boolean = withContext(Dispatchers.IO) {
         val rootfs = LocalEnvironmentManager.getUbuntuRootDir(context)
         File(rootfs, DshGuestPaths.DSH_PAYLOAD).let { it.isFile || it.canExecute() } &&
@@ -200,7 +224,7 @@ class ProotDshHost(
             environment = environment,
         )
         Log.i(TAG, "dsh sdk spawned for ${request.workspace}")
-        ProcessDshSession(process, scope).also { synchronized(open) { open.add(it) } }
+        ProcessDshSession(process, scope) { killLeftoverJobs() }.also { synchronized(open) { open.add(it) } }
     }
 
     /**
@@ -442,6 +466,11 @@ private val NOISE = listOf("request/context", "request/header", "decision/messag
 internal class ProcessDshSession(
     private val process: Process,
     scope: CoroutineScope,
+    /**
+     * Runs once the process is gone. A killed harness can leave shell jobs it started behind, and
+     * nothing else in the app knows they exist; the host uses this to sweep them.
+     */
+    private val onClosed: (() -> Unit)? = null,
 ) : DshSession {
 
     private val flow = MutableSharedFlow<String>(replay = 0, extraBufferCapacity = 512)
@@ -544,6 +573,7 @@ internal class ProcessDshSession(
         runCatching { process.destroy() }
         if (process.isAlive) runCatching { process.destroyForcibly() }
         readerScope.cancel()
+        runCatching { onClosed?.invoke() }
         Unit
     }
 
