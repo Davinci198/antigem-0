@@ -8,6 +8,7 @@ import com.example.gemini.data.agent.ChatSessionStore
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.domain.model.AgentKind
 import com.example.gemini.domain.model.AiModel
+import com.example.gemini.domain.model.ChatAttachment
 import com.example.gemini.domain.model.ChatMessage
 import com.example.gemini.domain.model.ChoiceOption
 import com.example.gemini.domain.model.ChoiceQuestion
