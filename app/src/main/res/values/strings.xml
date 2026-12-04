@@ -94,6 +94,8 @@
     <string name="dsh_settings_bridge_unsupported">The bridge does not serve DSH sessions yet, so the app falls back to the in-app host.</string>
     <string name="dsh_settings_update_available">Update available: installed %1$s, this build expects %2$s</string>
     <string name="dsh_settings_update_action">Update the harness</string>
+    <string name="dsh_settings_version_label">Harness version</string>
+    <string name="dsh_settings_version_action">Install this version</string>
     <string name="dsh_settings_idle_stop">Close the harness when idle</string>
     <string name="dsh_settings_idle_stop_on">After %1$d minutes without a turn</string>
     <string name="dsh_settings_idle_stop_off">Never; the process stays warm</string>

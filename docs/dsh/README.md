@@ -57,7 +57,7 @@ value look like "not a path" and every lane silently ran in the shared folder.
 | Attention feed | `attention.go` | partial: a finished DSH turn posts a notification when the app is in the background |
 | Subagent chats | `parent_session` in `/sessions` | shown: the chat lists the child sessions the harness recorded |
 | Cancel kills shell jobs | `/cancel` returns `killedJobs` | partial: no SDK method, so stop closes the process and then sweeps leftover `--profile sdk` jobs with `pkill` (best effort; silent if the guest has no pkill) |
-| Rollback | install job | not implemented: would need to keep the previous ~1.1 GB payload |
+| Rollback | install job | implemented without keeping the payload: Settings takes a version and installs it from npm; the proot rewrite refuses a release it does not recognise |
 | Idle stop | configurable, 30 min default | implemented: closes the warm process after the set idle time |
 
 ## How to test a change without a local build

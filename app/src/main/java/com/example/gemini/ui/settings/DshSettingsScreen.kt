@@ -141,6 +141,28 @@ fun DshSettingsScreen() {
                     enabled = busy == null
                 ) { Text(stringResource(R.string.dsh_settings_update_action)) }
             }
+            // Rollback without keeping the old 1.1 GB payload: fetch the version from npm instead.
+            var targetVersion by remember { mutableStateOf(AgentProvisioner.DSH_VERSION) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = targetVersion,
+                    onValueChange = { targetVersion = it },
+                    label = { Text(stringResource(R.string.dsh_settings_version_label)) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                FilledTonalButton(
+                    enabled = busy == null && targetVersion.isNotBlank(),
+                    onClick = {
+                        report = "Installing dsh ${targetVersion.trim()}…"
+                        AgentProvisioner.installDshVersion(context, targetVersion)
+                    }
+                ) { Text(stringResource(R.string.dsh_settings_version_action)) }
+            }
             Line(stringResource(R.string.dsh_settings_payload), DshGuestPaths.DSH_PAYLOAD)
             Line(stringResource(R.string.dsh_settings_workspace), DshGuestPaths.SHARED_WORKSPACE)
             Line(stringResource(R.string.setui_dsh_label_profiles), "${DshGuestPaths.DSH_HOME}/profiles/{sdk,web}")

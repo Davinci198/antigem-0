@@ -459,6 +459,7 @@ object AgentProvisioner {
         context: Context,
         downloads: File,
         log: (String) -> Unit,
+        version: String = DSH_VERSION,
     ): AgentInstallResult {
         val agent = "dsh"
         val spec = agents.first { it.label == agent }
@@ -479,7 +480,7 @@ object AgentProvisioner {
             return AgentInstallResult(agent, false, "", "Node $NODE_VERSION is missing and could not be installed")
         }
 
-        log("[dsh] installing DeepSeek Harness $DSH_VERSION (npm, inside the container)...")
+        log("[dsh] installing DeepSeek Harness $version (npm, inside the container)...")
         val installed = runGuest(
             context = context,
             agent = agent,
@@ -492,7 +493,7 @@ object AgentProvisioner {
                 rm -rf /usr/local/lib/dsh.updating
                 mkdir -p /usr/local/lib/dsh.updating
                 npm install --prefix /usr/local/lib/dsh.updating --omit=dev --no-audit --no-fund \
-                  $DSH_PACKAGE_NAME@$DSH_VERSION
+                  $DSH_PACKAGE_NAME@$version
                 test -f /usr/local/lib/dsh.updating/node_modules/.bin/dsh
                 rm -rf /usr/local/lib/dsh.previous
                 if [ -d /usr/local/lib/dsh ]; then mv /usr/local/lib/dsh /usr/local/lib/dsh.previous; fi
@@ -508,11 +509,11 @@ object AgentProvisioner {
             """.trimIndent(),
         ) ?: return AgentInstallResult(agent, false, "", "npm install failed")
 
-        if (!applyDshCompat(context, log)) {
+        if (!applyDshCompat(context, log, version = version)) {
             return AgentInstallResult(agent, false, "", "proot compatibility rewrite failed")
         }
-        marker.writeTextOrNull(DSH_VERSION)
-        return AgentInstallResult(agent, true, DSH_VERSION, "installed $installed")
+        marker.writeTextOrNull(version)
+        return AgentInstallResult(agent, true, version, "installed $installed")
     }
 
     /**
@@ -572,7 +573,12 @@ object AgentProvisioner {
      * host path (plain file I/O, no guest process) and is skipped once the compat
      * marker matches [DshCompatPatch.DSH_COMPAT_VERSION].
      */
-    private fun applyDshCompat(context: Context, log: (String) -> Unit, force: Boolean = false): Boolean {
+    private fun applyDshCompat(
+        context: Context,
+        log: (String) -> Unit,
+        force: Boolean = false,
+        version: String = DSH_VERSION,
+    ): Boolean {
         val modules = guestFile(context, DshCompatPatch.DSH_PAYLOAD_ROOT)
         if (!modules.isDirectory) return false
         val compatMarker = File(LocalEnvironmentManager.getUbuntuRootDir(context), DSH_COMPAT_MARKER)
@@ -585,7 +591,7 @@ object AgentProvisioner {
                 if (!file.isFile) return@forEach
                 touched += 1
                 val source = file.readText()
-                val (patched, result) = DshCompatPatch.patch(site, source, DSH_VERSION)
+                val (patched, result) = DshCompatPatch.patch(site, source, version)
                 if (result == DshCompatPatch.Result.PATCHED) {
                     file.writeText(patched)
                     log("[dsh] rewrote hard-link publishing in ${site.relativePath} (proot)")
@@ -1188,6 +1194,43 @@ PYEOF
                         } else {
                             "Agent tools: ${result.agent} NOT installed (${result.detail})"
                         }
+                    )
+                }
+            } finally {
+                _busy.value = null
+            }
+        }
+    }
+
+    /**
+     * Installs a specific dsh version, which is the rollback path: the pinned one is in [DSH_VERSION],
+     * and an older release is fetched from npm rather than kept on disk (the payload is ~1.1 GB).
+     *
+     * The proot rewrite in [DshCompatPatch] is release-specific, so a version whose internals it does
+     * not recognise fails loudly instead of installing a runtime that breaks on the first write.
+     */
+    fun installDshVersion(context: Context, version: String, log: (String) -> Unit = {}) {
+        val appContext = context.applicationContext
+        if (LocalEnvironmentManager.isTermuxPackage(appContext)) return
+        if (!LocalEnvironmentManager.isUbuntuInstalled(appContext)) return
+        val clean = version.trim()
+        if (!Regex("^[0-9A-Za-z][0-9A-Za-z.+_-]*$").matches(clean)) {
+            log("[dsh] '$clean' is not a version this installer accepts")
+            return
+        }
+        val agent = agents.firstOrNull { it.label == "dsh" } ?: return
+        scope.launch {
+            try {
+                _busy.value = "dsh"
+                provisionMutex.withLock {
+                    val downloads = guestFile(appContext, GUEST_DOWNLOAD_DIR).apply { ensureDirectory() }
+                    guestFile(appContext, GUEST_TMP_DIR).apply { ensureDirectory() }
+                    markerFile(appContext, agent).delete()
+                    val result = installDsh(appContext, downloads, log, clean)
+                    installDshFreePi(appContext, log)
+                    log(
+                        if (result.installed) "Agent tools: dsh ${result.version} ready (${result.detail})"
+                        else "Agent tools: dsh NOT installed (${result.detail})"
                     )
                 }
             } finally {
