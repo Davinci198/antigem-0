@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
-import com.example.gemini.data.agent.dsh.DshCustomRoute
 import com.example.gemini.data.agent.dsh.DshGuestPaths
 import com.example.gemini.data.agent.dsh.DshHostKind
 import com.example.gemini.data.agent.dsh.DshMaintenance
@@ -196,16 +195,10 @@ fun DshSettingsScreen() {
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
-                    // A base URL turns the route into a custom provider whose key DSH reads from the
-                    // environment; without one the route stays a built-in provider name.
-                    val custom = baseUrl.trim().takeIf { it.isNotBlank() }?.let {
-                        DshCustomRoute(
-                            name = provider.trim().ifBlank { "custom" },
-                            api = route.custom?.api ?: DshPreferences.DEFAULT_CUSTOM_API,
-                            baseUrl = it,
-                        )
-                    }
-                    prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), custom))
+                    // Only the provider name and model are saved: DSH resolves endpoints and keys from
+                    // its own store, and a route the app wrote as "custom" would be stripped before the
+                    // turn anyway. The base URL above exists to test an endpoint, not to save it.
+                    prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), route.custom))
                     val def = context.getString(R.string.setui_dsh_harness_default)
                     report = context.getString(R.string.setui_dsh_route_saved, provider.trim().ifBlank { def }, model.trim())
                 }) { Text(stringResource(R.string.dsh_settings_save_route)) }

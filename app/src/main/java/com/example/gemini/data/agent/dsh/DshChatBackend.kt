@@ -572,7 +572,22 @@ class DshChatBackend(
         // image blocks yet (the SDK wants an attachment id from DSH's own store), so an image that is
         // only a shrunk copy is called out instead of silently dropped.
         val refs = AttachedFiles.refsOf(attachments)
-        val promptText = if (refs.isEmpty()) content else content + "\n\n" + AttachedFiles.block(refs)
+        val dropped = attachments.size - refs.size
+        val promptText = buildString {
+            append(content)
+            if (refs.isNotEmpty()) append("\n\n").append(AttachedFiles.block(refs))
+            // A file from Android's picker is a content:// URI the guest cannot open. Saying so in the
+            // hidden block is better than letting the model promise work it cannot do.
+            if (dropped > 0) {
+                append("\n\n").append(
+                    com.example.gemini.data.remote.PromptExpansion.hidden(
+                        "(Hidden note: $dropped attachment(s) could not be sent to DeepSeek Harness because they do " +
+                            "not live inside its container. Files opened from the project tree are sent by path; " +
+                            "files picked from the device are not.)"
+                    )
+                )
+            }
+        }
 
         val userMessage = ChatMessage(
             conversationId = conversation.id,
