@@ -103,6 +103,9 @@
     <string name="chat_load_older">Load older messages</string>
     <string name="dsh_settings_mcp_title">MCP servers</string>
     <string name="dsh_settings_mcp_hint">Which bridge tools DeepSeek Harness may call. A change is written into the sdk profile and applies the next time the harness starts.</string>
+    <string name="dsh_settings_plugins_title">Plugin bundles</string>
+    <string name="dsh_settings_plugins_hint">What the sdk profile loads. Turning one off removes it from the profile list; the change applies the next time the harness starts.</string>
+    <string name="dsh_settings_plugins_empty">No sdk profile yet. Open a DSH chat once, then come back.</string>
     <string name="dsh_settings_test_ok">Works: HTTP %1$d in %2$d ms, %3$d models</string>
     <string name="dsh_settings_test_failed">Failed (HTTP %1$d): %2$s</string>
     <string name="dsh_settings_full_access">Full access</string>

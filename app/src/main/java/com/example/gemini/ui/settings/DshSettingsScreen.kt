@@ -43,6 +43,7 @@ import com.example.gemini.data.agent.dsh.DshHostKind
 import com.example.gemini.data.agent.dsh.DshMaintenance
 import com.example.gemini.data.agent.dsh.DshModelRoute
 import com.example.gemini.data.agent.dsh.DshPreferences
+import com.example.gemini.data.agent.dsh.DshPlugins
 import com.example.gemini.data.agent.dsh.DshProviderProbe
 import com.example.gemini.data.local.AgentProvisioner
 import kotlinx.coroutines.launch
@@ -268,6 +269,39 @@ fun DshSettingsScreen() {
                 checked = fullAccess,
                 onChange = { prefs.setFullAccess(it) }
             )
+        }
+
+        // ── plugin bundles ──────────────────────────────────────────────────
+        Card {
+            Text(stringResource(R.string.dsh_settings_plugins_title), fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(R.string.dsh_settings_plugins_hint),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            var bundles by remember { mutableStateOf(DshPlugins.bundles(context)) }
+            if (bundles.isEmpty()) {
+                Text(stringResource(R.string.dsh_settings_plugins_empty), fontSize = 12.sp)
+            }
+            bundles.forEach { bundle ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        bundle.name.removePrefix("@deepseek-ai/"),
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = bundle.enabled,
+                        onCheckedChange = { enabled ->
+                            report = DshPlugins.setEnabled(context, bundle.name, enabled)
+                            bundles = DshPlugins.bundles(context)
+                        }
+                    )
+                }
+            }
         }
 
         // ── MCP servers ─────────────────────────────────────────────────────
