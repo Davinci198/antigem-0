@@ -38,11 +38,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
+import com.example.gemini.data.agent.dsh.DshCustomRoute
 import com.example.gemini.data.agent.dsh.DshGuestPaths
 import com.example.gemini.data.agent.dsh.DshHostKind
 import com.example.gemini.data.agent.dsh.DshMaintenance
 import com.example.gemini.data.agent.dsh.DshModelRoute
 import com.example.gemini.data.agent.dsh.DshPreferences
+import com.example.gemini.data.agent.dsh.DshProviderProbe
 import com.example.gemini.data.local.AgentProvisioner
 import kotlinx.coroutines.launch
 import com.example.gemini.R
@@ -99,9 +101,11 @@ fun DshSettingsScreen() {
     val installed = dshStatus?.installed == true
 
     var provider by remember(route) { mutableStateOf(route.provider) }
+    var baseUrl by remember(route) { mutableStateOf(route.custom?.baseUrl.orEmpty()) }
     var model by remember(route) { mutableStateOf(route.model) }
     var apiKey by remember(route) { mutableStateOf(route.apiKey) }
     var report by remember { mutableStateOf<String?>(null) }
+    var testing by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -175,6 +179,14 @@ fun DshSettingsScreen() {
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
+                value = baseUrl,
+                onValueChange = { baseUrl = it },
+                label = { Text(stringResource(R.string.dsh_settings_base_url)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
                 value = apiKey,
                 onValueChange = { apiKey = it },
                 label = { Text(stringResource(R.string.dsh_settings_api_key)) },
@@ -184,14 +196,39 @@ fun DshSettingsScreen() {
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
-                    prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), route.custom))
+                    // A base URL turns the route into a custom provider whose key DSH reads from the
+                    // environment; without one the route stays a built-in provider name.
+                    val custom = baseUrl.trim().takeIf { it.isNotBlank() }?.let {
+                        DshCustomRoute(
+                            name = provider.trim().ifBlank { "custom" },
+                            api = route.custom?.api ?: DshPreferences.DEFAULT_CUSTOM_API,
+                            baseUrl = it,
+                        )
+                    }
+                    prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), custom))
                     val def = context.getString(R.string.setui_dsh_harness_default)
                     report = context.getString(R.string.setui_dsh_route_saved, provider.trim().ifBlank { def }, model.trim())
                 }) { Text(stringResource(R.string.dsh_settings_save_route)) }
+                FilledTonalButton(
+                    enabled = baseUrl.isNotBlank() && busy == null && testing == null,
+                    onClick = {
+                        testing = "…"
+                        scope.launch {
+                            val result = DshProviderProbe.test(baseUrl, apiKey)
+                            testing = null
+                            report = if (result.ok) {
+                                context.getString(R.string.dsh_settings_test_ok, result.status, result.latencyMs, result.modelCount)
+                            } else {
+                                context.getString(R.string.dsh_settings_test_failed, result.status, result.error.orEmpty())
+                            }
+                        }
+                    }
+                ) { Text(testing ?: stringResource(R.string.dsh_settings_test)) }
                 FilledTonalButton(onClick = {
                     provider = route.provider
                     model = route.model
                     apiKey = route.apiKey
+                    baseUrl = route.custom?.baseUrl.orEmpty()
                 }) { Text(stringResource(R.string.dsh_settings_reset)) }
             }
             val customRoute = route.custom
