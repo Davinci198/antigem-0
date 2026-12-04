@@ -63,7 +63,9 @@ object DshDiskSessions {
             val id = row.string("id") ?: return@mapNotNull null
             DiskSession(
                 id = id,
-                title = row.string("title")?.takeIf { it.isNotBlank() },
+                // A title the user set in the app outranks whatever the harness rebuilt from the log.
+                title = DshMaintenance.customTitles(context)[id]
+                    ?: row.string("title")?.takeIf { it.isNotBlank() },
                 updatedAt = row["updatedAt"]?.jsonPrimitive?.longOrNull ?: 0L,
                 turns = row["turns"]?.jsonPrimitive?.intOrNull ?: 0,
                 provider = row.string("provider")?.takeIf { it.isNotBlank() },

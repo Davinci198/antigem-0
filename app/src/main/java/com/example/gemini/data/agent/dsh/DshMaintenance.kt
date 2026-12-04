@@ -96,11 +96,15 @@ object DshMaintenance {
         return false
     }
 
-    /** Changes only `rows.title.val` in the harness's cache; the page reads this file. */
+    /**
+     * Renames a stored chat. The app's own map is the durable half (the harness rewrites its cache
+     * from the log), and the cache is edited too so the web page shows it until that rebuild.
+     */
     fun renameSession(context: Context, sessionId: String, title: String): Boolean {
+        setCustomTitle(context, sessionId, title.trim())
         val file = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') +
             "/storages/session_projcache/sessions/$sessionId.json")
-        if (!file.isFile) return false
+        if (!file.isFile) return true
         val before = runCatching { file.readText() }.getOrNull() ?: return false
         val root = runCatching { Json.parseToJsonElement(before) as? JsonObject }.getOrNull() ?: return false
         val record = root["record"] as? JsonObject ?: return false
@@ -113,6 +117,34 @@ object DshMaintenance {
         val newRecord = buildJsonObject { record.forEach { (key, value) -> if (key == "rows") put(key, newRows) else put(key, value) } }
         val after = buildJsonObject { root.forEach { (key, value) -> if (key == "record") put(key, newRecord) else put(key, value) } }.toString()
         return after != before && runCatching { file.writeText(after) }.isSuccess
+    }
+
+    /**
+     * Titles the user set in the app, keyed by session id.
+     *
+     * The harness rebuilds its title cache from the session log, so a rename written only into the
+     * cache disappears as soon as the harness touches that session. Keeping the user's choice here
+     * makes it survive a rebuilt cache; [DshDiskSessions.list] applies it over the harness's value.
+     */
+    fun customTitles(context: Context): Map<String, String> {
+        val file = File(context.filesDir, "dsh_custom_titles.json")
+        if (!file.isFile) return emptyMap()
+        return runCatching {
+            val root = Json.parseToJsonElement(file.readText()) as? JsonObject ?: return@runCatching emptyMap()
+            root.mapNotNull { (id, value) ->
+                val text = (value as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
+                if (text == null) null else id to text
+            }.toMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    /** Records (or clears, with a blank title) the user's title for one session. */
+    fun setCustomTitle(context: Context, sessionId: String, title: String) {
+        val file = File(context.filesDir, "dsh_custom_titles.json")
+        val current = customTitles(context).toMutableMap()
+        if (title.isBlank()) current.remove(sessionId) else current[sessionId] = title
+        val body = buildJsonObject { current.forEach { (id, text) -> put(id, JsonPrimitive(text)) } }
+        runCatching { file.writeText(body.toString()) }
     }
 
     /** Session ids the harness's workspace file marks as archived. */
@@ -163,6 +195,7 @@ object DshMaintenance {
     /** Removes every folder of a session and its title cache; the page reload rebuilds its list. */
     fun deleteSession(context: Context, sessionId: String): Boolean {
         if (sessionId.isBlank()) return false
+        setCustomTitle(context, sessionId, "")
         var removed = false
         val sessionsRoot = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/sessions")
         sessionsRoot.listFiles().orEmpty().filter { it.isDirectory }.forEach { workspace ->
