@@ -148,6 +148,16 @@ class DshChatBackend(
     /** Pending close of the warm process, reset on every turn. */
     private var idleStopJob: Job? = null
 
+    /** Index in the stored transcript of the first message this chat has loaded. */
+    private var oldestLoaded = 0
+
+    /**
+     * Whether the stored transcript has messages older than the ones in memory. The chat asks for
+     * them page by page instead of parsing the whole log on open.
+     */
+    private val _hasOlder = MutableStateFlow(false)
+    val hasOlder: StateFlow<Boolean> = _hasOlder.asStateFlow()
+
     /**
      * A booted `dsh --profile sdk` process kept alive for the next turn.
      *
@@ -318,7 +328,16 @@ class DshChatBackend(
     /** Reads a stored transcript into the chat that has no local messages yet. */
     private fun hydrateFromDisk(conversation: Conversation) {
         backendScope.launch {
-            val stored = DshDiskSessions.transcript(application, conversation.sessionId)
+            val total = DshDiskSessions.count(application, conversation.sessionId)
+            val skip = (total - PAGE).coerceAtLeast(0)
+            val stored = DshDiskSessions.transcript(
+                application,
+                conversation.sessionId,
+                limit = if (total > PAGE) PAGE else 0,
+                skip = skip,
+            )
+            oldestLoaded = skip
+            _hasOlder.value = skip > 0
             if (stored.isEmpty()) return@launch
             if (store.currentConversation.value?.id != conversation.id) return@launch
             if (_messages.value.isNotEmpty()) return@launch
@@ -367,6 +386,8 @@ class DshChatBackend(
         // A new chat must not inherit the previous conversation's process: the
         // harness keeps the session it booted for, so reusing it would answer inside
         // the old conversation.
+        oldestLoaded = 0
+        _hasOlder.value = false
         dropWarm()
         _messages.value = emptyList()
         _conversationError.value = null
@@ -417,6 +438,8 @@ class DshChatBackend(
         _isLoadingConversation.value = true
         store.currentConversation.value = conversation
         _messages.value = readMessages(id)
+        oldestLoaded = 0
+        _hasOlder.value = false
         _conversationError.value = null
         _isLoadingConversation.value = false
         fillMissingTitle(id, _messages.value)
@@ -1700,13 +1723,75 @@ class DshChatBackend(
     }
 
     /** Folds whatever the harness wrote to disk since the last look into the open chat. */
+    /**
+     * Prepends the page of stored messages that comes before the oldest one in memory.
+     *
+     * The page boundary is matched against the first loaded message so a re-read of the same window
+     * cannot show a turn twice.
+     */
+    fun loadOlder() {
+        val conversation = store.currentConversation.value ?: return
+        val from = oldestLoaded
+        if (from <= 0) {
+            _hasOlder.value = false
+            return
+        }
+        backendScope.launch {
+            val skip = (from - PAGE).coerceAtLeast(0)
+            val older = runCatching {
+                DshDiskSessions.transcript(application, conversation.sessionId, limit = from - skip, skip = skip)
+            }.getOrDefault(emptyList())
+            if (older.isEmpty()) {
+                _hasOlder.value = false
+                return@launch
+            }
+            val current = _messages.value
+            val mapped = older.map { message ->
+                ChatMessage(
+                    conversationId = conversation.id,
+                    role = if (message.role == "assistant") MessageRole.ASSISTANT else MessageRole.USER,
+                    content = message.text,
+                )
+            }
+            val first = current.firstOrNull()
+            val deduped = if (first == null) {
+                mapped
+            } else {
+                mapped.dropLastWhile { it.content == first.content }
+            }
+            if (deduped.isEmpty()) {
+                oldestLoaded = skip
+                _hasOlder.value = skip > 0
+                return@launch
+            }
+            setMessages(deduped + current)
+            writeMessages(conversation.id, deduped + current)
+            oldestLoaded = skip
+            _hasOlder.value = skip > 0
+            Log.i(TAG, "loaded ${deduped.size} older message(s) from the container")
+        }
+    }
+
     private fun mergeDiskTranscript(conversation: Conversation) {
         if (_isStreaming.value) {
             Log.d(TAG, "disk merge skipped: a turn is in flight")
             return
         }
         backendScope.launch {
-            val disk = runCatching { DshDiskSessions.transcript(application, conversation.sessionId) }.getOrDefault(emptyList())
+            val total = DshDiskSessions.count(application, conversation.sessionId)
+            val skip = (total - PAGE).coerceAtLeast(0)
+            val disk = runCatching {
+                DshDiskSessions.transcript(
+                    application,
+                    conversation.sessionId,
+                    limit = if (total > PAGE) PAGE else 0,
+                    skip = skip,
+                )
+            }.getOrDefault(emptyList())
+            if (_messages.value.isEmpty()) {
+                oldestLoaded = skip
+                _hasOlder.value = skip > 0
+            }
             if (disk.isEmpty()) return@launch
             if (store.currentConversation.value?.id != conversation.id) return@launch
             if (_isStreaming.value) return@launch
@@ -1856,6 +1941,9 @@ class DshChatBackend(
         const val TAG = "DshChatBackend"
         const val NEW_CHAT_TITLE = "New Chat"
         const val TURN_TIMEOUT_MS = 30 * 60 * 1000L
+
+        /** How many stored messages a chat holds, and how many "older" adds at a time. */
+        const val PAGE = 60
 
         /**
          * How long a prewarm waits for the handshake. Measured on this phone: 18.6 s with the guest to itself, and

@@ -167,6 +167,7 @@ fun ChatScreen(
     val isHermesChat = activeAgent == com.example.gemini.domain.model.AgentKind.HERMES
     val isOpenCodeChat = activeAgent == com.example.gemini.domain.model.AgentKind.OPENCODE
     val isDshChat = activeAgent == com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS
+    val dshHasOlder by viewModel.dshHasOlder.collectAsState()
     // the Antigravity hub's connection state only speaks for Antigravity chats; each other agent has its own
     val isAgyChat = activeAgent == com.example.gemini.domain.model.AgentKind.AGY
     val openCodeBackend = viewModel.openCodeBackend
@@ -1690,6 +1691,22 @@ fun ChatScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp)
                                 ) {
+                                    // A stored DSH chat holds the last page in memory; older turns come
+                                    // back one page at a time instead of parsing the whole log on open.
+                                    if (isDshChat && dshHasOlder) {
+                                        item(key = "dsh-load-older") {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                FilledTonalButton(onClick = { viewModel.loadOlderDsh() }) {
+                                                    Text(stringResource(R.string.chat_load_older), fontSize = 12.sp)
+                                                }
+                                            }
+                                        }
+                                    }
                                     items(
                                         items = feedItems,
                                         key = { it.key },

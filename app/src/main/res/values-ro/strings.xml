@@ -103,6 +103,7 @@
     <string name="dsh_settings_base_url">Endpoint de testat (nu se salvează; compatibil OpenAI)</string>
     <string name="dsh_settings_test">Testează endpointul</string>
     <string name="dsh_settings_not_sent">%1$d atașament(e) nu au putut fi trimise: doar fișierele din container ajung la DSH.</string>
+    <string name="chat_load_older">Încarcă mesaje mai vechi</string>
     <string name="dsh_settings_test_ok">Funcționează: HTTP %1$d în %2$d ms, %3$d modele</string>
     <string name="dsh_settings_test_failed">Eșec (HTTP %1$d): %2$s</string>
     <string name="dsh_settings_full_access">Acces complet</string>

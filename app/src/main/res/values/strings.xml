@@ -100,6 +100,7 @@
     <string name="dsh_settings_base_url">Endpoint to test (not saved; OpenAI-compatible)</string>
     <string name="dsh_settings_test">Test endpoint</string>
     <string name="dsh_settings_not_sent">%1$d attachment(s) could not be sent: only files already inside the container reach DSH.</string>
+    <string name="chat_load_older">Load older messages</string>
     <string name="dsh_settings_test_ok">Works: HTTP %1$d in %2$d ms, %3$d models</string>
     <string name="dsh_settings_test_failed">Failed (HTTP %1$d): %2$s</string>
     <string name="dsh_settings_full_access">Full access</string>

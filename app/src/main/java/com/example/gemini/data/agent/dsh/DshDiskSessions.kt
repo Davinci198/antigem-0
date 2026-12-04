@@ -114,8 +114,24 @@ object DshDiskSessions {
         }.toMap()
     }
 
-    suspend fun transcript(context: Context, sessionId: String): List<DiskMessage> = withContext(Dispatchers.IO) {
-        val raw = run(context, "--transcript", sessionId)
+    /**
+     * The readable messages of one session, optionally a page of them.
+     *
+     * [limit] and [skip] are a window over the whole transcript, counted from the start. A long chat
+     * is the normal case for an agent, so the chat can load the last page first and ask for older
+     * pages as the user scrolls up instead of parsing the entire log every time.
+     */
+    suspend fun transcript(
+        context: Context,
+        sessionId: String,
+        limit: Int = 0,
+        skip: Int = 0,
+    ): List<DiskMessage> = withContext(Dispatchers.IO) {
+        val raw = if (limit > 0) {
+            run(context, "--transcript", sessionId, limit.toString(), skip.coerceAtLeast(0).toString())
+        } else {
+            run(context, "--transcript", sessionId)
+        }
         val rows = runCatching { Json.parseToJsonElement(raw) as JsonArray }.getOrNull()
         if (rows == null) {
             Log.w(TAG, "the transcript of $sessionId did not parse: ${raw.take(200)}")
@@ -126,6 +142,12 @@ object DshDiskSessions {
             val text = row.string("text").orEmpty()
             if (text.isBlank()) null else DiskMessage(row.string("role").orEmpty(), text)
         }
+    }
+
+    /** How many readable messages the stored transcript has, without shipping its text. */
+    suspend fun count(context: Context, sessionId: String): Int = withContext(Dispatchers.IO) {
+        val raw = run(context, "--count", sessionId).trim()
+        raw.toIntOrNull() ?: 0
     }
 
     private fun JsonObject.string(key: String): String? =
@@ -371,8 +393,36 @@ object DshDiskSessions {
             };
           });
           process.stdout.write(JSON.stringify(answer));
+        } else if (mode === '--count') {
+          const wanted = process.argv[3];
+          const found = sessions().find(s => s.id === wanted);
+          if (!found || !found.log) { process.stdout.write('0'); }
+          else {
+            let buffer;
+            try { buffer = fs.readFileSync(found.log); } catch (e) { buffer = Buffer.alloc(0); }
+            if (found.log.endsWith('.zstd')) {
+              try { buffer = inflate(buffer); } catch (e) { buffer = Buffer.alloc(0); }
+            }
+            let total = 0;
+            for (const line of buffer.toString('utf8').split('\n')) {
+              if (!line.trim()) continue;
+              let entry;
+              try { entry = JSON.parse(line); } catch (e) { continue; }
+              const event = entry.event || entry;
+              const type = event.type || event.kind;
+              const data = event.data || {};
+              if (type === 'user/message') {
+                if (visibleUserText(textOf((data.message && data.message.content) || data.content))) total++;
+              } else if (type === 'assistant/message') {
+                if (textOf((data.message && data.message.content) || data.content).trim()) total++;
+              }
+            }
+            process.stdout.write(String(total));
+          }
         } else if (mode === '--transcript') {
           const wanted = process.argv[3];
+          const limit = Math.max(0, parseInt(process.argv[4] || '0', 10) || 0);
+          const skip = Math.max(0, parseInt(process.argv[5] || '0', 10) || 0);
           const found = sessions().find(s => s.id === wanted);
           if (!found || !found.log) { process.stdout.write('[]'); }
           else {
@@ -397,7 +447,8 @@ object DshDiskSessions {
                 if (text.trim()) messages.push({ role: 'assistant', text: text });
               }
             }
-            process.stdout.write(JSON.stringify(messages));
+            const window = limit > 0 ? messages.slice(skip, skip + limit) : messages;
+            process.stdout.write(JSON.stringify(window));
           }
         }
     """.trimIndent()

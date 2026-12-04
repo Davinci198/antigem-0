@@ -260,6 +260,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
     val isConversationsLoading = agyBackend.isConversationsLoading
     val artifacts = agyBackend.artifacts
     val pendingApprovals = agyBackend.pendingApprovals
+    /** True while the open DSH chat still has older turns on disk that the page has not loaded. */
+    val dshHasOlder: StateFlow<Boolean> get() = dshBackend.hasOlder
+
+    /** Prepends the previous page of stored DSH messages to the open chat. */
+    fun loadOlderDsh() = dshBackend.loadOlder()
+
     val isStreaming = byAgent(agyBackend.isStreaming, claudeBackend.isStreaming, hermesBackend.isStreaming, openCodeBackend.isStreaming, dshBackend.isStreaming)
     val availableModels = byAgent(agyBackend.availableModels, claudeBackend.availableModels, agyBackend.availableModels, openCodeBackend.availableModels, dshBackend.availableModels)
     val enabledModelIds = agyBackend.enabledModelIds
