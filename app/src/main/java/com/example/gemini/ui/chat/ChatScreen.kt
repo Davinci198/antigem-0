@@ -1708,7 +1708,7 @@ fun ChatScreen(
                                             ) {
                                                 if (dshPlanActive) {
                                                     Text(
-                                                        stringResource(R.string.chat_dsh_plan),
+                                                        stringResource(R.string.chat_plan_active),
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.SemiBold
                                                     )
@@ -1716,7 +1716,7 @@ fun ChatScreen(
                                                 if (dshTodos.isNotEmpty()) {
                                                     Text(
                                                         stringResource(
-                                                            R.string.chat_dsh_todos,
+                                                            R.string.chat_todos_progress,
                                                             dshTodos.count { it.status == "completed" },
                                                             dshTodos.size
                                                         ),
@@ -3384,7 +3384,7 @@ private fun dshSlashItems(context: android.content.Context) = listOf(
     com.example.gemini.data.remote.SlashCommandItem(
         name = "plan",
         command = "/plan",
-        description = context.getString(R.string.chat_dsh_plan),
+        description = context.getString(R.string.chat_plan_active),
         type = "command"
     ),
     com.example.gemini.data.remote.SlashCommandItem(

@@ -109,8 +109,8 @@
     <string name="chat_dsh_subagents">%1$d subagent chat(s)</string>
     <string name="chat_attention">%1$d agent turn(s) finished while you were away</string>
     <string name="chat_attention_clear">Clear</string>
-    <string name="chat_dsh_plan">Plan mode is on</string>
-    <string name="chat_dsh_todos">%1$d of %2$d todos done</string>
+    <string name="chat_plan_active">Plan mode is on</string>
+    <string name="chat_todos_progress">%1$d of %2$d todos done</string>
     <string name="dsh_settings_mcp_title">MCP servers</string>
     <string name="dsh_settings_mcp_hint">Which bridge tools DeepSeek Harness may call. A change is written into the sdk profile and applies the next time the harness starts.</string>
     <string name="dsh_settings_plugins_title">Plugin bundles</string>
