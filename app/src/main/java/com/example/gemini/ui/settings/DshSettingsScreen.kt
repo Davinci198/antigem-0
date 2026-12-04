@@ -315,6 +315,8 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
                         scope.launch {
                             val result = DshProviderProbe.test(baseUrl, apiKey)
                             testing = null
+                            // A provider that publishes a context window saves the user from typing it.
+                            result.models[model.trim()]?.let { window -> contextWindow = window.toString() }
                             report = if (result.ok) {
                                 context.getString(R.string.dsh_settings_test_ok, result.status, result.latencyMs, result.modelCount)
                             } else {

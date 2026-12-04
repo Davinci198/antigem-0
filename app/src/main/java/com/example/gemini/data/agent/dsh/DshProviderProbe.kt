@@ -23,6 +23,8 @@ object DshProviderProbe {
         val latencyMs: Long,
         val modelCount: Int,
         val error: String? = null,
+        /** Model id to its context window, when the provider publishes one. */
+        val models: Map<String, Int> = emptyMap(),
     )
 
     private val client = OkHttpClient.Builder()
@@ -56,11 +58,24 @@ object DshProviderProbe {
                             body.take(200).ifBlank { response.message },
                         )
                     }
-                    val count = runCatching {
+                    val (count, windows) = runCatching {
                         val json = JSONObject(body)
-                        json.optJSONArray("data")?.length() ?: json.optJSONArray("models")?.length() ?: 0
-                    }.getOrDefault(0)
-                    Result(true, response.code, latency, count)
+                        val array = json.optJSONArray("data") ?: json.optJSONArray("models")
+                        val length = array?.length() ?: 0
+                        val found = mutableMapOf<String, Int>()
+                        for (i in 0 until length) {
+                            val row = array?.optJSONObject(i) ?: continue
+                            val id = row.optString("id").takeIf { it.isNotBlank() } ?: continue
+                            val window = row.optInt("context_length")
+                                .takeIf { it > 0 }
+                                ?: row.optInt("context_window").takeIf { it > 0 }
+                                ?: row.optJSONObject("limits")?.optInt("context")?.takeIf { it > 0 }
+                                ?: continue
+                            found[id] = window
+                        }
+                        length to found
+                    }.getOrDefault(0 to emptyMap<String, Int>())
+                    Result(true, response.code, latency, count, models = windows)
                 }
             },
             onFailure = { error ->
