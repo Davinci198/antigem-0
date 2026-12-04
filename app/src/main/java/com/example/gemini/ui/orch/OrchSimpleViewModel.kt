@@ -145,6 +145,7 @@ data class SimpleOrchState(
     val allowCommit: Boolean = true,
     val allowPush: Boolean = false,
     val allowMerge: Boolean = false,
+    val reviewOnly: Boolean = false,
     val terminalState: TerminalState = TerminalState.NORMAL,
     val terminalLines: List<String> = emptyList(),
     val steps: List<OrchStep> = defaultSteps(),
@@ -320,6 +321,15 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setMerge(on: Boolean) = _state.update { it.copy(allowMerge = on) }
 
+    /** Review-only: the team reads and gives opinions; nothing is written, committed or merged. */
+    fun setReviewOnly(on: Boolean) = _state.update {
+        if (on) {
+            it.copy(reviewOnly = true, allowCommit = false, allowPush = false, allowMerge = false)
+        } else {
+            it.copy(reviewOnly = false, allowCommit = true, allowPush = false, allowMerge = false)
+        }
+    }
+
     fun setTerminalState(terminal: TerminalState) = _state.update { it.copy(terminalState = terminal) }
 
     fun clearTerminal() = _state.update { it.copy(terminalLines = emptyList()) }
@@ -333,10 +343,15 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
         val id = s.taskId ?: "<id>"
         val model = selectedModel(s.subagents)
         val lines = mutableListOf(
-            "orch new --goal ${quote(s.subject.ifBlank { "<subiect>" })} --owner ${s.taskType.owner} " +
+            "orch new --goal ${quote(s.subject.ifBlank { "<subiect>" })} --owner ${if (s.reviewOnly) "reviewer" else s.taskType.owner} " +
                 "--scope ${quote(expandHome(s.folder.ifBlank { "<folder>" }))} --budget ${s.budget} --model $model",
             "orch claim $id"
         )
+        if (s.reviewOnly) {
+            lines += "orch finish $id --report ${quote("$folderReports/<id>.md")}"
+            lines += "# Doar review și opinii: fără commit, fără push, fără merge."
+            return lines.joinToString("\n")
+        }
         if (!s.allowCommit) {
             lines += "# Commit nebifat: Finish va fi blocat. Nu se generează finish/ci/verdict/merge/archive."
             return lines.joinToString("\n")
@@ -404,7 +419,7 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
         val args = buildList {
             add("new")
             add("--goal"); add(s.subject.trim())
-            add("--owner"); add(s.taskType.owner)
+            add("--owner"); add(if (s.reviewOnly) "reviewer" else s.taskType.owner)
             add("--scope"); add(expandHome(s.folder))
             add("--budget"); add(s.budget)
             add("--model"); add(selectedModel(s.subagents))

@@ -137,9 +137,11 @@ fun OrchSimpleScreen(
                     onToggle = { vm.toggleSection(3) }
                 ) {
                     PermissionsCard(
+                        reviewOnly = state.reviewOnly,
                         commit = state.allowCommit,
                         push = state.allowPush,
                         merge = state.allowMerge,
+                        onReviewOnly = vm::setReviewOnly,
                         onCommit = vm::setCommit,
                         onPush = vm::setPush,
                         onMerge = vm::setMerge
@@ -454,7 +456,7 @@ private fun TimelineSection(state: SimpleOrchState, vm: OrchSimpleViewModel) {
             }
         }
 
-        if (!state.allowMerge && state.taskId != null) {
+        if (!state.allowMerge && !state.reviewOnly && state.taskId != null) {
             Card(colors = CardDefaults.cardColors(containerColor = OrchSimpleColors.Amber.copy(alpha = 0.12f))) {
                 Column(Modifier.padding(10.dp)) {
                     Text(
@@ -492,7 +494,7 @@ private fun TimelineSection(state: SimpleOrchState, vm: OrchSimpleViewModel) {
                 )
             }
         }
-        if (!state.allowMerge && state.taskId != null) {
+        if (!state.allowMerge && !state.reviewOnly && state.taskId != null) {
             Text(
                 "În terminal: Merge: SĂRIT - așteaptă decizia ta.",
                 fontSize = 11.sp,
@@ -673,6 +675,7 @@ private fun ExpandableSection(
 }
 
 private fun permissionsBadge(state: SimpleOrchState): String {
+    if (state.reviewOnly) return "Doar review și opinii"
     val commit = if (state.allowCommit) "Commit ON" else "Commit OFF"
     val push = if (state.allowPush) "Push ON" else "Push OFF"
     val merge = if (state.allowMerge) "Merge ON" else "Merge OFF"

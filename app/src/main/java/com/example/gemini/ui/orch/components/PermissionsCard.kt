@@ -23,9 +23,11 @@ import com.example.gemini.ui.orch.OrchSimpleColors
 /** Commit / Push / Merge, each a card with its own switch and warning. */
 @Composable
 fun PermissionsCard(
+    reviewOnly: Boolean,
     commit: Boolean,
     push: Boolean,
     merge: Boolean,
+    onReviewOnly: (Boolean) -> Unit,
     onCommit: (Boolean) -> Unit,
     onPush: (Boolean) -> Unit,
     onMerge: (Boolean) -> Unit
@@ -37,10 +39,18 @@ fun PermissionsCard(
             fontWeight = FontWeight.Medium
         )
         PermissionRow(
+            title = "Doar review și opinii",
+            on = reviewOnly,
+            subtitle = "Subagenții citesc codul și scriu opinii. Fără modificări, fără commit, fără push, fără merge.",
+            accent = OrchSimpleColors.Cyan,
+            onChange = onReviewOnly
+        )
+        PermissionRow(
             title = "Commit",
             on = commit,
             subtitle = "Salvează munca în branch-ul task-ului (feat/orch-...). Sigur, nu atinge branch-ul principal.",
             accent = OrchSimpleColors.Green,
+            enabled = !reviewOnly,
             onChange = onCommit
         )
         PermissionRow(
@@ -48,6 +58,7 @@ fun PermissionsCard(
             on = push,
             subtitle = "Trimite branch-ul pe GitHub. Lasă nebifat dacă vrei să verifici tu mai întâi.",
             accent = OrchSimpleColors.Cyan,
+            enabled = !reviewOnly,
             onChange = onPush
         )
         PermissionRow(
@@ -56,36 +67,45 @@ fun PermissionsCard(
             subtitle = "Unește branch-ul în principal. Fără bifă, task-ul se oprește la Verdict / Review.",
             accent = OrchSimpleColors.Red,
             danger = true,
+            enabled = !reviewOnly,
             onChange = onMerge
         )
 
-        if (!commit) {
-            Warning("Fără Commit, munca nu se salvează. Finish va fi blocat.", OrchSimpleColors.Red)
-        }
-        if (!commit && (push || merge)) {
+        if (reviewOnly) {
             Warning(
-                "Push sau Merge bifate fără Commit: nu există branch salvat, deci nu au ce trimite sau uni.",
-                OrchSimpleColors.Amber
-            )
-        }
-        if (merge) {
-            Warning(
-                "Ai bifat Merge automat. După Verdict PASS, branch-ul va fi unit în principal și, dacă Push e bifat, trimis pe GitHub.",
-                OrchSimpleColors.Amber
-            )
-        }
-        if (merge && !push) {
-            Warning(
-                "Merge bifat dar Push nebifat -> merge-ul rămâne doar local (--no-push). Bifează și Push dacă vrei să ajungă pe GitHub.",
+                "Doar review: niciun fișier nu se modifică, nu se face commit, push sau merge. Rezultatul e un set de opinii.",
                 OrchSimpleColors.Cyan
             )
         }
-        if (!merge) {
-            Text(
-                "Cu Merge nebifat, fluxul se oprește la Verdict / Review. Tu alegi apoi dacă faci merge manual sau arhivezi fără merge.",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        if (!reviewOnly) {
+            if (!commit) {
+                Warning("Fără Commit, munca nu se salvează. Finish va fi blocat.", OrchSimpleColors.Red)
+            }
+            if (!commit && (push || merge)) {
+                Warning(
+                    "Push sau Merge bifate fără Commit: nu există branch salvat, deci nu au ce trimite sau uni.",
+                    OrchSimpleColors.Amber
+                )
+            }
+            if (merge) {
+                Warning(
+                    "Ai bifat Merge automat. După Verdict PASS, branch-ul va fi unit în principal și, dacă Push e bifat, trimis pe GitHub.",
+                    OrchSimpleColors.Amber
+                )
+            }
+            if (merge && !push) {
+                Warning(
+                    "Merge bifat dar Push nebifat -> merge-ul rămâne doar local (--no-push). Bifează și Push dacă vrei să ajungă pe GitHub.",
+                    OrchSimpleColors.Cyan
+                )
+            }
+            if (!merge) {
+                Text(
+                    "Cu Merge nebifat, fluxul se oprește la Verdict / Review. Tu alegi apoi dacă faci merge manual sau arhivezi fără merge.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -97,6 +117,7 @@ private fun PermissionRow(
     subtitle: String,
     accent: Color,
     danger: Boolean = false,
+    enabled: Boolean = true,
     onChange: (Boolean) -> Unit
 ) {
     Card(
@@ -132,7 +153,7 @@ private fun PermissionRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Switch(checked = on, onCheckedChange = onChange)
+            Switch(checked = on, onCheckedChange = onChange, enabled = enabled)
         }
     }
 }
