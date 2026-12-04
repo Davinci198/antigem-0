@@ -538,10 +538,15 @@ private fun DshSessionsPage(onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val ok = DshMaintenance.renameSession(context, session.id, newTitle.trim())
-                    report = if (ok) context.getString(R.string.dsh_sessions_renamed) else context.getString(R.string.dsh_sessions_failed)
+                    val sessionId = session.id
+                    val title = newTitle.trim()
                     renaming = null
-                    refresh()
+                    scope.launch {
+                        val ok = DshMaintenance.renameSession(context, sessionId, title)
+                        report = if (ok) context.getString(R.string.dsh_sessions_renamed)
+                        else context.getString(R.string.dsh_sessions_failed)
+                        refresh()
+                    }
                 }) { Text(stringResource(R.string.dsh_sessions_save)) }
             },
             dismissButton = { TextButton(onClick = { renaming = null }) { Text("Anulează") } }

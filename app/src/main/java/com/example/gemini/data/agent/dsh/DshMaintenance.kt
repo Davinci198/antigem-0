@@ -100,8 +100,10 @@ object DshMaintenance {
      * Renames a stored chat. The app's own map is the durable half (the harness rewrites its cache
      * from the log), and the cache is edited too so the web page shows it until that rebuild.
      */
-    fun renameSession(context: Context, sessionId: String, title: String): Boolean {
+    suspend fun renameSession(context: Context, sessionId: String, title: String): Boolean {
         setCustomTitle(context, sessionId, title.trim())
+        // The log is the harness's source of truth for titles; the cache below is derived from it.
+        runCatching { DshDiskSessions.rename(context, sessionId, title.trim()) }
         val file = File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') +
             "/storages/session_projcache/sessions/$sessionId.json")
         if (!file.isFile) return true

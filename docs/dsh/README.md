@@ -49,7 +49,7 @@ value look like "not a path" and every lane silently ran in the shared folder.
 | Gap | Upstream has | Where it would go |
 | --- | --- | --- |
 | Paged transcript / older history | `sessions.go` pages by `seq` | implemented: last 60 messages load first, "Load older" fetches the previous page |
-| Session rename / archive / delete | `/sessions/{id}/…` | implemented against the on-disk store, from Settings |
+| Session rename / archive / delete | `/sessions/{id}/…` | implemented against the on-disk store, from Settings; a rename also appends `session/title` (`source: user`) to the log, which is what the harness folds its cache from |
 | Plan mode and todos | events `plan/mode`, `todo/write` | parsed from the event stream and shown above the messages |
 | Message queue | busy-enter steer/queue | implemented: a message typed during a turn waits and is delivered when it ends |
 | Context meter | `context` per session | partial: live input tokens always; the window only when a custom route declares it, because DSH publishes none for built-in providers |

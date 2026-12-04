@@ -64,8 +64,7 @@ object DshDiskSessions {
             DiskSession(
                 id = id,
                 // A title the user set in the app outranks whatever the harness rebuilt from the log.
-                title = DshMaintenance.customTitles(context)[id]
-                    ?: row.string("title")?.takeIf { it.isNotBlank() },
+                title = effectiveTitle(DshMaintenance.customTitles(context)[id], row.string("title")),
                 updatedAt = row["updatedAt"]?.jsonPrimitive?.longOrNull ?: 0L,
                 turns = row["turns"]?.jsonPrimitive?.intOrNull ?: 0,
                 provider = row.string("provider")?.takeIf { it.isNotBlank() },
@@ -148,6 +147,21 @@ object DshDiskSessions {
             if (text.isBlank()) null else DiskMessage(row.string("role").orEmpty(), text)
         }
     }
+
+    /**
+     * Appends the harness's own `session/title` event with `source: user`, which is what pins a
+     * custom name: the projection cache is rebuilt from this log, so a cache-only edit reverts.
+     */
+    suspend fun rename(context: Context, sessionId: String, title: String): Boolean = withContext(Dispatchers.IO) {
+        val clean = title.trim().take(200)
+        if (clean.isEmpty()) return@withContext false
+        val out = run(context, "--rename", sessionId, clean).trim()
+        out == "ok"
+    }
+
+    /** A user title wins over the harness's rebuilt one; blank values count as absent. */
+    internal fun effectiveTitle(userTitle: String?, reported: String?): String? =
+        userTitle?.takeIf { it.isNotBlank() } ?: reported?.takeIf { it.isNotBlank() }
 
     /** How many readable messages the stored transcript has, without shipping its text. */
     suspend fun count(context: Context, sessionId: String): Int = withContext(Dispatchers.IO) {
@@ -435,6 +449,40 @@ object DshDiskSessions {
               }
             }
             process.stdout.write(String(total));
+          }
+        } else if (mode === '--rename') {
+          const wanted = process.argv[3];
+          const title = (process.argv[4] || '').trim();
+          const found = sessions().find(s => s.id === wanted);
+          if (!found || !found.log || !title) { process.stdout.write('no'); }
+          else {
+            let buffer;
+            try { buffer = fs.readFileSync(found.log); } catch (e) { buffer = Buffer.alloc(0); }
+            if (found.log.endsWith('.zstd')) {
+              try { buffer = inflate(buffer); } catch (e) { buffer = Buffer.alloc(0); }
+            }
+            const lines = buffer.toString('utf8').split('\n').filter(l => l.trim());
+            let lastSeq = -1;
+            for (const line of lines) {
+              try {
+                const entry = JSON.parse(line);
+                if (typeof entry.seq === 'number' && entry.seq > lastSeq) lastSeq = entry.seq;
+              } catch (e) {}
+            }
+            const event = {
+              type: 'session/title',
+              seq: lastSeq + 1,
+              time: Date.now(),
+              data: { title, messageSeqs: [], source: { kind: 'user' } }
+            };
+            const next = lines.concat([JSON.stringify(event)]).join('\n') + '\n';
+            const image = zlib.zstdCompressSync(Buffer.from(next, 'utf8'));
+            try {
+              const staging = found.log + '.rename';
+              fs.writeFileSync(staging, image);
+              fs.renameSync(staging, found.log);
+              process.stdout.write('ok');
+            } catch (e) { process.stdout.write('no'); }
           }
         } else if (mode === '--transcript') {
           const wanted = process.argv[3];
