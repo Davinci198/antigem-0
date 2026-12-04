@@ -606,11 +606,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.example.gemini.data.AppVisibility.onResume()
         instanceRef = java.lang.ref.WeakReference(this)
         if (com.example.gemini.ui.components.PermissionUtils.hasNotificationPermission(this)) {
             com.example.gemini.data.service.TermuxService.start(this)
             com.example.gemini.data.local.LocalServerManager.autoStartOnAppLaunch(this)
         }
+    }
+
+    override fun onPause() {
+        com.example.gemini.data.AppVisibility.onPause()
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {

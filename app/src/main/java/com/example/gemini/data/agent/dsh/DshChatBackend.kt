@@ -1195,6 +1195,25 @@ class DshChatBackend(
         setMessages(_messages.value.map { if (it.isStreaming) it.copy(isStreaming = false) else it })
         saveMessages()
         scheduleIdleStop()
+        notifyIfInBackground()
+    }
+
+    /**
+     * A turn can take minutes; if the user left the app, say the answer is ready instead of leaving
+     * it unseen. In the foreground the chat already shows it, so nothing is posted.
+     */
+    private fun notifyIfInBackground() {
+        if (com.example.gemini.data.AppVisibility.inForeground) return
+        if (_conversationError.value != null) return
+        val answer = _messages.value.lastOrNull { it.role == MessageRole.ASSISTANT && it.content.isNotBlank() }
+            ?: return
+        runCatching {
+            com.example.gemini.data.notifications.AgentNotifications.turnFinished(
+                application,
+                "DeepSeek Harness",
+                answer.content,
+            )
+        }
     }
 
     /**
