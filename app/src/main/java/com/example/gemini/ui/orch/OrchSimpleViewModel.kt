@@ -344,6 +344,24 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
 
     fun clearTerminal() = _state.update { it.copy(terminalLines = emptyList()) }
 
+    /**
+     * A task whose claim failed stays `queued` forever: the CLI can fail only a running task and
+     * archive only a terminal one. Removing the queued record is the only way to free the scope.
+     */
+    fun cancelStuckTask() {
+        val s = _state.value
+        val id = s.taskId ?: return
+        val env = s.env ?: return
+        val file = java.io.File("${env.workspace}/tasks/$id.json")
+        val deleted = runCatching { file.exists() && file.delete() }.getOrDefault(false)
+        if (deleted) {
+            _state.update { it.copy(taskId = null, steps = defaultSteps(), running = false) }
+            log("Task $id anulat: fișierul a fost șters, scope-ul e liber.")
+        } else {
+            _state.update { it.copy(error = "Nu am putut șterge taskul $id.") }
+        }
+    }
+
     fun dismissMessage() = _state.update { it.copy(message = null, error = null) }
 
     fun logLine(line: String) = log(line)

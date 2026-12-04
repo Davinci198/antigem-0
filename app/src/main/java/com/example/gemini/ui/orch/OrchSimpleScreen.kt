@@ -505,6 +505,11 @@ private fun TimelineSection(state: SimpleOrchState, vm: OrchSimpleViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        if (state.taskId != null && state.steps.getOrNull(1)?.status == StepStatus.BLOCKED) {
+            OutlinedButton(onClick = vm::cancelStuckTask, modifier = Modifier.fillMaxWidth()) {
+                Text("Anulează taskul blocat (eliberează folderul)", fontSize = 12.sp)
+            }
+        }
     }
 }
 
