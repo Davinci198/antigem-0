@@ -46,14 +46,14 @@ enum class SimpleAgentType(
         "Hermes",
         "Agent din aplicație, prin bridge.",
         "App / Bridge",
-        "~/dev/antigem",
+        "/root/dev/antigem-0",
         false
     ),
     DSH(
         "DSH - DeepSeek Harness",
         "Agent din aplicație, workspace prin bridge.",
         "App / Bridge",
-        "~/dev/antigem",
+        "/root/dev/antigem-0",
         false
     )
 }
@@ -244,15 +244,8 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun setAgent(agent: SimpleAgentType) {
-        _state.update {
-            val previousDefault = it.agent.defaultFolder
-            val folder = when {
-                it.agent == agent -> it.folder
-                it.folder.isBlank() || it.folder == previousDefault -> agent.defaultFolder
-                else -> it.folder // keep a folder the user typed himself
-            }
-            it.copy(agent = agent, folder = folder)
-        }
+        // The folder is the user's choice; switching the agent must not move the scope silently.
+        _state.update { it.copy(agent = agent) }
         log("Agent principal: ${agent.label} - mediu ${agent.environment}")
     }
 
@@ -416,7 +409,7 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
             add("--budget"); add(s.budget)
             add("--model"); add(selectedModel(s.subagents))
         }
-        log("$ orch ${args.joinToString(" ") { quote(it) }}")
+        log("$ orch " + args.joinToString(" ") { shellToken(it) })
         viewModelScope.launch {
             when (val result = OrchCli.orch(getApplication<Application>(), args, 90, env.gitEnv())) {
                 is OrchResult.Ok -> {
@@ -448,16 +441,17 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
                         }
                         log("Nu se simulează pașii următori: fan-out, finish și CI cer agentul pornit.")
                     } else {
+                        val reason = failureReason(output, result.value.exitCode)
                         _state.update {
                             it.copy(
                                 running = false,
-                                error = "orch new a ieșit cu cod ${result.value.exitCode}.",
+                                error = reason,
                                 steps = it.steps.mapIndexed { index, step ->
                                     if (index == 0) step.copy(status = StepStatus.BLOCKED) else step
                                 }
                             )
                         }
-                        log("orch new a ieșit cu cod ${result.value.exitCode}.")
+                        log(reason)
                     }
                 }
                 is OrchResult.Refused -> failStart(result.message)
@@ -479,6 +473,17 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
         log("Eroare: $reason")
     }
 
+    private fun failureReason(output: String, code: Int): String {
+        val line = output.lineSequence().map { it.trim() }.firstOrNull {
+            it.startsWith("refused:", ignoreCase = true) || it.startsWith("error:", ignoreCase = true)
+        } ?: return "orch new a ieșit cu cod $code."
+        return if (line.contains("scope overlap", ignoreCase = true)) {
+            "Există deja un task activ pe același folder. Arhivează-l sau alege alt folder.\n\n$line"
+        } else {
+            line
+        }
+    }
+
     private fun extractTaskId(output: String): String? {
         Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
             .find(output)?.let { return it.value }
@@ -488,4 +493,8 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun quote(value: String): String =
         if (value.isBlank()) "''" else "'" + value.replace("'", "'\\''") + "'"
+
+    /** Human display: quote only tokens that would need it in a shell. */
+    private fun shellToken(value: String): String =
+        if (value.any { it.isWhitespace() || it == '\'' || it == '"' || it == '$' }) quote(value) else value
 }
