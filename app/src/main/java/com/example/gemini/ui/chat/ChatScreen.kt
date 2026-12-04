@@ -170,6 +170,8 @@ fun ChatScreen(
     val dshHasOlder by viewModel.dshHasOlder.collectAsState()
     val dshSubagents by viewModel.dshSubagents.collectAsState()
     val attention by viewModel.attention.collectAsState()
+    val dshPlanActive by viewModel.dshPlanActive.collectAsState()
+    val dshTodos by viewModel.dshTodos.collectAsState()
     // the Antigravity hub's connection state only speaks for Antigravity chats; each other agent has its own
     val isAgyChat = activeAgent == com.example.gemini.domain.model.AgentKind.AGY
     val openCodeBackend = viewModel.openCodeBackend
@@ -1695,6 +1697,43 @@ fun ChatScreen(
                                 ) {
                                     // A stored DSH chat holds the last page in memory; older turns come
                                     // back one page at a time instead of parsing the whole log on open.
+                                    // The harness tracks a plan mode and a todo list inside the session;
+                                    // they are part of the turn, so they belong above the messages.
+                                    if (isDshChat && (dshPlanActive || dshTodos.isNotEmpty())) {
+                                        item(key = "dsh-plan") {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                            ) {
+                                                if (dshPlanActive) {
+                                                    Text(
+                                                        stringResource(R.string.chat_dsh_plan),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
+                                                if (dshTodos.isNotEmpty()) {
+                                                    Text(
+                                                        stringResource(
+                                                            R.string.chat_dsh_todos,
+                                                            dshTodos.count { it.status == "completed" },
+                                                            dshTodos.size
+                                                        ),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                    dshTodos.take(5).forEach { todo ->
+                                                        Text(
+                                                            (if (todo.status == "completed") "✓ " else "• ") + todo.content,
+                                                            fontSize = 11.sp,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                     if (attention.isNotEmpty()) {
                                         item(key = "attention") {
                                             Column(

@@ -281,8 +281,17 @@ sealed interface DshEvent {
     /** The turn or the process failed; [message] is user-facing. */
     data class Failed(val message: String) : DshEvent
 
+    /** The harness entered or left plan mode. */
+    data class PlanMode(val active: Boolean) : DshEvent
+
+    /** The harness rewrote the turn's todo list. */
+    data class Todos(val items: List<DshTodo>) : DshEvent
+
     data object Ignored : DshEvent
 }
+
+/** One entry of the harness's own todo list. */
+data class DshTodo(val content: String, val status: String)
 
 /**
  * Stateless-per-line decoder for the SDK stream. Stateful only to keep the
@@ -446,6 +455,17 @@ class DshSdkParser(sessionId: String) {
                 "blocked" -> DshEvent.Failed("DeepSeek Harness was blocked from completing the task")
                 "aborted" -> DshEvent.Failed("DeepSeek Harness cancelled the turn")
                 else -> DshEvent.TurnCompleted
+            }
+            "plan/mode" -> DshEvent.PlanMode(
+                (data["active"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true",
+            )
+            "todo/write" -> {
+                val items = (data["todos"] as? JsonArray)?.mapNotNull { entry ->
+                    val row = entry as? JsonObject ?: return@mapNotNull null
+                    val content = row.string("content") ?: return@mapNotNull null
+                    DshTodo(content, row.string("status") ?: "pending")
+                }.orEmpty()
+                DshEvent.Todos(items)
             }
             else -> DshEvent.Ignored
         }

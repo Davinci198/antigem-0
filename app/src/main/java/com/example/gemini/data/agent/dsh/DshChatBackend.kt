@@ -162,6 +162,14 @@ class DshChatBackend(
     private val _subagents = MutableStateFlow<List<DshDiskSessions.DiskSession>>(emptyList())
     val subagents: StateFlow<List<DshDiskSessions.DiskSession>> = _subagents.asStateFlow()
 
+    /** The harness's own plan mode for the open chat. */
+    private val _planActive = MutableStateFlow(false)
+    val planActive: StateFlow<Boolean> = _planActive.asStateFlow()
+
+    /** The turn's todo list as the harness rewrote it. */
+    private val _todos = MutableStateFlow<List<DshTodo>>(emptyList())
+    val todos: StateFlow<List<DshTodo>> = _todos.asStateFlow()
+
     /**
      * A booted `dsh --profile sdk` process kept alive for the next turn.
      *
@@ -392,6 +400,8 @@ class DshChatBackend(
         // the old conversation.
         oldestLoaded = 0
         _hasOlder.value = false
+        _planActive.value = false
+        _todos.value = emptyList()
         dropWarm()
         _messages.value = emptyList()
         _conversationError.value = null
@@ -450,6 +460,8 @@ class DshChatBackend(
         _messages.value = readMessages(id)
         oldestLoaded = 0
         _hasOlder.value = false
+        _planActive.value = false
+        _todos.value = emptyList()
         _conversationError.value = null
         _isLoadingConversation.value = false
         fillMissingTitle(id, _messages.value)
@@ -1064,6 +1076,8 @@ class DshChatBackend(
                                             opened.send(DshProtocol.serverRefusal(event.id, event.method))
                                         }
                                     }
+                                    is DshEvent.PlanMode -> _planActive.value = event.active
+                                    is DshEvent.Todos -> _todos.value = event.items
                                     is DshEvent.Text -> appendText(assistantId, event.delta)
                                     is DshEvent.Reasoning -> appendThought(assistantId, event.delta)
                                     is DshEvent.ToolStarted ->
