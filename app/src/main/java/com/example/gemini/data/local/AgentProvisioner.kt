@@ -1090,6 +1090,17 @@ PYEOF
     private fun markerFile(context: Context, agent: Agent): File =
         File(LocalEnvironmentManager.getUbuntuRootDir(context), agent.markerName)
 
+    /**
+     * The dsh version recorded in the container at install time, or null when the harness was never
+     * installed. Reads a marker file, so it costs nothing and works while the guest is stopped.
+     */
+    fun installedDshVersion(context: Context): String? {
+        val appContext = context.applicationContext
+        if (LocalEnvironmentManager.isTermuxPackage(appContext)) return null
+        val dsh = agents.firstOrNull { it.label == "dsh" } ?: return null
+        return markerFile(appContext, dsh).readTextOrNull()?.trim()?.takeIf { it.isNotBlank() }
+    }
+
     private fun File.ensureDirectory() {
         if (!isDirectory) {
             mkdirs()

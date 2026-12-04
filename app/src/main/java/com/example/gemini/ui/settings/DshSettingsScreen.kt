@@ -121,6 +121,16 @@ fun DshSettingsScreen() {
         Card {
             Text(stringResource(R.string.dsh_settings_container), fontWeight = FontWeight.SemiBold)
             Line(stringResource(R.string.setui_dsh_label_harness), if (installed) stringResource(R.string.setui_dsh_installed) + (dshStatus?.version?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") else stringResource(R.string.setui_dsh_not_installed))
+            // A version recorded at install time that is not the one this build ships means the container
+            // is behind: say it, because nothing else in the app would ever tell the user.
+            val installedVersion = remember(installed) { AgentProvisioner.installedDshVersion(context) }
+            if (installed && !installedVersion.isNullOrBlank() && installedVersion != AgentProvisioner.DSH_VERSION) {
+                Text(
+                    stringResource(R.string.dsh_settings_update_available, installedVersion, AgentProvisioner.DSH_VERSION),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+            }
             Line(stringResource(R.string.dsh_settings_payload), DshGuestPaths.DSH_PAYLOAD)
             Line(stringResource(R.string.dsh_settings_workspace), DshGuestPaths.SHARED_WORKSPACE)
             Line(stringResource(R.string.setui_dsh_label_profiles), "${DshGuestPaths.DSH_HOME}/profiles/{sdk,web}")
@@ -198,6 +208,13 @@ fun DshSettingsScreen() {
                 checked = host == DshHostKind.BRIDGE,
                 onChange = { prefs.setHost(if (it) DshHostKind.BRIDGE else DshHostKind.PROOT) }
             )
+            if (host == DshHostKind.BRIDGE) {
+                Text(
+                    stringResource(R.string.dsh_settings_bridge_unsupported),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Toggle(
                 title = stringResource(R.string.dsh_settings_full_access),
                 subtitle = if (fullAccess) stringResource(R.string.dsh_settings_full_on)

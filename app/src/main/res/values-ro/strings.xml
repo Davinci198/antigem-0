@@ -94,6 +94,8 @@
     <string name="dsh_settings_bridge_host">Gazdă bridge</string>
     <string name="dsh_settings_bridge_on">Prin bridge-ul aplicației</string>
     <string name="dsh_settings_bridge_off">Direct în container (proot)</string>
+    <string name="dsh_settings_bridge_unsupported">Bridge-ul încă nu servește sesiuni DSH, așa că aplicația folosește hostul din interior.</string>
+    <string name="dsh_settings_update_available">Actualizare disponibilă: instalat %1$s, build-ul așteaptă %2$s</string>
     <string name="dsh_settings_full_access">Acces complet</string>
     <string name="dsh_settings_full_on">danger-full-access: sesiunea poate scrie în afara spațiului de lucru. Se aplică la sesiunea următoare.</string>
     <string name="dsh_settings_full_off">workspace-write: sesiunea rămâne în spațiul de lucru</string>
