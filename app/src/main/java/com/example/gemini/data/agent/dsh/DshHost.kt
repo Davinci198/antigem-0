@@ -747,7 +747,9 @@ object DshGuestEnvironment {
                     com.example.gemini.data.automation.AndroidAutomation.isServiceEnabledInSettings(context)
             }.getOrDefault(false)
         ) servers += "android_automation"
-        return servers
+        // The user can still turn one off in Settings: a row for a server they do not want costs a
+        // client that fails to start on every session.
+        return servers - DshPreferences(context).disabledServers()
     }
 }
 

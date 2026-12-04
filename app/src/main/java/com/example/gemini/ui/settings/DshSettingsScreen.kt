@@ -270,6 +270,42 @@ fun DshSettingsScreen() {
             )
         }
 
+        // ── MCP servers ─────────────────────────────────────────────────────
+        Card {
+            Text(stringResource(R.string.dsh_settings_mcp_title), fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(R.string.dsh_settings_mcp_hint),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            var disabledServers by remember { mutableStateOf(prefs.disabledServers()) }
+            listOf(
+                "antigem" to "AntiGem",
+                "browser" to "Browser",
+                "terminal" to "Terminal",
+                "google_flow" to "Google Flow",
+                "custom_plugin_developer" to "Plugin developer",
+                "android_automation" to "Android automation",
+                "notes" to "Notes",
+                "theme" to "Theme",
+            ).forEach { (id, label) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = id !in disabledServers,
+                        onCheckedChange = { enabled ->
+                            prefs.setServerEnabled(id, enabled)
+                            disabledServers = prefs.disabledServers()
+                            report = DshMaintenance.rewriteRows(context)
+                        }
+                    )
+                }
+            }
+        }
+
         // ── plugin ──────────────────────────────────────────────────────────
         Card {
             Text(stringResource(R.string.dsh_settings_plugin), fontWeight = FontWeight.SemiBold)

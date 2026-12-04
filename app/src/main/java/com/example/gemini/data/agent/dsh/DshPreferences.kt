@@ -67,6 +67,21 @@ class DshPreferences(context: Context) {
     /** Read from storage, for the second instance the backend holds (see [fullAccessNow]). */
     fun idleStopMinutesNow(): Int = readIdleStopMinutes()
 
+    /**
+     * Bridge servers the user turned off.
+     *
+     * Stored as the disabled set, not the enabled one: a server that appears in a later build is on by
+     * default, and an old preference cannot silently hide it.
+     */
+    fun disabledServers(): Set<String> =
+        prefs.getStringSet(KEY_DISABLED_SERVERS, emptySet()).orEmpty().toSet()
+
+    fun setServerEnabled(name: String, enabled: Boolean) {
+        val next = disabledServers().toMutableSet()
+        if (enabled) next.remove(name) else next.add(name)
+        prefs.edit().putStringSet(KEY_DISABLED_SERVERS, next).apply()
+    }
+
     private fun readIdleStopMinutes(): Int =
         prefs.getInt(KEY_IDLE_STOP_MINUTES, DEFAULT_IDLE_STOP_MINUTES).coerceIn(0, 24 * 60)
 
@@ -121,6 +136,7 @@ class DshPreferences(context: Context) {
         private const val KEY_HOST = "host"
         private const val KEY_FULL_ACCESS = "full_access"
         private const val KEY_IDLE_STOP_MINUTES = "idle_stop_minutes"
+        private const val KEY_DISABLED_SERVERS = "disabled_servers"
         private const val KEY_PROVIDER = "provider"
         private const val KEY_MODEL = "model"
         private const val KEY_API_KEY = "api_key"
