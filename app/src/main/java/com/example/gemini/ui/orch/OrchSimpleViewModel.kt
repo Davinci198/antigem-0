@@ -147,7 +147,7 @@ data class SimpleOrchState(
     val allowMerge: Boolean = false,
     val terminalState: TerminalState = TerminalState.NORMAL,
     val terminalLines: List<String> = emptyList(),
-    val steps: List<OrchStep> = defaultSteps(true),
+    val steps: List<OrchStep> = defaultSteps(),
     val expanded: Set<Int> = setOf(0, 1),
     val advancedMode: Boolean = false,
     val env: OrchEnv? = null,
@@ -168,7 +168,7 @@ fun defaultSubagents(): List<SubagentConfig> = listOf(
     SubagentConfig("docs", "Documentație", "Scrie explicații")
 )
 
-fun defaultSteps(expandedFirst: Boolean): List<OrchStep> = listOf(
+fun defaultSteps(): List<OrchStep> = listOf(
     OrchStep("Creează task", "orch new"),
     OrchStep("Creează worktree + branch feat/orch-...", "orch claim"),
     OrchStep("Subagenții lucrează în paralel (fan-out)", "orch fanout"),
@@ -316,7 +316,8 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
 
     fun providerConfigured(provider: SubagentProvider): Boolean = when (provider) {
         SubagentProvider.AUTO -> true
-        SubagentProvider.OPENCODE -> _state.value.rosterLoaded && _state.value.rosterModels.isNotEmpty()
+        // OpenCode always has the static catalogue; the roster only extends it.
+        SubagentProvider.OPENCODE -> true
         else -> true // TODO: read Claude/Hermes/DSH settings when their repositories expose a model list.
     }
 
@@ -340,7 +341,7 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
         val model = selectedModel(s.subagents)
         val lines = mutableListOf(
             "orch new --goal ${quote(s.subject.ifBlank { "<subiect>" })} --owner ${s.taskType.owner} " +
-                "--scope ${quote(s.folder.ifBlank { "<folder>" })} --budget ${s.budget} --model $model",
+                "--scope ${quote(expandHome(s.folder.ifBlank { "<folder>" }))} --budget ${s.budget} --model $model",
             "orch claim $id"
         )
         if (!s.allowCommit) {
@@ -402,7 +403,7 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
             it.copy(
                 running = true,
                 expanded = (it.expanded - setOf(1, 2, 3)) + 4,
-                steps = defaultSteps(true).mapIndexed { index, step ->
+                steps = defaultSteps().mapIndexed { index, step ->
                     if (index == 0) step.copy(status = StepStatus.RUNNING) else step
                 }
             )

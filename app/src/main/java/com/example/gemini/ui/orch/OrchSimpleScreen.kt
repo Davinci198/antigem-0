@@ -45,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.gemini.data.orch.OrchLaneHost
 import com.example.gemini.ui.orch.components.AgentPicker
 import com.example.gemini.ui.orch.components.FolderPicker
 import com.example.gemini.ui.orch.components.OrchTerminalCard
@@ -69,7 +68,6 @@ object OrchSimpleColors {
  */
 @Composable
 fun OrchSimpleScreen(
-    laneHost: OrchLaneHost? = null,
     vm: OrchSimpleViewModel = viewModel()
 ) {
     val state by vm.state.collectAsState()
@@ -153,7 +151,7 @@ fun OrchSimpleScreen(
                 ExpandableSection(
                     index = 4,
                     title = "Ce se întâmplă automat",
-                    badge = if (state.running) "Rulează · pas ${currentStep(state)}/7" else "În așteptare",
+                    badge = timelineBadge(state),
                     expanded = 4 in state.expanded,
                     onToggle = { vm.toggleSection(4) }
                 ) {
@@ -679,6 +677,13 @@ private fun permissionsBadge(state: SimpleOrchState): String {
     val push = if (state.allowPush) "Push ON" else "Push OFF"
     val merge = if (state.allowMerge) "Merge ON" else "Merge OFF"
     return "$commit · $push · $merge"
+}
+
+private fun timelineBadge(state: SimpleOrchState): String = when {
+    state.running -> "Rulează · pas ${currentStep(state)}/7"
+    state.steps.any { it.status == StepStatus.BLOCKED } -> "Blocat"
+    state.steps.all { it.status == StepStatus.DONE } -> "Gata"
+    else -> "În așteptare"
 }
 
 private fun currentStep(state: SimpleOrchState): Int =
