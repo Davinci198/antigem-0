@@ -266,6 +266,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
     /** Prepends the previous page of stored DSH messages to the open chat. */
     fun loadOlderDsh() = dshBackend.loadOlder()
 
+    /** Subagent chats the harness spawned for the open DSH chat. */
+    val dshSubagents: StateFlow<List<com.example.gemini.data.agent.dsh.DshDiskSessions.DiskSession>>
+        get() = dshBackend.subagents
+
     val isStreaming = byAgent(agyBackend.isStreaming, claudeBackend.isStreaming, hermesBackend.isStreaming, openCodeBackend.isStreaming, dshBackend.isStreaming)
     val availableModels = byAgent(agyBackend.availableModels, claudeBackend.availableModels, agyBackend.availableModels, openCodeBackend.availableModels, dshBackend.availableModels)
     val enabledModelIds = agyBackend.enabledModelIds

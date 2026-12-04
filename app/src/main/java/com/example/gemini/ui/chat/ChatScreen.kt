@@ -168,6 +168,7 @@ fun ChatScreen(
     val isOpenCodeChat = activeAgent == com.example.gemini.domain.model.AgentKind.OPENCODE
     val isDshChat = activeAgent == com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS
     val dshHasOlder by viewModel.dshHasOlder.collectAsState()
+    val dshSubagents by viewModel.dshSubagents.collectAsState()
     // the Antigravity hub's connection state only speaks for Antigravity chats; each other agent has its own
     val isAgyChat = activeAgent == com.example.gemini.domain.model.AgentKind.AGY
     val openCodeBackend = viewModel.openCodeBackend
@@ -1693,6 +1694,30 @@ fun ChatScreen(
                                 ) {
                                     // A stored DSH chat holds the last page in memory; older turns come
                                     // back one page at a time instead of parsing the whole log on open.
+                                    // The harness records subagent chats as their own sessions; without this
+                                    // row the work they did is invisible in the app.
+                                    if (isDshChat && dshSubagents.isNotEmpty()) {
+                                        item(key = "dsh-subagents") {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    stringResource(R.string.chat_dsh_subagents, dshSubagents.size),
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                dshSubagents.forEach { child ->
+                                                    Text(
+                                                        "• " + (child.title ?: child.id.take(8)),
+                                                        fontSize = 11.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                     if (isDshChat && dshHasOlder) {
                                         item(key = "dsh-load-older") {
                                             Box(

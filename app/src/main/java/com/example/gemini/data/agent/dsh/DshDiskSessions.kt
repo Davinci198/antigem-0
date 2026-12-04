@@ -44,6 +44,8 @@ object DshDiskSessions {
         val model: String?,
         /** The guest directory the harness ran that chat in, e.g. `/root/chat`. */
         val workspace: String?,
+        /** Id of the chat that spawned this one as a subagent, when it is one. */
+        val parentId: String? = null,
     )
 
     /** One readable message of a stored transcript. */
@@ -67,6 +69,7 @@ object DshDiskSessions {
                 provider = row.string("provider")?.takeIf { it.isNotBlank() },
                 model = row.string("model")?.takeIf { it.isNotBlank() },
                 workspace = guestPathOf(row.string("workspace")),
+                parentId = row.string("parent"),
             )
         }.sortedByDescending { it.updatedAt }
     }
@@ -376,6 +379,17 @@ object DshDiskSessions {
             process.stdout.write(JSON.stringify(events.slice(-last)));
           }
         } else if (mode === '--list') {
+          // A subagent chat carries its parent in the session header, the first line of the log.
+          function parentOf(s) {
+            try {
+              let buffer = fs.readFileSync(s.log);
+              if (s.log.endsWith('.zstd')) buffer = inflate(buffer);
+              const first = buffer.toString('utf8').split('\n').find(l => l.trim());
+              const entry = JSON.parse(first);
+              const header = entry.header || entry;
+              return header.parentSession || null;
+            } catch (e) { return null; }
+          }
           const answer = sessions().filter(s => s.log).map(s => {
             const r = rows(s.id);
             const title = r.title && r.title.val;
@@ -389,7 +403,8 @@ object DshDiskSessions {
               title: typeof title === 'string' ? title : null,
               turns: stats.turns || 0,
               provider: used.provider || null,
-              model: used.model || null
+              model: used.model || null,
+              parent: parentOf(s)
             };
           });
           process.stdout.write(JSON.stringify(answer));

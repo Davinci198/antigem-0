@@ -104,6 +104,7 @@
     <string name="dsh_settings_test">Testează endpointul</string>
     <string name="dsh_settings_not_sent">%1$d atașament(e) nu au putut fi trimise: doar fișierele din container ajung la DSH.</string>
     <string name="chat_load_older">Încarcă mesaje mai vechi</string>
+    <string name="chat_dsh_subagents">%1$d chat(uri) de subagent</string>
     <string name="dsh_settings_mcp_title">Servere MCP</string>
     <string name="dsh_settings_mcp_hint">Ce unelte din bridge poate apela DeepSeek Harness. Schimbarea se scrie în profilul sdk și se aplică la următoarea pornire a harness-ului.</string>
     <string name="dsh_settings_plugins_title">Bundle de pluginuri</string>

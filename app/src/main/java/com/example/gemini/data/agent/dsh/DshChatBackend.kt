@@ -158,6 +158,10 @@ class DshChatBackend(
     private val _hasOlder = MutableStateFlow(false)
     val hasOlder: StateFlow<Boolean> = _hasOlder.asStateFlow()
 
+    /** Chats this one spawned as subagents, read from the harness's session store. */
+    private val _subagents = MutableStateFlow<List<DshDiskSessions.DiskSession>>(emptyList())
+    val subagents: StateFlow<List<DshDiskSessions.DiskSession>> = _subagents.asStateFlow()
+
     /**
      * A booted `dsh --profile sdk` process kept alive for the next turn.
      *
@@ -446,6 +450,7 @@ class DshChatBackend(
         if (_messages.value.isEmpty() && conversation.stepCount > 0) hydrateFromDisk(conversation)
         // The page may have added turns since this chat was last opened: fold them in too.
         mergeDiskTranscript(conversation)
+        refreshSubagents(conversation)
     }
 
     /**
@@ -1196,6 +1201,7 @@ class DshChatBackend(
         saveMessages()
         scheduleIdleStop()
         notifyIfInBackground()
+        store.currentConversation.value?.let { refreshSubagents(it) }
     }
 
     /**
@@ -1788,6 +1794,18 @@ class DshChatBackend(
             oldestLoaded = skip
             _hasOlder.value = skip > 0
             Log.i(TAG, "loaded ${deduped.size} older message(s) from the container")
+        }
+    }
+
+    /**
+     * Refreshes the subagent chats of [conversation] from the session store: a child carries its
+     * parent's session id in the header, which the reader now returns for every chat.
+     */
+    private fun refreshSubagents(conversation: Conversation) {
+        backendScope.launch {
+            val all = runCatching { DshDiskSessions.list(application) }.getOrDefault(emptyList())
+            val mine = all.filter { it.parentId == conversation.sessionId }
+            if (store.currentConversation.value?.id == conversation.id) _subagents.value = mine
         }
     }
 

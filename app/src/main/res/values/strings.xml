@@ -101,6 +101,7 @@
     <string name="dsh_settings_test">Test endpoint</string>
     <string name="dsh_settings_not_sent">%1$d attachment(s) could not be sent: only files already inside the container reach DSH.</string>
     <string name="chat_load_older">Load older messages</string>
+    <string name="chat_dsh_subagents">%1$d subagent chat(s)</string>
     <string name="dsh_settings_mcp_title">MCP servers</string>
     <string name="dsh_settings_mcp_hint">Which bridge tools DeepSeek Harness may call. A change is written into the sdk profile and applies the next time the harness starts.</string>
     <string name="dsh_settings_plugins_title">Plugin bundles</string>

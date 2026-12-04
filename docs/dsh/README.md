@@ -55,6 +55,7 @@ value look like "not a path" and every lane silently ran in the shared folder.
 | Update / rollback | install job + version check | update button re-installs the pinned version; no rollback |
 | Cancel that kills shell jobs | `/cancel` returns `killedJobs` | stop closes the process |
 | Attention feed | `attention.go` | partial: a finished DSH turn posts a notification when the app is in the background |
+| Subagent chats | `parent_session` in `/sessions` | shown: the chat lists the child sessions the harness recorded |
 | Idle stop | configurable, 30 min default | implemented: closes the warm process after the set idle time |
 
 ## How to test a change without a local build
