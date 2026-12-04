@@ -105,7 +105,12 @@ object DshProtocol {
             put("model", model)
         })
 
-    fun promptFrame(sessionId: String, text: String, id: Int = PROMPT_ID): String =
+    fun promptFrame(
+        sessionId: String,
+        text: String,
+        images: List<DshAttachments.Stored> = emptyList(),
+        id: Int = PROMPT_ID,
+    ): String =
         frame(id, "session/prompt", buildJsonObject {
             put("sessionId", sessionId)
             put("contentBlocks", buildJsonArray {
@@ -113,6 +118,19 @@ object DshProtocol {
                     put("type", "text")
                     put("text", text)
                 })
+                images.forEach { image ->
+                    add(buildJsonObject {
+                        put("type", "image")
+                        put("attachment", buildJsonObject {
+                            put("attachmentId", image.id)
+                            put("mediaType", image.mediaType)
+                            put("bytes", image.bytes)
+                            put("width", image.width)
+                            put("height", image.height)
+                            put("name", image.name)
+                        })
+                    })
+                }
             })
         })
 

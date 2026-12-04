@@ -600,7 +600,21 @@ class DshChatBackend(
         // image blocks yet (the SDK wants an attachment id from DSH's own store), so an image that is
         // only a shrunk copy is called out instead of silently dropped.
         val refs = AttachedFiles.refsOf(attachments)
-        val dropped = attachments.size - refs.size
+        // An image the picker copied is a shrunk base64 copy; it goes into the harness's own
+        // content-addressed store first, then the message refers to it by id.
+        val images = attachments.mapNotNull { attachment ->
+            if (!attachment.isImage) return@mapNotNull null
+            val base64 = attachment.base64 ?: return@mapNotNull null
+            val bytes = runCatching { android.util.Base64.decode(base64, android.util.Base64.DEFAULT) }.getOrNull()
+                ?: return@mapNotNull null
+            DshAttachments.store(
+                application,
+                bytes,
+                attachment.mimeType ?: "image/jpeg",
+                attachment.name,
+            )
+        }
+        val dropped = attachments.size - refs.size - images.size
         val promptText = buildString {
             append(content)
             if (refs.isNotEmpty()) append("\n\n").append(AttachedFiles.block(refs))
@@ -638,7 +652,7 @@ class DshChatBackend(
         }
 
         activeTurn = backendScope.launch {
-            runTurn(conversation, promptText, assistant.id)
+            runTurn(conversation, promptText, assistant.id, images)
         }
     }
 
@@ -798,7 +812,12 @@ class DshChatBackend(
         }
     }
 
-    private suspend fun runTurn(conversation: Conversation, prompt: String, assistantId: String) {
+    private suspend fun runTurn(
+        conversation: Conversation,
+        prompt: String,
+        assistantId: String,
+        images: List<DshAttachments.Stored> = emptyList(),
+    ) {
         val turnStartedAt = System.currentTimeMillis()
         val route = resolvedRoute(prefs.route.value)
         // What the pill shows next to the numbers, the same shape the other agents print: provider/model.
@@ -934,7 +953,11 @@ class DshChatBackend(
                             if (isCommandLine(prompt)) {
                                 DshProtocol.queryFrame(sessionId = parser.sessionIdInUse, text = prompt)
                             } else {
-                                DshProtocol.promptFrame(sessionId = parser.sessionIdInUse, text = prompt)
+                                DshProtocol.promptFrame(
+                                    sessionId = parser.sessionIdInUse,
+                                    text = prompt,
+                                    images = images,
+                                )
                             },
                         )
                     }
