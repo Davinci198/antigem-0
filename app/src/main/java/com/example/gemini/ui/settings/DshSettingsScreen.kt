@@ -62,7 +62,7 @@ import kotlinx.coroutines.launch
  * each opening the controls it owns. The previous screen stacked every card in one column, which
  * turned into a long scroll where the thing you wanted was never where you looked first.
  */
-private enum class DshPage { MAIN, INSTALL, ROUTE, MCP, PLUGINS, SKILLS, SESSIONS, HOST }
+private enum class DshPage { MAIN, INSTALL, ROUTE, MCP, PLUGINS, SKILLS, SESSIONS, HOST, MAINT }
 
 @Composable
 fun DshSettingsScreen() {
@@ -79,6 +79,7 @@ fun DshSettingsScreen() {
         DshPage.SKILLS -> DshSkillsPage { page = DshPage.MAIN }
         DshPage.SESSIONS -> DshSessionsPage { page = DshPage.MAIN }
         DshPage.HOST -> DshHostPage(prefs) { page = DshPage.MAIN }
+        DshPage.MAINT -> DshMaintenancePage { page = DshPage.MAIN }
     }
 }
 
@@ -148,6 +149,12 @@ private fun DshMainPage(prefs: DshPreferences, onOpen: (DshPage) -> Unit) {
             )
         }
         Group {
+            GroupRow(
+                glyph = "🧹",
+                title = "Întreținere",
+                summary = "rescrie rândurile MCP, curăță sesiunile goale",
+                onClick = { onOpen(DshPage.MAINT) }
+            )
             GroupRow(
                 glyph = "⚙",
                 title = "Gazdă și permisiuni",
@@ -554,6 +561,42 @@ private fun DshSessionsPage(onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Anulează") } }
         )
+    }
+}
+
+@Composable
+private fun DshMaintenancePage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val busy by AgentProvisioner.busy.collectAsState()
+    var report by remember { mutableStateOf<String?>(null) }
+    var pruning by remember { mutableStateOf(false) }
+
+    Page("Întreținere", onBack) {
+        Text(
+            "Rescrie rândurile pe care le folosește pluginul dsh-antigem și curăță sesiunile care nu conțin nimic.",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Card {
+            Line("Plugin", if (DshMaintenance.pluginDir(context).isDirectory) "instalat" else "lipsește")
+            Button(
+                enabled = busy == null,
+                onClick = { report = DshMaintenance.rewriteRows(context) }
+            ) { Text("Rescrie rândurile MCP") }
+            FilledTonalButton(
+                enabled = busy == null && !pruning,
+                onClick = {
+                    pruning = true
+                    scope.launch {
+                        val removed = runCatching { DshMaintenance.pruneEmptySessions(context) }.getOrDefault(0)
+                        pruning = false
+                        report = if (removed > 0) "$removed sesiuni goale șterse." else "Nicio sesiune goală."
+                    }
+                }
+            ) { Text(if (pruning) "Se curăță…" else "Șterge sesiunile goale") }
+            report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
     }
 }
 
