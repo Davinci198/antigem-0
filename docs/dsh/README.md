@@ -1,0 +1,71 @@
+# DeepSeek Harness in AntiGem — how it is wired, and what is still missing
+
+This file is the short version of the audit done on 2026-12-04 against the upstream
+`standalone` branch (`SantoshKurmi/antigem`). It exists so the next person does not have
+to rediscover the architecture from six thousand lines of Kotlin.
+
+## Two hosts, one contract
+
+`DshHost` is the seam. `ProotDshHost` spawns `dsh --profile sdk` inside the app's Ubuntu
+container and speaks JSON-RPC over stdin/stdout (`DshProtocol.kt`). `BridgeDshHost` would
+use the Go bridge instead, so a session could outlive the app.
+
+**The bridge does not serve DSH sessions yet.** `agy_ide_bridge/main.go` answers every
+`/api/dsh/*` request with `503 unsupported`, so selecting the bridge host falls back to
+the in-app host. The settings screen now says so instead of switching silently.
+
+## Two surfaces
+
+1. **Native chat** — `DshChatBackend` drives the `sdk` profile: `initialize`,
+   `session/resume`, `session/prompt`, `session.event`, `turn/end`. Tool cards, approvals
+   and questions are rendered from those events.
+2. **Embedded GUI** — `DshWebServer` boots `dsh web --no-open --port 43117`, reads the
+   `dsh web: <url>?token=…` line and shows it in a WebView (`DshWebScreen`). MCP, plugins
+   and the provider editor live there, not in native screens.
+
+One session has one owner at a time; `DshSessionOwner` arbitrates between the two surfaces.
+
+## Version
+
+`AgentProvisioner.DSH_VERSION = "0.2.2-rc.5"` is the pinned release. The proot rewrite in
+`DshCompatPatch` is version-specific and throws on an unknown source shape instead of
+installing a runtime that breaks on the first session write.
+
+The settings screen compares the version marker written at install time with the pinned
+one and shows an update line when they differ. There is no one-tap update or rollback yet.
+
+## Workspaces
+
+A chat started by hand runs in `/root/workspace-dsh`, so the chat and the web page share
+one conversation list.
+
+A chat dispatched by the orchestrator runs in its task worktree: the lane writes
+`file:///root/dev/wt/<task>-<owner>` into the conversation, and `dshGuestWorkspace()`
+turns that into the guest path DSH expects. Before this, the `file://` prefix made the
+value look like "not a path" and every lane silently ran in the shared folder.
+
+## Known gaps (measured, not guessed)
+
+| Gap | Upstream has | Where it would go |
+| --- | --- | --- |
+| Paged transcript / older history | `sessions.go` pages by `seq` | `DshDiskSessions` reads whole logs today |
+| Attachments and images | `/attachment` + image blocks | native chat sends text only |
+| Provider editor | `providers.go`, `DshProvidersPage` | settings screen, writes profile patch |
+| Plugins / MCP native pages | `DshPluginsPage`, `DshMcpPage` | reachable only through the WebView |
+| Update / rollback | install job + version check | `AgentProvisioner` can only install |
+| Cancel that kills shell jobs | `/cancel` returns `killedJobs` | stop closes the process |
+| Attention feed, idle stop | `attention.go`, `/config` | not implemented |
+
+## How to test a change without a local build
+
+CI only: push a `feat/**` branch and run `build-standard.yml`; install the signed APK from
+the run artifact with `adb install -r`. A real harness run can be checked headlessly:
+
+```bash
+proot-distro login ubuntu --bind "$HOME/.dsh:/root/.dsh" -- bash -lc \
+  'export PROBE_KEY=…; dsh headless "create /root/dsh_probe.txt containing OK"'
+```
+
+A passing run exits 0, streams reasoning, runs the `bash` and `read` tools, and writes the
+file. That proves the runtime, not the app wiring: the Android side still has to be driven
+by hand.
