@@ -176,6 +176,16 @@ class DshChatBackend(
     val todos: StateFlow<List<DshTodo>> = _todos.asStateFlow()
 
     /**
+     * Tokens in the last request the harness sent, which is how full the context is. The window is
+     * only known for a custom route the user gave a contextWindow; DSH's built-in catalogue does not
+     * publish one, so the chat shows the used count alone in that case.
+     */
+    private val _contextTokens = MutableStateFlow(0)
+    val contextTokens: StateFlow<Int> = _contextTokens.asStateFlow()
+
+    fun contextWindow(): Int = prefs.route.value.custom?.contextWindow ?: 0
+
+    /**
      * A booted `dsh --profile sdk` process kept alive for the next turn.
      *
      * Booting the harness under PRoot costs several seconds — Node start-up, plugin
@@ -407,6 +417,7 @@ class DshChatBackend(
         _hasOlder.value = false
         _planActive.value = false
         _todos.value = emptyList()
+        _contextTokens.value = 0
         dropWarm()
         _messages.value = emptyList()
         _conversationError.value = null
@@ -467,6 +478,7 @@ class DshChatBackend(
         _hasOlder.value = false
         _planActive.value = false
         _todos.value = emptyList()
+        _contextTokens.value = 0
         _conversationError.value = null
         _isLoadingConversation.value = false
         fillMissingTitle(id, _messages.value)
@@ -1366,6 +1378,8 @@ class DshChatBackend(
 
     private fun addUsage(messageId: String, usage: DshUsage?, startedAt: Long, modelLabel: String) {
         if (usage == null) return
+        // The step's input is the conversation as the model saw it, so this is the live context size.
+        if (usage.inputTokens > 0) _contextTokens.value = usage.inputTokens
         setMessages(
             _messages.value.map { message ->
                 if (message.id != messageId) return@map message

@@ -266,6 +266,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
     /** Prepends the previous page of stored DSH messages to the open chat. */
     fun loadOlderDsh() = dshBackend.loadOlder()
 
+    /** Tokens in the harness's last request (the live context size). */
+    val dshContextTokens: StateFlow<Int> get() = dshBackend.contextTokens
+
+    /** The context window for the current route, or 0 when DSH does not publish one. */
+    fun dshContextWindow(): Int = dshBackend.contextWindow()
+
     /** The harness's plan mode for the open DSH chat. */
     val dshPlanActive: StateFlow<Boolean> get() = dshBackend.planActive
 

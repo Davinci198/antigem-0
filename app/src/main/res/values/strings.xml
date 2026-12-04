@@ -111,6 +111,8 @@
     <string name="chat_attention_clear">Clear</string>
     <string name="chat_plan_active">Plan mode is on</string>
     <string name="chat_todos_progress">%1$d of %2$d todos done</string>
+    <string name="chat_context_used">%1$s tokens in context</string>
+    <string name="chat_context_of">%1$s of %2$s tokens in context</string>
     <string name="dsh_settings_mcp_title">MCP servers</string>
     <string name="dsh_settings_mcp_hint">Which bridge tools DeepSeek Harness may call. A change is written into the sdk profile and applies the next time the harness starts.</string>
     <string name="dsh_settings_plugins_title">Plugin bundles</string>

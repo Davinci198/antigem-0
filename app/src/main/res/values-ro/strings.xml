@@ -114,6 +114,8 @@
     <string name="chat_attention_clear">Șterge</string>
     <string name="chat_plan_active">Modul plan este pornit</string>
     <string name="chat_todos_progress">%1$d din %2$d todo-uri făcute</string>
+    <string name="chat_context_used">%1$s tokeni în context</string>
+    <string name="chat_context_of">%1$s din %2$s tokeni în context</string>
     <string name="dsh_settings_mcp_title">Servere MCP</string>
     <string name="dsh_settings_mcp_hint">Ce unelte din bridge poate apela DeepSeek Harness. Schimbarea se scrie în profilul sdk și se aplică la următoarea pornire a harness-ului.</string>
     <string name="dsh_settings_plugins_title">Bundle de pluginuri</string>
