@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.gemini.data.orch.OrchLaneHost
 import com.example.gemini.ui.orch.components.AgentPicker
 import com.example.gemini.ui.orch.components.FolderPicker
 import com.example.gemini.ui.orch.components.OrchTerminalCard
@@ -68,9 +70,11 @@ object OrchSimpleColors {
  */
 @Composable
 fun OrchSimpleScreen(
+    laneHost: OrchLaneHost? = null,
     vm: OrchSimpleViewModel = viewModel()
 ) {
     val state by vm.state.collectAsState()
+    LaunchedEffect(laneHost) { vm.attachLaneHost(laneHost) }
     val clipboard = LocalClipboardManager.current
 
     Box(Modifier.fillMaxSize()) {

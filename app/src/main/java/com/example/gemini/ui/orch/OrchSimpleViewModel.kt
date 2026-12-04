@@ -5,8 +5,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gemini.data.orch.OrchCli
 import com.example.gemini.data.orch.OrchEnv
+import com.example.gemini.data.orch.OrchLaneHost
 import com.example.gemini.data.orch.OrchResult
 import com.example.gemini.data.orch.OrchRosterRepository
+import com.example.gemini.domain.model.AgentKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -157,6 +159,7 @@ data class SimpleOrchState(
     val rosterModels: List<String> = emptyList(),
     val rosterLoaded: Boolean = false,
     val running: Boolean = false,
+    val laneReady: Boolean = false,
     val taskId: String? = null,
     val message: String? = null,
     val error: String? = null
@@ -187,6 +190,13 @@ fun defaultSteps(): List<OrchStep> = listOf(
  * host, so they stay marked TODO instead of pretending to finish.
  */
 class OrchSimpleViewModel(application: Application) : AndroidViewModel(application) {
+
+    private var laneHost: OrchLaneHost? = null
+
+    fun attachLaneHost(host: OrchLaneHost?) {
+        laneHost = host
+        _state.update { it.copy(laneReady = host != null) }
+    }
 
     private val _state = MutableStateFlow(SimpleOrchState())
     val state: StateFlow<SimpleOrchState> = _state.asStateFlow()
@@ -513,19 +523,111 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
                         })
                     }
                     val details = OrchCli.show(getApplication<Application>(), id, env)
+                    var worktree: String? = null
+                    var branch = ""
                     if (details is OrchResult.Ok) {
-                        val worktree = details.value.optString("worktree")
-                        val branch = details.value.optString("branch")
-                        if (worktree.isNotBlank()) log("Worktree: $worktree")
+                        worktree = details.value.optString("worktree").takeIf { it.isNotBlank() }
+                        branch = details.value.optString("branch")
+                        if (worktree != null) log("Worktree: $worktree")
                         if (branch.isNotBlank()) log("Branch: $branch")
                     }
-                    log("Worktree + branch gata. Următorul pas are nevoie de agent să scrie raportul.")
+                    log("Worktree + branch gata.")
+                    runLaneAndFinish(env, id, worktree, branch)
                 } else {
                     blockStep(1, failureReason(out, claimed.value.exitCode))
                 }
             }
             is OrchResult.Refused -> blockStep(1, claimed.message)
             is OrchResult.Unavailable -> blockStep(1, claimed.reason)
+        }
+    }
+
+    private fun agentKind(type: SimpleAgentType): AgentKind = when (type) {
+        SimpleAgentType.ANTIGRAVITY -> AgentKind.AGY
+        SimpleAgentType.CLAUDE -> AgentKind.CLAUDE
+        SimpleAgentType.OPENCODE -> AgentKind.OPENCODE
+        SimpleAgentType.HERMES -> AgentKind.HERMES
+        SimpleAgentType.DSH -> AgentKind.DEEPSEEK_HARNESS
+    }
+
+    /** Steps 3-4: the chosen app agent works in the worktree, then finish moves the task to review. */
+    private suspend fun runLaneAndFinish(env: OrchEnv, id: String, worktree: String?, branch: String) {
+        val host = laneHost
+        val kind = agentKind(_state.value.agent)
+        if (host == null) {
+            blockStep(2, "Ecranul nu are acces la agenții din aplicație (lane host lipsă).")
+            return
+        }
+        setStep(2, StepStatus.RUNNING, "Agentul ${_state.value.agent.label} lucrează în worktree.")
+        log("Agent: ${_state.value.agent.label} (${kind.name})")
+        val report = "/sdcard/AntiGem/orch/workspace/reports/$id.md"
+        val prompt = buildString {
+            appendLine("You are the AntiGem orchestrator lane for task $id.")
+            appendLine("Goal: ${_state.value.subject.ifBlank { "(see orch show)" }}")
+            appendLine("Work only inside: ${worktree ?: "(no per-task worktree)"}")
+            if (branch.isNotBlank()) appendLine("Branch: $branch")
+            appendLine("Report path: $report")
+            appendLine("Run `orch show $id` for the exact worktree, branch and scope.")
+            appendLine("Make the change, leave a non-empty diff, and write the report to the report path.")
+            appendLine("Do not push. Do not run adb. Do not touch other tasks.")
+        }
+        val lane = host.dispatchLane(kind, prompt, worktree)
+        if (!lane.ok) {
+            blockStep(2, lane.error ?: "Agentul nu a răspuns.")
+            return
+        }
+        log("Agentul a terminat turnul.")
+        val saved = OrchCli.writeReport(
+            getApplication<Application>(),
+            report,
+            "# Lane report - ${kind.name}\n\n${lane.text}\n"
+        )
+        if (saved !is OrchResult.Ok) {
+            val why = when (saved) {
+                is OrchResult.Refused -> saved.message
+                is OrchResult.Unavailable -> saved.reason
+                else -> "eroare necunoscută"
+            }
+            blockStep(2, "Nu am putut scrie raportul: $why")
+            return
+        }
+        log("Raport scris: $report")
+        setStep(2, StepStatus.DONE, "Agentul a lucrat; raport scris.")
+        if (_state.value.reviewOnly) {
+            setStep(3, StepStatus.DONE, "Review only: raport scris, fără finish (nu există diff).")
+            setStep(4, StepStatus.SKIPPED, "Review only: fără CI, fără merge.")
+            log("Review complet. Citește raportul; taskul rămâne în running.")
+            return
+        }
+        setStep(3, StepStatus.RUNNING, "Finish: raport + diff.")
+        log("$ orch finish --report $report $id")
+        when (val finished = OrchCli.orch(
+            getApplication<Application>(),
+            listOf("finish", "--report", report, id),
+            240,
+            env.gitEnv()
+        )) {
+            is OrchResult.Ok -> {
+                val out = finished.value.output.trim()
+                if (out.isNotEmpty()) log(out)
+                if (finished.value.exitCode == 0) {
+                    setStep(3, StepStatus.DONE, "Task în review.")
+                    setStep(4, StepStatus.WAITING, "CI: cere un run GitHub real.")
+                    log("Task în review. CI-ul cere un run real; verdictul așteaptă CI.")
+                } else {
+                    blockStep(3, failureReason(out, finished.value.exitCode))
+                }
+            }
+            is OrchResult.Refused -> blockStep(3, finished.message)
+            is OrchResult.Unavailable -> blockStep(3, finished.reason)
+        }
+    }
+
+    private fun setStep(index: Int, status: StepStatus, note: String = "") {
+        _state.update {
+            it.copy(steps = it.steps.mapIndexed { i, step ->
+                if (i == index) step.copy(status = status, note = note.ifBlank { step.note }) else step
+            })
         }
     }
 

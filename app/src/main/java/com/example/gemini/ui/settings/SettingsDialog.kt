@@ -660,7 +660,7 @@ fun SettingsDialog(
                         onOpenAdbConnect = { currentSection = SettingsSection.ADB_CONNECT }
                     )
                     SettingsSection.ORCH_TASKS -> com.example.gemini.ui.orch.OrchestratorScreen(laneHost = orchLaneHost)
-                    SettingsSection.SIMPLE_ORCH -> com.example.gemini.ui.orch.OrchSimpleScreen()
+                    SettingsSection.SIMPLE_ORCH -> com.example.gemini.ui.orch.OrchSimpleScreen(laneHost = orchLaneHost)
                     SettingsSection.ABOUT -> AboutSubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder
