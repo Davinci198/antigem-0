@@ -13,6 +13,7 @@ import com.example.gemini.domain.model.ChoiceOption
 import com.example.gemini.domain.model.ChoiceQuestion
 import com.example.gemini.domain.model.ChoiceQuestionnaire
 import com.example.gemini.domain.model.Conversation
+import com.example.gemini.data.files.AttachedFiles
 import com.example.gemini.domain.model.MessageRole
 import com.example.gemini.domain.model.TokenUsage
 import com.example.gemini.domain.model.ToolCall
@@ -561,13 +562,23 @@ class DshChatBackend(
 
     override fun sendMessage(content: String) {
         val conversation = store.currentConversation.value ?: return
-        if (_isStreaming.value || content.isBlank()) return
+        val attachments = store.attachments.value
+        if (_isStreaming.value || (content.isBlank() && attachments.isEmpty())) return
+        store.attachments.value = emptyList()
         idleStopJob?.cancel()
+
+        // Files reach DSH the same way they reach every other agent: by path, in a hidden block the
+        // user never sees, because the harness opens them with its own tools. Images are not sent as
+        // image blocks yet (the SDK wants an attachment id from DSH's own store), so an image that is
+        // only a shrunk copy is called out instead of silently dropped.
+        val refs = AttachedFiles.refsOf(attachments)
+        val promptText = if (refs.isEmpty()) content else content + "\n\n" + AttachedFiles.block(refs)
 
         val userMessage = ChatMessage(
             conversationId = conversation.id,
             role = MessageRole.USER,
             content = content,
+            attachments = attachments,
         )
         val assistant = ChatMessage(
             conversationId = conversation.id,
@@ -584,7 +595,7 @@ class DshChatBackend(
         }
 
         activeTurn = backendScope.launch {
-            runTurn(conversation, content, assistant.id)
+            runTurn(conversation, promptText, assistant.id)
         }
     }
 

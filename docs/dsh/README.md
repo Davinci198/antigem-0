@@ -49,7 +49,7 @@ value look like "not a path" and every lane silently ran in the shared folder.
 | Gap | Upstream has | Where it would go |
 | --- | --- | --- |
 | Paged transcript / older history | `sessions.go` pages by `seq` | `DshDiskSessions` reads whole logs today |
-| Attachments and images | `/attachment` + image blocks | native chat sends text only |
+| Attachments and images | `/attachment` + image blocks | files go by path in a hidden block; images still text-only |
 | Provider editor | `providers.go`, `DshProvidersPage` | settings screen, writes profile patch |
 | Plugins / MCP native pages | `DshPluginsPage`, `DshMcpPage` | reachable only through the WebView |
 | Update / rollback | install job + version check | update button re-installs the pinned version; no rollback |
