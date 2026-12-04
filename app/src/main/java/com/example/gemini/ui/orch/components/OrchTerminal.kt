@@ -233,8 +233,9 @@ private fun TerminalLog(
     fontSize: androidx.compose.ui.unit.TextUnit = 12.sp
 ) {
     val listState = rememberLazyListState()
-    LaunchedEffect(lines.size) {
-        if (lines.isNotEmpty()) listState.scrollToItem(lines.size - 1)
+    LaunchedEffect(lines.size, running) {
+        val target = if (running) lines.size else lines.size - 1
+        if (target >= 0) listState.scrollToItem(target)
     }
     LazyColumn(
         state = listState,

@@ -62,6 +62,12 @@ fun PermissionsCard(
         if (!commit) {
             Warning("Fără Commit, munca nu se salvează. Finish va fi blocat.", OrchSimpleColors.Red)
         }
+        if (!commit && (push || merge)) {
+            Warning(
+                "Push sau Merge bifate fără Commit: nu există branch salvat, deci nu au ce trimite sau uni.",
+                OrchSimpleColors.Amber
+            )
+        }
         if (merge) {
             Warning(
                 "Ai bifat Merge automat. După Verdict PASS, branch-ul va fi unit în principal și, dacă Push e bifat, trimis pe GitHub.",

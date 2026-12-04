@@ -64,6 +64,12 @@ fun SubagentProviderPicker(
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    "Notă: `orch new` primește un singur --model, luat de la primul subagent cu provider fix. Diferențele per subagent se aplică la fan-out, încă TODO.",
+                    fontSize = 10.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Spacer(Modifier.height(10.dp))
                 Text("Aplică același provider la toți subagenții", fontSize = 12.sp)
                 Spacer(Modifier.height(6.dp))
@@ -74,7 +80,10 @@ fun SubagentProviderPicker(
                         modifier = Modifier.weight(1f),
                         onSelect = { applyToAll = it }
                     )
-                    OutlinedButton(onClick = { onApplyToAll(applyToAll) }) {
+                    OutlinedButton(
+                        onClick = { onApplyToAll(applyToAll) },
+                        enabled = configured(applyToAll)
+                    ) {
                         Text("Aplică", fontSize = 12.sp)
                     }
                 }

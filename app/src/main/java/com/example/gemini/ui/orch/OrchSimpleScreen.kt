@@ -83,7 +83,8 @@ fun OrchSimpleScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item { ScreenHeader(state, onExpandAll = vm::expandAll, onCollapseAll = vm::collapseAll, onAdvanced = vm::setAdvanced) }
-            item { EnvironmentBanner(state) }
+            item { EnvironmentBanner(state, onRetry = vm::reloadEnvironment) }
+            item { StartAction(state, vm) }
 
             item {
                 ExpandableSection(
@@ -227,6 +228,25 @@ fun OrchSimpleScreen(
 }
 
 @Composable
+private fun StartAction(state: SimpleOrchState, vm: OrchSimpleViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Button(
+            onClick = vm::start,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            enabled = state.subject.isNotBlank() && state.folder.isNotBlank() && !state.running
+        ) {
+            Text(if (state.running) "Se rulează..." else "Pornește automat", fontSize = 15.sp)
+        }
+        if (!state.subject.isNotBlank()) {
+            Text("Scrie mai întâi subiectul.", fontSize = 11.5.sp, color = OrchSimpleColors.Amber)
+        }
+        if (!state.folder.isNotBlank()) {
+            Text("Alege un folder ca să pornești.", fontSize = 11.5.sp, color = OrchSimpleColors.Red)
+        }
+    }
+}
+
+@Composable
 private fun ScreenHeader(
     state: SimpleOrchState,
     onExpandAll: () -> Unit,
@@ -268,19 +288,23 @@ private fun ScreenHeader(
 }
 
 @Composable
-private fun EnvironmentBanner(state: SimpleOrchState) {
+private fun EnvironmentBanner(state: SimpleOrchState, onRetry: () -> Unit) {
     val ready = state.orchReady
     Surface(
         color = if (ready) OrchSimpleColors.Green.copy(alpha = 0.12f) else OrchSimpleColors.Amber.copy(alpha = 0.12f),
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(Modifier.padding(10.dp)) {
-            Text(
-                if (ready) "Orchestrator disponibil" else "Orchestrator indisponibil",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (ready) OrchSimpleColors.Green else OrchSimpleColors.Amber
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (ready) "Orchestrator disponibil" else "Orchestrator indisponibil",
+                    modifier = Modifier.weight(1f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (ready) OrchSimpleColors.Green else OrchSimpleColors.Amber
+                )
+                TextButton(onClick = onRetry) { Text("Reîncearcă", fontSize = 11.sp) }
+            }
             Spacer(Modifier.height(2.dp))
             Text(
                 "Agent: ${state.agent.label} · Mediu: ${state.agent.environment}",
@@ -432,7 +456,7 @@ private fun TimelineSection(state: SimpleOrchState, vm: OrchSimpleViewModel) {
             }
         }
 
-        if (!state.allowMerge) {
+        if (!state.allowMerge && state.taskId != null) {
             Card(colors = CardDefaults.cardColors(containerColor = OrchSimpleColors.Amber.copy(alpha = 0.12f))) {
                 Column(Modifier.padding(10.dp)) {
                     Text(
@@ -452,28 +476,6 @@ private fun TimelineSection(state: SimpleOrchState, vm: OrchSimpleViewModel) {
 
         ActiveSubagents(state)
 
-        Button(
-            onClick = vm::start,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            enabled = state.subject.isNotBlank() && state.folder.isNotBlank() && !state.running
-        ) {
-            Text(if (state.running) "Se rulează..." else "Pornește automat", fontSize = 15.sp)
-        }
-        if (!state.subject.isNotBlank()) {
-            Text(
-                "Scrie mai întâi subiectul.",
-                fontSize = 11.5.sp,
-                color = OrchSimpleColors.Amber
-            )
-        }
-        if (!state.folder.isNotBlank()) {
-            Text(
-                "Alege un folder ca să pornești.",
-                fontSize = 11.5.sp,
-                color = OrchSimpleColors.Red
-            )
-        }
-
         if (state.terminalState == TerminalState.NORMAL) {
             OrchTerminalCard(
                 lines = state.terminalLines,
@@ -492,7 +494,7 @@ private fun TimelineSection(state: SimpleOrchState, vm: OrchSimpleViewModel) {
                 )
             }
         }
-        if (!state.allowMerge) {
+        if (!state.allowMerge && state.taskId != null) {
             Text(
                 "În terminal: Merge: SĂRIT - așteaptă decizia ta.",
                 fontSize = 11.sp,
@@ -540,9 +542,9 @@ private fun ActiveSubagents(state: SimpleOrchState) {
                     )
                 }
                 Text(
-                    if (state.running) "Lucrează" else "Așteaptă",
+                    "Pregătit",
                     fontSize = 10.5.sp,
-                    color = if (state.running) OrchSimpleColors.Green else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

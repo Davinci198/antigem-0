@@ -59,9 +59,9 @@ enum class SimpleAgentType(
 }
 
 enum class SimpleTaskType(val label: String, val owner: String, val budget: String, val hint: String) {
-    NEW_CODE("Cod nou", "specialist-code", "30", "Adaugă o funcționalitate nouă, de la zero."),
-    BUG("Repară bug", "specialist-code", "20", "Găsește cauza și repară o eroare existentă."),
-    DOCS("Documentație", "specialist-writer", "15", "Scrie sau actualizează explicații pentru cod.")
+    NEW_CODE("Cod nou", "specialist:code", "30", "Adaugă o funcționalitate nouă, de la zero."),
+    BUG("Repară bug", "specialist:bug", "20", "Găsește cauza și repară o eroare existentă."),
+    DOCS("Documentație", "specialist:research", "15", "Scrie sau actualizează explicații pentru cod.")
 }
 
 /**
@@ -201,6 +201,11 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
         _state.update { it.copy(terminalLines = (it.terminalLines + line).takeLast(400)) }
     }
 
+    fun reloadEnvironment() {
+        _state.update { it.copy(envError = null) }
+        loadEnvironment()
+    }
+
     private fun loadEnvironment() {
         viewModelScope.launch {
             when (val probed = OrchCli.env(getApplication<Application>())) {
@@ -240,7 +245,12 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setAgent(agent: SimpleAgentType) {
         _state.update {
-            val folder = if (it.agent == agent) it.folder else agent.defaultFolder
+            val previousDefault = it.agent.defaultFolder
+            val folder = when {
+                it.agent == agent -> it.folder
+                it.folder.isBlank() || it.folder == previousDefault -> agent.defaultFolder
+                else -> it.folder // keep a folder the user typed himself
+            }
             it.copy(agent = agent, folder = folder)
         }
         log("Agent principal: ${agent.label} - mediu ${agent.environment}")
@@ -252,13 +262,15 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
 
     fun setSubject(text: String) = _state.update { it.copy(subject = text) }
 
-    fun setFolder(path: String) = _state.update { it.copy(folder = path) }
+    fun setFolder(path: String) = _state.update { it.copy(folder = expandHome(path)) }
 
     fun toggleSection(index: Int) = _state.update {
         it.copy(expanded = if (index in it.expanded) it.expanded - index else it.expanded + index)
     }
 
-    fun expandAll() = _state.update { it.copy(expanded = setOf(0, 1, 2, 3, 4, 5)) }
+    fun expandAll() = _state.update {
+        it.copy(expanded = if (it.advancedMode) setOf(0, 1, 2, 3, 4, 5, 6) else setOf(0, 1, 2, 3, 4, 5))
+    }
 
     fun collapseAll() = _state.update { it.copy(expanded = emptySet()) }
 
@@ -304,7 +316,7 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
 
     fun providerConfigured(provider: SubagentProvider): Boolean = when (provider) {
         SubagentProvider.AUTO -> true
-        SubagentProvider.OPENCODE -> _state.value.rosterLoaded
+        SubagentProvider.OPENCODE -> _state.value.rosterLoaded && _state.value.rosterModels.isNotEmpty()
         else -> true // TODO: read Claude/Hermes/DSH settings when their repositories expose a model list.
     }
 
@@ -325,15 +337,20 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
     fun commandsPreview(): String {
         val s = _state.value
         val id = s.taskId ?: "<id>"
-        val model = s.subagents.firstOrNull { it.enabled && it.provider != SubagentProvider.AUTO }
-            ?.modelLabel ?: "auto"
+        val model = selectedModel(s.subagents)
         val lines = mutableListOf(
             "orch new --goal ${quote(s.subject.ifBlank { "<subiect>" })} --owner ${s.taskType.owner} " +
                 "--scope ${quote(s.folder.ifBlank { "<folder>" })} --budget ${s.budget} --model $model",
-            "orch claim $id",
+            "orch claim $id"
+        )
+        if (!s.allowCommit) {
+            lines += "# Commit nebifat: Finish va fi blocat. Nu se generează finish/ci/verdict/merge/archive."
+            return lines.joinToString("\n")
+        }
+        lines += listOf(
             "orch finish $id --report ${quote("$folderReports/<id>.md")}",
-            "orch ci $id --run <ci-run-id> --conclusion success",
-            "orch verdict $id --verdict PASS --reason ${quote("reviewed")}"
+            "orch ci $id --run <run-id> --conclusion <success|failure>",
+            "orch verdict $id --verdict <PASS|FAIL> --reason ${quote("reviewed")}"
         )
         if (s.allowMerge) {
             lines += if (s.allowPush) "orch merge $id" else "orch merge $id --no-push"
@@ -342,6 +359,19 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
         }
         lines += "orch archive $id"
         return lines.joinToString("\n")
+    }
+
+    /** `orch new` requires --model; "auto" is the explicit fallback. */
+    private fun selectedModel(subagents: List<SubagentConfig>): String {
+        val model = subagents.firstOrNull { it.enabled && it.provider != SubagentProvider.AUTO }?.model
+        return if (model.isNullOrBlank() || model == "Auto") "auto" else model
+    }
+
+    private fun expandHome(path: String): String {
+        val trimmed = path.trim()
+        if (!trimmed.startsWith("~")) return trimmed
+        val home = _state.value.env?.home?.trimEnd('/')
+        return if (home.isNullOrBlank()) trimmed else home + trimmed.removePrefix("~")
     }
 
     private val folderReports: String get() = "${_state.value.folder.trimEnd('/')}/.orch-reports"
@@ -357,17 +387,21 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
             _state.update { it.copy(error = "Alege folderul în care lucrează subagenții.") }
             return
         }
+        if (s.subagents.none { it.enabled }) {
+            _state.update { it.copy(error = "Alege cel puțin un subagent (secțiunea 3).") }
+            return
+        }
         val env = s.env
         if (env == null || !s.orchReady) {
             _state.update {
-                it.copy(error = "Orchestratorul nu e disponibil în acest mediu. Rulează Install CLI din panoul vechi.")
+                it.copy(error = "Orchestratorul nu e disponibil în acest mediu. Instalează CLI-ul din Setări → Comenzi slash → Orchestrator, apoi apasă Reîncearcă.")
             }
             return
         }
         _state.update {
             it.copy(
                 running = true,
-                expanded = setOf(4),
+                expanded = (it.expanded - setOf(1, 2, 3)) + 4,
                 steps = defaultSteps(true).mapIndexed { index, step ->
                     if (index == 0) step.copy(status = StepStatus.RUNNING) else step
                 }
@@ -377,19 +411,18 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
             add("new")
             add("--goal"); add(s.subject.trim())
             add("--owner"); add(s.taskType.owner)
-            add("--scope"); add(s.folder.trim())
+            add("--scope"); add(expandHome(s.folder))
             add("--budget"); add(s.budget)
-            val model = s.subagents.firstOrNull { it.enabled && it.provider != SubagentProvider.AUTO }?.model
-            if (!model.isNullOrBlank()) { add("--model"); add(model) }
+            add("--model"); add(selectedModel(s.subagents))
         }
         log("$ orch ${args.joinToString(" ") { quote(it) }}")
         viewModelScope.launch {
-            when (val result = OrchCli.orch(getApplication<Application>(), args, 90)) {
+            when (val result = OrchCli.orch(getApplication<Application>(), args, 90, env.gitEnv())) {
                 is OrchResult.Ok -> {
                     val output = result.value.output.trim()
                     if (output.isNotEmpty()) log(output)
-                    val id = extractTaskId(output)
-                    if (result.value.exitCode == 0 && id != null) {
+                    if (result.value.exitCode == 0) {
+                        val id = extractTaskId(output)
                         _state.update {
                             it.copy(
                                 running = false,
@@ -406,13 +439,18 @@ class OrchSimpleViewModel(application: Application) : AndroidViewModel(applicati
                                 }
                             )
                         }
-                        log("Task creat: $id")
-                        log("Pasul următor: orch claim $id (worktree + branch).")
+                        if (id != null) {
+                            log("Task creat: $id")
+                            log("Pasul următor: orch claim $id (worktree + branch).")
+                        } else {
+                            log("Comandă reușită, dar id-ul task-ului nu a putut fi citit din output.")
+                        }
                         log("Nu se simulează pașii următori: fan-out, finish și CI cer agentul pornit.")
                     } else {
                         _state.update {
                             it.copy(
                                 running = false,
+                                error = "orch new a ieșit cu cod ${result.value.exitCode}.",
                                 steps = it.steps.mapIndexed { index, step ->
                                     if (index == 0) step.copy(status = StepStatus.BLOCKED) else step
                                 }

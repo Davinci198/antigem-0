@@ -767,8 +767,8 @@ private fun MainSettingsMenu(
         SettingsCategoryCard(
             icon = Icons.Outlined.Hub,
             iconTint = GeminiBlue,
-            title = stringResource(R.string.orch_section_title),
-            subtitle = stringResource(R.string.orch_section_subtitle),
+            title = stringResource(R.string.orch_panel_title),
+            subtitle = stringResource(R.string.orch_panel_subtitle),
             badgeText = "Beta",
             badgeColor = GeminiBlue,
             cardBg = cardBg,
