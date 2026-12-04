@@ -148,6 +148,11 @@ class DshChatBackend(
     /** Pending close of the warm process, reset on every turn. */
     private var idleStopJob: Job? = null
 
+    /** Messages typed while a turn runs; delivered in order when it ends. */
+    private val queuedTurns = ArrayDeque<QueuedTurn>()
+
+    private data class QueuedTurn(val content: String, val attachments: List<ChatAttachment>)
+
     /** Index in the stored transcript of the first message this chat has loaded. */
     private var oldestLoaded = 0
 
@@ -615,14 +620,34 @@ class DshChatBackend(
     override fun sendMessage(content: String) {
         val conversation = store.currentConversation.value ?: return
         val attachments = store.attachments.value
-        if (_isStreaming.value || (content.isBlank() && attachments.isEmpty())) return
+        if (content.isBlank() && attachments.isEmpty()) return
         store.attachments.value = emptyList()
+        if (_isStreaming.value) {
+            // The composer stays usable during a turn: the message waits here and is delivered when
+            // the current one ends, in the order it was typed.
+            queuedTurns.addLast(QueuedTurn(content, attachments))
+            Log.i(TAG, "queued a message: a turn is running (${queuedTurns.size} waiting)")
+            return
+        }
+        startTurn(conversation, content, attachments)
+    }
+
+    /** Delivers the next queued message, if any, after a turn ended. */
+    private fun deliverQueued() {
+        val next = queuedTurns.removeFirstOrNull() ?: return
+        if (store.currentConversation.value == null) return
+        if (_isStreaming.value) return
+        store.attachments.value = next.attachments
+        sendMessage(next.content)
+    }
+
+    private fun startTurn(conversation: Conversation, content: String, attachments: List<ChatAttachment>) {
         idleStopJob?.cancel()
 
         // Files reach DSH the same way they reach every other agent: by path, in a hidden block the
-        // user never sees, because the harness opens them with its own tools. Images are not sent as
-        // image blocks yet (the SDK wants an attachment id from DSH's own store), so an image that is
-        // only a shrunk copy is called out instead of silently dropped.
+        // user never sees, because the harness opens them with its own tools. Images go into the
+        // harness's attachment store and are sent as real image blocks; anything that cannot be sent
+        // is named in the hidden block instead of disappearing.
         val refs = AttachedFiles.refsOf(attachments)
         // An image the picker copied is a shrunk base64 copy; it goes into the harness's own
         // content-addressed store first, then the message refers to it by id.
@@ -682,6 +707,7 @@ class DshChatBackend(
 
     override fun stopStreaming() {
         Log.i(TAG, "stopStreaming: cancelling the turn and closing its session")
+        queuedTurns.clear()
         activeTurn?.cancel()
         activeTurn = null
         val session = activeSession
@@ -1251,6 +1277,7 @@ class DshChatBackend(
         scheduleIdleStop()
         notifyIfInBackground()
         store.currentConversation.value?.let { refreshSubagents(it) }
+        deliverQueued()
     }
 
     /**
