@@ -266,6 +266,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
     /** Prepends the previous page of stored DSH messages to the open chat. */
     fun loadOlderDsh() = dshBackend.loadOlder()
 
+    /** Turns that finished while the app was away, until the user clears them. */
+    val attention: StateFlow<List<com.example.gemini.data.notifications.AgentAttention.Item>>
+        get() = com.example.gemini.data.notifications.AgentAttention.items
+
+    fun clearAttention() = com.example.gemini.data.notifications.AgentAttention.clear()
+
     /** Subagent chats the harness spawned for the open DSH chat. */
     val dshSubagents: StateFlow<List<com.example.gemini.data.agent.dsh.DshDiskSessions.DiskSession>>
         get() = dshBackend.subagents

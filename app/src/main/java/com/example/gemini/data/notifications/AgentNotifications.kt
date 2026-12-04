@@ -61,6 +61,7 @@ object AgentNotifications {
             .setContentIntent(open)
             .build()
         synchronized(pending) { pending += "$agent: $body" }
+        AgentAttention.add(agent, body)
         runCatching { manager.notify(ID, notification) }
     }
 }

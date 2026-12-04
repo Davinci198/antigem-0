@@ -169,6 +169,7 @@ fun ChatScreen(
     val isDshChat = activeAgent == com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS
     val dshHasOlder by viewModel.dshHasOlder.collectAsState()
     val dshSubagents by viewModel.dshSubagents.collectAsState()
+    val attention by viewModel.attention.collectAsState()
     // the Antigravity hub's connection state only speaks for Antigravity chats; each other agent has its own
     val isAgyChat = activeAgent == com.example.gemini.domain.model.AgentKind.AGY
     val openCodeBackend = viewModel.openCodeBackend
@@ -1694,6 +1695,34 @@ fun ChatScreen(
                                 ) {
                                     // A stored DSH chat holds the last page in memory; older turns come
                                     // back one page at a time instead of parsing the whole log on open.
+                                    if (attention.isNotEmpty()) {
+                                        item(key = "attention") {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(
+                                                        stringResource(R.string.chat_attention, attention.size),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    TextButton(onClick = { viewModel.clearAttention() }) {
+                                                        Text(stringResource(R.string.chat_attention_clear), fontSize = 11.sp)
+                                                    }
+                                                }
+                                                attention.takeLast(3).forEach { item ->
+                                                    Text(
+                                                        "• " + item.agent + ": " + item.text,
+                                                        fontSize = 11.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                     // The harness records subagent chats as their own sessions; without this
                                     // row the work they did is invisible in the app.
                                     if (isDshChat && dshSubagents.isNotEmpty()) {

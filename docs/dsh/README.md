@@ -54,7 +54,7 @@ value look like "not a path" and every lane silently ran in the shared folder.
 | Plugins / MCP native pages | `DshPluginsPage`, `DshMcpPage` | MCP on/off, plugin on/off, and native install/remove through `dsh plugin --profile sdk` |
 | Update / rollback | install job + version check | update button re-installs the pinned version; no rollback |
 | Cancel that kills shell jobs | `/cancel` returns `killedJobs` | stop closes the process |
-| Attention feed | `attention.go` | partial: a finished turn posts a notification and the app repeats it in a toast when you come back; no persistent list |
+| Attention feed | `attention.go` | notification + toast + an in-app banner that stays until cleared |
 | Subagent chats | `parent_session` in `/sessions` | shown: the chat lists the child sessions the harness recorded |
 | Cancel kills shell jobs | `/cancel` returns `killedJobs` | partial: no SDK method, so stop closes the process and then sweeps leftover `--profile sdk` jobs with `pkill` (best effort; silent if the guest has no pkill) |
 | Rollback | install job | implemented without keeping the payload: Settings takes a version and installs it from npm; the proot rewrite refuses a release it does not recognise |
