@@ -507,6 +507,9 @@
     <string name="settings_switcher_browser">Web Browser</string>
     <string name="settings_switcher_chat">Chat</string>
     <string name="settings_switcher_files">Files</string>
+    <string name="settings_switcher_handle_icon_title">Pill icon</string>
+    <string name="settings_switcher_handle_icon_desc">The icon shown while the switcher is collapsed</string>
+    <string name="settings_switcher_scale_title">Size</string>
     <string name="settings_switcher_customize_title">Customize Icons &amp; Order</string>
     <string name="settings_switcher_desc">A glassy floating pill across the whole app for instant switching between Chat, IDE, Terminal, and Browser</string>
     <string name="settings_switcher_ide">IDE (Code Editor)</string>

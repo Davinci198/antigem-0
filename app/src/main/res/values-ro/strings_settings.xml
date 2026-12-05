@@ -507,6 +507,9 @@
     <string name="settings_switcher_browser">Browser web</string>
     <string name="settings_switcher_chat">Chat</string>
     <string name="settings_switcher_files">Fișiere</string>
+    <string name="settings_switcher_handle_icon_title">Pictograma pastilei</string>
+    <string name="settings_switcher_handle_icon_desc">Pictograma afișată cât timp comutatorul este pliat</string>
+    <string name="settings_switcher_scale_title">Mărime</string>
     <string name="settings_switcher_customize_title">Personalizează pictogramele și ordinea</string>
     <string name="settings_switcher_desc">O pastilă plutitoare sticloasă în toată aplicația pentru comutarea instantanee între Chat, IDE, Terminal și Browser</string>
     <string name="settings_switcher_ide">IDE (editor de cod)</string>

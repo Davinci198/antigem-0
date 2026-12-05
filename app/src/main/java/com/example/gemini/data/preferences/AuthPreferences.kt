@@ -75,6 +75,8 @@ class AuthPreferences(private val context: Context) {
         val IS_FLOATING_SWITCHER_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_floating_switcher_enabled")
         val FLOATING_SWITCHER_ORIENTATION = stringPreferencesKey("floating_switcher_orientation")
         val FLOATING_SWITCHER_ITEMS = stringPreferencesKey("floating_switcher_items")
+        val FLOATING_SWITCHER_HANDLE_ICON = stringPreferencesKey("floating_switcher_handle_icon")
+        val FLOATING_SWITCHER_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("floating_switcher_scale")
         val FLOATING_SWITCHER_AUTO_COLLAPSE_SEC = androidx.datastore.preferences.core.intPreferencesKey("floating_switcher_auto_collapse_sec")
         val FLOATING_SWITCHER_POS_X = androidx.datastore.preferences.core.floatPreferencesKey("floating_switcher_pos_x")
         val FLOATING_SWITCHER_POS_Y = androidx.datastore.preferences.core.floatPreferencesKey("floating_switcher_pos_y")
@@ -724,6 +726,29 @@ class AuthPreferences(private val context: Context) {
     suspend fun saveFloatingSwitcherOrientation(orientation: String) {
         syncPrefs.edit().putString("floating_switcher_orientation", orientation).apply()
         context.dataStore.edit { it[FLOATING_SWITCHER_ORIENTATION] = orientation }
+    }
+
+    /** Icon of the collapsed floating switcher pill (an id from FloatingSwitcherHandleIcons). */
+    val floatingSwitcherHandleIcon: Flow<String> = context.dataStore.data
+        .map { it[FLOATING_SWITCHER_HANDLE_ICON] ?: "grid" }
+
+    fun getFloatingSwitcherHandleIconSync(): String = syncPrefs.getString("floating_switcher_handle_icon", "grid") ?: "grid"
+
+    suspend fun saveFloatingSwitcherHandleIcon(icon: String) {
+        syncPrefs.edit().putString("floating_switcher_handle_icon", icon).apply()
+        context.dataStore.edit { it[FLOATING_SWITCHER_HANDLE_ICON] = icon }
+    }
+
+    /** Size of the floating switcher (pill and panel together); 1 = normal. */
+    val floatingSwitcherScale: Flow<Float> = context.dataStore.data
+        .map { (it[FLOATING_SWITCHER_SCALE] ?: 1f).coerceIn(0.6f, 1.6f) }
+
+    fun getFloatingSwitcherScaleSync(): Float = syncPrefs.getFloat("floating_switcher_scale", 1f).coerceIn(0.6f, 1.6f)
+
+    suspend fun saveFloatingSwitcherScale(scale: Float) {
+        val clamped = scale.coerceIn(0.6f, 1.6f)
+        syncPrefs.edit().putFloat("floating_switcher_scale", clamped).apply()
+        context.dataStore.edit { it[FLOATING_SWITCHER_SCALE] = clamped }
     }
 
     val floatingSwitcherItems: Flow<List<String>> = context.dataStore.data
