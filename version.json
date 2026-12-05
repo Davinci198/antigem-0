@@ -1,15 +1,13 @@
 {
-  "version_code": 160,
-  "version_name": "1.4.15",
+  "version_code": 161,
+  "version_name": "1.4.16",
   "min_supported_version_code": 1,
   "changelog": [
-    "Atingerea unui agent pe ecranul de start deschide chatul lui (înainte schimba doar defaultul pentru un chat viitor)",
-    "Fișiere în alte aplicații: home-ul AntiGem apare în file picker-ul Android, oprit implicit, read-only",
-    "OpenCode își pornește serviciul de fundal înainte de CLI, ca terminalul să nu mai raporteze port ocupat",
-    "DeepSeek Harness: taskul rulează în worktree-ul lui, update/rollback pe versiune, idle stop, provideri custom cu test și fereastră de context",
-    "DeepSeek Harness: atașamente pe path, imagini ca blocuri, istoric paginat, notificări și listă de atenționare",
-    "DeepSeek Harness: MCP on/off, pluginuri on/off și instalare, skill-uri, sesiuni (redenumire/arhivare/ștergere), plan/todos, coadă de mesaje",
-    "Ecran DSH regrupat pe secțiuni, cu Întreținere și indicator de context"
+    "Comutator plutitor: apare și Files, atât în lista implicită cât și în personalizare, iar listele salvate de versiunile vechi primesc Files și Private Space automat",
+    "Ecran Files nou: home și stocarea partajată, navigare pe foldere, fișiere text deschise în IDE, redenumire, ștergere, folder nou și copierea căii",
+    "Comutator plutitor: alegi pictograma pastilei pliate și mărimea întregului comutator din Setări → Aspect",
+    "Fișiere în alte aplicații: providerul răspunde exact coloanelor cerute de file picker, deci home-ul AntiGem nu mai apare ca inaccesibil",
+    "OpenCode: launcher-ul curăță un serviciu rămas pe portul administrat (pid mort, registru vechi sau proces orfan) înainte să pornească CLI-ul"
   ],
   "is_critical": false
 }
