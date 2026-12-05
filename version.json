@@ -1,11 +1,10 @@
 {
-  "version_code": 164,
-  "version_name": "1.4.19",
+  "version_code": 165,
+  "version_name": "1.4.20",
   "min_supported_version_code": 1,
   "changelog": [
-    "Aplicația standard are pachetul ro.antigem și porturile ei (1246/1247/8777), ca să ruleze în paralel cu AntiGem-ul original (ai.antigem, 1236/1237/8767) fără să se încurce pe bridge",
-    "Coliziunea de porturi făcea aplicația originală să vorbească cu bridge-ul nostru vechi și să raporteze «too_many_attempts» la instalarea DeepSeek Harness",
-    "Browser: un agent poate cere unei file să nu încarce imagini, media, fonturi sau trackere (browser_open_url block=[…])"
+    "Aplicația revine la pachetul com.antigem, cel vechi: se instalează peste versiunea existentă, fără dezinstalare, iar chat-urile, setările și containerul rămân",
+    "Porturile revin la 1236/1237/8767"
   ],
   "is_critical": false
 }
