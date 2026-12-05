@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
         com.example.gemini.data.remote.AndroidLocalBridgeServer.instance.start(this)
         handleIncomingFileIntent(intent)
         maybeRequestAllFilesAccess()
-        // Automation hook: `adb shell am start -n com.antigem/com.example.gemini.MainActivity
+        // Automation hook: `adb shell am start -n ro.antigem/com.example.gemini.MainActivity
         // --es cmd "<command>"` runs one command inside the Ubuntu container and appends its output
         // to files/exec.log, which adb can read without root. Nothing else lets a script look
         // inside the container.
