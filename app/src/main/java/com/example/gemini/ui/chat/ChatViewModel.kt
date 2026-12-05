@@ -242,12 +242,24 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
         com.example.gemini.ui.components.AppToastHelper.showToast(getApplication<Application>().getString(R.string.chat_not_supported_opencode, action), com.example.gemini.ui.components.ChatToastType.INFO)
     }
 
-    fun setNewChatAgent(agent: AgentKind) {
+    /**
+     * Picks the agent for the chat on screen. Returns true when a fresh chat was started again with
+     * [agent], which gives the screen a new conversation id to move the typed text along.
+     *
+     * The start screen has no conversation at all until the first message, so the old early return on
+     * a null conversation meant tapping an agent bubble only changed the default for some later chat:
+     * the tap did nothing visible. A null conversation is exactly the fresh state that must switch.
+     */
+    fun setNewChatAgent(agent: AgentKind): Boolean {
         claudePrefs.setNewChatAgent(agent)
-        val cur = store.currentConversation.value ?: return
-        // A conversation with nothing in it is the start screen with a chat attached, whatever its title ended up
-        // being; picking another agent there has to switch the chat, not just the default for the next one.
-        if (messages.value.isEmpty() && cur.agent != agent) startNewChat(agent)
+        val cur = store.currentConversation.value
+        // Empty means fresh even when a title was written: a chat with no messages is still the start screen.
+        val fresh = cur == null || messages.value.isEmpty()
+        if (fresh && cur?.agent != agent) {
+            startNewChat(agent)
+            return true
+        }
+        return false
     }
 
     // ==================== ANTIGRAVITY (AGY) — delegated to data/agent/agy ====================
