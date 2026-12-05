@@ -81,7 +81,7 @@ jobs:
       # bumps version.json, a branch built before that bump carries the older code, and Android treats
       # it as a downgrade. The floor is the newest release's code: the branch adopts it when its own is
       # lower, so it installs over the release, and the next release (bumped again) installs over it.
-      # This holds for the `standard` flavour (ro.antigem): CI builds only that one, and both it and
+      # This holds for the `standard` flavour (com.antigem): CI builds only that one, and both it and
       # the release assets are signed from RELEASE_KEYSTORE_BASE64. The `termux` flavours are different
       # packages (com.termux) with a different signature and, for termuxShared, a shared user id - they
       # install beside it, or need an uninstall first.

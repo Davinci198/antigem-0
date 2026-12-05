@@ -35,7 +35,7 @@ object GlobalContext {
     private const val MAX_REMEMBERED_CHATS = 600
 
     private var sp: SharedPreferences? = null
-    private var filesDir: String = "/data/data/ro.antigem/files"
+    private var filesDir: String = "/data/data/com.antigem/files"
 
     private val _builtInEnabled = MutableStateFlow(true)
     val builtInEnabled: StateFlow<Boolean> = _builtInEnabled.asStateFlow()

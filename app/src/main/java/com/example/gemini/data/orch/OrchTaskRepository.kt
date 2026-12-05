@@ -24,7 +24,7 @@ sealed class OrchResult<out T> {
  *
  * There is no second server and no daemon: every call runs `python3 <orch> …` through
  * [LocalEnvironmentManager.executeCommand], which is the path MainActivity and AdbConnectManager already use for
- * shell commands in this app (host shell for the `com.termux` flavor, the Ubuntu guest for `ro.antigem`).
+ * shell commands in this app (host shell for the `com.termux` flavor, the Ubuntu guest for `com.antigem`).
  * State is re-read from the task JSON under `workspace/tasks` on every call, so a task whose process died stays on
  * the board.
  *
