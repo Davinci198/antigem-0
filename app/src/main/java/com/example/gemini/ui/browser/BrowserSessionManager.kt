@@ -1541,6 +1541,124 @@ class BrowserSessionManager private constructor() {
         }
     }
 
+    /**
+     * The page as an agent should read it: URL, title, headings, the readable text and the interactive
+     * elements, each tagged with a stable `data-agent-ref` so a later click or fill can target exactly
+     * the element this outline described (selector: `[data-agent-ref="ref_3"]`).
+     */
+    suspend fun readPage(tabId: String? = null, maxChars: Int = 12000): Result<JSONObject> {
+        val cap = maxChars.coerceIn(1000, 60000)
+        val script = """
+        (function() {
+            try {
+                function cssPath(el) {
+                    if (!el || el.nodeType !== 1) return '';
+                    var parts = [];
+                    while (el && el.nodeType === 1 && parts.length < 5) {
+                        var s = el.tagName.toLowerCase();
+                        if (el.id) { s += '#' + el.id; parts.unshift(s); break; }
+                        var cls = (el.className && typeof el.className === 'string') ? el.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
+                        if (cls) s += '.' + cls;
+                        var i = 1, sib = el;
+                        while (sib && (sib = sib.previousElementSibling)) i++;
+                        s += ':nth-of-type(' + i + ')';
+                        parts.unshift(s);
+                        el = el.parentNode;
+                    }
+                    return parts.join(' > ');
+                }
+                var refs = 0;
+                var interactive = [];
+                var nodes = document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link],[role=checkbox],[role=radio],[role=tab],[role=menuitem],summary');
+                for (var i = 0; i < nodes.length && interactive.length < 150; i++) {
+                    var el = nodes[i];
+                    var r = el.getBoundingClientRect();
+                    if (r.width < 2 || r.height < 2) continue;
+                    refs++;
+                    var ref = 'ref_' + refs;
+                    try { el.setAttribute('data-agent-ref', ref); } catch (e) {}
+                    interactive.push({
+                        ref: ref,
+                        tag: el.tagName.toLowerCase(),
+                        type: el.type || null,
+                        text: (el.innerText || el.value || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 100),
+                        name: el.name || null,
+                        href: el.href || null,
+                        disabled: !!el.disabled,
+                        selector: '[data-agent-ref="' + ref + '"]'
+                    });
+                }
+                var headings = [];
+                var hs = document.querySelectorAll('h1,h2,h3');
+                for (var i = 0; i < hs.length && headings.length < 40; i++) {
+                    var t = (hs[i].innerText || '').trim().replace(/\s+/g, ' ');
+                    if (t) headings.push(hs[i].tagName.toLowerCase() + ': ' + t.slice(0, 160));
+                }
+                var text = document.body ? document.body.innerText : '';
+                text = text.replace(/\n{3,}/g, '\n\n').trim();
+                if (text.length > $cap) { text = text.slice(0, $cap) + '\n…[truncated]'; }
+                return JSON.stringify({
+                    url: location.href,
+                    title: document.title,
+                    headings: headings,
+                    text: text,
+                    interactive: interactive
+                });
+            } catch (e) { return JSON.stringify({ error: String(e) }); }
+        })();
+        """.trimIndent()
+        return evaluateJs(tabId, script).mapCatching { JSONObject(it) }
+    }
+
+    /**
+     * Fills one field (input, textarea or select) by selector or by the `data-agent-ref` from
+     * [readPage], fires the events frameworks listen to, and optionally submits the form.
+     */
+    suspend fun fillField(tabId: String? = null, selector: String, value: String, submit: Boolean = false): Result<JSONObject> {
+        val sel = JSONObject.quote(selector)
+        val valJson = JSONObject.quote(value)
+        val script = """
+        (function() {
+            try {
+                var el = document.querySelector($sel);
+                if (!el) return JSON.stringify({ success: false, error: 'Element not found: ' + $sel });
+                var tag = el.tagName.toLowerCase();
+                if (tag === 'select') {
+                    var want = $valJson.toLowerCase();
+                    var picked = null;
+                    for (var i = 0; i < el.options.length; i++) {
+                        var o = el.options[i];
+                        if (o.value.toLowerCase() === want || (o.text || '').trim().toLowerCase() === want) { picked = o; break; }
+                    }
+                    if (picked) { el.value = picked.value; } else { el.selectedIndex = 0; }
+                } else {
+                    var proto = (tag === 'textarea') ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+                    var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+                    if (desc && desc.set) { desc.set.call(el, $valJson); } else { el.value = $valJson; }
+                }
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+                var submitted = false;
+                if ($submit) {
+                    var form = el.form || el.closest('form');
+                    if (form && form.requestSubmit) { form.requestSubmit(); submitted = true; }
+                    else if (form) { form.submit(); submitted = true; }
+                    else {
+                        var btn = document.querySelector('button[type=submit],input[type=submit]');
+                        if (btn) { btn.click(); submitted = true; }
+                    }
+                }
+                return JSON.stringify({ success: true, tag: tag, name: el.name || null, submitted: submitted });
+            } catch (e) { return JSON.stringify({ success: false, error: String(e) }); }
+        })();
+        """.trimIndent()
+        return evaluateJs(tabId, script).mapCatching {
+            val o = JSONObject(it)
+            if (!o.optBoolean("success", false)) throw IllegalStateException(o.optString("error", "Fill failed"))
+            o
+        }
+    }
+
     /** The page's readable text (body.innerText), trimmed and capped so a huge page cannot flood the chat. */
     suspend fun pageText(tabId: String? = null, maxChars: Int = 20000): Result<String> {
         val cap = maxChars.coerceIn(500, 100000)
