@@ -39,6 +39,7 @@ enum class AppViewMode {
     TERMINAL,
     BROWSER,
     NOTES,
+    FILES,
     DSH_WEB,
     PRIVATE_SPACE
 }
@@ -150,6 +151,7 @@ class MainActivity : ComponentActivity() {
                     "TERMINAL" -> AppViewMode.TERMINAL
                     "BROWSER" -> AppViewMode.BROWSER
                     "NOTES" -> AppViewMode.NOTES
+                    "FILES" -> AppViewMode.FILES
                     else -> AppViewMode.CHAT
                 }
             }
@@ -184,6 +186,11 @@ class MainActivity : ComponentActivity() {
                         "NOTES" -> {
                             previousViewMode = currentViewMode
                             currentViewMode = AppViewMode.NOTES
+                        }
+
+                        "FILES" -> {
+                            previousViewMode = currentViewMode
+                            currentViewMode = AppViewMode.FILES
                         }
                     }
                     chatViewModel.consumeRequestedViewMode()
@@ -523,6 +530,37 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
+                                // Persistent Files Screen (home and shared storage; the folder stays open while switching away)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val isVisible = currentViewMode == AppViewMode.FILES
+                                            alpha = if (isVisible) 1f else 0f
+                                            translationX = if (isVisible) 0f else 20000f
+                                        }
+                                ) {
+                                    com.example.gemini.ui.files.FilesScreen(
+                                        isVisible = currentViewMode == AppViewMode.FILES,
+                                        onClose = {
+                                            currentViewMode =
+                                                if (previousViewMode == AppViewMode.FILES) AppViewMode.CHAT else previousViewMode
+                                        },
+                                        onOpenInIde = { path, name, content ->
+                                            if (com.example.gemini.data.daemon.TermuxDaemonManager.openOrSelectTab(
+                                                    path = path,
+                                                    name = name,
+                                                    content = content,
+                                                    isExternal = true
+                                                )
+                                            ) {
+                                                previousViewMode = currentViewMode
+                                                currentViewMode = AppViewMode.IDE
+                                            }
+                                        }
+                                    )
+                                }
+
                                 // Floating App Switcher Across Whole App (Renders on top of Chat, IDE, Terminal, Browser)
                                 if (isFloatingSwitcherEnabled) {
                                     com.example.gemini.ui.components.FloatingSwitcherWidget(
@@ -551,6 +589,10 @@ class MainActivity : ComponentActivity() {
                                         onNavigateToNotes = {
                                             previousViewMode = currentViewMode
                                             currentViewMode = AppViewMode.NOTES
+                                        },
+                                        onNavigateToFiles = {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.FILES
                                         },
                                         onNavigateToPrivateSpace = {
                                             previousViewMode = currentViewMode

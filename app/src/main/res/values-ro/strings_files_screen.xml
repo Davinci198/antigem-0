@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_screen_title">Fișiere</string>
+    <string name="files_screen_home">Home</string>
+    <string name="files_screen_close">Închide Fișiere</string>
+    <string name="files_screen_refresh">Reîncarcă</string>
+    <string name="files_screen_new_folder">Folder nou</string>
+    <string name="files_screen_empty">Folderul este gol.</string>
+    <string name="files_screen_retry">Încearcă din nou</string>
+    <string name="files_screen_cannot_open">Fișierul nu poate fi afișat în editor (binar sau prea mare).</string>
+    <string name="files_screen_open_folder">Deschide folderul</string>
+    <string name="files_screen_open_in_ide">Deschide în IDE</string>
+    <string name="files_screen_copy_path">Copiază calea</string>
+    <string name="files_screen_rename">Redenumește</string>
+    <string name="files_screen_delete">Șterge</string>
+    <string name="files_screen_delete_title">Ștergi acest element?</string>
+    <string name="files_screen_delete_body">\"%1$s\" este șters definitiv. Nu poate fi recuperat.</string>
+    <string name="files_screen_delete_failed">Elementul nu a putut fi șters.</string>
+    <string name="files_screen_rename_failed">Elementul nu a putut fi redenumit.</string>
+    <string name="files_screen_create">Creează</string>
+    <string name="files_screen_create_failed">Folderul nu a putut fi creat.</string>
+    <string name="files_screen_save">Salvează</string>
+    <string name="files_screen_cancel">Anulează</string>
+</resources>

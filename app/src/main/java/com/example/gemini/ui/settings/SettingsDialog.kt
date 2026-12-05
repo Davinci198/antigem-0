@@ -212,7 +212,7 @@ fun SettingsDialog(
     onClearPluginStatus: () -> Unit = {},
     isFloatingSwitcherEnabled: Boolean = true,
     floatingSwitcherOrientation: String = "HORIZONTAL",
-    floatingSwitcherItems: List<String> = listOf("chat", "ide", "terminal", "browser", "notes", "private"),
+    floatingSwitcherItems: List<String> = listOf("chat", "ide", "terminal", "browser", "notes", "files", "private"),
     floatingSwitcherAutoCollapseSec: Int = 0,
     onToggleFloatingSwitcher: (Boolean) -> Unit = {},
     onSetFloatingSwitcherOrientation: (String) -> Unit = {},
@@ -1699,7 +1699,7 @@ private fun AppearanceSubScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    val allAvailable = listOf("chat", "ide", "terminal", "browser", "notes", "private")
+                    val allAvailable = listOf("chat", "ide", "terminal", "browser", "notes", "files", "private")
                     val currentItems = floatingSwitcherItems.toMutableList()
                     val displayedList = currentItems + allAvailable.filterNot { currentItems.contains(it) }
 
@@ -1711,6 +1711,7 @@ private fun AppearanceSubScreen(
                             "terminal" -> stringResource(R.string.settings_switcher_terminal)
                             "browser" -> stringResource(R.string.settings_switcher_browser)
                             "notes" -> stringResource(R.string.settings_switcher_notes)
+                            "files" -> stringResource(R.string.settings_switcher_files)
                             "private" -> stringResource(R.string.settings_switcher_private)
                             else -> itemId
                         }
@@ -1720,6 +1721,8 @@ private fun AppearanceSubScreen(
                             "terminal" -> Icons.Outlined.Terminal
                             "browser" -> Icons.Outlined.Language
                             "notes" -> Icons.Outlined.EditNote
+                            "files" -> Icons.Outlined.FolderOpen
+                            "private" -> Icons.Outlined.Shield
                             else -> Icons.Outlined.ChatBubbleOutline
                         }
 

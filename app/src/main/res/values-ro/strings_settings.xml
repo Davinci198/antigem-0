@@ -506,6 +506,7 @@
     <string name="settings_subprojects">%1$s %2$s</string>
     <string name="settings_switcher_browser">Browser web</string>
     <string name="settings_switcher_chat">Chat</string>
+    <string name="settings_switcher_files">Fișiere</string>
     <string name="settings_switcher_customize_title">Personalizează pictogramele și ordinea</string>
     <string name="settings_switcher_desc">O pastilă plutitoare sticloasă în toată aplicația pentru comutarea instantanee între Chat, IDE, Terminal și Browser</string>
     <string name="settings_switcher_ide">IDE (editor de cod)</string>
