@@ -119,6 +119,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     ADB_CONNECT(R.string.settings_section_adb_title, R.string.settings_section_adb_subtitle),
     ANDROID_AUTOMATION(R.string.settings_section_automation_title, R.string.settings_section_automation_subtitle),
     ORCH_TASKS(R.string.orch_section_title, R.string.orch_section_subtitle),
+    SIMPLE_ORCH(R.string.orch_panel_title, R.string.orch_panel_subtitle),
     ABOUT(R.string.settings_section_about_title, R.string.settings_section_about_subtitle);
 
     /** Where Back goes from this section. */
@@ -659,6 +660,7 @@ fun SettingsDialog(
                         onOpenAdbConnect = { currentSection = SettingsSection.ADB_CONNECT }
                     )
                     SettingsSection.ORCH_TASKS -> com.example.gemini.ui.orch.OrchestratorScreen(laneHost = orchLaneHost)
+                    SettingsSection.SIMPLE_ORCH -> com.example.gemini.ui.orch.OrchSimpleScreen(laneHost = orchLaneHost)
                     SettingsSection.ABOUT -> AboutSubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder
@@ -761,6 +763,18 @@ private fun MainSettingsMenu(
 
         if (agyOn) {
         SettingsGroupHeader("Antigravity", GeminiBlue, stringResource(R.string.settings_antigravity_group_subtitle))
+        // Orchestrator panel, first row under the Antigravity group header.
+        SettingsCategoryCard(
+            icon = Icons.Outlined.Hub,
+            iconTint = GeminiBlue,
+            title = stringResource(R.string.orch_panel_title),
+            subtitle = stringResource(R.string.orch_panel_subtitle),
+            badgeText = "Beta",
+            badgeColor = GeminiBlue,
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = { onNavigate(SettingsSection.SIMPLE_ORCH) }
+        )
         // Section 3: MCP Servers & Tools
         val activeMcpCount = mcpServers.count { it.isEnabled }
         val totalMcpCount = mcpServers.size
