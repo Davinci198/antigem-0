@@ -266,6 +266,7 @@ class LocalPtySession(
 
                 LocalEnvironmentManager.ensureGlibcEnvironment(context)
                 LocalEnvironmentManager.ensureClaudeWrapper(context)
+                LocalEnvironmentManager.ensureOpenCodeWrapper(context)
                 LocalEnvironmentManager.ensureTermuxApiDispatcher(context)
 
                 val loginShellBinaries = arrayOf("login", "bash", "zsh", "fish", "sh")
