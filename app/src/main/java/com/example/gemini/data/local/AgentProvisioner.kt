@@ -1285,6 +1285,8 @@ PYEOF
                     if (action == "add") {
                         val name = packageNameOf(clean)
                         log("[dsh] " + DshPlugins.setEnabled(appContext, name, true))
+                        val patched = com.example.gemini.data.agent.dsh.DshPluginCompat.apply(appContext)
+                        if (patched > 0) log("[dsh] patched $patched plugin file(s) for the container")
                     }
                 }
             } finally {
