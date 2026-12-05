@@ -971,6 +971,7 @@ private fun UtilitiesSubScreen(
     }
     val adb by com.example.gemini.data.adb.AdbConnectManager.state.collectAsState()
     val connected = adb.connectedDevice
+    var pickerOn by remember { mutableStateOf(com.example.gemini.data.files.FilesInOtherApps.isEnabled(context)) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -978,6 +979,24 @@ private fun UtilitiesSubScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        SettingsCategoryCard(
+            icon = Icons.Outlined.FolderOpen,
+            iconTint = Color(0xFF00ACC1),
+            title = stringResource(R.string.settings_files_other_title),
+            subtitle = if (pickerOn) stringResource(R.string.settings_files_other_on)
+            else stringResource(R.string.settings_files_other_off),
+            badgeText = if (pickerOn) stringResource(R.string.settings_files_other_badge) else null,
+            badgeColor = QuotaGreen,
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = {
+                val next = !pickerOn
+                if (com.example.gemini.data.files.FilesInOtherApps.setEnabled(context, next) != null) {
+                    pickerOn = next
+                }
+            }
+        )
+
         SettingsCategoryCard(
             icon = Icons.Outlined.PhonelinkSetup,
             iconTint = if (connected != null) QuotaGreen else Color(0xFF00ACC1),
