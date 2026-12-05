@@ -105,7 +105,12 @@ object DshProtocol {
             put("model", model)
         })
 
-    fun promptFrame(sessionId: String, text: String, id: Int = PROMPT_ID): String =
+    fun promptFrame(
+        sessionId: String,
+        text: String,
+        images: List<DshAttachments.Stored> = emptyList(),
+        id: Int = PROMPT_ID,
+    ): String =
         frame(id, "session/prompt", buildJsonObject {
             put("sessionId", sessionId)
             put("contentBlocks", buildJsonArray {
@@ -113,6 +118,19 @@ object DshProtocol {
                     put("type", "text")
                     put("text", text)
                 })
+                images.forEach { image ->
+                    add(buildJsonObject {
+                        put("type", "image")
+                        put("attachment", buildJsonObject {
+                            put("attachmentId", image.id)
+                            put("mediaType", image.mediaType)
+                            put("bytes", image.bytes)
+                            put("width", image.width)
+                            put("height", image.height)
+                            put("name", image.name)
+                        })
+                    })
+                }
             })
         })
 
@@ -263,8 +281,17 @@ sealed interface DshEvent {
     /** The turn or the process failed; [message] is user-facing. */
     data class Failed(val message: String) : DshEvent
 
+    /** The harness entered or left plan mode. */
+    data class PlanMode(val active: Boolean) : DshEvent
+
+    /** The harness rewrote the turn's todo list. */
+    data class Todos(val items: List<DshTodo>) : DshEvent
+
     data object Ignored : DshEvent
 }
+
+/** One entry of the harness's own todo list. */
+data class DshTodo(val content: String, val status: String)
 
 /**
  * Stateless-per-line decoder for the SDK stream. Stateful only to keep the
@@ -428,6 +455,17 @@ class DshSdkParser(sessionId: String) {
                 "blocked" -> DshEvent.Failed("DeepSeek Harness was blocked from completing the task")
                 "aborted" -> DshEvent.Failed("DeepSeek Harness cancelled the turn")
                 else -> DshEvent.TurnCompleted
+            }
+            "plan/mode" -> DshEvent.PlanMode(
+                (data["active"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "true",
+            )
+            "todo/write" -> {
+                val items = (data["todos"] as? JsonArray)?.mapNotNull { entry ->
+                    val row = entry as? JsonObject ?: return@mapNotNull null
+                    val content = row.string("content") ?: return@mapNotNull null
+                    DshTodo(content, row.string("status") ?: "pending")
+                }.orEmpty()
+                DshEvent.Todos(items)
             }
             else -> DshEvent.Ignored
         }

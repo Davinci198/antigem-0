@@ -272,6 +272,34 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
     val isConversationsLoading = agyBackend.isConversationsLoading
     val artifacts = agyBackend.artifacts
     val pendingApprovals = agyBackend.pendingApprovals
+    /** True while the open DSH chat still has older turns on disk that the page has not loaded. */
+    val dshHasOlder: StateFlow<Boolean> get() = dshBackend.hasOlder
+
+    /** Prepends the previous page of stored DSH messages to the open chat. */
+    fun loadOlderDsh() = dshBackend.loadOlder()
+
+    /** Tokens in the harness's last request (the live context size). */
+    val dshContextTokens: StateFlow<Int> get() = dshBackend.contextTokens
+
+    /** The context window for the current route, or 0 when DSH does not publish one. */
+    fun dshContextWindow(): Int = dshBackend.contextWindow()
+
+    /** The harness's plan mode for the open DSH chat. */
+    val dshPlanActive: StateFlow<Boolean> get() = dshBackend.planActive
+
+    /** The harness's todo list for the open DSH chat. */
+    val dshTodos: StateFlow<List<com.example.gemini.data.agent.dsh.DshTodo>> get() = dshBackend.todos
+
+    /** Turns that finished while the app was away, until the user clears them. */
+    val attention: StateFlow<List<com.example.gemini.data.notifications.AgentAttention.Item>>
+        get() = com.example.gemini.data.notifications.AgentAttention.items
+
+    fun clearAttention() = com.example.gemini.data.notifications.AgentAttention.clear()
+
+    /** Subagent chats the harness spawned for the open DSH chat. */
+    val dshSubagents: StateFlow<List<com.example.gemini.data.agent.dsh.DshDiskSessions.DiskSession>>
+        get() = dshBackend.subagents
+
     val isStreaming = byAgent(agyBackend.isStreaming, claudeBackend.isStreaming, hermesBackend.isStreaming, openCodeBackend.isStreaming, dshBackend.isStreaming)
     val availableModels = byAgent(agyBackend.availableModels, claudeBackend.availableModels, agyBackend.availableModels, openCodeBackend.availableModels, dshBackend.availableModels)
     val enabledModelIds = agyBackend.enabledModelIds

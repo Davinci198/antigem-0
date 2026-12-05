@@ -49,6 +49,42 @@ class DshPreferences(context: Context) {
      */
     fun fullAccessNow(): Boolean = prefs.getBoolean(KEY_FULL_ACCESS, false)
 
+    /**
+     * Minutes a warm harness may sit unused before the backend closes it; 0 keeps it alive.
+     *
+     * A warm process is what makes the next message fast, but it also holds a Node runtime and the
+     * model connection. Upstream has the same setting (default 30 minutes).
+     */
+    private val _idleStopMinutes = MutableStateFlow(readIdleStopMinutes())
+    val idleStopMinutes: StateFlow<Int> = _idleStopMinutes.asStateFlow()
+
+    fun setIdleStopMinutes(minutes: Int) {
+        val safe = minutes.coerceIn(0, 24 * 60)
+        prefs.edit().putInt(KEY_IDLE_STOP_MINUTES, safe).apply()
+        _idleStopMinutes.value = safe
+    }
+
+    /** Read from storage, for the second instance the backend holds (see [fullAccessNow]). */
+    fun idleStopMinutesNow(): Int = readIdleStopMinutes()
+
+    /**
+     * Bridge servers the user turned off.
+     *
+     * Stored as the disabled set, not the enabled one: a server that appears in a later build is on by
+     * default, and an old preference cannot silently hide it.
+     */
+    fun disabledServers(): Set<String> =
+        prefs.getStringSet(KEY_DISABLED_SERVERS, emptySet()).orEmpty().toSet()
+
+    fun setServerEnabled(name: String, enabled: Boolean) {
+        val next = disabledServers().toMutableSet()
+        if (enabled) next.remove(name) else next.add(name)
+        prefs.edit().putStringSet(KEY_DISABLED_SERVERS, next).apply()
+    }
+
+    private fun readIdleStopMinutes(): Int =
+        prefs.getInt(KEY_IDLE_STOP_MINUTES, DEFAULT_IDLE_STOP_MINUTES).coerceIn(0, 24 * 60)
+
     fun setHost(kind: DshHostKind) {
         prefs.edit().putString(KEY_HOST, kind.name).apply()
         _host.value = kind
@@ -63,6 +99,12 @@ class DshPreferences(context: Context) {
             .putString(KEY_CUSTOM_NAME, route.custom?.name)
             .putString(KEY_CUSTOM_API, route.custom?.api)
             .putString(KEY_CUSTOM_BASE_URL, route.custom?.baseUrl)
+            .putInt(KEY_CUSTOM_CONTEXT, route.custom?.contextWindow ?: 0)
+            .putInt(KEY_CUSTOM_MAX_TOKENS, route.custom?.maxTokens ?: 0)
+            .putString(
+                KEY_CUSTOM_EFFORTS,
+                route.custom?.reasoningEfforts?.entries?.joinToString(";") { "${it.key}=${it.value}" },
+            )
             .apply()
         _route.value = route
     }
@@ -83,6 +125,9 @@ class DshPreferences(context: Context) {
                     name = customName,
                     api = prefs.getString(KEY_CUSTOM_API, null).orEmpty().ifBlank { DEFAULT_CUSTOM_API },
                     baseUrl = customBaseUrl,
+                    contextWindow = prefs.getInt(KEY_CUSTOM_CONTEXT, 0),
+                    maxTokens = prefs.getInt(KEY_CUSTOM_MAX_TOKENS, 0),
+                    reasoningEfforts = parseEfforts(prefs.getString(KEY_CUSTOM_EFFORTS, null)),
                 )
             } else {
                 null
@@ -95,20 +140,38 @@ class DshPreferences(context: Context) {
         route.custom?.let { it.name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY" }
             ?: "DEEPSEEK_API_KEY"
 
+    /** `low=low;high=high` -> the map the harness expects; malformed pairs are dropped. */
+    private fun parseEfforts(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return raw.split(';').mapNotNull { pair ->
+            val level = pair.substringBefore('=', "").trim()
+            val wire = pair.substringAfter('=', "").trim()
+            if (level.isBlank() || wire.isBlank()) null else level to wire
+        }.toMap()
+    }
+
     companion object {
         private const val PREFS = "dsh_prefs"
         private const val KEY_HOST = "host"
         private const val KEY_FULL_ACCESS = "full_access"
+        private const val KEY_IDLE_STOP_MINUTES = "idle_stop_minutes"
+        private const val KEY_DISABLED_SERVERS = "disabled_servers"
         private const val KEY_PROVIDER = "provider"
         private const val KEY_MODEL = "model"
         private const val KEY_API_KEY = "api_key"
         private const val KEY_CUSTOM_NAME = "custom_name"
         private const val KEY_CUSTOM_API = "custom_api"
         private const val KEY_CUSTOM_BASE_URL = "custom_base_url"
+        private const val KEY_CUSTOM_CONTEXT = "custom_context_window"
+        private const val KEY_CUSTOM_MAX_TOKENS = "custom_max_tokens"
+        private const val KEY_CUSTOM_EFFORTS = "custom_efforts"
 
         /** DSH's own provider; its credentials service picks the key out of the environment. */
         const val DEFAULT_PROVIDER = "deepseek-official"
         const val DEFAULT_MODEL = "deepseek-v4-flash"
         const val DEFAULT_CUSTOM_API = "openai-completions"
+
+        /** Matches upstream: half an hour of no turn closes the harness. */
+        const val DEFAULT_IDLE_STOP_MINUTES = 30
     }
 }

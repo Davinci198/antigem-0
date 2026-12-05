@@ -1,5 +1,6 @@
 package com.example.gemini.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,15 +16,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,70 +43,56 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
+import com.example.gemini.R
+import com.example.gemini.data.agent.dsh.DshCustomRoute
+import com.example.gemini.data.agent.dsh.DshDiskSessions
 import com.example.gemini.data.agent.dsh.DshGuestPaths
 import com.example.gemini.data.agent.dsh.DshHostKind
 import com.example.gemini.data.agent.dsh.DshMaintenance
 import com.example.gemini.data.agent.dsh.DshModelRoute
+import com.example.gemini.data.agent.dsh.DshPlugins
 import com.example.gemini.data.agent.dsh.DshPreferences
+import com.example.gemini.data.agent.dsh.DshProviderProbe
+import com.example.gemini.data.agent.dsh.DshSkills
 import com.example.gemini.data.local.AgentProvisioner
 import kotlinx.coroutines.launch
-import com.example.gemini.R
-
-/** The row on Settings → Agents that opens [DshSettingsScreen]. */
-@Composable
-fun DshSettingsEntryRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val prefs = remember { DshPreferences(context) }
-    val route by prefs.route.collectAsState()
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(Icons.Outlined.Build, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.dsh_settings_title), fontWeight = FontWeight.SemiBold)
-            Text(
-                if (route.provider.isBlank()) stringResource(R.string.dsh_settings_subtitle)
-                else "${route.provider} · ${route.model}",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        androidx.compose.material3.IconButton(onClick = onClick) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.dsh_settings_open))
-        }
-    }
-}
 
 /**
- * Everything the harness reads from the app, in one place: the route it answers with, the host it runs on, how wide its
- * sandbox is, and whether the plugin's rows are what the app currently sees.
- *
- * The screen exists because those four were spread across a chat, a web page and a patch file on disk, and the only way
- * to change one was to know which of the three owned it.
+ * DeepSeek Harness settings, grouped the way the harness groups them: one short list of sections,
+ * each opening the controls it owns. The previous screen stacked every card in one column, which
+ * turned into a long scroll where the thing you wanted was never where you looked first.
  */
+private enum class DshPage { MAIN, INSTALL, ROUTE, MCP, PLUGINS, SKILLS, SESSIONS, HOST, MAINT }
+
 @Composable
 fun DshSettingsScreen() {
     val context = LocalContext.current
     val prefs = remember { DshPreferences(context) }
-    val scope = rememberCoroutineScope()
+    var page by remember { mutableStateOf(DshPage.MAIN) }
 
-    val route by prefs.route.collectAsState()
-    val host by prefs.host.collectAsState()
-    val fullAccess by prefs.fullAccess.collectAsState()
+    when (page) {
+        DshPage.MAIN -> DshMainPage(prefs) { page = it }
+        DshPage.INSTALL -> DshInstallPage(prefs) { page = DshPage.MAIN }
+        DshPage.ROUTE -> DshRoutePage(prefs) { page = DshPage.MAIN }
+        DshPage.MCP -> DshMcpPage(prefs) { page = DshPage.MAIN }
+        DshPage.PLUGINS -> DshPluginsPage(prefs) { page = DshPage.MAIN }
+        DshPage.SKILLS -> DshSkillsPage { page = DshPage.MAIN }
+        DshPage.SESSIONS -> DshSessionsPage { page = DshPage.MAIN }
+        DshPage.HOST -> DshHostPage(prefs) { page = DshPage.MAIN }
+        DshPage.MAINT -> DshMaintenancePage { page = DshPage.MAIN }
+    }
+}
+
+@Composable
+private fun DshMainPage(prefs: DshPreferences, onOpen: (DshPage) -> Unit) {
+    val context = LocalContext.current
     val statuses = remember { AgentProvisioner.statuses(context) }
-    val busy by AgentProvisioner.busy.collectAsState()
-
-    val dshStatus = statuses.firstOrNull { it.label == "dsh" }
-    val installed = dshStatus?.installed == true
-
-    var provider by remember(route) { mutableStateOf(route.provider) }
-    var model by remember(route) { mutableStateOf(route.model) }
-    var apiKey by remember(route) { mutableStateOf(route.apiKey) }
-    var report by remember { mutableStateOf<String?>(null) }
+    val installedVersion = remember { AgentProvisioner.installedDshVersion(context) }
+    val route = prefs.route.collectAsState().value
+    val host = prefs.host.collectAsState().value
+    val mcpOn = remember { 8 - prefs.disabledServers().size }
+    val plugins = remember { DshPlugins.bundles(context) }
+    val skills = remember { DshSkills.list(context) }
 
     Column(
         modifier = Modifier
@@ -110,54 +101,191 @@ fun DshSettingsScreen() {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(stringResource(R.string.dsh_settings_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text("DeepSeek Harness", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(
-            stringResource(R.string.dsh_settings_intro),
+            "Instalare, rută de model, servere MCP, pluginuri, skill-uri și acces.",
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        // ── state ───────────────────────────────────────────────────────────
-        Card {
-            Text(stringResource(R.string.dsh_settings_container), fontWeight = FontWeight.SemiBold)
-            Line(stringResource(R.string.setui_dsh_label_harness), if (installed) stringResource(R.string.setui_dsh_installed) + (dshStatus?.version?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "") else stringResource(R.string.setui_dsh_not_installed))
-            Line(stringResource(R.string.dsh_settings_payload), DshGuestPaths.DSH_PAYLOAD)
-            Line(stringResource(R.string.dsh_settings_workspace), DshGuestPaths.SHARED_WORKSPACE)
-            Line(stringResource(R.string.setui_dsh_label_profiles), "${DshGuestPaths.DSH_HOME}/profiles/{sdk,web}")
-            if (!installed) {
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = { AgentProvisioner.installAgent(context, "dsh") },
-                    enabled = busy == null
-                ) { Text(if (busy == null) stringResource(R.string.dsh_settings_install) else stringResource(R.string.dsh_settings_installing)) }
-            }
+        Group {
+            GroupRow(
+                glyph = "⤓",
+                title = "Instalare și server",
+                summary = if (installedVersion.isNullOrBlank()) "neinstalat" else installedVersion,
+                onClick = { onOpen(DshPage.INSTALL) }
+            )
+            GroupRow(
+                glyph = "◇",
+                title = "Provideri și modele",
+                summary = "${route.provider} · ${route.model}",
+                onClick = { onOpen(DshPage.ROUTE) }
+            )
         }
+        Group {
+            GroupRow(
+                glyph = "⛓",
+                title = "Servere MCP",
+                summary = "$mcpOn pornite",
+                onClick = { onOpen(DshPage.MCP) }
+            )
+            GroupRow(
+                glyph = "⧉",
+                title = "Pluginuri",
+                summary = "${plugins.size} bundle-uri",
+                onClick = { onOpen(DshPage.PLUGINS) }
+            )
+            GroupRow(
+                glyph = "✦",
+                title = "Skill-uri",
+                summary = if (skills.isEmpty()) "niciunul" else "${skills.size} pe disc",
+                onClick = { onOpen(DshPage.SKILLS) }
+            )
+            GroupRow(
+                glyph = "🗂",
+                title = "Chat-uri salvate",
+                summary = "redenumește, arhivează, șterge",
+                onClick = { onOpen(DshPage.SESSIONS) }
+            )
+        }
+        Group {
+            GroupRow(
+                glyph = "🧹",
+                title = "Întreținere",
+                summary = "rescrie rândurile MCP, curăță sesiunile goale",
+                onClick = { onOpen(DshPage.MAINT) }
+            )
+            GroupRow(
+                glyph = "⚙",
+                title = "Gazdă și permisiuni",
+                summary = if (host == DshHostKind.BRIDGE) "bridge (cu fallback)" else "în container",
+                onClick = { onOpen(DshPage.HOST) }
+            )
+        }
+    }
+}
 
-        // ── route ───────────────────────────────────────────────────────────
+@Composable
+private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val statuses = remember { AgentProvisioner.statuses(context) }
+    val busy by AgentProvisioner.busy.collectAsState()
+    val installed = statuses.firstOrNull { it.label == "dsh" }?.installed == true
+    val installedVersion = remember { AgentProvisioner.installedDshVersion(context) }
+    var target by remember { mutableStateOf(AgentProvisioner.DSH_VERSION) }
+    var report by remember { mutableStateOf<String?>(null) }
+
+    Page("Instalare și server", onBack) {
         Card {
-            Text(stringResource(R.string.dsh_settings_route), fontWeight = FontWeight.SemiBold)
+            Line("Harness", if (installed) "instalat · ${installedVersion.orEmpty()}" else "neinstalat")
+            Line("Pachet", DshGuestPaths.DSH_PAYLOAD)
+            Line("Workspace", DshGuestPaths.SHARED_WORKSPACE)
+            Line("Profiluri", "${DshGuestPaths.DSH_HOME}/profiles/{sdk,web}")
+        }
+        if (installed && !installedVersion.isNullOrBlank() && installedVersion != AgentProvisioner.DSH_VERSION) {
             Text(
-                stringResource(R.string.dsh_settings_route_hint),
+                stringResource(R.string.dsh_settings_update_available, installedVersion, AgentProvisioner.DSH_VERSION),
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.tertiary
             )
-            Spacer(Modifier.height(8.dp))
+        }
+        Card {
             OutlinedTextField(
-                value = provider,
-                onValueChange = { provider = it },
-                label = { Text(stringResource(R.string.dsh_settings_provider)) },
+                value = target,
+                onValueChange = { target = it },
+                label = { Text(stringResource(R.string.dsh_settings_version_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = busy == null && target.isNotBlank(),
+                    onClick = {
+                        report = "Instalez dsh ${target.trim()}…"
+                        AgentProvisioner.installDshVersion(context, target)
+                    }
+                ) { Text(stringResource(R.string.dsh_settings_version_action)) }
+                if (!installed) {
+                    FilledTonalButton(
+                        enabled = busy == null,
+                        onClick = { AgentProvisioner.installAgent(context, "dsh") }
+                    ) { Text(stringResource(R.string.dsh_settings_install)) }
+                }
+            }
+            report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val busy by AgentProvisioner.busy.collectAsState()
+    val route = prefs.route.collectAsState().value
+    var provider by remember(route) { mutableStateOf(route.provider) }
+    var model by remember(route) { mutableStateOf(route.model) }
+    var apiKey by remember(route) { mutableStateOf(route.apiKey) }
+    var baseUrl by remember(route) { mutableStateOf(route.custom?.baseUrl.orEmpty()) }
+    var apiType by remember(route) { mutableStateOf(route.custom?.api ?: DshPreferences.DEFAULT_CUSTOM_API) }
+    var contextWindow by remember(route) {
+        mutableStateOf(route.custom?.contextWindow?.takeIf { it > 0 }?.toString().orEmpty())
+    }
+    var maxTokens by remember(route) {
+        mutableStateOf(route.custom?.maxTokens?.takeIf { it > 0 }?.toString().orEmpty())
+    }
+    var efforts by remember(route) {
+        mutableStateOf(route.custom?.reasoningEfforts?.entries?.joinToString("; ") { "${it.key}=${it.value}" }.orEmpty())
+    }
+    var report by remember { mutableStateOf<String?>(null) }
+    var testing by remember { mutableStateOf<String?>(null) }
+
+    Page("Provideri și modele", onBack) {
+        Card {
+            OutlinedTextField(provider, { provider = it }, label = { Text("Provider") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(model, { model = it }, label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(
-                value = model,
-                onValueChange = { model = it },
-                label = { Text(stringResource(R.string.dsh_settings_model)) },
+                value = baseUrl,
+                onValueChange = { baseUrl = it },
+                label = { Text(stringResource(R.string.dsh_settings_base_url), fontSize = 11.sp) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(8.dp))
+            if (baseUrl.isNotBlank()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = contextWindow,
+                        onValueChange = { contextWindow = it.filter(Char::isDigit) },
+                        label = { Text(stringResource(R.string.dsh_settings_context_window), fontSize = 10.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = maxTokens,
+                        onValueChange = { maxTokens = it.filter(Char::isDigit) },
+                        label = { Text(stringResource(R.string.dsh_settings_max_tokens), fontSize = 10.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                OutlinedTextField(
+                    value = efforts,
+                    onValueChange = { efforts = it },
+                    label = { Text(stringResource(R.string.dsh_settings_efforts), fontSize = 10.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        "openai-completions" to "OpenAI chat",
+                        "openai-responses" to "OpenAI Responses",
+                        "anthropic-messages" to "Anthropic",
+                    ).forEach { (api, label) ->
+                        Chip(selected = apiType == api, label = label) { apiType = api }
+                    }
+                }
+            }
             OutlinedTextField(
                 value = apiKey,
                 onValueChange = { apiKey = it },
@@ -165,39 +293,342 @@ fun DshSettingsScreen() {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
-                    prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), route.custom))
-                    val def = context.getString(R.string.setui_dsh_harness_default)
-                    report = context.getString(R.string.setui_dsh_route_saved, provider.trim().ifBlank { def }, model.trim())
+                    val custom = baseUrl.trim().takeIf { it.isNotBlank() }?.let {
+                        DshCustomRoute(
+                            name = provider.trim().ifBlank { "custom" },
+                            api = apiType,
+                            baseUrl = it,
+                            contextWindow = contextWindow.toIntOrNull() ?: 0,
+                            maxTokens = maxTokens.toIntOrNull() ?: 0,
+                            reasoningEfforts = parseEfforts(efforts),
+                        )
+                    }
+                    prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), custom))
+                    report = "Rută salvată."
                 }) { Text(stringResource(R.string.dsh_settings_save_route)) }
-                FilledTonalButton(onClick = {
-                    provider = route.provider
-                    model = route.model
-                    apiKey = route.apiKey
-                }) { Text(stringResource(R.string.dsh_settings_reset)) }
+                FilledTonalButton(
+                    enabled = baseUrl.isNotBlank() && apiType.startsWith("openai") && busy == null && testing == null,
+                    onClick = {
+                        testing = "…"
+                        scope.launch {
+                            val result = DshProviderProbe.test(baseUrl, apiKey)
+                            testing = null
+                            // A provider that publishes a context window saves the user from typing it.
+                            result.models[model.trim()]?.let { window -> contextWindow = window.toString() }
+                            report = if (result.ok) {
+                                context.getString(R.string.dsh_settings_test_ok, result.status, result.latencyMs, result.modelCount)
+                            } else {
+                                context.getString(R.string.dsh_settings_test_failed, result.status, result.error.orEmpty())
+                            }
+                        }
+                    }
+                ) { Text(testing ?: stringResource(R.string.dsh_settings_test), fontSize = 12.sp) }
             }
-            val customRoute = route.custom
-            if (customRoute != null) {
-                Spacer(Modifier.height(6.dp))
+            report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun DshMcpPage(prefs: DshPreferences, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val busy by AgentProvisioner.busy.collectAsState()
+    var disabled by remember { mutableStateOf(prefs.disabledServers()) }
+    var report by remember { mutableStateOf<String?>(null) }
+
+    Page("Servere MCP", onBack) {
+        Text(
+            stringResource(R.string.dsh_settings_mcp_hint),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Card {
+            SERVER_LABELS.forEach { (id, label) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = id !in disabled,
+                        onCheckedChange = { on ->
+                            prefs.setServerEnabled(id, on)
+                            disabled = prefs.disabledServers()
+                            report = DshMaintenance.rewriteRows(context)
+                        }
+                    )
+                }
+            }
+        }
+        report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+@Composable
+private fun DshPluginsPage(prefs: DshPreferences, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val busy by AgentProvisioner.busy.collectAsState()
+    var bundles by remember { mutableStateOf(DshPlugins.bundles(context)) }
+    var spec by remember { mutableStateOf("") }
+    var report by remember { mutableStateOf<String?>(null) }
+
+    Page("Pluginuri", onBack) {
+        Text(
+            stringResource(R.string.dsh_settings_plugins_hint),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (bundles.isEmpty()) {
+            Text(stringResource(R.string.dsh_settings_plugins_empty), fontSize = 12.sp)
+        }
+        Card {
+            bundles.forEach { bundle ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        bundle.name.removePrefix("@deepseek-ai/"),
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = bundle.enabled,
+                        onCheckedChange = { on ->
+                            report = DshPlugins.setEnabled(context, bundle.name, on)
+                            bundles = DshPlugins.bundles(context)
+                        }
+                    )
+                }
+            }
+        }
+        Card {
+            OutlinedTextField(
+                value = spec,
+                onValueChange = { spec = it },
+                label = { Text(stringResource(R.string.dsh_settings_plugin_spec)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(
+                    enabled = busy == null && spec.isNotBlank(),
+                    onClick = {
+                        report = "Instalez $spec…"
+                        AgentProvisioner.runDshPlugin(context, "add", spec)
+                        spec = ""
+                        bundles = DshPlugins.bundles(context)
+                    }
+                ) { Text(stringResource(R.string.dsh_settings_plugin_add), fontSize = 12.sp) }
+                FilledTonalButton(
+                    enabled = busy == null && spec.isNotBlank(),
+                    onClick = {
+                        report = "Scoatere $spec…"
+                        AgentProvisioner.runDshPlugin(context, "remove", spec)
+                        spec = ""
+                        bundles = DshPlugins.bundles(context)
+                    }
+                ) { Text(stringResource(R.string.dsh_settings_plugin_remove), fontSize = 12.sp) }
+            }
+            report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun DshSkillsPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val skills = remember { DshSkills.list(context) }
+
+    Page("Skill-uri", onBack) {
+        Text(
+            stringResource(R.string.dsh_skills_hint),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (skills.isEmpty()) {
+            Text(stringResource(R.string.dsh_skills_empty), fontSize = 12.sp)
+        }
+        Card {
+            skills.forEach { skill ->
+                Text(skill.name, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                if (skill.description.isNotBlank()) {
+                    Text(
+                        skill.description.take(160),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DshSessionsPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sessions by remember { mutableStateOf<List<DshDiskSessions.DiskSession>>(emptyList()) }
+    var archived by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var loading by remember { mutableStateOf(true) }
+    var renaming by remember { mutableStateOf<DshDiskSessions.DiskSession?>(null) }
+    var deleting by remember { mutableStateOf<DshDiskSessions.DiskSession?>(null) }
+    var newTitle by remember { mutableStateOf("") }
+    var report by remember { mutableStateOf<String?>(null) }
+
+    fun refresh() {
+        scope.launch {
+            sessions = runCatching { DshDiskSessions.list(context) }.getOrDefault(emptyList())
+            archived = DshMaintenance.archivedSessionIds(context)
+            loading = false
+        }
+    }
+    LaunchedEffect(Unit) { refresh() }
+
+    Page("Chat-uri salvate", onBack) {
+        Text(
+            stringResource(R.string.dsh_sessions_hint),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (loading) Text(stringResource(R.string.dsh_sessions_loading), fontSize = 12.sp)
+        if (!loading && sessions.isEmpty()) Text(stringResource(R.string.dsh_sessions_empty), fontSize = 12.sp)
+        Card {
+            sessions.sortedByDescending { it.updatedAt }.take(30).forEach { session ->
+                val title = session.title ?: session.id.take(8)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        (if (session.id in archived) "📦 " else "") + title,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { newTitle = session.title.orEmpty(); renaming = session }) {
+                        Text(stringResource(R.string.dsh_sessions_rename), fontSize = 11.sp)
+                    }
+                    TextButton(onClick = {
+                        val nowArchived = session.id !in archived
+                        val ok = DshMaintenance.archiveSession(context, session.id, nowArchived)
+                        report = if (ok) context.getString(if (nowArchived) R.string.dsh_sessions_archived else R.string.dsh_sessions_unarchived)
+                        else context.getString(R.string.dsh_sessions_failed)
+                        refresh()
+                    }) {
+                        Text(
+                            stringResource(if (session.id in archived) R.string.dsh_sessions_unarchive else R.string.dsh_sessions_archive),
+                            fontSize = 11.sp
+                        )
+                    }
+                    TextButton(onClick = { deleting = session }) {
+                        Text(stringResource(R.string.dsh_sessions_delete), fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+        report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+
+    renaming?.let { session ->
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text(stringResource(R.string.dsh_sessions_rename)) },
+            text = {
+                OutlinedTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.dsh_sessions_new_title)) }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val sessionId = session.id
+                    val title = newTitle.trim()
+                    renaming = null
+                    scope.launch {
+                        val ok = DshMaintenance.renameSession(context, sessionId, title)
+                        report = if (ok) context.getString(R.string.dsh_sessions_renamed)
+                        else context.getString(R.string.dsh_sessions_failed)
+                        refresh()
+                    }
+                }) { Text(stringResource(R.string.dsh_sessions_save)) }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Anulează") } }
+        )
+    }
+
+    deleting?.let { session ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.dsh_sessions_delete)) },
+            text = { Text(stringResource(R.string.dsh_sessions_delete_confirm, session.title ?: session.id.take(8))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ok = DshMaintenance.deleteSession(context, session.id)
+                    report = if (ok) context.getString(R.string.dsh_sessions_deleted) else context.getString(R.string.dsh_sessions_failed)
+                    deleting = null
+                    refresh()
+                }) { Text(stringResource(R.string.dsh_sessions_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Anulează") } }
+        )
+    }
+}
+
+@Composable
+private fun DshMaintenancePage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val busy by AgentProvisioner.busy.collectAsState()
+    var report by remember { mutableStateOf<String?>(null) }
+    var pruning by remember { mutableStateOf(false) }
+
+    Page("Întreținere", onBack) {
+        Text(
+            "Rescrie rândurile pe care le folosește pluginul dsh-antigem și curăță sesiunile care nu conțin nimic.",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Card {
+            Line("Plugin", if (DshMaintenance.pluginDir(context).isDirectory) "instalat" else "lipsește")
+            Button(
+                enabled = busy == null,
+                onClick = { report = DshMaintenance.rewriteRows(context) }
+            ) { Text("Rescrie rândurile MCP") }
+            FilledTonalButton(
+                enabled = busy == null && !pruning,
+                onClick = {
+                    pruning = true
+                    scope.launch {
+                        val removed = runCatching { DshMaintenance.pruneEmptySessions(context) }.getOrDefault(0)
+                        pruning = false
+                        report = if (removed > 0) "$removed sesiuni goale șterse." else "Nicio sesiune goală."
+                    }
+                }
+            ) { Text(if (pruning) "Se curăță…" else "Șterge sesiunile goale") }
+            report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun DshHostPage(prefs: DshPreferences, onBack: () -> Unit) {
+    val host = prefs.host.collectAsState().value
+    val fullAccess = prefs.fullAccess.collectAsState().value
+    val idleStop = prefs.idleStopMinutes.collectAsState().value
+
+    Page("Gazdă și permisiuni", onBack) {
+        Card {
+            Toggle(
+                title = stringResource(R.string.dsh_settings_bridge_host),
+                subtitle = if (host == DshHostKind.BRIDGE) stringResource(R.string.dsh_settings_bridge_on)
+                else stringResource(R.string.dsh_settings_bridge_off),
+                checked = host == DshHostKind.BRIDGE,
+                onChange = { prefs.setHost(if (it) DshHostKind.BRIDGE else DshHostKind.PROOT) }
+            )
+            if (host == DshHostKind.BRIDGE) {
                 Text(
-                    stringResource(R.string.setui_dsh_custom_endpoint, customRoute.name, customRoute.baseUrl),
+                    stringResource(R.string.dsh_settings_bridge_unsupported),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
-
-        // ── host and sandbox ────────────────────────────────────────────────
-        Card {
-            Text(stringResource(R.string.dsh_settings_how), fontWeight = FontWeight.SemiBold)
-            Toggle(
-                title = stringResource(R.string.dsh_settings_bridge_host),
-                subtitle = if (host == DshHostKind.BRIDGE) stringResource(R.string.dsh_settings_bridge_on) else stringResource(R.string.dsh_settings_bridge_off),
-                checked = host == DshHostKind.BRIDGE,
-                onChange = { prefs.setHost(if (it) DshHostKind.BRIDGE else DshHostKind.PROOT) }
-            )
             Toggle(
                 title = stringResource(R.string.dsh_settings_full_access),
                 subtitle = if (fullAccess) stringResource(R.string.dsh_settings_full_on)
@@ -205,41 +636,81 @@ fun DshSettingsScreen() {
                 checked = fullAccess,
                 onChange = { prefs.setFullAccess(it) }
             )
-        }
-
-        // ── plugin ──────────────────────────────────────────────────────────
-        Card {
-            Text(stringResource(R.string.dsh_settings_plugin), fontWeight = FontWeight.SemiBold)
-            Text(
-                stringResource(R.string.dsh_settings_plugin_hint),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Toggle(
+                title = stringResource(R.string.dsh_settings_idle_stop),
+                subtitle = if (idleStop > 0) stringResource(R.string.dsh_settings_idle_stop_on, idleStop)
+                else stringResource(R.string.dsh_settings_idle_stop_off),
+                checked = idleStop > 0,
+                onChange = { prefs.setIdleStopMinutes(if (it) DshPreferences.DEFAULT_IDLE_STOP_MINUTES else 0) }
             )
-            Spacer(Modifier.height(8.dp))
-            val pluginDir = DshMaintenance.pluginDir(context)
-            Line(stringResource(R.string.dsh_settings_bundle), if (pluginDir.isDirectory) stringResource(R.string.dsh_settings_installed) else stringResource(R.string.dsh_settings_not_installed))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { report = DshMaintenance.rewriteRows(context) }) { Text(stringResource(R.string.dsh_settings_rewrite)) }
-                FilledTonalButton(onClick = {
-                    scope.launch {
-                        val removed = DshMaintenance.pruneEmptySessions(context)
-                        report = if (removed == 0) context.getString(R.string.dsh_settings_no_empty)
-                        else context.getString(R.string.dsh_settings_removed, removed)
-                    }
-                }) { Text(stringResource(R.string.dsh_settings_clear_empty)) }
-            }
         }
+    }
+}
 
-        report?.let {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(it, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(12.dp))
-            }
+// ── small building blocks ──────────────────────────────────────────────────
+
+@Composable
+private fun Page(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("‹ Înapoi") }
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
+        content()
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun Group(content: @Composable () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column { content() }
+    }
+}
+
+@Composable
+private fun GroupRow(glyph: String, title: String, summary: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            Text(glyph, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(summary, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+    }
+}
+
+@Composable
+private fun Chip(selected: Boolean, label: String, onClick: () -> Unit) {
+    Surface(
+        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Text(label, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
     }
 }
 
@@ -264,14 +735,66 @@ private fun Line(label: String, value: String) {
 
 @Composable
 private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+private val SERVER_LABELS = listOf(
+    "antigem" to "AntiGem",
+    "browser" to "Browser",
+    "terminal" to "Terminal",
+    "google_flow" to "Google Flow",
+    "custom_plugin_developer" to "Plugin developer",
+    "android_automation" to "Android automation",
+    "notes" to "Notes",
+    "theme" to "Theme",
+)
+
+/** `low=low; high=high` -> the map DSH validates; unknown levels and empty wire values are dropped. */
+private fun parseEfforts(raw: String): Map<String, String> {
+    val allowed = setOf("minimal", "low", "medium", "high", "xhigh", "max")
+    return raw.split(';', ',')
+        .mapNotNull { pair ->
+            val level = pair.substringBefore('=', "").trim().lowercase()
+            val wire = pair.substringAfter('=', "").trim()
+            if (level !in allowed || wire.isEmpty()) null else level to wire
+        }
+        .toMap()
+}
+
+/** The row the Agents screen uses to open this screen; kept here so both stay one piece of UI. */
+@Composable
+fun DshSettingsEntryRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val prefs = remember { DshPreferences(context) }
+    val route by prefs.route.collectAsState()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Outlined.Build, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.dsh_settings_title), fontWeight = FontWeight.SemiBold)
+            Text(
+                if (route.provider.isBlank()) stringResource(R.string.dsh_settings_subtitle)
+                else "${route.provider} · ${route.model}",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        IconButton(onClick = onClick) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = stringResource(R.string.dsh_settings_open)
+            )
+        }
     }
 }

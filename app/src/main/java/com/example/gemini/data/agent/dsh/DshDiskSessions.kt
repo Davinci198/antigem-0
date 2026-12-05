@@ -44,6 +44,8 @@ object DshDiskSessions {
         val model: String?,
         /** The guest directory the harness ran that chat in, e.g. `/root/chat`. */
         val workspace: String?,
+        /** Id of the chat that spawned this one as a subagent, when it is one. */
+        val parentId: String? = null,
     )
 
     /** One readable message of a stored transcript. */
@@ -61,12 +63,14 @@ object DshDiskSessions {
             val id = row.string("id") ?: return@mapNotNull null
             DiskSession(
                 id = id,
-                title = row.string("title")?.takeIf { it.isNotBlank() },
+                // A title the user set in the app outranks whatever the harness rebuilt from the log.
+                title = effectiveTitle(DshMaintenance.customTitles(context)[id], row.string("title")),
                 updatedAt = row["updatedAt"]?.jsonPrimitive?.longOrNull ?: 0L,
                 turns = row["turns"]?.jsonPrimitive?.intOrNull ?: 0,
                 provider = row.string("provider")?.takeIf { it.isNotBlank() },
                 model = row.string("model")?.takeIf { it.isNotBlank() },
                 workspace = guestPathOf(row.string("workspace")),
+                parentId = row.string("parent"),
             )
         }.sortedByDescending { it.updatedAt }
     }
@@ -114,8 +118,24 @@ object DshDiskSessions {
         }.toMap()
     }
 
-    suspend fun transcript(context: Context, sessionId: String): List<DiskMessage> = withContext(Dispatchers.IO) {
-        val raw = run(context, "--transcript", sessionId)
+    /**
+     * The readable messages of one session, optionally a page of them.
+     *
+     * [limit] and [skip] are a window over the whole transcript, counted from the start. A long chat
+     * is the normal case for an agent, so the chat can load the last page first and ask for older
+     * pages as the user scrolls up instead of parsing the entire log every time.
+     */
+    suspend fun transcript(
+        context: Context,
+        sessionId: String,
+        limit: Int = 0,
+        skip: Int = 0,
+    ): List<DiskMessage> = withContext(Dispatchers.IO) {
+        val raw = if (limit > 0) {
+            run(context, "--transcript", sessionId, limit.toString(), skip.coerceAtLeast(0).toString())
+        } else {
+            run(context, "--transcript", sessionId)
+        }
         val rows = runCatching { Json.parseToJsonElement(raw) as JsonArray }.getOrNull()
         if (rows == null) {
             Log.w(TAG, "the transcript of $sessionId did not parse: ${raw.take(200)}")
@@ -126,6 +146,27 @@ object DshDiskSessions {
             val text = row.string("text").orEmpty()
             if (text.isBlank()) null else DiskMessage(row.string("role").orEmpty(), text)
         }
+    }
+
+    /**
+     * Appends the harness's own `session/title` event with `source: user`, which is what pins a
+     * custom name: the projection cache is rebuilt from this log, so a cache-only edit reverts.
+     */
+    suspend fun rename(context: Context, sessionId: String, title: String): Boolean = withContext(Dispatchers.IO) {
+        val clean = title.trim().take(200)
+        if (clean.isEmpty()) return@withContext false
+        val out = run(context, "--rename", sessionId, clean).trim()
+        out == "ok"
+    }
+
+    /** A user title wins over the harness's rebuilt one; blank values count as absent. */
+    internal fun effectiveTitle(userTitle: String?, reported: String?): String? =
+        userTitle?.takeIf { it.isNotBlank() } ?: reported?.takeIf { it.isNotBlank() }
+
+    /** How many readable messages the stored transcript has, without shipping its text. */
+    suspend fun count(context: Context, sessionId: String): Int = withContext(Dispatchers.IO) {
+        val raw = run(context, "--count", sessionId).trim()
+        raw.toIntOrNull() ?: 0
     }
 
     private fun JsonObject.string(key: String): String? =
@@ -354,6 +395,17 @@ object DshDiskSessions {
             process.stdout.write(JSON.stringify(events.slice(-last)));
           }
         } else if (mode === '--list') {
+          // A subagent chat carries its parent in the session header, the first line of the log.
+          function parentOf(s) {
+            try {
+              let buffer = fs.readFileSync(s.log);
+              if (s.log.endsWith('.zstd')) buffer = inflate(buffer);
+              const first = buffer.toString('utf8').split('\n').find(l => l.trim());
+              const entry = JSON.parse(first);
+              const header = entry.header || entry;
+              return header.parentSession || null;
+            } catch (e) { return null; }
+          }
           const answer = sessions().filter(s => s.log).map(s => {
             const r = rows(s.id);
             const title = r.title && r.title.val;
@@ -367,12 +419,75 @@ object DshDiskSessions {
               title: typeof title === 'string' ? title : null,
               turns: stats.turns || 0,
               provider: used.provider || null,
-              model: used.model || null
+              model: used.model || null,
+              parent: parentOf(s)
             };
           });
           process.stdout.write(JSON.stringify(answer));
+        } else if (mode === '--count') {
+          const wanted = process.argv[3];
+          const found = sessions().find(s => s.id === wanted);
+          if (!found || !found.log) { process.stdout.write('0'); }
+          else {
+            let buffer;
+            try { buffer = fs.readFileSync(found.log); } catch (e) { buffer = Buffer.alloc(0); }
+            if (found.log.endsWith('.zstd')) {
+              try { buffer = inflate(buffer); } catch (e) { buffer = Buffer.alloc(0); }
+            }
+            let total = 0;
+            for (const line of buffer.toString('utf8').split('\n')) {
+              if (!line.trim()) continue;
+              let entry;
+              try { entry = JSON.parse(line); } catch (e) { continue; }
+              const event = entry.event || entry;
+              const type = event.type || event.kind;
+              const data = event.data || {};
+              if (type === 'user/message') {
+                if (visibleUserText(textOf((data.message && data.message.content) || data.content))) total++;
+              } else if (type === 'assistant/message') {
+                if (textOf((data.message && data.message.content) || data.content).trim()) total++;
+              }
+            }
+            process.stdout.write(String(total));
+          }
+        } else if (mode === '--rename') {
+          const wanted = process.argv[3];
+          const title = (process.argv[4] || '').trim();
+          const found = sessions().find(s => s.id === wanted);
+          if (!found || !found.log || !title) { process.stdout.write('no'); }
+          else {
+            let buffer;
+            try { buffer = fs.readFileSync(found.log); } catch (e) { buffer = Buffer.alloc(0); }
+            if (found.log.endsWith('.zstd')) {
+              try { buffer = inflate(buffer); } catch (e) { buffer = Buffer.alloc(0); }
+            }
+            const lines = buffer.toString('utf8').split('\n').filter(l => l.trim());
+            let lastSeq = -1;
+            for (const line of lines) {
+              try {
+                const entry = JSON.parse(line);
+                if (typeof entry.seq === 'number' && entry.seq > lastSeq) lastSeq = entry.seq;
+              } catch (e) {}
+            }
+            const event = {
+              type: 'session/title',
+              seq: lastSeq + 1,
+              time: Date.now(),
+              data: { title, messageSeqs: [], source: { kind: 'user' } }
+            };
+            const next = lines.concat([JSON.stringify(event)]).join('\n') + '\n';
+            const image = zlib.zstdCompressSync(Buffer.from(next, 'utf8'));
+            try {
+              const staging = found.log + '.rename';
+              fs.writeFileSync(staging, image);
+              fs.renameSync(staging, found.log);
+              process.stdout.write('ok');
+            } catch (e) { process.stdout.write('no'); }
+          }
         } else if (mode === '--transcript') {
           const wanted = process.argv[3];
+          const limit = Math.max(0, parseInt(process.argv[4] || '0', 10) || 0);
+          const skip = Math.max(0, parseInt(process.argv[5] || '0', 10) || 0);
           const found = sessions().find(s => s.id === wanted);
           if (!found || !found.log) { process.stdout.write('[]'); }
           else {
@@ -397,7 +512,8 @@ object DshDiskSessions {
                 if (text.trim()) messages.push({ role: 'assistant', text: text });
               }
             }
-            process.stdout.write(JSON.stringify(messages));
+            const window = limit > 0 ? messages.slice(skip, skip + limit) : messages;
+            process.stdout.write(JSON.stringify(window));
           }
         }
     """.trimIndent()

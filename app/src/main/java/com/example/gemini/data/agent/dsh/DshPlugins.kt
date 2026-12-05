@@ -1,0 +1,117 @@
+package com.example.gemini.data.agent.dsh
+
+import android.content.Context
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import java.io.File
+
+/**
+ * The plugin bundles the harness loads for the `sdk` profile, and a way to switch one off.
+ *
+ * DSH composes a profile from the bundles listed in `profiles/sdk/package.json` under
+ * `dsh.profile.bundles`, then applies `cordis.patch.yml`. Removing a bundle from that list is the
+ * exact, reversible way to disable it: an `id`-targeted patch entry would need the bundle's internal
+ * id, which is not the package name. The removed names are kept beside the profile so the switch can
+ * be flipped back even after an update rewrote it.
+ */
+object DshPlugins {
+
+    private const val DISABLED_FILE = "antigem-disabled-bundles.json"
+    private val json = Json { prettyPrint = true }
+
+    data class Bundle(val name: String, val enabled: Boolean)
+
+    fun profileDir(context: Context): File =
+        File(DshMaintenance.rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/profiles/sdk")
+
+    private fun packageFile(context: Context) = File(profileDir(context), "package.json")
+
+    private fun disabledFile(context: Context) = File(profileDir(context), DISABLED_FILE)
+
+    /** Every bundle the profile knows, on or off, the way DSH would load them. */
+    fun bundles(context: Context): List<Bundle> {
+        val enabled = readBundles(packageFile(context))
+        val disabled = readDisabled(context)
+        return (enabled + disabled).distinct().map { Bundle(it, it in enabled) }
+    }
+
+    /**
+     * Turns a bundle on or off. Returns a line for the screen, because the change only takes effect
+     * the next time the harness boots.
+     */
+    fun setEnabled(context: Context, name: String, enabled: Boolean): String {
+        val file = packageFile(context)
+        if (!file.isFile) return "No sdk profile yet - open a DSH chat once, then try again."
+        val current = readBundles(file).toMutableList()
+        val disabled = readDisabled(context).toMutableSet()
+        if (enabled) {
+            if (name in current) return "$name is already on."
+            current += name
+            disabled -= name
+        } else {
+            if (name !in current) return "$name is already off."
+            current -= name
+            disabled += name
+        }
+        return runCatching {
+            writeBundles(file, current)
+            writeDisabled(context, disabled)
+            val state = if (enabled) "on" else "off"
+            "$name is now $state; it applies the next time the harness starts."
+        }.getOrElse { "Could not update the profile: ${it.message}" }
+    }
+
+    private fun readBundles(file: File): List<String> {
+        if (!file.isFile) return emptyList()
+        return runCatching {
+            val root = Json.parseToJsonElement(file.readText()).jsonObject
+            val dsh = root["dsh"] as? JsonObject
+            val profile = dsh?.get("profile") as? JsonObject
+            val list = profile?.get("bundles") as? JsonArray ?: return@runCatching emptyList()
+            list.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { text -> text.isNotBlank() } }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun writeBundles(file: File, bundles: List<String>) {
+        val root = Json.parseToJsonElement(file.readText()) as? JsonObject ?: return
+        val dsh = root["dsh"] as? JsonObject ?: JsonObject(emptyMap())
+        val profile = dsh["profile"] as? JsonObject ?: JsonObject(emptyMap())
+        val newProfile = buildJsonObject {
+            profile.forEach { (key, value) -> if (key != "bundles") put(key, value) }
+            put("bundles", JsonArray(bundles.map { JsonPrimitive(it) }))
+        }
+        val newDsh = buildJsonObject {
+            dsh.forEach { (key, value) -> if (key != "profile") put(key, value) }
+            put("profile", newProfile)
+        }
+        val newRoot = buildJsonObject {
+            root.forEach { (key, value) -> if (key != "dsh") put(key, value) }
+            put("dsh", newDsh)
+        }
+        file.writeText(json.encodeToString(JsonObject.serializer(), newRoot) + "\n")
+    }
+
+    private fun readDisabled(context: Context): Set<String> {
+        val file = disabledFile(context)
+        if (!file.isFile) return emptySet()
+        return runCatching {
+            val list = Json.parseToJsonElement(file.readText()) as? JsonArray ?: return@runCatching emptySet()
+            list.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { text -> text.isNotBlank() } }.toSet()
+        }.getOrDefault(emptySet())
+    }
+
+    private fun writeDisabled(context: Context, names: Set<String>) {
+        val file = disabledFile(context)
+        file.parentFile?.mkdirs()
+        // Package names need no escaping beyond quotes; a plain array is easier to read than an encoder here.
+        val body = names.sorted().joinToString(prefix = "[\n  ", postfix = "\n]\n", separator = ",\n  ") {
+            "\"" + it.replace("\"", "\\\"") + "\""
+        }
+        file.writeText(body)
+    }
+}

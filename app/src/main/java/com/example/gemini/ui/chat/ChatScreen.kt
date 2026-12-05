@@ -167,6 +167,12 @@ fun ChatScreen(
     val isHermesChat = activeAgent == com.example.gemini.domain.model.AgentKind.HERMES
     val isOpenCodeChat = activeAgent == com.example.gemini.domain.model.AgentKind.OPENCODE
     val isDshChat = activeAgent == com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS
+    val dshHasOlder by viewModel.dshHasOlder.collectAsState()
+    val dshSubagents by viewModel.dshSubagents.collectAsState()
+    val attention by viewModel.attention.collectAsState()
+    val dshPlanActive by viewModel.dshPlanActive.collectAsState()
+    val dshTodos by viewModel.dshTodos.collectAsState()
+    val dshContextTokens by viewModel.dshContextTokens.collectAsState()
     // the Antigravity hub's connection state only speaks for Antigravity chats; each other agent has its own
     val isAgyChat = activeAgent == com.example.gemini.domain.model.AgentKind.AGY
     val openCodeBackend = viewModel.openCodeBackend
@@ -1690,6 +1696,127 @@ fun ChatScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp)
                                 ) {
+                                    // A stored DSH chat holds the last page in memory; older turns come
+                                    // back one page at a time instead of parsing the whole log on open.
+                                    // The harness tracks a plan mode and a todo list inside the session;
+                                    // they are part of the turn, so they belong above the messages.
+                                    if (isDshChat && (dshPlanActive || dshTodos.isNotEmpty() || dshContextTokens > 0)) {
+                                        item(key = "dsh-plan") {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                            ) {
+                                                if (dshPlanActive) {
+                                                    Text(
+                                                        stringResource(R.string.chat_plan_active),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
+                                                if (dshContextTokens > 0) {
+                                                    val window = viewModel.dshContextWindow()
+                                                    Text(
+                                                        if (window > 0) {
+                                                            stringResource(
+                                                                R.string.chat_context_of,
+                                                                compactTokens(dshContextTokens),
+                                                                compactTokens(window)
+                                                            )
+                                                        } else {
+                                                            stringResource(R.string.chat_context_used, compactTokens(dshContextTokens))
+                                                        },
+                                                        fontSize = 11.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                if (dshTodos.isNotEmpty()) {
+                                                    Text(
+                                                        stringResource(
+                                                            R.string.chat_todos_progress,
+                                                            dshTodos.count { it.status == "completed" },
+                                                            dshTodos.size
+                                                        ),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                    dshTodos.take(5).forEach { todo ->
+                                                        Text(
+                                                            (if (todo.status == "completed") "✓ " else "• ") + todo.content,
+                                                            fontSize = 11.sp,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (attention.isNotEmpty()) {
+                                        item(key = "attention") {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(
+                                                        stringResource(R.string.chat_attention, attention.size),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    TextButton(onClick = { viewModel.clearAttention() }) {
+                                                        Text(stringResource(R.string.chat_attention_clear), fontSize = 11.sp)
+                                                    }
+                                                }
+                                                attention.takeLast(3).forEach { item ->
+                                                    Text(
+                                                        "• " + item.agent + ": " + item.text,
+                                                        fontSize = 11.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    // The harness records subagent chats as their own sessions; without this
+                                    // row the work they did is invisible in the app.
+                                    if (isDshChat && dshSubagents.isNotEmpty()) {
+                                        item(key = "dsh-subagents") {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    stringResource(R.string.chat_dsh_subagents, dshSubagents.size),
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                dshSubagents.forEach { child ->
+                                                    Text(
+                                                        "• " + (child.title ?: child.id.take(8)),
+                                                        fontSize = 11.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (isDshChat && dshHasOlder) {
+                                        item(key = "dsh-load-older") {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                FilledTonalButton(onClick = { viewModel.loadOlderDsh() }) {
+                                                    Text(stringResource(R.string.chat_load_older), fontSize = 12.sp)
+                                                }
+                                            }
+                                        }
+                                    }
                                     items(
                                         items = feedItems,
                                         key = { it.key },
@@ -3274,7 +3401,7 @@ private fun dshSlashItems(context: android.content.Context) = listOf(
     com.example.gemini.data.remote.SlashCommandItem(
         name = "plan",
         command = "/plan",
-        description = context.getString(R.string.chat_dsh_plan),
+        description = context.getString(R.string.chat_plan_active),
         type = "command"
     ),
     com.example.gemini.data.remote.SlashCommandItem(
@@ -3299,3 +3426,7 @@ private fun flattenFileNodes(nodes: List<com.example.gemini.data.daemon.FileNode
     return result
 }
 
+
+/** `12345` -> `12.3k`; small numbers stay exact. */
+private fun compactTokens(tokens: Int): String =
+    if (tokens >= 1000) String.format("%.1fk", tokens / 1000f) else tokens.toString()
