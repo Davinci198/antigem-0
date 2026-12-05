@@ -50,7 +50,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
         val cursor = MatrixCursor(ROOT_COLUMNS)
         val root = home(context)
         cursor.addRow(
-            arrayOf(
+            arrayOf<Any?>(
                 ROOT_ID,
                 "",
                 ROOT_TITLE,
