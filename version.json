@@ -1,9 +1,10 @@
 {
-  "version_code": 163,
-  "version_name": "1.4.18",
+  "version_code": 164,
+  "version_name": "1.4.19",
   "min_supported_version_code": 1,
   "changelog": [
-    "Pachetul aplicației standard este acum ro.antigem, ca AntiGem-ul nostru să poată fi instalat în paralel cu AntiGem-ul original (ai.antigem), cu date și container separate",
+    "Aplicația standard are pachetul ro.antigem și porturile ei (1246/1247/8777), ca să ruleze în paralel cu AntiGem-ul original (ai.antigem, 1236/1237/8767) fără să se încurce pe bridge",
+    "Coliziunea de porturi făcea aplicația originală să vorbească cu bridge-ul nostru vechi și să raporteze «too_many_attempts» la instalarea DeepSeek Harness",
     "Browser: un agent poate cere unei file să nu încarce imagini, media, fonturi sau trackere (browser_open_url block=[…])"
   ],
   "is_critical": false
