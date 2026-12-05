@@ -570,6 +570,11 @@ class AndroidLocalBridgeServer private constructor() {
                             put("type", "string")
                             put("description", "View mode: 'desktop' (or 'web') vs 'mobile'. (Optional)")
                         })
+                        put("block", JSONObject().apply {
+                            put("type", "array")
+                            put("description", "What this tab should not load, to save data, memory and time on a page you only read: any of 'images', 'media', 'fonts', 'trackers'. Omit or [] to load everything (default).")
+                            put("items", JSONObject().apply { put("type", "string") })
+                        })
                     })
                     put("required", JSONArray().apply { put("url") })
                 })
@@ -900,13 +905,28 @@ class AndroidLocalBridgeServer private constructor() {
                             put("text", "Refused to open non-http(s) URL: $url")
                         })
                     } else {
-                        val tab = bManager.openUrl(url, newTab = newTab, desktopMode = desktopMode)
-                        bManager.waitForPageLoad(tab.id, 5000)
-                        val modeStr = if (tab.isDesktopMode) "desktop" else "mobile"
-                        content.put(JSONObject().apply {
-                            put("type", "text")
-                            put("text", "Opened $url in tab ${tab.id} ('${tab.title}') [viewMode: $modeStr]")
-                        })
+                        val blockMask = try {
+                            com.example.gemini.ui.browser.ResourceBlocker.parse(args.opt("block"))
+                        } catch (e: IllegalArgumentException) {
+                            -1
+                        }
+                        if (blockMask < 0) {
+                            content.put(JSONObject().apply {
+                                put("type", "text")
+                                put("text", "Invalid block value. Use a list of: images, media, fonts, trackers (or [] for everything).")
+                            })
+                        } else {
+                            val tab = bManager.openUrl(url, newTab = newTab, desktopMode = desktopMode)
+                            bManager.setResourceBlocking(tab, blockMask)
+                            if (blockMask != 0) bManager.reloadTab(tab.id)
+                            bManager.waitForPageLoad(tab.id, 5000)
+                            val modeStr = if (tab.isDesktopMode) "desktop" else "mobile"
+                            val blockStr = if (blockMask == 0) "" else " [blocked: ${com.example.gemini.ui.browser.ResourceBlocker.describe(blockMask)}]"
+                            content.put(JSONObject().apply {
+                                put("type", "text")
+                                put("text", "Opened $url in tab ${tab.id} ('${tab.title}') [viewMode: $modeStr]$blockStr")
+                            })
+                        }
                     }
                 }
                 "browser_set_view_mode" -> {
