@@ -1638,7 +1638,7 @@ fun ChatScreen(
                                         },
                                         message = if (openCodeState == com.example.gemini.data.agent.opencode.OpenCodeState.CHECKING)
                                             stringResource(R.string.chat_waiting_server)
-                                        else openCodeEntry?.detail ?: openCodeState.label,
+                                        else openCodeEntry?.detail ?: stringResource(com.example.gemini.ui.agents.openCodeStateLabelRes(openCodeState)),
                                         statusColor = openCodeEntry?.color,
                                         actionLabel = openCodeEntry?.action?.label,
                                         onAction = { openCodeEntry?.action?.onClick?.invoke() },
