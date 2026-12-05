@@ -190,6 +190,18 @@ fun hermesStatusEntry(
     )
 }
 
+/** The short OpenCode state word shown next to the agent's name, in the app's language. */
+@androidx.annotation.StringRes
+fun openCodeStateLabelRes(state: OpenCodeState): Int = when (state) {
+    OpenCodeState.CHECKING -> R.string.oc_state_checking
+    OpenCodeState.READY -> R.string.oc_state_ready
+    OpenCodeState.NOT_INSTALLED -> R.string.oc_state_not_installed
+    OpenCodeState.DISABLED -> R.string.oc_state_disabled
+    OpenCodeState.OUTDATED -> R.string.oc_state_outdated
+    OpenCodeState.OFFLINE -> R.string.oc_state_offline
+    OpenCodeState.ERROR -> R.string.oc_state_error
+}
+
 fun openCodeStatusEntry(
     context: Context,
     state: com.example.gemini.data.agent.opencode.OpenCodeState,
@@ -208,18 +220,6 @@ fun openCodeStatusEntry(
     if (serverRestarting) {
         return AgentStatusEntry(AgentKind.OPENCODE, context.getString(R.string.agui_restarting), SystemStatus.STARTING.dotColor, context.getString(R.string.agui_local_server_restarting), pending = true)
     }
-/** The short OpenCode state word shown next to the agent's name, in the app's language. */
-@androidx.annotation.StringRes
-fun openCodeStateLabelRes(state: OpenCodeState): Int = when (state) {
-    OpenCodeState.CHECKING -> R.string.oc_state_checking
-    OpenCodeState.READY -> R.string.oc_state_ready
-    OpenCodeState.NOT_INSTALLED -> R.string.oc_state_not_installed
-    OpenCodeState.DISABLED -> R.string.oc_state_disabled
-    OpenCodeState.OUTDATED -> R.string.oc_state_outdated
-    OpenCodeState.OFFLINE -> R.string.oc_state_offline
-    OpenCodeState.ERROR -> R.string.oc_state_error
-}
-
     fun entry(detail: String? = null, action: AgentStatusAction? = null) = AgentStatusEntry(
         AgentKind.OPENCODE, context.getString(openCodeStateLabelRes(state)), color, detail, action,
         pending = state == OpenCodeState.CHECKING,
