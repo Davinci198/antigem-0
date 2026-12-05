@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_screen_title">Files</string>
+    <string name="files_screen_home">Home</string>
+    <string name="files_screen_close">Close Files</string>
+    <string name="files_screen_refresh">Refresh</string>
+    <string name="files_screen_new_folder">New folder</string>
+    <string name="files_screen_empty">This folder is empty.</string>
+    <string name="files_screen_retry">Try again</string>
+    <string name="files_screen_cannot_open">This file cannot be shown in the editor (binary or too large).</string>
+    <string name="files_screen_open_folder">Open folder</string>
+    <string name="files_screen_open_in_ide">Open in IDE</string>
+    <string name="files_screen_copy_path">Copy path</string>
+    <string name="files_screen_rename">Rename</string>
+    <string name="files_screen_delete">Delete</string>
+    <string name="files_screen_delete_title">Delete this item?</string>
+    <string name="files_screen_delete_body">\"%1$s\" is removed for good. This cannot be undone.</string>
+    <string name="files_screen_delete_failed">Could not delete the item.</string>
+    <string name="files_screen_rename_failed">Could not rename the item.</string>
+    <string name="files_screen_create">Create</string>
+    <string name="files_screen_create_failed">Could not create the folder.</string>
+    <string name="files_screen_save">Save</string>
+    <string name="files_screen_cancel">Cancel</string>
+</resources>

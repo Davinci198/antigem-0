@@ -68,6 +68,7 @@
     <string name="comp_switcher_terminal">Terminal</string>
     <string name="comp_switcher_browser">Browser</string>
     <string name="comp_switcher_notes">Notes</string>
+    <string name="comp_switcher_files">Files</string>
     <string name="comp_switcher_private">Private Space</string>
 
     <!-- LocalServerOutputDialog.kt -->

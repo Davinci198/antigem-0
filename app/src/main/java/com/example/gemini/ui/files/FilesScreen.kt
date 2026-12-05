@@ -1,0 +1,531 @@
+package com.example.gemini.ui.files
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.gemini.R
+import com.example.gemini.data.daemon.FsItemNode
+import com.example.gemini.data.daemon.IdeApiClient
+import com.example.gemini.data.file.FsRoots
+import com.example.gemini.theme.ClaudeTerracotta
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * The Files screen: the app's own home and shared storage, browsed through the IDE bridge.
+ *
+ * It exists because the floating switcher offers a Files entry (upstream has one since Notes
+ * and Files were added as switcher items) — an item with no screen behind it is a dead button.
+ * It reuses the same bridge calls the folder manager uses, so `~` means the same tree in both.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun FilesScreen(
+    isVisible: Boolean,
+    onClose: () -> Unit,
+    onOpenInIde: (path: String, name: String, content: String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val snackbar = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+
+    var currentPath by rememberSaveable { mutableStateOf("~") }
+    var parentPath by rememberSaveable { mutableStateOf("") }
+    var homePath by rememberSaveable { mutableStateOf("") }
+    var items by remember { mutableStateOf<List<FsItemNode>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loadedOnce by remember { mutableStateOf(false) }
+
+    var selected by remember { mutableStateOf<FsItemNode?>(null) }
+    var renaming by remember { mutableStateOf<FsItemNode?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var deleting by remember { mutableStateOf<FsItemNode?>(null) }
+    var creatingFolder by remember { mutableStateOf(false) }
+    var folderName by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    suspend fun load(path: String) {
+        isLoading = true
+        error = null
+        val result = IdeApiClient.browseDirectory(path)
+        if (result == null) {
+            // A stale path from an older build can point outside the trees the bridge serves.
+            if (path != "~") {
+                val home = IdeApiClient.browseDirectory("~")
+                if (home != null) {
+                    currentPath = home.currentPath
+                    parentPath = home.parentPath
+                    homePath = home.homePath
+                    items = home.items
+                    error = context.getString(R.string.files_err_dir_not_found, path)
+                } else {
+                    error = context.getString(R.string.files_err_cannot_browse)
+                }
+            } else {
+                error = context.getString(R.string.files_err_cannot_browse)
+            }
+        } else {
+            currentPath = result.currentPath
+            parentPath = result.parentPath
+            homePath = result.homePath
+            items = result.items.sortedWith(compareByDescending<FsItemNode> { it.isDir }.thenBy { it.name.lowercase() })
+        }
+        isLoading = false
+        loadedOnce = true
+    }
+
+    fun navigate(path: String) {
+        if (!FsRoots.isAllowed(context, path)) return
+        scope.launch { load(FsRoots.normalize(path)) }
+    }
+
+    LaunchedEffect(isVisible) {
+        if (isVisible && !loadedOnce) load(currentPath)
+    }
+
+    val canGoUp = parentPath.isNotBlank() && FsRoots.isAllowed(context, parentPath)
+
+    BackHandler(enabled = isVisible) {
+        when {
+            canGoUp -> navigate(parentPath)
+            else -> onClose()
+        }
+    }
+
+    fun openFile(item: FsItemNode) {
+        scope.launch {
+            busy = true
+            val read = IdeApiClient.readFileDetailed(item.path)
+            busy = false
+            if (read == null || read.category != "text") {
+                snackbar.showSnackbar(context.getString(R.string.files_screen_cannot_open))
+                return@launch
+            }
+            onOpenInIde(item.path, item.name, read.content)
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbar, Modifier.navigationBarsPadding()) }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            // Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 4.dp, end = 6.dp, top = 6.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { if (canGoUp) navigate(parentPath) else onClose() },
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Icon(
+                        imageVector = if (canGoUp) Icons.AutoMirrored.Filled.ArrowBack else Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.files_screen_close),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                    )
+                }
+                Spacer(Modifier.width(2.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.files_screen_title),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (currentPath == "~") stringResource(R.string.files_screen_home) else currentPath,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                    )
+                }
+                if (busy) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = ClaudeTerracotta)
+                    Spacer(Modifier.width(8.dp))
+                }
+                IconButton(
+                    onClick = { scope.launch { load(currentPath) } },
+                    enabled = !isLoading,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.files_screen_refresh), modifier = Modifier.size(19.dp))
+                }
+                IconButton(
+                    onClick = { folderName = ""; creatingFolder = true },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(Icons.Outlined.CreateNewFolder, contentDescription = stringResource(R.string.files_screen_new_folder), modifier = Modifier.size(19.dp))
+                }
+            }
+
+            // Roots
+            val roots = remember { FsRoots.all(context) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                roots.forEach { root ->
+                    val isCurrent = FsRoots.normalize(currentPath) == FsRoots.normalize(root.path) ||
+                        (root.path == "~" && (currentPath == homePath || currentPath == "~"))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isCurrent) ClaudeTerracotta.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, if (isCurrent) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
+                        modifier = Modifier.clickable { navigate(root.path) }
+                    ) {
+                        Text(
+                            text = root.label,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isCurrent) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                        )
+                    }
+                }
+            }
+
+            when {
+                isLoading && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = ClaudeTerracotta, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                }
+
+                error != null && items.isEmpty() -> Column(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f), modifier = Modifier.size(40.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = error.orEmpty(),
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = ClaudeTerracotta,
+                        modifier = Modifier.clickable { scope.launch { load(currentPath) } }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.files_screen_retry),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                    }
+                }
+
+                items.isEmpty() -> Column(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f), modifier = Modifier.size(40.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.files_screen_empty),
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                    )
+                }
+
+                else -> LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    items(items, key = { it.path }) { item ->
+                        FileRow(
+                            item = item,
+                            onClick = { if (item.isDir) navigate(item.path) else openFile(item) },
+                            onLongClick = {
+                                selected = item
+                                renameText = item.name
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Item actions
+    selected?.let { item ->
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text(item.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column {
+                    ActionRow(Icons.Outlined.OpenInNew, stringResource(if (item.isDir) R.string.files_screen_open_folder else R.string.files_screen_open_in_ide)) {
+                        selected = null
+                        if (item.isDir) navigate(item.path) else openFile(item)
+                    }
+                    ActionRow(Icons.Outlined.ContentCopy, stringResource(R.string.files_screen_copy_path)) {
+                        clipboard.setText(AnnotatedString(item.path))
+                        selected = null
+                    }
+                    ActionRow(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.files_screen_rename)) {
+                        renameText = item.name
+                        renaming = item
+                        selected = null
+                    }
+                    ActionRow(Icons.Outlined.DeleteOutline, stringResource(R.string.files_screen_delete), isDestructive = true) {
+                        deleting = item
+                        selected = null
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selected = null }) { Text(stringResource(R.string.files_screen_cancel)) }
+            }
+        )
+    }
+
+    // Rename
+    renaming?.let { item ->
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text(stringResource(R.string.files_screen_rename), fontSize = 14.sp, fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = renameText.trim().isNotEmpty() && renameText.trim() != item.name,
+                    onClick = {
+                        val newName = renameText.trim()
+                        renaming = null
+                        scope.launch {
+                            val parent = item.path.substringBeforeLast('/', "")
+                            val target = if (parent.isEmpty()) newName else "$parent/$newName"
+                            val ok = IdeApiClient.renameFileOrDir(item.path, target)
+                            if (!ok) snackbar.showSnackbar(context.getString(R.string.files_screen_rename_failed))
+                            load(currentPath)
+                        }
+                    }
+                ) { Text(stringResource(R.string.files_screen_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.files_screen_cancel)) }
+            }
+        )
+    }
+
+    // Delete
+    deleting?.let { item ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.files_screen_delete_title), fontSize = 14.sp, fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.files_screen_delete_body, item.name), fontSize = 13.sp) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleting = null
+                        scope.launch {
+                            val ok = IdeApiClient.deleteFileOrDir(item.path)
+                            if (!ok) snackbar.showSnackbar(context.getString(R.string.files_screen_delete_failed))
+                            load(currentPath)
+                        }
+                    }
+                ) { Text(stringResource(R.string.files_screen_delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.files_screen_cancel)) }
+            }
+        )
+    }
+
+    // New folder
+    if (creatingFolder) {
+        AlertDialog(
+            onDismissRequest = { creatingFolder = false },
+            title = { Text(stringResource(R.string.files_screen_new_folder), fontSize = 14.sp, fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = folderName,
+                    onValueChange = { folderName = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = folderName.trim().isNotEmpty(),
+                    onClick = {
+                        val name = folderName.trim()
+                        creatingFolder = false
+                        scope.launch {
+                            val base = if (currentPath == "~" || currentPath.isBlank()) "~" else currentPath.trimEnd('/')
+                            val target = if (base == "~") "~/$name" else "$base/$name"
+                            val ok = IdeApiClient.createDirectory(target)
+                            if (!ok) snackbar.showSnackbar(context.getString(R.string.files_screen_create_failed))
+                            load(currentPath)
+                        }
+                    }
+                ) { Text(stringResource(R.string.files_screen_create)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { creatingFolder = false }) { Text(stringResource(R.string.files_screen_cancel)) }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FileRow(
+    item: FsItemNode,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (item.isDir) Icons.Outlined.Folder else fileIcon(item.ext),
+                contentDescription = null,
+                tint = if (item.isDir) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = item.name,
+                    fontSize = 13.sp,
+                    fontWeight = if (item.isDir) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                val meta = buildString {
+                    if (!item.isDir) {
+                        append(formatSize(item.size))
+                        if (item.modTime > 0) append(" · ")
+                    }
+                    if (item.modTime > 0) append(formatDate(item.modTime))
+                }
+                if (meta.isNotEmpty()) {
+                    Text(
+                        text = meta,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(icon: ImageVector, label: String, isDestructive: Boolean = false, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.size(19.dp),
+            tint = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            color = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+private fun fileIcon(ext: String): ImageVector = when (ext.lowercase()) {
+    "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg" -> Icons.Outlined.Image
+    else -> Icons.AutoMirrored.Filled.InsertDriveFile
+}
+
+private fun formatSize(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+    val kb = bytes / 1024.0
+    if (kb < 1024) return String.format(Locale.US, "%.1f KB", kb)
+    val mb = kb / 1024.0
+    if (mb < 1024) return String.format(Locale.US, "%.1f MB", mb)
+    return String.format(Locale.US, "%.1f GB", mb / 1024.0)
+}
+
+private val dateFormat = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault())
+
+private fun formatDate(epochMillis: Long): String = dateFormat.format(Date(epochMillis))
