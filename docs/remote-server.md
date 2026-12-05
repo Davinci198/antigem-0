@@ -53,7 +53,7 @@ The security token is created by the app. The app starts the server with it, so 
 With an `https://` address, an address without a port, or a host name on a port other than the defaults (for example
 `http://hub.example.com:8081`) the app treats it as a reverse proxy: it starts the bridge listening only on the server's
 loopback (`127.0.0.1:1234`) and the hub on `127.0.0.1:1235`. The port in the address is the proxy's, never the service's. The ports differ per build
-(`ro.antigem` uses 1236/1237); change them under *Advanced* in the app.
+(`com.antigem` uses 1236/1237); change them under *Advanced* in the app.
 
 > **nginx drops headers with an underscore by default.** The security header looks like `x-ag<token>_9qx`, so you
 > must set `underscores_in_headers on;` or every request is answered `401`.

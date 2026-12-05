@@ -122,9 +122,9 @@ Kill the logcat watcher when done. Never `adb reboot`.
 - The guest is a PRoot Ubuntu image; a cold `dsh web` boot takes 10–25 s to
   announce its URL and up to ~55 s to fail on a taken port.
 - Guest commands go through the app's debug hook:
-  `am start -n ro.antigem/com.example.gemini.MainActivity --es cmd '<cmd>'`, and
+  `am start -n com.antigem/com.example.gemini.MainActivity --es cmd '<cmd>'`, and
   the output appears in
-  `/storage/emulated/0/Android/data/ro.antigem/files/exec.log` ~15 s later.
+  `/storage/emulated/0/Android/data/com.antigem/files/exec.log` ~15 s later.
   The hook is serialized — one command at a time, kill stragglers.
 - The WebView keeps no browser state of its own that matters; cookies are pruned
   on every load because they pile up per `host:port`.
