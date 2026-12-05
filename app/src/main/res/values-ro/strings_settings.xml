@@ -449,6 +449,10 @@
     <string name="settings_section_theme_colors_subtitle">Culoarea cu care este vopsită toată aplicația</string>
     <string name="settings_section_theme_colors_title">Accent și fundal</string>
     <string name="settings_section_utilities_subtitle">Instrumente utile pentru dispozitiv</string>
+    <string name="settings_files_other_title">Fișiere în alte aplicații</string>
+    <string name="settings_files_other_on">Home-ul AntiGem apare în file picker-ul Android</string>
+    <string name="settings_files_other_off">Oprit: alte aplicații nu pot răsfoi home-ul AntiGem</string>
+    <string name="settings_files_other_badge">Pornit</string>
     <string name="settings_section_utilities_title">Utilitare</string>
     <string name="settings_security_presets_desc">Controlează execuția comenzilor în terminal și accesul la fișiere în afara directorului de lucru.</string>
     <string name="settings_security_presets_title">Presetări de securitate</string>

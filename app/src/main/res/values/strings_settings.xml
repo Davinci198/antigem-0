@@ -449,6 +449,10 @@
     <string name="settings_section_theme_colors_subtitle">The colour the whole app is painted with</string>
     <string name="settings_section_theme_colors_title">Accent &amp; background</string>
     <string name="settings_section_utilities_subtitle">Handy device tools</string>
+    <string name="settings_files_other_title">Files in other apps</string>
+    <string name="settings_files_other_on">AntiGem home appears in Android\'s file picker</string>
+    <string name="settings_files_other_off">Off: other apps cannot browse AntiGem\'s home</string>
+    <string name="settings_files_other_badge">On</string>
     <string name="settings_section_utilities_title">Utilities</string>
     <string name="settings_security_presets_desc">Controls terminal command execution and file access outside working directory.</string>
     <string name="settings_security_presets_title">Security Presets</string>

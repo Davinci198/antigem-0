@@ -316,6 +316,21 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- AntiGem home in Android's own file picker. The provider requires MANAGE_DOCUMENTS, so
+             only the system picker and Files can browse it, and the component is off until the user
+             turns it on in Settings → Files in other apps. -->
+        <provider
+            android:name="com.example.gemini.data.files.HomeDocumentsProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS"
+            android:enabled="false">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
         <!-- Manage Space Activity (Clear Storage Interceptor) -->
         <activity
             android:name="com.example.gemini.ui.settings.ManageSpaceActivity"
