@@ -514,6 +514,61 @@ object LocalEnvironmentManager {
      * newest version found. `~/.local/bin/claude` (first on the terminal PATH) is pointed back at the launcher whenever
      * an update replaced it. Called on every server start and new terminal; only rewrites what changed.
      */
+    /**
+     * Makes `opencode` start its own background service before the CLI runs, inside the container.
+     *
+     * The CLI starts a managed server by re-executing itself (`<itself> serve --service`). When the
+     * binary is launched through a loader or a wrapper, that re-exec finds the launcher instead of a
+     * real executable and the child dies with "Server process exited with code 1"; the next start then
+     * finds the old port still held. Pre-starting the service here and waiting for its pid in
+     * service.json is what upstream v2.0.7 does, and it makes the difference between the CLI working
+     * and a port conflict. Inside the container the binary is native, so this is only a guard.
+     */
+    fun ensureOpenCodeWrapper(context: Context) {
+        if (isTermuxPackage(context)) return
+        runCatching {
+            val root = File(getUbuntuRootDir(context), "root")
+            val target = File(root, ".opencode/bin/opencode")
+            if (!target.isFile) return
+            val wrapper = File(root, ".local/bin/opencode")
+            wrapper.parentFile?.mkdirs()
+            val script = """
+                |#!/bin/bash
+                |# OpenCode launcher written by AntiGem (edits are overwritten).
+                |TARGET="/root/.opencode/bin/opencode"
+                |REG="${'$'}{XDG_STATE_HOME:-${'$'}HOME/.local/state}/opencode/service.json"
+                |case "${'$'}1" in
+                |    -v|--version|-h|--help|serve|service|upgrade|uninstall|completion) ;;
+                |    *)
+                |        PID=""
+                |        [ -f "${'$'}REG" ] && PID=${'$'}(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "${'$'}REG" | head -n 1)
+                |        if [ -z "${'$'}PID" ] || ! kill -0 "${'$'}PID" 2>/dev/null; then
+                |            if command -v setsid >/dev/null 2>&1; then DETACH="setsid"; else DETACH="nohup"; fi
+                |            ${'$'}DETACH "${'$'}TARGET" serve --service </dev/null >/dev/null 2>&1 &
+                |            SPID=${'$'}!
+                |            for _ in ${'$'}(seq 150); do
+                |                grep -Eq "\"pid\": *${'$'}SPID([^0-9]|${'$'})" "${'$'}REG" 2>/dev/null && break
+                |                kill -0 "${'$'}SPID" 2>/dev/null || break
+                |                sleep 0.2
+                |            done
+                |        fi
+                |        ;;
+                |esac
+                |exec "${'$'}TARGET" "${'$'}@"
+                |""".trimMargin()
+            val current = runCatching { wrapper.readText() }.getOrNull()
+            if (current == script) return
+            val staging = File(wrapper.parentFile, ".opencode.tmp")
+            staging.writeText(script)
+            staging.setExecutable(true, false)
+            if (!staging.renameTo(wrapper)) {
+                wrapper.delete()
+                staging.renameTo(wrapper)
+            }
+            wrapper.setExecutable(true, false)
+        }.onFailure { Log.w(TAG, "OpenCode launcher setup failed: ${it.message}") }
+    }
+
     fun ensureClaudeWrapper(context: Context) {
         if (!isTermuxPackage(context)) return
         try {

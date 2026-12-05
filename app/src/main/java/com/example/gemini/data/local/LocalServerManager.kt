@@ -396,6 +396,7 @@ object LocalServerManager {
         // the bridge starts Claude Code through the app's launcher (--claude-bin)
         LocalEnvironmentManager.ensureGlibcEnvironment(appContext)
         LocalEnvironmentManager.ensureClaudeWrapper(appContext)
+        LocalEnvironmentManager.ensureOpenCodeWrapper(appContext)
         // a fresh container has no agent CLIs: install whatever is missing without blocking startup
         AgentProvisioner.provisionInBackground(appContext)
         // A hermes unit left by a manual `hermes gateway install`/`hermes setup` inside the container
