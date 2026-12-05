@@ -47,26 +47,30 @@ class HomeDocumentsProvider : DocumentsProvider() {
 
     override fun queryRoots(projection: Array<out String>?): Cursor {
         val context = context ?: return MatrixCursor(ROOT_COLUMNS)
-        val cursor = MatrixCursor(ROOT_COLUMNS)
+        // The picker passes its own projection; a cursor missing a requested column makes the
+        // provider "inaccessible" to the system. Answer exactly what was asked, extra columns only
+        // when nothing was asked (the framework's own probe).
+        val columns = projection?.toList()?.toTypedArray() ?: ROOT_COLUMNS
+        val cursor = MatrixCursor(columns)
         val root = home(context)
-        cursor.addRow(
-            arrayOf<Any?>(
-                ROOT_ID,
-                "",
-                ROOT_TITLE,
-                Root.FLAG_LOCAL_ONLY or Root.FLAG_SUPPORTS_IS_CHILD,
-                context.applicationInfo.icon,
-                root.usableSpace,
-            )
+        val values = mapOf<String, Any?>(
+            Root.COLUMN_ROOT_ID to ROOT_ID,
+            Root.COLUMN_DOCUMENT_ID to "",
+            Root.COLUMN_TITLE to ROOT_TITLE,
+            Root.COLUMN_FLAGS to (Root.FLAG_LOCAL_ONLY or Root.FLAG_SUPPORTS_IS_CHILD),
+            Root.COLUMN_ICON to context.applicationInfo.icon,
+            Root.COLUMN_AVAILABLE_BYTES to root.usableSpace,
         )
+        cursor.addRow(columns.map { values[it] })
         return cursor
     }
 
     override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor {
         val context = context ?: throw FileNotFoundException()
         val file = resolve(context, documentId) ?: throw FileNotFoundException(documentId)
-        val cursor = MatrixCursor(DEFAULT_COLUMNS)
-        cursor.addRow(row(context, file))
+        val columns = projection?.toList()?.toTypedArray() ?: DEFAULT_COLUMNS
+        val cursor = MatrixCursor(columns)
+        cursor.addRow(row(context, file, columns))
         return cursor
     }
 
@@ -77,10 +81,11 @@ class HomeDocumentsProvider : DocumentsProvider() {
     ): Cursor {
         val context = context ?: throw FileNotFoundException()
         val parent = resolve(context, parentDocumentId) ?: throw FileNotFoundException(parentDocumentId)
-        val cursor = MatrixCursor(DEFAULT_COLUMNS)
+        val columns = projection?.toList()?.toTypedArray() ?: DEFAULT_COLUMNS
+        val cursor = MatrixCursor(columns)
         parent.listFiles().orEmpty()
             .sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
-            .forEach { child -> cursor.addRow(row(context, child)) }
+            .forEach { child -> cursor.addRow(row(context, child, columns)) }
         return cursor
     }
 
@@ -104,16 +109,17 @@ class HomeDocumentsProvider : DocumentsProvider() {
         return ParcelFileDescriptor.open(file, access)
     }
 
-    private fun row(context: Context, file: File): Array<Any?> {
+    private fun row(context: Context, file: File, columns: Array<String>): Array<Any?> {
         val isDir = file.isDirectory
-        return arrayOf(
-            idOf(context, file),
-            file.name,
-            if (isDir) Document.MIME_TYPE_DIR else mimeOf(file),
-            if (isDir) 0L else file.length(),
-            file.lastModified(),
-            0,
+        val values = mapOf<String, Any?>(
+            Document.COLUMN_DOCUMENT_ID to idOf(context, file),
+            Document.COLUMN_DISPLAY_NAME to file.name,
+            Document.COLUMN_MIME_TYPE to if (isDir) Document.MIME_TYPE_DIR else mimeOf(file),
+            Document.COLUMN_SIZE to if (isDir) 0L else file.length(),
+            Document.COLUMN_LAST_MODIFIED to file.lastModified(),
+            Document.COLUMN_FLAGS to 0,
         )
+        return columns.map { values[it] }.toTypedArray()
     }
 
     private fun mimeOf(file: File): String =
