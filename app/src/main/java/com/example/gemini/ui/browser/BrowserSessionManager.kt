@@ -124,6 +124,10 @@ class BrowserTabSession(
     var isDesktopMode by mutableStateOf(false)
     var previewBitmap by mutableStateOf<Bitmap?>(null)
 
+    /** What an agent asked this tab not to load ([ResourceBlocker] flags; 0 = everything loads) and how much it stopped. */
+    @Volatile var blockMask: Int = 0
+    val blockedCount = java.util.concurrent.atomic.AtomicInteger()
+
     // AI automation (Flow): lock requested by the model, AI currently working, temporary user unlock,
     // and whether the tab is what the user is looking at right now
     var aiLocked by mutableStateOf(false)
@@ -820,6 +824,13 @@ class BrowserSessionManager private constructor() {
         }
     }
 
+    /** Sets what [tab] does not load ([ResourceBlocker] flags). Main thread; images switch at once, the rest from the next request. */
+    fun setResourceBlocking(tab: BrowserTabSession, mask: Int) {
+        if (tab.blockMask != mask) tab.blockedCount.set(0)
+        tab.blockMask = mask
+        tab.webView?.settings?.blockNetworkImage = mask and ResourceBlocker.IMAGES != 0
+    }
+
     fun toggleDesktopMode(tab: BrowserTabSession?, context: Context? = null) {
         val t = tab ?: getActiveTab() ?: return
         setDesktopMode(t, !t.isDesktopMode, context)
@@ -937,6 +948,8 @@ class BrowserSessionManager private constructor() {
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 cacheMode = WebSettings.LOAD_DEFAULT
+                // An agent may ask a tab to skip images (browser_open_url block=…); the rest is handled below.
+                blockNetworkImage = tab.blockMask and ResourceBlocker.IMAGES != 0
                 setSupportZoom(true)
                 builtInZoomControls = true
                 displayZoomControls = false
@@ -1108,6 +1121,13 @@ class BrowserSessionManager private constructor() {
                     return super.onRenderProcessGone(view, detail)
                 }
 
+                // Resources an agent asked this tab not to load (browser_open_url block=…): one field read while it blocks nothing
+                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                    val mask = tab.blockMask
+                    if (mask == 0 || request == null) return null
+                    return ResourceBlocker.check(mask, request)?.also { tab.blockedCount.incrementAndGet() }
+                }
+
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val uri = request?.url ?: return false
                     val scheme = uri.scheme?.lowercase() ?: return false
@@ -1179,6 +1199,9 @@ class BrowserSessionManager private constructor() {
                     if (!isUserGesture) return false
                     val popupTab = BrowserTabSession(initialUrl = "", initialTitle = "New Tab").also {
                         it.isDesktopMode = tab.isDesktopMode
+                        // A popup opened from a blocked tab is blocked the same way (no images on a
+                        // sign-in/reader popup either, unless the agent asked for everything).
+                        it.blockMask = tab.blockMask
                     }
                     transport.webView = createWebView(context, popupTab, isDark, loadInitialUrl = false)
                     tabs.add(popupTab)
