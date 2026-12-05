@@ -1,9 +1,9 @@
 {
-  "version_code": 167,
-  "version_name": "1.4.22",
+  "version_code": 168,
+  "version_name": "1.4.23",
   "min_supported_version_code": 1,
   "changelog": [
-    "Browser pentru agenți: browser_find caută elemente după selector sau text, iar browser_get_page_text citește pagina ca text, ca agentul să știe ce face înainte să dea click"
+    "Browser pentru agenți: browser_read_page citește pagina ca o schiță cu referințe pentru fiecare element interactiv, iar browser_form_input completează formulare (inclusiv React/Vue) și le poate trimite"
   ],
   "is_critical": false
 }
