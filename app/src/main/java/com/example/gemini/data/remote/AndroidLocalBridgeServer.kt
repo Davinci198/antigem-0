@@ -729,6 +729,50 @@ class AndroidLocalBridgeServer private constructor() {
             })
         })
 
+        // 6d. Browser Read Page
+        tools.put(JSONObject().apply {
+            put("name", "browser_read_page")
+            put("description", "Read the open page as an agent outline: URL, title, headings, readable text, and every interactive element tagged with a ref ([data-agent-ref=\"ref_3\"]). Use those refs as the selector for browser_interact or browser_form_input.")
+            put("inputSchema", JSONObject().apply {
+                put("type", "object")
+                put("properties", JSONObject().apply {
+                    put("tab_id", JSONObject().apply {
+                        put("type", "string")
+                        put("description", "Optional tab ID (defaults to active tab)")
+                    })
+                    put("max_chars", JSONObject().apply {
+                        put("type", "integer")
+                        put("description", "Maximum text characters to return (1000–60000, default 12000)")
+                    })
+                })
+            })
+        })
+
+        // 6e. Browser Form Input
+        tools.put(JSONObject().apply {
+            put("name", "browser_form_input")
+            put("description", "Fill one input, textarea or select and optionally submit its form. Target it with a CSS selector or with the ref from browser_read_page, e.g. '[data-agent-ref=\"ref_4\"]'.")
+            put("inputSchema", JSONObject().apply {
+                put("type", "object")
+                put("properties", JSONObject().apply {
+                    put("tab_id", JSONObject().apply { put("type", "string") })
+                    put("selector", JSONObject().apply {
+                        put("type", "string")
+                        put("description", "CSS selector, or '[data-agent-ref=\"ref_N\"]' from browser_read_page")
+                    })
+                    put("value", JSONObject().apply {
+                        put("type", "string")
+                        put("description", "Value to set; for a select, the option value or its visible text")
+                    })
+                    put("submit", JSONObject().apply {
+                        put("type", "boolean")
+                        put("description", "Submit the field's form after filling (default false)")
+                    })
+                })
+                put("required", JSONArray().apply { put("selector"); put("value") })
+            })
+        })
+
         // 7. Browser Interact
         tools.put(JSONObject().apply {
             put("name", "browser_interact")
@@ -1111,6 +1155,43 @@ class AndroidLocalBridgeServer private constructor() {
                             })
                         }
                     }
+                }
+                "browser_read_page" -> {
+                    val tabId = args.optString("tab_id").ifBlank { null }
+                    val res = bManager.readPage(tabId, args.optInt("max_chars", 12000))
+                    if (res.isSuccess) {
+                        content.put(JSONObject().apply {
+                            put("type", "text")
+                            put("text", res.getOrNull()!!.toString(2))
+                        })
+                    } else {
+                        return JSONObject().apply {
+                            put("isError", true)
+                            put("content", JSONArray().apply {
+                                put(JSONObject().apply {
+                                    put("type", "text")
+                                    put("text", "Could not read the page: ${res.exceptionOrNull()?.message}")
+                                })
+                            })
+                        }
+                    }
+                }
+                "browser_form_input" -> {
+                    val tabId = args.optString("tab_id").ifBlank { null }
+                    val res = bManager.fillField(
+                        tabId = tabId,
+                        selector = args.optString("selector"),
+                        value = args.optString("value", ""),
+                        submit = args.optBoolean("submit", false)
+                    )
+                    content.put(JSONObject().apply {
+                        put("type", "text")
+                        put(
+                            "text",
+                            if (res.isSuccess) "Filled ${res.getOrNull()!!.optString("tag")}${if (res.getOrNull()!!.optBoolean("submitted")) " and submitted the form" else ""}"
+                            else "Fill failed: ${res.exceptionOrNull()?.message}"
+                        )
+                    })
                 }
                 "browser_interact" -> {
                     val tabId = args.optString("tab_id").ifBlank { null }
