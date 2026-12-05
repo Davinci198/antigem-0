@@ -537,20 +537,54 @@ object LocalEnvironmentManager {
                 |# OpenCode launcher written by AntiGem (edits are overwritten).
                 |TARGET="/root/.opencode/bin/opencode"
                 |REG="${'$'}{XDG_STATE_HOME:-${'$'}HOME/.local/state}/opencode/service.json"
+                |reg_pid() { sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "${'$'}REG" 2>/dev/null | head -n 1; }
+                |reg_port() { sed -n 's/.*"port": *\([0-9][0-9]*\).*/\1/p' "${'$'}REG" 2>/dev/null | head -n 1; }
+                |port_busy() {
+                |    # No ss/lsof in the rootfs and Android hides /proc/net/tcp from apps, so ask bash
+                |    # to open the socket: it succeeds when something answers on the port.
+                |    [ -n "${'$'}1" ] || return 1
+                |    (exec 3<>"/dev/tcp/127.0.0.1/${'$'}1") 2>/dev/null
+                |}
+                |start_service() {
+                |    if command -v setsid >/dev/null 2>&1; then DETACH="setsid"; else DETACH="nohup"; fi
+                |    ${'$'}DETACH "${'$'}TARGET" serve --service </dev/null >/dev/null 2>&1 &
+                |    SPID=${'$'}!
+                |    for _ in ${'$'}(seq 150); do
+                |        grep -Eq "\"pid\": *${'$'}SPID([^0-9]|${'$'})" "${'$'}REG" 2>/dev/null && return 0
+                |        kill -0 "${'$'}SPID" 2>/dev/null || return 1
+                |        sleep 0.2
+                |    done
+                |    return 1
+                |}
                 |case "${'$'}1" in
                 |    -v|--version|-h|--help|serve|service|upgrade|uninstall|completion) ;;
                 |    *)
-                |        PID=""
-                |        [ -f "${'$'}REG" ] && PID=${'$'}(sed -n 's/.*"pid": *\([0-9][0-9]*\).*/\1/p' "${'$'}REG" | head -n 1)
-                |        if [ -z "${'$'}PID" ] || ! kill -0 "${'$'}PID" 2>/dev/null; then
-                |            if command -v setsid >/dev/null 2>&1; then DETACH="setsid"; else DETACH="nohup"; fi
-                |            ${'$'}DETACH "${'$'}TARGET" serve --service </dev/null >/dev/null 2>&1 &
-                |            SPID=${'$'}!
-                |            for _ in ${'$'}(seq 150); do
-                |                grep -Eq "\"pid\": *${'$'}SPID([^0-9]|${'$'})" "${'$'}REG" 2>/dev/null && break
-                |                kill -0 "${'$'}SPID" 2>/dev/null || break
-                |                sleep 0.2
-                |            done
+                |        PID=${'$'}(reg_pid)
+                |        PORT=${'$'}(reg_port)
+                |        if [ -n "${'$'}PID" ] && kill -0 "${'$'}PID" 2>/dev/null && port_busy "${'$'}PORT"; then
+                |            : # the managed service is up and listening; the CLI will attach to it
+                |        else
+                |            # A service from an earlier session can still hold the managed port while the pid
+                |            # in the registry is gone (new pid namespace, or the file is stale), and a hung
+                |            # service can hold the pid without listening. The CLI then dies with
+                |            # "port ... already in use". Stop both, drop the registry, start one clean service.
+                |            if [ -n "${'$'}PID" ] && kill -0 "${'$'}PID" 2>/dev/null; then
+                |                kill "${'$'}PID" 2>/dev/null
+                |                sleep 0.3
+                |            fi
+                |            if port_busy "${'$'}PORT"; then
+                |                for P in ${'$'}(ps -eo pid=,args= 2>/dev/null | awk '/opencode/ && /serve/ && /--service/ {print ${'$'}1}'); do
+                |                    [ "${'$'}P" = "${'$'}${'$'}" ] && continue
+                |                    kill "${'$'}P" 2>/dev/null
+                |                done
+                |                sleep 0.5
+                |                if port_busy "${'$'}PORT"; then
+                |                    echo "Port ${'$'}PORT is used by a program that is not an OpenCode service." >&2
+                |                    echo "Set another one with: opencode service set port <port>" >&2
+                |                fi
+                |            fi
+                |            rm -f "${'$'}REG"
+                |            start_service || true
                 |        fi
                 |        ;;
                 |esac
