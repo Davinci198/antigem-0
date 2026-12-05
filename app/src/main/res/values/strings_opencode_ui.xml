@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="oc_chat_default_title">OpenCode Chat</string>
+    <string name="oc_attachment_fallback">Attachment</string>
+    <string name="oc_chat_fallback_title">Chat</string>
+    <string name="oc_toast_installed">OpenCode installed</string>
+    <string name="oc_toast_up_to_date">OpenCode is up to date</string>
+    <string name="oc_toast_action_failed">OpenCode %1$s failed</string>
+    <string name="oc_toast_start_failed">Could not start %1$s: %2$s</string>
+    <string name="oc_no_models">No models: connect a provider in Settings → OpenCode.</string>
+    <string name="oc_all_models_off">All models are turned off: turn some on in Settings → OpenCode → Providers.</string>
+    <string name="oc_unavailable">OpenCode is not available: %1$s. Check Settings → OpenCode.</string>
+    <string name="oc_load_chat_failed">Could not load this chat: %1$s</string>
+    <string name="oc_state_checking">Checking…</string>
+    <string name="oc_state_ready">Ready</string>
+    <string name="oc_state_not_installed">Not installed</string>
+    <string name="oc_state_disabled">Turned off on the server</string>
+    <string name="oc_state_outdated">Server update needed</string>
+    <string name="oc_state_offline">Server offline</string>
+    <string name="oc_state_error">Error</string>
+</resources>
