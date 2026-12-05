@@ -1541,6 +1541,79 @@ class BrowserSessionManager private constructor() {
         }
     }
 
+    /** The page's readable text (body.innerText), trimmed and capped so a huge page cannot flood the chat. */
+    suspend fun pageText(tabId: String? = null, maxChars: Int = 20000): Result<String> {
+        val cap = maxChars.coerceIn(500, 100000)
+        val script = """
+        (function() {
+            try {
+                var t = document.body ? document.body.innerText : '';
+                t = t.replace(/\n{3,}/g, '\n\n').trim();
+                if (t.length > $cap) { t = t.slice(0, $cap) + '\n…[truncated]'; }
+                return t;
+            } catch (e) { return 'ERROR: ' + e; }
+        })();
+        """.trimIndent()
+        return evaluateJs(tabId, script)
+    }
+
+    /**
+     * Elements that match a CSS selector, or whose visible text contains [query]: tag, text, a CSS path,
+     * href and the page coordinates. Lets an agent look before it clicks, without reading the whole DOM.
+     */
+    suspend fun findElements(tabId: String? = null, query: String, selector: String? = null, limit: Int = 20): Result<JSONObject> {
+        val q = JSONObject.quote(query)
+        val sel = if (selector.isNullOrBlank()) "null" else JSONObject.quote(selector)
+        val lim = limit.coerceIn(1, 100)
+        val script = """
+        (function() {
+            try {
+                function cssPath(el) {
+                    if (!el || el.nodeType !== 1) return '';
+                    var parts = [];
+                    while (el && el.nodeType === 1 && parts.length < 5) {
+                        var s = el.tagName.toLowerCase();
+                        if (el.id) { s += '#' + el.id; parts.unshift(s); break; }
+                        var cls = (el.className && typeof el.className === 'string') ? el.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
+                        if (cls) s += '.' + cls;
+                        var i = 1, sib = el;
+                        while (sib && (sib = sib.previousElementSibling)) i++;
+                        s += ':nth-of-type(' + i + ')';
+                        parts.unshift(s);
+                        el = el.parentNode;
+                    }
+                    return parts.join(' > ');
+                }
+                var sel = $sel;
+                var q = $q;
+                var out = [];
+                var nodes = sel
+                    ? Array.prototype.slice.call(document.querySelectorAll(sel))
+                    : Array.prototype.slice.call(document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=link],[role=tab],[role=menuitem],summary,label,li,p,h1,h2,h3,h4,span,div'));
+                for (var i = 0; i < nodes.length && out.length < $lim; i++) {
+                    var el = nodes[i];
+                    var text = (el.innerText || el.value || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ');
+                    if (!sel && q && text.toLowerCase().indexOf(q.toLowerCase()) < 0) continue;
+                    var r = el.getBoundingClientRect();
+                    if (!sel && (r.width < 2 || r.height < 2)) continue;
+                    out.push({
+                        tag: el.tagName.toLowerCase(),
+                        text: text.slice(0, 120),
+                        selector: cssPath(el),
+                        href: el.href || null,
+                        x: Math.round(r.left + window.scrollX),
+                        y: Math.round(r.top + window.scrollY),
+                        w: Math.round(r.width),
+                        h: Math.round(r.height)
+                    });
+                }
+                return JSON.stringify({ query: q, count: out.length, matches: out });
+            } catch (e) { return JSON.stringify({ error: String(e) }); }
+        })();
+        """.trimIndent()
+        return evaluateJs(tabId, script).mapCatching { JSONObject(it) }
+    }
+
     /**
      * Clicks an element by CSS selector or by (X, Y) coordinates.
      */

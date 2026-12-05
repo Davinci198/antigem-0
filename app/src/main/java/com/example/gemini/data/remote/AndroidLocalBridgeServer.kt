@@ -683,6 +683,52 @@ class AndroidLocalBridgeServer private constructor() {
             })
         })
 
+        // 6b. Browser Get Page Text
+        tools.put(JSONObject().apply {
+            put("name", "browser_get_page_text")
+            put("description", "Read the open tab as plain text (body innerText), trimmed and capped. Use it to read an article or check what a page says before acting.")
+            put("inputSchema", JSONObject().apply {
+                put("type", "object")
+                put("properties", JSONObject().apply {
+                    put("tab_id", JSONObject().apply {
+                        put("type", "string")
+                        put("description", "Optional tab ID (defaults to active tab)")
+                    })
+                    put("max_chars", JSONObject().apply {
+                        put("type", "integer")
+                        put("description", "Maximum characters to return (500–100000, default 20000)")
+                    })
+                })
+            })
+        })
+
+        // 6c. Browser Find
+        tools.put(JSONObject().apply {
+            put("name", "browser_find")
+            put("description", "Find elements by CSS selector or by visible text. Returns tag, text, a CSS selector, href and page coordinates for each match — look before you click.")
+            put("inputSchema", JSONObject().apply {
+                put("type", "object")
+                put("properties", JSONObject().apply {
+                    put("tab_id", JSONObject().apply {
+                        put("type", "string")
+                        put("description", "Optional tab ID (defaults to active tab)")
+                    })
+                    put("query", JSONObject().apply {
+                        put("type", "string")
+                        put("description", "Text to look for (case-insensitive). Ignored when selector is given.")
+                    })
+                    put("selector", JSONObject().apply {
+                        put("type", "string")
+                        put("description", "Optional CSS selector, e.g. 'a.pricing' or 'button[type=submit]'")
+                    })
+                    put("limit", JSONObject().apply {
+                        put("type", "integer")
+                        put("description", "Maximum matches (1–100, default 20)")
+                    })
+                })
+            })
+        })
+
         // 7. Browser Interact
         tools.put(JSONObject().apply {
             put("name", "browser_interact")
@@ -1016,6 +1062,51 @@ class AndroidLocalBridgeServer private constructor() {
                                 put(JSONObject().apply {
                                     put("type", "text")
                                     put("text", "Inspect DOM failed: ${res.exceptionOrNull()?.message}")
+                                })
+                            })
+                        }
+                    }
+                }
+                "browser_get_page_text" -> {
+                    val tabId = args.optString("tab_id").ifBlank { null }
+                    val res = bManager.pageText(tabId, args.optInt("max_chars", 20000))
+                    if (res.isSuccess) {
+                        content.put(JSONObject().apply {
+                            put("type", "text")
+                            put("text", res.getOrNull().orEmpty())
+                        })
+                    } else {
+                        return JSONObject().apply {
+                            put("isError", true)
+                            put("content", JSONArray().apply {
+                                put(JSONObject().apply {
+                                    put("type", "text")
+                                    put("text", "Could not read the page: ${res.exceptionOrNull()?.message}")
+                                })
+                            })
+                        }
+                    }
+                }
+                "browser_find" -> {
+                    val tabId = args.optString("tab_id").ifBlank { null }
+                    val res = bManager.findElements(
+                        tabId = tabId,
+                        query = args.optString("query", ""),
+                        selector = args.optString("selector").ifBlank { null },
+                        limit = args.optInt("limit", 20)
+                    )
+                    if (res.isSuccess) {
+                        content.put(JSONObject().apply {
+                            put("type", "text")
+                            put("text", res.getOrNull()!!.toString(2))
+                        })
+                    } else {
+                        return JSONObject().apply {
+                            put("isError", true)
+                            put("content", JSONArray().apply {
+                                put(JSONObject().apply {
+                                    put("type", "text")
+                                    put("text", "Find failed: ${res.exceptionOrNull()?.message}")
                                 })
                             })
                         }
