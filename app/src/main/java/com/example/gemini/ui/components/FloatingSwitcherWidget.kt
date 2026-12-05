@@ -8,16 +8,24 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,7 +38,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -43,6 +53,26 @@ import com.example.gemini.theme.ClaudeTerracotta
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
+/** Icons the collapsed pill can show, by saved id. The first one is the default. */
+val FloatingSwitcherHandleIcons: List<Pair<String, ImageVector>> = listOf(
+    "grid" to Icons.Outlined.GridView,
+    "apps" to Icons.Outlined.Apps,
+    "dashboard" to Icons.Outlined.Dashboard,
+    "widgets" to Icons.Outlined.Widgets,
+    "layers" to Icons.Outlined.Layers,
+    "hub" to Icons.Outlined.Hub,
+    "drag" to Icons.Outlined.DragIndicator,
+    "spark" to Icons.Outlined.AutoAwesome,
+    // An arrow toward where the bar opens; it turns with the corner and the orientation.
+    FLOATING_SWITCHER_ARROW_ICON to Icons.Outlined.ChevronLeft
+)
+
+/** Handle icon id of the direction arrow, which turns with the pill's corner and the bar's orientation. */
+const val FLOATING_SWITCHER_ARROW_ICON = "arrow"
+
+fun floatingSwitcherHandleIcon(id: String): ImageVector =
+    FloatingSwitcherHandleIcons.firstOrNull { it.first == id }?.second ?: FloatingSwitcherHandleIcons.first().second
+
 @Composable
 fun FloatingSwitcherWidget(
     currentViewMode: AppViewMode,
@@ -51,6 +81,8 @@ fun FloatingSwitcherWidget(
     autoCollapseTimeoutSec: Int, // 0 = never, >0 = seconds
     savedPosXRatio: Float, // 0.0 .. 1.0 (default ~0.95f)
     savedPosYRatio: Float, // 0.0 .. 1.0 (default ~0.50f)
+    handleIcon: String = "grid", // collapsed pill icon id, see FloatingSwitcherHandleIcons
+    scale: Float = 1f, // size of the pill and its panel together, 1 = normal
     onNavigateToChat: () -> Unit,
     onNavigateToIde: () -> Unit,
     onNavigateToBrowser: () -> Unit,
@@ -125,6 +157,11 @@ fun FloatingSwitcherWidget(
     val navBarsBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
     val effectiveBottomInset = maxOf(imeBottomPx, navBarsBottomPx)
 
+    // Scale resizes the pill and its panel together without touching the saved position: the screen
+    // size and the insets above are read with the real density, only the widget itself is drawn denser.
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density * scale.coerceIn(0.6f, 1.6f), density.fontScale)
+    ) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -225,7 +262,7 @@ fun FloatingSwitcherWidget(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            imageVector = expandArrowIcon,
+                            imageVector = if (handleIcon == FLOATING_SWITCHER_ARROW_ICON) expandArrowIcon else floatingSwitcherHandleIcon(handleIcon),
                             contentDescription = stringResource(R.string.l4_expand_switcher),
                             tint = ClaudeTerracotta,
                             modifier = Modifier.size(20.dp)
@@ -404,6 +441,7 @@ fun FloatingSwitcherWidget(
                 }
             }
         }
+    }
     }
 }
 

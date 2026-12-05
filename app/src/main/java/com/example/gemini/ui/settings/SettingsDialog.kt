@@ -2,6 +2,7 @@ package com.example.gemini.ui.settings
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import com.example.gemini.R
+import kotlin.math.roundToInt
 
 import com.example.gemini.ui.claude.SettingsGroupHeader
 import com.example.gemini.ui.components.ClaudeAccent
@@ -214,10 +215,14 @@ fun SettingsDialog(
     floatingSwitcherOrientation: String = "HORIZONTAL",
     floatingSwitcherItems: List<String> = listOf("chat", "ide", "terminal", "browser", "notes", "files", "private"),
     floatingSwitcherAutoCollapseSec: Int = 0,
+    floatingSwitcherHandleIcon: String = "grid",
+    floatingSwitcherScale: Float = 1f,
     onToggleFloatingSwitcher: (Boolean) -> Unit = {},
     onSetFloatingSwitcherOrientation: (String) -> Unit = {},
     onSetFloatingSwitcherItems: (List<String>) -> Unit = {},
     onSetFloatingSwitcherAutoCollapseSec: (Int) -> Unit = {},
+    onSetFloatingSwitcherHandleIcon: (String) -> Unit = {},
+    onSetFloatingSwitcherScale: (Float) -> Unit = {},
     onResetFloatingSwitcherPosition: () -> Unit = {},
     commandAutoExecutionPolicy: String = "CASCADE_COMMANDS_AUTO_EXECUTION_EAGER",
     commandSandboxEnabled: Boolean = false,
@@ -430,6 +435,8 @@ fun SettingsDialog(
                         floatingSwitcherOrientation = floatingSwitcherOrientation,
                         floatingSwitcherItems = floatingSwitcherItems,
                         floatingSwitcherAutoCollapseSec = floatingSwitcherAutoCollapseSec,
+                        floatingSwitcherHandleIcon = floatingSwitcherHandleIcon,
+                        floatingSwitcherScale = floatingSwitcherScale,
                         cardBg = cardBg,
                         cardBorder = cardBorder,
                         onSetThemeMode = onSetThemeMode,
@@ -439,6 +446,8 @@ fun SettingsDialog(
                         onSetFloatingSwitcherOrientation = onSetFloatingSwitcherOrientation,
                         onSetFloatingSwitcherItems = onSetFloatingSwitcherItems,
                         onSetFloatingSwitcherAutoCollapseSec = onSetFloatingSwitcherAutoCollapseSec,
+                        onSetFloatingSwitcherHandleIcon = onSetFloatingSwitcherHandleIcon,
+                        onSetFloatingSwitcherScale = onSetFloatingSwitcherScale,
                         onResetFloatingSwitcherPosition = onResetFloatingSwitcherPosition,
                         onOpenColors = { currentSection = SettingsSection.THEME_COLORS }
                     )
@@ -1147,6 +1156,8 @@ private fun AppearanceSubScreen(
     floatingSwitcherOrientation: String,
     floatingSwitcherItems: List<String>,
     floatingSwitcherAutoCollapseSec: Int,
+    floatingSwitcherHandleIcon: String,
+    floatingSwitcherScale: Float,
     cardBg: Color,
     cardBorder: BorderStroke,
     onSetThemeMode: (String) -> Unit,
@@ -1156,6 +1167,8 @@ private fun AppearanceSubScreen(
     onSetFloatingSwitcherOrientation: (String) -> Unit,
     onSetFloatingSwitcherItems: (List<String>) -> Unit,
     onSetFloatingSwitcherAutoCollapseSec: (Int) -> Unit,
+    onSetFloatingSwitcherHandleIcon: (String) -> Unit,
+    onSetFloatingSwitcherScale: (Float) -> Unit,
     onResetFloatingSwitcherPosition: () -> Unit,
     onOpenColors: () -> Unit
 ) {
@@ -1687,6 +1700,84 @@ private fun AppearanceSubScreen(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Collapsed pill icon
+                    Text(
+                        text = stringResource(R.string.settings_switcher_handle_icon_title),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.settings_switcher_handle_icon_desc),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        com.example.gemini.ui.components.FloatingSwitcherHandleIcons.forEach { (id, icon) ->
+                            val isChosen = floatingSwitcherHandleIcon == id
+                            Surface(
+                                shape = RoundedCornerShape(9.dp),
+                                color = if (isChosen) ClaudeTerracotta.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, if (isChosen) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable { onSetFloatingSwitcherHandleIcon(id) }
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(38.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        icon,
+                                        contentDescription = id,
+                                        tint = if (isChosen) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Size
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_switcher_scale_title),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${(floatingSwitcherScale * 100).roundToInt()}%",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ClaudeTerracotta
+                        )
+                    }
+                    Slider(
+                        value = floatingSwitcherScale,
+                        onValueChange = { onSetFloatingSwitcherScale((it * 20).roundToInt() / 20f) },
+                        valueRange = 0.6f..1.6f,
+                        steps = 19,
+                        colors = SliderDefaults.colors(
+                            thumbColor = ClaudeTerracotta,
+                            activeTrackColor = ClaudeTerracotta
+                        )
+                    )
 
                     Spacer(modifier = Modifier.height(14.dp))
 

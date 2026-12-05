@@ -1162,6 +1162,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
     val floatingSwitcherItems: StateFlow<List<String>> = authPrefs.floatingSwitcherItems
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), authPrefs.getFloatingSwitcherItemsSync())
 
+    val floatingSwitcherHandleIcon: StateFlow<String> = authPrefs.floatingSwitcherHandleIcon
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), authPrefs.getFloatingSwitcherHandleIconSync())
+
+    val floatingSwitcherScale: StateFlow<Float> = authPrefs.floatingSwitcherScale
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), authPrefs.getFloatingSwitcherScaleSync())
+
     val floatingSwitcherAutoCollapseSec: StateFlow<Int> = authPrefs.floatingSwitcherAutoCollapseSec
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), authPrefs.getFloatingSwitcherAutoCollapseSecSync())
 
@@ -1186,6 +1192,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
     fun setFloatingSwitcherItems(items: List<String>) {
         viewModelScope.launch {
             authPrefs.saveFloatingSwitcherItems(items)
+        }
+    }
+
+    fun setFloatingSwitcherHandleIcon(icon: String) {
+        viewModelScope.launch {
+            authPrefs.saveFloatingSwitcherHandleIcon(icon)
+        }
+    }
+
+    fun setFloatingSwitcherScale(scale: Float) {
+        viewModelScope.launch {
+            authPrefs.saveFloatingSwitcherScale(scale)
         }
     }
 

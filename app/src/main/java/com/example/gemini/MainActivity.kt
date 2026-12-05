@@ -203,6 +203,8 @@ class MainActivity : ComponentActivity() {
             val floatingSwitcherAutoCollapseSec by chatViewModel.floatingSwitcherAutoCollapseSec.collectAsState()
             val floatingSwitcherPosX by chatViewModel.floatingSwitcherPosX.collectAsState()
             val floatingSwitcherPosY by chatViewModel.floatingSwitcherPosY.collectAsState()
+            val floatingSwitcherHandleIcon by chatViewModel.floatingSwitcherHandleIcon.collectAsState()
+            val floatingSwitcherScale by chatViewModel.floatingSwitcherScale.collectAsState()
             val isFloatingDiagnosticsEnabled by chatViewModel.isFloatingDiagnosticsEnabled.collectAsState()
             val isNetworkInspectorEnabled by chatViewModel.isNetworkInspectorEnabled.collectAsState()
             val isFloatingNetworkInspectorEnabled by chatViewModel.isFloatingNetworkInspectorEnabled.collectAsState()
@@ -570,6 +572,8 @@ class MainActivity : ComponentActivity() {
                                         autoCollapseTimeoutSec = floatingSwitcherAutoCollapseSec,
                                         savedPosXRatio = floatingSwitcherPosX,
                                         savedPosYRatio = floatingSwitcherPosY,
+                                        handleIcon = floatingSwitcherHandleIcon,
+                                        scale = floatingSwitcherScale,
                                         onNavigateToChat = {
                                             previousViewMode = currentViewMode
                                             currentViewMode = AppViewMode.CHAT

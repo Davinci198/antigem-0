@@ -281,6 +281,8 @@ fun ChatScreen(
     val floatingSwitcherOrientation by viewModel.floatingSwitcherOrientation.collectAsState()
     val floatingSwitcherItems by viewModel.floatingSwitcherItems.collectAsState()
     val floatingSwitcherAutoCollapseSec by viewModel.floatingSwitcherAutoCollapseSec.collectAsState()
+    val floatingSwitcherHandleIcon by viewModel.floatingSwitcherHandleIcon.collectAsState()
+    val floatingSwitcherScale by viewModel.floatingSwitcherScale.collectAsState()
     val isFloatingDiagnosticsEnabled by viewModel.isFloatingDiagnosticsEnabled.collectAsState()
     val isNetworkInspectorEnabled by viewModel.isNetworkInspectorEnabled.collectAsState()
     val isFloatingNetworkInspectorEnabled by viewModel.isFloatingNetworkInspectorEnabled.collectAsState()
@@ -2635,10 +2637,14 @@ fun ChatScreen(
             floatingSwitcherOrientation = floatingSwitcherOrientation,
             floatingSwitcherItems = floatingSwitcherItems,
             floatingSwitcherAutoCollapseSec = floatingSwitcherAutoCollapseSec,
+            floatingSwitcherHandleIcon = floatingSwitcherHandleIcon,
+            floatingSwitcherScale = floatingSwitcherScale,
             onToggleFloatingSwitcher = { viewModel.setFloatingSwitcherEnabled(it) },
             onSetFloatingSwitcherOrientation = { viewModel.setFloatingSwitcherOrientation(it) },
             onSetFloatingSwitcherItems = { viewModel.setFloatingSwitcherItems(it) },
             onSetFloatingSwitcherAutoCollapseSec = { viewModel.setFloatingSwitcherAutoCollapseSec(it) },
+            onSetFloatingSwitcherHandleIcon = { viewModel.setFloatingSwitcherHandleIcon(it) },
+            onSetFloatingSwitcherScale = { viewModel.setFloatingSwitcherScale(it) },
             onResetFloatingSwitcherPosition = { viewModel.resetFloatingSwitcherPosition() },
             commandAutoExecutionPolicy = commandAutoExecutionPolicy,
             commandSandboxEnabled = commandSandboxEnabled,
