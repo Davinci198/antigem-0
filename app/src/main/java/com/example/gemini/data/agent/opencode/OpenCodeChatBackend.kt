@@ -1,6 +1,7 @@
 package com.example.gemini.data.agent.opencode
 
 import android.app.Application
+import com.example.gemini.R
 import android.util.Log
 import com.example.gemini.data.agent.AgentChatBackend
 import com.example.gemini.data.agent.ChatSessionStore
@@ -75,6 +76,21 @@ class OpenCodeChatBackend(
 ) : AgentChatBackend {
 
     override val kind = AgentKind.OPENCODE
+
+    /** User-visible text goes through the resources so the OpenCode screens follow the app's language. */
+    private fun tr(id: Int, vararg args: Any): String = application.getString(id, *args)
+
+    private fun stateLabel(state: OpenCodeState): String = tr(
+        when (state) {
+            OpenCodeState.CHECKING -> R.string.oc_state_checking
+            OpenCodeState.READY -> R.string.oc_state_ready
+            OpenCodeState.NOT_INSTALLED -> R.string.oc_state_not_installed
+            OpenCodeState.DISABLED -> R.string.oc_state_disabled
+            OpenCodeState.OUTDATED -> R.string.oc_state_outdated
+            OpenCodeState.OFFLINE -> R.string.oc_state_offline
+            OpenCodeState.ERROR -> R.string.oc_state_error
+        }
+    )
 
     private val _conversations = MutableStateFlow<List<Conversation>>(emptyList())
     override val conversations: StateFlow<List<Conversation>> = _conversations.asStateFlow()
@@ -286,7 +302,7 @@ class OpenCodeChatBackend(
                         _cliJob.value = j
                         if (!j.running) {
                             val ok = j.exit_code == 0
-                            _toasts.tryEmit(if (ok) "OpenCode ${if (action == "install") "installed" else "is up to date"}" else "OpenCode $action failed")
+                            _toasts.tryEmit(if (ok) tr(if (action == "install") R.string.oc_toast_installed else R.string.oc_toast_up_to_date) else tr(R.string.oc_toast_action_failed, action))
                             refreshStatus()
                             if (ok) {
                                 refreshModels()
@@ -297,7 +313,7 @@ class OpenCodeChatBackend(
                         }
                     }
                 }
-                .onFailure { _toasts.tryEmit("Could not start the $action: ${it.message}") }
+                .onFailure { _toasts.tryEmit(tr(R.string.oc_toast_start_failed, action, it.message.orEmpty())) }
         }
     }
 
@@ -489,8 +505,8 @@ class OpenCodeChatBackend(
         val list = all.filter { isModelVisible(it.id) }
         _availableModels.value = list
         _modelsError.value = when {
-            all.isEmpty() -> "No models: connect a provider in Settings → OpenCode."
-            list.isEmpty() -> "All models are turned off: turn some on in Settings → OpenCode → Providers."
+            all.isEmpty() -> tr(R.string.oc_no_models)
+            list.isEmpty() -> tr(R.string.oc_all_models_off)
             else -> null
         }
         val cur = _selectedModelId.value
@@ -606,7 +622,7 @@ class OpenCodeChatBackend(
 
     override fun selectConversation(id: String) {
         val conv = _conversations.value.find { it.id == id }
-            ?: Conversation(id = id, title = "OpenCode Chat", sessionId = id, agent = AgentKind.OPENCODE)
+            ?: Conversation(id = id, title = tr(R.string.oc_chat_default_title), sessionId = id, agent = AgentKind.OPENCODE)
         store.currentConversation.value = conv
         if (conv.modelId.isNotBlank()) _selectedModelId.value = conv.modelId
         _conversationError.value = null
@@ -631,7 +647,7 @@ class OpenCodeChatBackend(
         var pages = 0
         while (true) {
             val body = res.getOrElse { e ->
-                if (attachedId == id) _conversationError.value = "Could not load this chat: ${e.message}"
+                if (attachedId == id) _conversationError.value = tr(R.string.oc_load_chat_failed, e.message.orEmpty())
                 return
             }.obj()
             val page = body.a("data").orEmpty().mapNotNull { it.obj() }
@@ -695,13 +711,13 @@ class OpenCodeChatBackend(
         val conv = store.currentConversation.value ?: return
         if (conv.agent != AgentKind.OPENCODE) return
         if (_state.value.isBlocking) {
-            _toasts.tryEmit("OpenCode is not available: ${_state.value.label}. Check Settings → OpenCode.")
+            _toasts.tryEmit(tr(R.string.oc_unavailable, stateLabel(_state.value)))
             return
         }
         store.attachments.value = emptyList()
         val text = content.trim()
         val title = if (conv.title == "New Chat" || conv.title.isBlank()) {
-            val first = com.example.gemini.data.remote.PromptExpansion.collapse(text.ifBlank { "Attachment" }).lines().firstOrNull { it.isNotBlank() } ?: "Chat"
+            val first = com.example.gemini.data.remote.PromptExpansion.collapse(text.ifBlank { tr(R.string.oc_attachment_fallback) }).lines().firstOrNull { it.isNotBlank() } ?: tr(R.string.oc_chat_fallback_title)
             first.take(40) + if (first.length > 40) "..." else ""
         } else conv.title
         val updated = conv.copy(title = title, updatedAt = System.currentTimeMillis(), modelId = _selectedModelId.value)

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="oc_chat_default_title">Chat OpenCode</string>
+    <string name="oc_attachment_fallback">Atașament</string>
+    <string name="oc_chat_fallback_title">Chat</string>
+    <string name="oc_toast_installed">OpenCode instalat</string>
+    <string name="oc_toast_up_to_date">OpenCode este la zi</string>
+    <string name="oc_toast_action_failed">OpenCode %1$s a eșuat</string>
+    <string name="oc_toast_start_failed">Nu am putut porni %1$s: %2$s</string>
+    <string name="oc_no_models">Niciun model: conectează un provider în Setări → OpenCode.</string>
+    <string name="oc_all_models_off">Toate modelele sunt oprite: pornește câteva în Setări → OpenCode → Provideri.</string>
+    <string name="oc_unavailable">OpenCode nu este disponibil: %1$s. Verifică Setări → OpenCode.</string>
+    <string name="oc_load_chat_failed">Chatul nu a putut fi încărcat: %1$s</string>
+    <string name="oc_state_checking">Se verifică…</string>
+    <string name="oc_state_ready">Pregătit</string>
+    <string name="oc_state_not_installed">Neinstalat</string>
+    <string name="oc_state_disabled">Oprit pe server</string>
+    <string name="oc_state_outdated">Serverul trebuie actualizat</string>
+    <string name="oc_state_offline">Server offline</string>
+    <string name="oc_state_error">Eroare</string>
+</resources>
