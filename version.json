@@ -1,9 +1,11 @@
 {
-  "version_code": 168,
-  "version_name": "1.4.23",
+  "version_code": 169,
+  "version_name": "1.4.24",
   "min_supported_version_code": 1,
   "changelog": [
-    "Browser pentru agenți: browser_read_page citește pagina ca o schiță cu referințe pentru fiecare element interactiv, iar browser_form_input completează formulare (inclusiv React/Vue) și le poate trimite"
+    "Browser pentru agenți: dialoguri JS (alert/confirm/prompt), pași în lot (browser_batch), blocarea filei cât lucrează agentul (browser_lock) și browser_computer (screenshot, click pe coordonate, tastare, scroll)",
+    "Browser: browser_read_page și browser_form_input — agentul citește pagina cu referințe și completează formulare",
+    "Ecran nou Run: comandă în folderul proiectului, Run/Stop, istoric și template-uri, cu output-ul care rămâne când schimbi ecranul"
   ],
   "is_critical": false
 }
