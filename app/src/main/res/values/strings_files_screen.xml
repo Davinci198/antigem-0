@@ -49,6 +49,9 @@
     <string name="files_sort_name">Name</string>
     <string name="files_sort_size">Size, largest first</string>
     <string name="files_sort_modified">Modified, newest first</string>
+    <string name="files_sort_type">Type</string>
+    <string name="files_sort_ascending">Ascending</string>
+    <string name="files_sort_descending">Descending</string>
     <string name="files_preview">Preview</string>
     <string name="files_preview_truncated">Preview limited to the first 20 000 characters.</string>
     <string name="files_preview_binary">This is a binary file; there is nothing to show as text.</string>
@@ -65,4 +68,6 @@
     <string name="files_find_content_empty">No file contains that text.</string>
     <string name="files_find_content_failed">The search failed.</string>
     <string name="files_find_content_cannot_open">That match is in a binary or very large file.</string>
+    <string name="files_select_all">Select all</string>
+    <string name="files_select_all_deselect">Deselect all</string>
 </resources>

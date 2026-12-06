@@ -23,7 +23,7 @@
     <string name="files_empty_folder">Dosarul este gol</string>
     <string name="files_err_all_files_required">Pentru a răsfoi stocarea dispozitivului e nevoie de acces la toate fișierele.</string>
     <string name="files_err_cannot_browse">Nu pot răsfoi dosarul. Verifică dacă rulează daemonul Go / IDE bridge.</string>
-    <string name="files_err_cannot_read">Nu pot citi \"%1$s\". Dosarul poate a fost șters sau este ilizibil.</string>
+    <string name="files_err_cannot_read">Nu pot citi \"%1$s\". Dosarul poate să fi fost șters sau este ilizibil.</string>
     <string name="files_err_dir_missing">Dosarul \"%1$s\" nu există sau nu poate fi accesat.</string>
     <string name="files_err_dir_not_found">Dosarul \"%1$s\" nu a fost găsit. Am revenit la dosarul home.</string>
     <string name="files_file_name_label">Numele fișierului (de ex. main.kt, script.py)</string>

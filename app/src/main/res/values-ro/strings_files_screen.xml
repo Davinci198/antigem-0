@@ -7,7 +7,7 @@
     <string name="files_screen_close_search">Închide căutarea</string>
     <string name="files_screen_no_matches">Niciun nume nu corespunde căutării.</string>
     <string name="files_screen_title">Fișiere</string>
-    <string name="files_screen_home">Home</string>
+    <string name="files_screen_home">Acasă</string>
     <string name="files_screen_close">Închide Fișiere</string>
     <string name="files_screen_refresh">Reîncarcă</string>
     <string name="files_screen_new_folder">Folder nou</string>
@@ -17,8 +17,8 @@
     <string name="files_screen_open_folder">Deschide folderul</string>
     <string name="files_screen_open_in_ide">Deschide în IDE</string>
     <string name="files_open_with">Deschide cu altă aplicație</string>
-    <string name="files_share">Trimite</string>
-    <string name="files_share_unavailable">Fișierul este în afara a ceea ce aplicația poate trimite.</string>
+    <string name="files_share">Distribuie</string>
+    <string name="files_share_unavailable">Fișierul este în afara a ceea ce aplicația poate distribui.</string>
     <string name="files_screen_copy_path">Copiază calea</string>
     <string name="files_screen_rename">Redenumește</string>
     <string name="files_screen_delete">Șterge</string>
@@ -49,6 +49,9 @@
     <string name="files_sort_name">Nume</string>
     <string name="files_sort_size">Mărime, cele mari primele</string>
     <string name="files_sort_modified">Modificare, cele noi primele</string>
+    <string name="files_sort_type">Tip</string>
+    <string name="files_sort_ascending">Crescător</string>
+    <string name="files_sort_descending">Descrescător</string>
     <string name="files_preview">Previzualizare</string>
     <string name="files_preview_truncated">Previzualizare limitată la primele 20 000 de caractere.</string>
     <string name="files_preview_binary">Fișier binar; nu are ce afișa ca text.</string>
@@ -65,4 +68,6 @@
     <string name="files_find_content_empty">Niciun fișier nu conține acest text.</string>
     <string name="files_find_content_failed">Căutarea a eșuat.</string>
     <string name="files_find_content_cannot_open">Potrivirea este într-un fișier binar sau prea mare.</string>
+    <string name="files_select_all">Selectează tot</string>
+    <string name="files_select_all_deselect">Deselectează tot</string>
 </resources>

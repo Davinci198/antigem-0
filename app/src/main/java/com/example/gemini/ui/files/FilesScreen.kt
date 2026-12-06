@@ -19,7 +19,11 @@ import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.CheckList
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Folder
@@ -95,6 +99,7 @@ fun FilesScreen(
     var search by rememberSaveable(currentPath) { mutableStateOf<String?>(null) }
     val prefs = remember { context.getSharedPreferences("files_screen", Context.MODE_PRIVATE) }
     var sort by rememberSaveable { mutableStateOf(prefs.getString("sort", SORT_NAME) ?: SORT_NAME) }
+    var sortDesc by rememberSaveable { mutableStateOf(prefs.getBoolean("sort_desc", false)) }
     var sortMenu by remember { mutableStateOf(false) }
     var showHidden by rememberSaveable { mutableStateOf(prefs.getBoolean("show_hidden", true)) }
     var deepSearch by remember { mutableStateOf(false) }
@@ -112,7 +117,7 @@ fun FilesScreen(
     val deepQuery = search.orEmpty().trim()
     val deepMode = deepSearch && deepQuery.length >= 2
     val deepShown = deepMode && deepSearchResults != null
-    val visibleItems = remember(items, search, sort, showHidden, deepSearch, deepSearchResults) {
+    val visibleItems = remember(items, search, sort, sortDesc, showHidden, deepSearch, deepSearchResults) {
         val query = search.orEmpty().trim()
         val deep = deepSearch && deepSearchResults != null && query.length >= 2
         val base = if (deep) deepSearchResults!!.matches else items
@@ -121,9 +126,13 @@ fun FilesScreen(
         val order: Comparator<FsItemNode> = when (sort) {
             SORT_SIZE -> compareByDescending { it.size }
             SORT_MODIFIED -> compareByDescending { it.modTime }
+            SORT_TYPE -> compareBy<FsItemNode> { it.ext.trimStart('.').lowercase().ifBlank { "\uFFFF" } }
+                .thenBy { it.name.lowercase() }
             else -> compareBy { it.name.lowercase() }
         }
-        filtered.sortedWith(compareByDescending<FsItemNode> { it.isDir }.thenComparing(order))
+        // Direction reverses only the order, after the folders-first grouping, so folders stay first.
+        val directed = if (sortDesc) order.reversed() else order
+        filtered.sortedWith(compareByDescending<FsItemNode> { it.isDir }.thenComparing(directed))
     }
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -132,8 +141,12 @@ fun FilesScreen(
     var selected by remember { mutableStateOf<FsItemNode?>(null) }
     val selectedPaths = remember(currentPath) { mutableStateListOf<String>() }
     val selecting = selectedPaths.isNotEmpty()
+    val allSelected by derivedStateOf { visibleItems.isNotEmpty() && visibleItems.all { it.path in selectedPaths } }
     fun togglePath(path: String) {
         if (!selectedPaths.remove(path)) selectedPaths.add(path)
+    }
+    fun toggleSelectAll() {
+        if (allSelected) selectedPaths.clear() else selectedPaths.addAll(visibleItems.map { it.path })
     }
     var renaming by remember { mutableStateOf<FsItemNode?>(null) }
     var renameText by remember { mutableStateOf("") }
@@ -349,6 +362,13 @@ fun FilesScreen(
                     }) {
                         Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.files_copy_paths))
                     }
+                    IconButton(onClick = { toggleSelectAll() }) {
+                        Icon(
+                            imageVector = if (allSelected) Icons.Filled.CheckBox else Icons.Outlined.CheckBox,
+                            contentDescription = stringResource(if (allSelected.value) R.string.files_select_all_deselect else R.string.files_select_all),
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
                 }
                 IconButton(
                     onClick = { scope.launch { load(currentPath) } },
@@ -368,6 +388,7 @@ fun FilesScreen(
                         listOf(
                             SORT_NAME to R.string.files_sort_name,
                             SORT_SIZE to R.string.files_sort_size,
+                            SORT_TYPE to R.string.files_sort_type,
                             SORT_MODIFIED to R.string.files_sort_modified
                         ).forEach { (key, label) ->
                             DropdownMenuItem(
@@ -383,6 +404,20 @@ fun FilesScreen(
                             )
                         }
                     }
+                }
+                IconButton(
+                    onClick = {
+                        val next = !sortDesc
+                        sortDesc = next
+                        prefs.edit().putBoolean("sort_desc", next).apply()
+                    },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = if (sortDesc) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward,
+                        contentDescription = stringResource(if (sortDesc) R.string.files_sort_descending else R.string.files_sort_ascending),
+                        modifier = Modifier.size(19.dp)
+                    )
                 }
                 IconButton(
                     onClick = {
@@ -1167,6 +1202,7 @@ private fun formatSize(bytes: Long): String {
 
 private const val SORT_NAME = "NAME"
 private const val SORT_SIZE = "SIZE"
+private const val SORT_TYPE = "TYPE"
 private const val SORT_MODIFIED = "MODIFIED"
 private val dateFormat = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault())
 
