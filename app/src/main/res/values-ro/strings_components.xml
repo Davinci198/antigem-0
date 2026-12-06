@@ -139,6 +139,8 @@
     <string name="comp_answer_sent">Răspuns trimis</string>
     <string name="comp_question_dismissed">Întrebare închisă</string>
     <string name="comp_switcher_dsh">DeepSeek Harness</string>
-    <string name="comp_switcher_overview_title">Prezentare pagini</string>
+    <string name="comp_switcher_overview_title">Pagini</string>
+    <string name="comp_switcher_hint_tap">Apasă pentru a deschide</string>
+    <string name="comp_switcher_card_hint">Deschide</string>
     <string name="comp_switcher_overview_close">Închide prezentarea</string>
 </resources>
