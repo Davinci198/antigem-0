@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_search_hint">Caută în setări</string>
+    <string name="settings_search_clear">Șterge căutarea</string>
+    <string name="settings_search_no_results">Nicio setare găsită pentru „%1$s”</string>
+    <string name="settings_search_no_results_hint">Încearcă cuvinte ca tapet, limbă sau teme.</string>
+</resources>
