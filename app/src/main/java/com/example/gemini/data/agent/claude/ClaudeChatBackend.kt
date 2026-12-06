@@ -60,6 +60,9 @@ class ClaudeChatBackend(
 
     override val kind = AgentKind.CLAUDE
 
+    /** Teams member setup (persona, MCP server, tool limits); null for ordinary chats. */
+    var teamSetup: CrewSpawnFrame? = null
+
     private val _conversations = MutableStateFlow<List<Conversation>>(emptyList())
     override val conversations: StateFlow<List<Conversation>> = _conversations.asStateFlow()
     override val currentConversation: StateFlow<Conversation?> = store.currentConversation.asStateFlow()

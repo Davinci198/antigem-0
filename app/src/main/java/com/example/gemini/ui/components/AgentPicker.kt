@@ -46,6 +46,8 @@ fun AgentKind.label(): String = when (this) {
     AgentKind.HERMES -> "Hermes"
     AgentKind.OPENCODE -> "OpenCode"
     AgentKind.DEEPSEEK_HARNESS -> "DeepSeek"
+    AgentKind.CODEX -> "Codex"
+    AgentKind.LOCAL -> "Local"
 }
 
 fun AgentKind.accent(): Color = when (this) {
@@ -54,6 +56,8 @@ fun AgentKind.accent(): Color = when (this) {
     AgentKind.HERMES -> HermesAccent
     AgentKind.OPENCODE -> OpenCodeAccent
     AgentKind.DEEPSEEK_HARNESS -> DshAccent
+    AgentKind.CODEX -> DshAccent
+    AgentKind.LOCAL -> DshAccent
 }
 
 /**

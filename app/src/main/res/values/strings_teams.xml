@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Teams tab (members, chat, tasks, dispatch) -->
+    <string name="teams_tab_title">Teams</string>
+    <string name="teams_members_title">Members</string>
+    <string name="teams_members_empty">No team members yet.</string>
+    <string name="teams_tasks_empty">No tasks yet.</string>
+    <string name="teams_tasks_title">Tasks</string>
+
+    <string name="teams_member_add">Add member</string>
+    <string name="teams_member_edit">Edit member</string>
+    <string name="teams_member_name">Name</string>
+    <string name="teams_member_role">Role</string>
+    <string name="teams_member_agent">Agent</string>
+    <string name="teams_member_model">Model</string>
+    <string name="teams_member_status">Status</string>
+
+    <string name="teams_chat_placeholder">Type a message…</string>
+    <string name="teams_chat_send">Send</string>
+
+    <string name="teams_task_title">Title</string>
+    <string name="teams_task_owner">Owner</string>
+
+    <string name="teams_status_todo">To do</string>
+    <string name="teams_status_doing">Doing</string>
+    <string name="teams_status_waiting">Waiting</string>
+    <string name="teams_status_needs_you">Needs you</string>
+    <string name="teams_status_review">Review</string>
+    <string name="teams_status_done">Done</string>
+    <string name="teams_status_failed">Failed</string>
+    <string name="teams_status_cancelled">Cancelled</string>
+
+    <string name="teams_dispatch">Dispatch to orchestrator</string>
+    <string name="teams_dispatch_failed">Dispatch failed</string>
+    <string name="teams_member_added">Member added</string>
+    <string name="teams_member_removed">Member removed</string>
+    <string name="teams_memory_label">Memory</string>
+</resources>

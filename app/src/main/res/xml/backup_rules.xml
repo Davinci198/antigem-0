@@ -32,4 +32,6 @@
 
     <!-- Mirror of the DataStore settings; repeats the security token. -->
     <exclude domain="sharedpref" path="anti_gem_sync_prefs.xml" />
+    <!-- Teams HMAC secret for member session tokens (TeamSecret: prefs "teams_secret"). -->
+    <exclude domain="sharedpref" path="teams_secret.xml" />
 </full-backup-content>

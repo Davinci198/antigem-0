@@ -68,13 +68,21 @@ import java.util.concurrent.atomic.AtomicLong
 data class DshPendingApproval(
     val toolCall: ToolCall,
     val messageId: String,
-)
+) {
+    val key: String get() = toolCall.id
+    val toolName: String get() = toolCall.name
+    val isQuestion: Boolean get() = toolCall.questionnaire != null
+}
 
 class DshChatBackend(
     private val application: Application,
     private val backendScope: CoroutineScope,
     private val store: ChatSessionStore,
     val prefs: DshPreferences = DshPreferences(application),
+    /** Bridge client (unused on the in-app path; kept for Teams constructor parity). */
+    private val bridge: Any? = null,
+    private val rememberChoices: Boolean = true,
+    private val skipQuestions: Boolean = false,
 ) : AgentChatBackend {
 
     override val kind = AgentKind.DEEPSEEK_HARNESS
@@ -1586,6 +1594,11 @@ class DshChatBackend(
 
     /** Allow once: the harness proceeds with the tool it asked about. */
     fun approveTool(toolCall: ToolCall) = resolveApproval(toolCall, approved = true, feedback = null)
+
+    /** Approves the pending approval identified by its [key] (Teams' approval broker). */
+    fun approve(key: String) {
+        _pendingApprovals.value.firstOrNull { it.key == key }?.toolCall?.let { approveTool(it) }
+    }
 
     /** Deny, optionally with the reason the user typed: the harness fails the turn instead of hanging. */
     fun rejectTool(toolCall: ToolCall, reason: String? = null) = resolveApproval(toolCall, approved = false, feedback = reason)
