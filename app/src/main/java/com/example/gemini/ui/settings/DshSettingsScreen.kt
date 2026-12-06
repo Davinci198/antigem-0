@@ -1,5 +1,6 @@
 package com.example.gemini.ui.settings
 
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -182,10 +183,20 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
     val installed = statuses.firstOrNull { it.label == "dsh" }?.installed == true
     val installedVersion = remember { AgentProvisioner.installedDshVersion(context) }
     var target by remember { mutableStateOf(AgentProvisioner.DSH_VERSION) }
-    var report by remember { mutableStateOf<String?>(null) }
     val logs = remember { mutableStateListOf<String>() }
     val logState = rememberLazyListState()
     var logExpanded by remember { mutableStateOf(false) }
+    // What the install left behind: a finished run keeps the log and says so, so the screen does not
+    // look stuck on the last live line once the job is over.
+    val failed = logs.any { it.contains("NOT installed") }
+    val finished = logs.any { line -> line.contains("Agent tools: dsh") && line.contains("ready") }
+    val installState = when {
+        busy != null -> "Instalare: rulează…"
+        logs.isEmpty() -> null
+        failed -> "Instalare: eșuată"
+        finished -> "Instalare: gata"
+        else -> null
+    }
 
     LaunchedEffect(logs.size, logs.lastOrNull()) {
         if (logs.isNotEmpty()) logState.scrollToItem(logs.size - 1)
@@ -217,7 +228,6 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
                 Button(
                     enabled = busy == null && target.isNotBlank(),
                     onClick = {
-                        report = "Instalez dsh ${target.trim()}…"
                         logs.clear()
                         AgentProvisioner.installDshVersion(context, target) { line -> logs.add(line) }
                     }
@@ -226,14 +236,24 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
                     FilledTonalButton(
                         enabled = busy == null,
                         onClick = {
-                            report = "Instalez agentul dsh…"
                             logs.clear()
                             AgentProvisioner.installAgent(context, "dsh") { line -> logs.add(line) }
                         }
                     ) { Text(stringResource(R.string.dsh_settings_install)) }
                 }
             }
-            report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            installState?.let {
+                Text(
+                    it,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = when {
+                        failed -> MaterialTheme.colorScheme.error
+                        finished -> MaterialTheme.colorScheme.tertiary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
             if (logs.isNotEmpty()) {
                 LazyColumn(
                     state = logState,
@@ -253,6 +273,13 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
                     }
                 }
                 TextButton(onClick = { logExpanded = true }) { Text("Vezi tot logul") }
+            }
+        }
+        if (installed) {
+            Card {
+                Text("Acest dispozitiv", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Line("Node.js", AgentProvisioner.NODE_VERSION)
+                Line("Platformă", "android · ${Build.SUPPORTED_ABIS.firstOrNull() ?: Build.CPU_ABI}")
             }
         }
     }

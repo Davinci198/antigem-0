@@ -68,7 +68,7 @@ object AgentProvisioner {
     const val DSH_VERSION = "0.2.2-rc.5"
 
     /** DSH declares `engines.node >= 24.9.0`; Ubuntu's own package is older, so we ship Node 24. */
-    private const val NODE_VERSION = "v24.19.0"
+    const val NODE_VERSION = "v24.19.0"
     private const val NODE_HOME = "/usr/local/lib/nodejs"
     private const val DSH_PACKAGE_NAME = "@deepseek-ai/dsh"
     private const val DSH_MARKER = ".antigem-dsh-version"
