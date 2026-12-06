@@ -13,17 +13,14 @@ permissions:
 
 # Cache
 # -----
-# Cached: (1) Gradle User Home (~/.gradle/caches, which holds build-cache-1), (2) the Gradle
-# configuration cache (<repo>/.gradle/configuration-cache), (3) Go — disabled here (cache: false), so
-# this job reads no Go state at all.
-# Who writes: this job is the only writer of both Gradle caches, and it tags the configuration cache
-# with its own `gradle-cc-release-*` namespace.
-# Who restores: this job restores only entries it wrote itself, in that namespace, on the default
-# branch. build-standard.yml runs read-only, and GitHub scopes entries per ref, so a branch entry is
-# never a candidate here. Restoration is narrowed by key, never by deleting anything.
-# Deletion: nothing in this repository deletes a cache entry. The old "keep one per family" step is
-# gone and this workflow no longer asks for `actions: write`; only GitHub's size-based eviction
-# removes an entry.
+# Cached: nothing. The publishing job holds GITHUB_TOKEN and the release keystore, so it touches no
+# Actions cache at all: Go passes `cache: false` and there is no setup-gradle step (Suricode/zizmor
+# cache-poisoning). A cold Gradle build costs a few minutes and fits the 45-minute job timeout.
+# Who caches: build-standard.yml alone, on each branch's own ref. GitHub scopes a cache to the ref
+# that wrote it, and no job on the default branch reads cache state, so a branch entry can never
+# reach a release.
+# Deletion: nothing in this repository deletes a cache entry; only GitHub's size-based eviction
+# removes one.
 
 jobs:
   build-and-release:
@@ -72,17 +69,9 @@ jobs:
           # cache-dependency-path either; the bridge's go.sum is only used by the build itself.
           cache: false
 
-      # The release build used to run cold — no Gradle cache at all — because the publish job must
-      # not read build state an untrusted branch could have poisoned. It caches again, but only as a
-      # writer: this job restores what an earlier release wrote on the default branch, and every
-      # other workflow is read-only, so there is no path by which branch state reaches this build.
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-        with:
-          # Write-only on purpose: this job holds GITHUB_TOKEN and the release keystore, so it must
-          # not restore cache state another ref wrote (cache poisoning). Branches still get a warm
-          # Gradle User Home because this job keeps writing it.
-          cache-write-only: true
+      # No Gradle setup step here on purpose. It would either restore cache state written elsewhere
+      # in the same job that holds the release keystore (Suricode/zizmor cache-poisoning) or write
+      # entries nothing on the default branch may read. A cold build is the accepted cost.
 
       # No configuration-cache entry here, on purpose. This workflow starts on a push that changes
       # version.json, and `app/build.gradle.kts` reads that file while configuring - so the only
