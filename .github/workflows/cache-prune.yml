@@ -5,8 +5,8 @@ name: Report caches
 # This workflow reports; it never deletes. It replaced a nightly prune that deleted every cache entry
 # except the newest of each family, which threw away the Gradle state release.yml had just written and
 # forced the next release to start cold.
-# Cached state lives in: build-standard.yml (branches, read-only) and release.yml (default branch, the
-# only writer). This job lists those entries so the 10 GB repository budget stays visible, and it holds
+# Cached state lives in build-standard.yml only, per branch ref; release.yml keeps no Actions cache.
+# This job lists those entries so the 10 GB repository budget stays visible, and it holds
 # `actions: read` only, so a mistake here cannot remove anything. GitHub's own least-recently-used
 # eviction is the only thing that ever drops an entry.
 

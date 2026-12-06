@@ -8,15 +8,24 @@ Nothing in this repository deletes a cache entry. There is no prune step and no
 
 | Cache | Key | Written by | Restored by |
 | --- | --- | --- | --- |
-| Gradle User Home (`~/.gradle/caches`, holds `build-cache-1`) | `setup-gradle` default | `release.yml` | every job, restore-only on branches (`cache-read-only: true`) |
-| Gradle configuration cache (`.gradle/configuration-cache`) | `gradle-cc-branch-<os>-<hash>-<commit>` | branch builds only | same branch, via `restore-keys` |
-| Go modules + build output | keyed on `agy_ide_bridge/go.sum` | both workflows | both workflows |
+| Gradle User Home (`~/.gradle/caches`, holds `build-cache-1`) | `setup-gradle` default | `build-standard.yml`, on the branch's ref | the same branch |
+| Gradle configuration cache (`.gradle/configuration-cache`) | `gradle-cc-branch-<os>-<hash>-<commit>` | `build-standard.yml` | the same branch, via `restore-keys` |
+| Go modules + build output | keyed on `agy_ide_bridge/go.sum` | `build-standard.yml` | the same branch |
 
-A release passes no `versionCode` floor and writes the Gradle User Home cache; a branch takes the
-newest release's `versionCode` as a floor and restores that cache without writing it. The
-configuration cache is branch-scoped on purpose: it is invalidated by any change to build logic, so
-a stale entry would only ever cost a re-configure. A release therefore keeps no configuration cache
-at all - it is stale by construction.
+The publishing job (`release.yml`) keeps no Actions cache: no `setup-gradle` step, Go with
+`cache: false`. It holds `GITHUB_TOKEN` and the release keystore, so it builds cold rather than
+restoring state it did not produce (Suricode/zizmor cache-poisoning). GitHub scopes every cache to
+the ref that wrote it, and nothing on the default branch reads one, so a branch's entries can never
+reach a release build. A release passes no `versionCode` floor; a branch takes the newest release's
+`versionCode` as a floor. The configuration cache is branch-scoped on purpose: it is invalidated by
+any change to build logic, so a stale entry only ever costs a re-configure. A release keeps no
+configuration cache at all - it would be stale by construction, because `app/build.gradle.kts` reads
+`version.json` while configuring.
+
+`docs` note: the measurements below were taken while `release.yml` was still writing the shared
+Gradle User Home; they describe the 208 MB restore a branch used to get from the default branch.
+With branch-scoped caching the restore path is the same machinery, but only a branch's own earlier
+runs feed it.
 
 ## Measured (run 46990343909, branch `fix/protected-strings`, 2026-12-02)
 

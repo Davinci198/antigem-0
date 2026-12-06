@@ -16,12 +16,11 @@ permissions:
 # Cached: (1) Gradle User Home (~/.gradle/caches, which holds build-cache-1), (2) the Gradle
 # configuration cache (<repo>/.gradle/configuration-cache), (3) Go modules and build output, keyed on
 # agy_ide_bridge/go.sum.
-# Who restores: Gradle User Home is restore-only here (`cache-read-only: true`); the warm state
-# comes from the default branch, where release.yml is the only writer of that family. The
-# configuration cache and the Go caches are written under this branch's own ref and prefix
-# (gradle-cc-branch-*), so consecutive pushes stay warm; GitHub scopes a cache to the ref that wrote
-# it, so none of them is visible to master — branch scoping is the barrier, not a promise that a
-# branch never writes.
+# Who writes and restores: this workflow, on the branch's own ref. The Gradle User Home, the
+# configuration cache and the Go caches are all written under this branch and restored from it by
+# `restore-keys`, so consecutive pushes stay warm. GitHub scopes a cache to the ref that wrote it,
+# and release.yml keeps no Actions cache at all, so branch state can never reach a release build -
+# branch scoping is the barrier, not a promise that a branch never writes.
 # Deletion: nothing in this repository deletes a cache entry. There is no prune step and no
 # `actions: write` permission anywhere; only GitHub's own size-based eviction removes an entry.
 
@@ -110,11 +109,8 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-        with:
-          # Restore-only. Keeping one writer (release.yml, on the default branch) is what makes it
-          # impossible for a branch to hand a release a poisoned Gradle Home. Restores still fall
-          # back to the default branch's entries, which is what keeps a branch build warm.
-          cache-read-only: true
+        # Read-write, on this branch's ref only. No publishing job reads an Actions cache, so these
+        # entries cannot reach a release; GitHub scoping keeps them off the default branch.
 
       # setup-gradle caches Gradle User Home only; the configuration cache lives in the project
       # directory, so it needs its own entry. A branch writes its OWN prefix (gradle-cc-branch-*),
