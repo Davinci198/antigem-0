@@ -18,6 +18,7 @@ import com.example.gemini.data.teams.TaskStatus
 import com.example.gemini.data.teams.Team
 import com.example.gemini.data.teams.TeamChat
 import com.example.gemini.data.teams.TeamTask
+import com.example.gemini.data.teams.TeamsAdminActions
 import com.example.gemini.data.teams.store.TeamFiles
 import com.example.gemini.data.teams.store.TeamsDb
 import com.example.gemini.domain.model.AgentKind
@@ -60,7 +61,9 @@ class OrchTeamsState private constructor(
         val tasks: List<TeamTask> = emptyList(),
         val orchRows: List<OrchTaskRow> = emptyList(),
         /** A member id: when set, the task strip shows only that member's tasks. */
-        val ownerFilter: String? = null
+        val ownerFilter: String? = null,
+        /** Global pause state (Teams ⋮ → Pause everyone). */
+        val paused: Boolean = false
     ) {
         val team: Team? get() = teams.firstOrNull { it.id == selectedTeamId }
 
@@ -117,6 +120,7 @@ class OrchTeamsState private constructor(
                     _state.update { it.copy(loading = false, error = error.message ?: error.javaClass.simpleName) }
                     return@launch
                 }
+            val paused = withContext(Dispatchers.IO) { TeamsAdminActions.paused(context) }
             // Show the local state first: the board probe can be slow, and a chat line must not wait for it.
             _state.update { previous ->
                 UiState(
@@ -130,7 +134,8 @@ class OrchTeamsState private constructor(
                     unread = local.unread,
                     tasks = local.tasks,
                     orchRows = previous.orchRows,
-                    ownerFilter = previous.ownerFilter?.takeIf { id -> local.members.any { it.id == id } }
+                    ownerFilter = previous.ownerFilter?.takeIf { id -> local.members.any { it.id == id } },
+                    paused = paused
                 )
             }
             val rows = when (val board = OrchTaskRepository.board(context)) {
@@ -218,6 +223,10 @@ class OrchTeamsState private constructor(
      * A refusal or an unavailable environment is returned as-is; nothing is marked as dispatched.
      */
     suspend fun dispatch(task: TeamTask, member: Member, env: OrchEnv?): OrchResult<Dispatch> {
+        // Pause everyone is a real gate, not a decorative toggle: no member starts work while it is set.
+        if (withContext(Dispatchers.IO) { TeamsAdminActions.paused(context) }) {
+            return OrchResult.Refused("Teams is paused — resume everyone from the Teams menu")
+        }
         val roster = if (env != null) {
             when (val read = OrchRosterRepository.read(context, env)) {
                 is OrchResult.Ok -> read.value

@@ -628,7 +628,9 @@ class MainActivity : ComponentActivity() {
                                         }
                                 ) {
                                     com.example.gemini.ui.orch.OrchestratorScreen(
-                                        laneHost = chatViewModel
+                                        laneHost = chatViewModel,
+                                        startTab = 4,
+                                        onBack = { currentViewMode = AppViewMode.CHAT }
                                     )
                                 }
 

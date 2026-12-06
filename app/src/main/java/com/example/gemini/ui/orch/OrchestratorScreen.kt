@@ -40,10 +40,15 @@ import kotlinx.coroutines.launch
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun OrchestratorScreen(laneHost: OrchLaneHost? = null) {
+fun OrchestratorScreen(
+    laneHost: OrchLaneHost? = null,
+    /** The Teams entry point lands directly on the Teams tab instead of Board. */
+    startTab: Int = 0,
+    onBack: () -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selected by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableIntStateOf(startTab) }
     var env by remember { mutableStateOf<OrchEnv?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -148,7 +153,12 @@ fun OrchestratorScreen(laneHost: OrchLaneHost? = null) {
                 1 -> OrchCommandsTab(env, onRan = { reload += 1 })
                 2 -> OrchRosterTab(env, onResult = { result = it }, onEnvReload = { reload += 1 })
                 3 -> OrchAgentsTab(env, laneHost, onResult = { result = it }, onRan = { reload += 1 })
-                4 -> OrchTeamsHost(env, onResult = { result = it }, onOpenBoard = { selected = 0 })
+                4 -> OrchTeamsHost(
+                    env,
+                    onResult = { result = it },
+                    onOpenBoard = { selected = 0 },
+                    onBack = onBack
+                )
                 else -> OrchGuideTab()
             }
         }

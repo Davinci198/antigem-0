@@ -50,4 +50,45 @@
     <string name="teams_team_purpose">Purpose</string>
     <string name="teams_team_create">Create team</string>
     <string name="teams_orch_open_board">Open in board</string>
+
+    <!-- Header menu items -->
+    <string name="teams_menu_routines">Routines</string>
+    <string name="teams_menu_import">Import a team</string>
+    <string name="teams_menu_export">Export everyone</string>
+    <string name="teams_menu_settings">Settings</string>
+    <string name="teams_menu_pause">Pause everyone</string>
+    <string name="teams_menu_resume">Resume everyone</string>
+
+    <!-- Red notice banner -->
+    <string name="teams_needs_you_banner">Needs you · Teams: Add the Teams tools to DeepSeek … Open</string>
+    <string name="teams_needs_you_open">Open</string>
+
+    <!-- Tab labels -->
+    <string name="teams_tab_people">People</string>
+    <string name="teams_tab_chats">Chats</string>
+    <string name="teams_tab_tasks">Tasks</string>
+    <string name="teams_tab_activity">Activity</string>
+
+    <!-- Team chat link -->
+    <string name="teams_team_chat_link">Team chat</string>
+
+    <!-- Activity empty state -->
+    <string name="teams_activity_empty">Activity feed — coming in 2.0.8</string>
+
+    <!-- Floating button menu -->
+    <string name="teams_new_add_member">Add member</string>
+    <string name="teams_new_new_team">New team</string>
+    <string name="teams_new_new_task">New task</string>
+
+    <!-- Real actions behind the Teams overflow menu -->
+    <string name="teams_import_title">Import teams</string>
+    <string name="teams_import_done">Imported %1$d teams and %2$d members</string>
+    <string name="teams_export_title">Export teams</string>
+    <string name="teams_export_done">Export saved</string>
+    <string name="teams_settings_title">Teams settings</string>
+    <string name="teams_settings_pause">Pause everyone</string>
+    <string name="teams_settings_unwired">Other settings are stored but not enforced in this build.</string>
+    <string name="teams_routines_title">Routines</string>
+    <string name="teams_routines_note">Schedules are stored, but this build has no runner yet.</string>
+    <string name="teams_routines_empty">No saved routines.</string>
 </resources>
