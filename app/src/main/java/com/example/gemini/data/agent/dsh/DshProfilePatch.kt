@@ -208,7 +208,11 @@ internal object DshProfilePatch {
         // An `- insert:` with nothing under it is what is left after the rows were cut; it is not valid on its own.
         while (kept.isNotEmpty() && kept.last().isBlank()) kept.removeAt(kept.size - 1)
         if (kept.isNotEmpty() && kept.last().trim() == "- insert:") kept.removeAt(kept.size - 1)
-        val head = kept.joinToString("\n").trimEnd()
+        // The file the page writes is a comment header plus an empty `[]` until something is added. Appending the
+        // rows under that placeholder makes `[]` followed by a block item, which is not YAML at all - the harness
+        // then dies with "end of the stream or a document separator is expected". Drop the placeholder whenever
+        // real rows are about to be written.
+        val head = kept.filterNot { it.trim() == "[]" }.joinToString("\n").trimEnd()
         return listOf(head, rows.trimEnd()).filter { it.isNotBlank() }.joinToString("\n\n") + "\n"
     }
 

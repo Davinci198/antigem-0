@@ -21,6 +21,51 @@ class DshProfilePatchTest {
         models = emptyList(),
     )
 
+
+    @Test
+    fun `replacing mcp rows drops the empty list placeholder`() {
+        // What the page writes before any row exists: a comment header and `[]`. Appending rows under it
+        // produced a file the harness refused to parse.
+        val existing = """
+            # overrides, disables, and inserts
+            []
+        """.trimIndent() + "\n"
+        val rows = """
+            - id: antigem-mcp-antigem
+              config:
+                command: bridge
+        """.trimIndent()
+
+        val out = DshProfilePatch.replaceMcpRows(existing, rows)
+
+        assertFalse("the placeholder must be gone", out.lines().any { it.trim() == "[]" })
+        assertTrue("the header stays", out.startsWith("# overrides"))
+        assertTrue("the row is there", out.contains("- id: antigem-mcp-antigem"))
+    }
+
+    @Test
+    fun `replacing mcp rows keeps other entries`() {
+        val existing = """
+            - id: agent-default-model
+              config:
+                provider: nvidia
+            - id: antigem-mcp-old
+              config:
+                command: old
+        """.trimIndent() + "\n"
+        val rows = """
+            - id: antigem-mcp-antigem
+              config:
+                command: bridge
+        """.trimIndent()
+
+        val out = DshProfilePatch.replaceMcpRows(existing, rows)
+
+        assertTrue(out.contains("agent-default-model"))
+        assertFalse(out.contains("antigem-mcp-old"))
+        assertTrue(out.contains("antigem-mcp-antigem"))
+    }
+
     @Test
     fun `a provider missing from the sdk profile is added under providers`() {
         val patch = """
