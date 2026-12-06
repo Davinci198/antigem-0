@@ -590,7 +590,6 @@ object IdeApiClient {
         }
     }
 
-    suspend fun searchCode(query: String, dir: String? = null): List<SearchMatch>? = withContext(Dispatchers.IO) {
     /**
      * Zips [path] next to itself (or into [archive]) and returns the archive the bridge wrote,
      * null when it refused or failed. The bridge skips symlinks and stops at its entry/size caps.
@@ -645,7 +644,7 @@ object IdeApiClient {
         }
     }
 
-    suspend fun searchCode(query: String, dir: String? = null): List<SearchMatch> = withContext(Dispatchers.IO) {
+    suspend fun searchCode(query: String, dir: String? = null): List<SearchMatch>? = withContext(Dispatchers.IO) {
         try {
             val encodedQ = java.net.URLEncoder.encode(query, "UTF-8")
             val url = if (!dir.isNullOrBlank()) {
