@@ -302,11 +302,15 @@ object AttentionHub {
 
     /**
      * Sends [text] to the chat as the user's next message (the chat need not be open).
-     * Fork: upstream used JarvisDriver; fork has no Jarvis stack, so this fails until the Teams port (or a
-     * native send path) provides one. Signature kept for Teams.
+     * Fork: upstream used JarvisDriver; fork has no Jarvis stack. The app wiring (MainActivity) installs
+     * [replyHandler], which routes the text into the target chat's normal send path (ChatReplyRouter). Until
+     * it is installed the reply fails, as before.
      */
+    @Volatile var replyHandler: ((chatId: String, text: String) -> Result<Unit>)? = null
+
     suspend fun reply(chatId: String, text: String): Result<Unit> {
-        return Result.failure(IllegalStateException("Open the app to reply to this chat."))
+        val h = replyHandler ?: return Result.failure(IllegalStateException("Open the app to reply to this chat."))
+        return h(chatId, text)
     }
 
     /**

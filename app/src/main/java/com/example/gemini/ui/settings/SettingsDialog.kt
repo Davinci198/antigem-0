@@ -113,6 +113,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     DSH(R.string.settings_section_dsh_title, R.string.settings_section_dsh_subtitle),
     GLOBAL_CONTEXT(R.string.settings_section_global_context_title, R.string.settings_section_global_context_subtitle),
     AGENT_MEMORY(R.string.settings_section_agent_memory_title, R.string.settings_section_agent_memory_subtitle),
+    CHAT_NOTIFICATIONS(R.string.settings_section_chat_notifications_title, R.string.settings_section_chat_notifications_subtitle),
     GITHUB(R.string.settings_section_github_title, R.string.settings_section_github_subtitle),
     ANDROID_DEV(R.string.settings_section_android_dev_title, R.string.settings_section_android_dev_subtitle),
     DIAGNOSTICS(R.string.settings_section_diagnostics_title, R.string.settings_section_diagnostics_subtitle),
@@ -126,7 +127,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     /** Where Back goes from this section. */
     val parent: SettingsSection
         get() = when (this) {
-            ADB_CONNECT, ANDROID_AUTOMATION, GLOBAL_CONTEXT, AGENT_MEMORY, AGENT_TOOLS, DSH -> AGENTS
+            ADB_CONNECT, ANDROID_AUTOMATION, GLOBAL_CONTEXT, AGENT_MEMORY, AGENT_TOOLS, DSH, CHAT_NOTIFICATIONS -> AGENTS
             SLASH_LIST, ORCH_TASKS -> SLASH_COMMANDS
             HERMES_PLUGINS -> HERMES
             else -> MAIN
@@ -604,12 +605,14 @@ fun SettingsDialog(
                         onOpenGlobalContext = { currentSection = SettingsSection.GLOBAL_CONTEXT },
                         onOpenAgentMemory = { currentSection = SettingsSection.AGENT_MEMORY },
                         onOpenAgentTools = { currentSection = SettingsSection.AGENT_TOOLS },
-                        onOpenDsh = { currentSection = SettingsSection.DSH }
+                        onOpenDsh = { currentSection = SettingsSection.DSH },
+                        onOpenChatNotifications = { currentSection = SettingsSection.CHAT_NOTIFICATIONS }
                     )
                     SettingsSection.AGENT_TOOLS -> AgentsInstallScreen()
                     SettingsSection.DSH -> DshSettingsScreen()
                     SettingsSection.GLOBAL_CONTEXT -> GlobalContextScreen()
                     SettingsSection.AGENT_MEMORY -> AgentMemoryScreen()
+                    SettingsSection.CHAT_NOTIFICATIONS -> com.example.gemini.ui.settings.ChatNotificationsScreen()
                     SettingsSection.GITHUB -> GitHubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder

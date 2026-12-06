@@ -33,6 +33,9 @@ import com.example.gemini.ui.chat.ChatScreen
 import com.example.gemini.ui.browser.BrowserScreen
 import com.example.gemini.ui.chat.ChatViewModel
 import com.example.gemini.ui.chat.ChatViewModelHolder
+import com.example.gemini.data.attention.AgentNotifier
+import com.example.gemini.data.attention.TeamReplyHook
+import com.example.gemini.ui.attention.AttentionBanner
 import com.example.gemini.ui.ide.IdeScreen
 
 enum class AppViewMode {
@@ -109,6 +112,16 @@ class MainActivity : ComponentActivity() {
         instanceRef = java.lang.ref.WeakReference(this)
         // Settings → Agents → Global context: read the saved entries before the first chat is opened.
         com.example.gemini.data.context.GlobalContext.init(this)
+        // Chat & agent notifications: start the ported notifier (it reads its chat_alerts prefs here) and
+        // wire the shade-reply engine into the normal chat send path. The notifier's collectors live on the
+        // application-scope AttentionHub, so there is nothing to stop on exit: they die with the process.
+        AgentNotifier.start(application, chatViewModel)
+        AttentionHub.replyHandler = { chatId, text ->
+            com.example.gemini.ui.chat.ChatReplyRouter.route(chatViewModel, chatId, text)
+        }
+        TeamReplyHook.handler = { chatId, text ->
+            com.example.gemini.ui.chat.ChatReplyRouter.route(chatViewModel, chatId, text)
+        }
         com.example.gemini.data.diagnostics.MainThreadWatchdog.start()
         com.example.gemini.data.remote.inspector.NetworkInspectorManager.isEnabled =
             chatViewModel.authPreferences.getNetworkInspectorEnabledSync()
@@ -667,6 +680,9 @@ class MainActivity : ComponentActivity() {
                                         onDismiss = { showNetworkInspectorDialog = false }
                                     )
                                 }
+
+                                // In-app Chat notifications banner (drawn over whatever screen is current)
+                                AttentionBanner()
 
                                 // Centralized In-App Update Dialog
                                 pendingUpdateInfo?.let { updateInfo ->

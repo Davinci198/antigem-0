@@ -344,4 +344,18 @@
     <string name="ccontrol_switch_after_reply">Comută după acest răspuns</string>
     <string name="ccontrol_switch_anyway">Comută oricum</string>
     <string name="ccontrol_wait_count">(%1$d)</string>
+
+    <!-- Chat & agent notifications (ui/settings/ChatNotificationsScreen.kt, ui/attention/AttentionBanner.kt) -->
+    <string name="settings_section_chat_notifications_title">Notificări chat</string>
+    <string name="settings_section_chat_notifications_subtitle">Alerte din chat-urile agenților</string>
+    <string name="notif_title">Notificări chat</string>
+    <string name="notif_intro">Alege cum te contactează chat-urile agenților — ca notificare sau banner în aplicație.</string>
+    <string name="notif_master">Activează notificările de chat</string>
+    <string name="notif_needs_you">Anunță când un chat are nevoie de tine</string>
+    <string name="notif_finished">Anunță când un chat se termină</string>
+    <string name="notif_in_app_banner">Arată banner în aplicație</string>
+    <string name="notif_vibrate">Vibrație</string>
+    <string name="notif_approve">Aprobă</string>
+    <string name="notif_deny">Respinge</string>
+    <string name="notif_open">Deschide</string>
 </resources>

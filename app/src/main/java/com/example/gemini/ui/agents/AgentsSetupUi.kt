@@ -181,6 +181,7 @@ fun AgentsSettingsPage(
     onOpenAgentMemory: (() -> Unit)? = null,
     onOpenDsh: (() -> Unit)? = null,
     onOpenAgentTools: (() -> Unit)? = null,
+    onOpenChatNotifications: (() -> Unit)? = null,
 ) {
     var selected by remember(enabled) { mutableStateOf(enabled) }
     var confirm by remember { mutableStateOf(false) }
@@ -245,6 +246,10 @@ fun AgentsSettingsPage(
         }
         if (onOpenAgentMemory != null) {
             com.example.gemini.ui.settings.AgentMemoryEntryRow(onClick = onOpenAgentMemory)
+            Spacer(Modifier.height(10.dp))
+        }
+        if (onOpenChatNotifications != null) {
+            com.example.gemini.ui.settings.ChatNotificationsEntryRow(onClick = onOpenChatNotifications)
             Spacer(Modifier.height(10.dp))
         }
         Button(
