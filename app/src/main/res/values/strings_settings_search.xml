@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear search</string>
+    <string name="settings_search_no_results">No settings found for \"%1$s\"</string>
+    <string name="settings_search_no_results_hint">Try words like wallpaper, language or themes.</string>
+</resources>

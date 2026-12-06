@@ -526,6 +526,7 @@
     <string name="settings_switcher_ide">IDE (editor de cod)</string>
     <string name="settings_switcher_notes">Note și sarcini</string>
     <string name="settings_switcher_orientation_title">Orientarea aspectului</string>
+    <string name="settings_switcher_preview_title">Previzualizare</string>
     <string name="settings_switcher_private">Spațiu privat (seif criptat)</string>
     <string name="settings_switcher_terminal">Terminal</string>
     <string name="settings_switcher_title">Comutator plutitor de aplicații</string>
@@ -613,4 +614,11 @@
     <string name="settings_language_restart_body">Limba aplicației se schimbă după o repornire.</string>
     <string name="settings_language_restart_now">Repornește acum</string>
     <string name="settings_language_restart_later">Mai târziu</string>
+
+    <string name="settings_switcher_overview_enabled">Prezentare pagini</string>
+    <string name="settings_switcher_overview_enabled_desc">Apăsare lungă pe pilulă pentru a vedea toate ecranele și a comuta</string>
+    <string name="settings_switcher_keep_above_input">Păstrează deasupra câmpului de introducere</string>
+    <string name="settings_switcher_keep_above_input_desc">Păstrează pilula deasupra tastaturii în timpul tastării</string>
+    <string name="settings_switcher_lock_position">Blochează poziția</string>
+    <string name="settings_switcher_lock_position_desc">Tragerea pilulei nu mută nimic</string>
 </resources>

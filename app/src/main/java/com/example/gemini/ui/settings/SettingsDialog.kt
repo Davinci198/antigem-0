@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -136,6 +137,72 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
         }
 }
 
+/**
+ * Extra search words for each settings section, English and Romanian (users type in either).
+ * The section's title and subtitle are matched too; this only adds the synonyms.
+ */
+private val SECTION_SEARCH_KEYWORDS: Map<SettingsSection, String> = mapOf(
+    SettingsSection.APPEARANCE to "theme dark light font wallpaper tema teme tapet",
+    SettingsSection.THEME_COLORS to "colors colour palette culori paleta",
+    SettingsSection.SERVERS to "server network url bridge conexiune retea",
+    SettingsSection.WEBVIEW_EXTENSIONS to "plugins extensions webview pluginuri extensii",
+    SettingsSection.SLASH_COMMANDS to "slash commands orchestrator comenzi",
+    SettingsSection.SLASH_LIST to "slash commands list comenzi lista",
+    SettingsSection.MCP to "mcp tools servers unelte servere",
+    SettingsSection.SKILLS_PLUGINS to "skills plugins abilitati pluginuri",
+    SettingsSection.TERMINAL to "terminal shell ssh console consola",
+    SettingsSection.BACKUPS to "backups restore copii restaurare",
+    SettingsSection.DATA_PROTECTION to "protection data loss protectie date",
+    SettingsSection.COMMANDS to "commands permissions sandbox approval comenzi permisiuni aprobare",
+    SettingsSection.CLAUDE to "claude anthropic model agent",
+    SettingsSection.OPENCODE to "opencode model agent",
+    SettingsSection.HERMES to "hermes model agent",
+    SettingsSection.HERMES_PLUGINS to "hermes plugins pluginuri",
+    SettingsSection.AGENTS to "agents claude opencode hermes agenti",
+    SettingsSection.AGENT_TOOLS to "tools install agent unelte instalare",
+    SettingsSection.DSH to "deepseek harness dsh",
+    SettingsSection.GLOBAL_CONTEXT to "global context instructiuni",
+    SettingsSection.AGENT_MEMORY to "memory remember memorie amintire",
+    SettingsSection.CHAT_NOTIFICATIONS to "chat notifications notificari",
+    SettingsSection.GITHUB to "github git repository depozit",
+    SettingsSection.ANDROID_DEV to "android development adb dezvoltare",
+    SettingsSection.DIAGNOSTICS to "diagnostics performance logs hud diagnostic performanta",
+    SettingsSection.UTILITIES to "utilities tools utilitare unelte",
+    SettingsSection.ADB_CONNECT to "adb wireless debugging pair device dispozitiv",
+    SettingsSection.ANDROID_AUTOMATION to "automation automatizare android",
+    SettingsSection.ORCH_TASKS to "orchestrator tasks sarcini",
+    SettingsSection.SIMPLE_ORCH to "orchestrator panel panou",
+    SettingsSection.LANGUAGE to "language locale english romanian limba engleza romana",
+    SettingsSection.ABOUT to "about version info despre versiune"
+)
+
+/** Folds text for search: lowercase, with Romanian diacritics written as plain letters. */
+private fun foldSettingsSearch(text: String): String = text.lowercase().map { ch ->
+    when (ch) {
+        'ă', 'â', 'á', 'à' -> 'a'
+        'î', 'í', 'ì' -> 'i'
+        'ș', 'ş' -> 's'
+        'ț', 'ţ' -> 't'
+        'é', 'è' -> 'e'
+        'ó', 'ò' -> 'o'
+        'ú', 'ù' -> 'u'
+        else -> ch
+    }
+}.joinToString("")
+
+/** True when every word of [query] appears in the section's title, subtitle or keywords. */
+private fun SettingsSection.matchesSettingsSearch(context: Context, query: String): Boolean {
+    val text = foldSettingsSearch(
+        context.getString(titleRes) + " " +
+            context.getString(subtitleRes) + " " +
+            (SECTION_SEARCH_KEYWORDS[this] ?: "")
+    )
+    return foldSettingsSearch(query)
+        .split(' ')
+        .filter { it.isNotBlank() }
+        .all { it in text }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDialog(
@@ -220,7 +287,13 @@ fun SettingsDialog(
     floatingSwitcherAutoCollapseSec: Int = 0,
     floatingSwitcherHandleIcon: String = "grid",
     floatingSwitcherScale: Float = 1f,
+    floatingSwitcherOverviewEnabled: Boolean = false,
+    floatingSwitcherKeepAboveInput: Boolean = true,
+    floatingSwitcherLocked: Boolean = false,
     onToggleFloatingSwitcher: (Boolean) -> Unit = {},
+    onToggleFloatingSwitcherOverview: (Boolean) -> Unit = {},
+    onToggleFloatingSwitcherKeepAboveInput: (Boolean) -> Unit = {},
+    onToggleFloatingSwitcherLocked: (Boolean) -> Unit = {},
     onSetFloatingSwitcherOrientation: (String) -> Unit = {},
     onSetFloatingSwitcherItems: (List<String>) -> Unit = {},
     onSetFloatingSwitcherAutoCollapseSec: (Int) -> Unit = {},
@@ -446,6 +519,9 @@ fun SettingsDialog(
                         floatingSwitcherAutoCollapseSec = floatingSwitcherAutoCollapseSec,
                         floatingSwitcherHandleIcon = floatingSwitcherHandleIcon,
                         floatingSwitcherScale = floatingSwitcherScale,
+                        floatingSwitcherOverviewEnabled = floatingSwitcherOverviewEnabled,
+                        floatingSwitcherKeepAboveInput = floatingSwitcherKeepAboveInput,
+                        floatingSwitcherLocked = floatingSwitcherLocked,
                         cardBg = cardBg,
                         cardBorder = cardBorder,
                         onSetThemeMode = onSetThemeMode,
@@ -457,6 +533,9 @@ fun SettingsDialog(
                         onSetFloatingSwitcherAutoCollapseSec = onSetFloatingSwitcherAutoCollapseSec,
                         onSetFloatingSwitcherHandleIcon = onSetFloatingSwitcherHandleIcon,
                         onSetFloatingSwitcherScale = onSetFloatingSwitcherScale,
+                        onToggleFloatingSwitcherOverview = onToggleFloatingSwitcherOverview,
+                        onToggleFloatingSwitcherKeepAboveInput = onToggleFloatingSwitcherKeepAboveInput,
+                        onToggleFloatingSwitcherLocked = onToggleFloatingSwitcherLocked,
                         onResetFloatingSwitcherPosition = onResetFloatingSwitcherPosition,
                         onOpenColors = { currentSection = SettingsSection.THEME_COLORS }
                     )
@@ -722,13 +801,52 @@ private fun MainSettingsMenu(
     val claudeOn = com.example.gemini.domain.model.AgentKind.CLAUDE in enabledAgents
     val hermesOn = com.example.gemini.domain.model.AgentKind.HERMES in enabledAgents
     val openCodeOn = com.example.gemini.domain.model.AgentKind.OPENCODE in enabledAgents
+    val context = LocalContext.current
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val query = searchQuery.trim()
+    // null: no search, the normal menu shows; a list: the sections matching the query
+    val matchingSections = if (query.isEmpty()) null else SettingsSection.entries.filter { section ->
+        section != SettingsSection.MAIN &&
+            (section != SettingsSection.CLAUDE || claudeGroup != null) &&
+            (section != SettingsSection.OPENCODE || openCodeGroup != null) &&
+            section.matchesSettingsSearch(context, query)
+    }
+    val resultsScrollState = rememberScrollState()
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(16.dp)
     ) {
+        SettingsSearchField(
+            query = searchQuery,
+            onQueryChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(if (matchingSections == null) scrollState else resultsScrollState),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (matchingSections != null) {
+                if (matchingSections.isEmpty()) {
+                    SettingsSearchEmptyState(query)
+                } else {
+                    matchingSections.forEach { section ->
+                        SettingsCategoryCard(
+                            icon = Icons.Outlined.Settings,
+                            iconTint = MaterialTheme.colorScheme.primary,
+                            title = stringResource(section.titleRes),
+                            subtitle = stringResource(section.subtitleRes),
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            onClick = { onNavigate(section) }
+                        )
+                    }
+                }
+            } else {
         SettingsGroupHeader(stringResource(R.string.settings_agents_group_title), MaterialTheme.colorScheme.primary, stringResource(R.string.settings_agents_group_subtitle))
         SettingsCategoryCard(
             icon = Icons.Outlined.SmartToy,
@@ -1005,6 +1123,72 @@ private fun MainSettingsMenu(
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.ABOUT) }
         )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier,
+        placeholder = {
+            Text(stringResource(R.string.settings_search_hint), fontSize = 14.sp)
+        },
+        leadingIcon = {
+            Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(20.dp))
+        },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.settings_search_clear),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        } else null,
+        singleLine = true,
+        shape = RoundedCornerShape(12.dp)
+    )
+}
+
+@Composable
+private fun SettingsSearchEmptyState(query: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            Icons.Outlined.Search,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+            modifier = Modifier.size(36.dp)
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.settings_search_no_results, query),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.settings_search_no_results_hint),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -1185,6 +1369,9 @@ private fun AppearanceSubScreen(
     floatingSwitcherAutoCollapseSec: Int,
     floatingSwitcherHandleIcon: String,
     floatingSwitcherScale: Float,
+    floatingSwitcherOverviewEnabled: Boolean = false,
+    floatingSwitcherKeepAboveInput: Boolean = true,
+    floatingSwitcherLocked: Boolean = false,
     cardBg: Color,
     cardBorder: BorderStroke,
     onSetThemeMode: (String) -> Unit,
@@ -1196,6 +1383,9 @@ private fun AppearanceSubScreen(
     onSetFloatingSwitcherAutoCollapseSec: (Int) -> Unit,
     onSetFloatingSwitcherHandleIcon: (String) -> Unit,
     onSetFloatingSwitcherScale: (Float) -> Unit,
+    onToggleFloatingSwitcherOverview: (Boolean) -> Unit = {},
+    onToggleFloatingSwitcherKeepAboveInput: (Boolean) -> Unit = {},
+    onToggleFloatingSwitcherLocked: (Boolean) -> Unit = {},
     onResetFloatingSwitcherPosition: () -> Unit,
     onOpenColors: () -> Unit
 ) {
@@ -1886,6 +2076,154 @@ private fun AppearanceSubScreen(
                             activeTrackColor = ClaudeTerracotta
                         )
                     )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Page overview toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.settings_switcher_overview_enabled),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.settings_switcher_overview_enabled_desc),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                            )
+                        }
+                        Switch(
+                            checked = floatingSwitcherOverviewEnabled,
+                            onCheckedChange = onToggleFloatingSwitcherOverview,
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ClaudeTerracotta)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Keep above input toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.settings_switcher_keep_above_input),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.settings_switcher_keep_above_input_desc),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                            )
+                        }
+                        Switch(
+                            checked = floatingSwitcherKeepAboveInput,
+                            onCheckedChange = onToggleFloatingSwitcherKeepAboveInput,
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ClaudeTerracotta)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Lock position toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.settings_switcher_lock_position),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.settings_switcher_lock_position_desc),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                            )
+                        }
+                        Switch(
+                            checked = floatingSwitcherLocked,
+                            onCheckedChange = onToggleFloatingSwitcherLocked,
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ClaudeTerracotta)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Preview of the bar
+                    Text(
+                        text = stringResource(R.string.settings_switcher_preview_title),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (floatingSwitcherOrientation.equals("VERTICAL", ignoreCase = true)) {
+                            Column(
+                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                floatingSwitcherItems.forEach { itemId ->
+                                    val icon = when (itemId.lowercase()) {
+                                        "chat" -> Icons.Outlined.ChatBubbleOutline
+                                        "ide" -> Icons.Outlined.Code
+                                        "terminal" -> Icons.Outlined.Terminal
+                                        "browser" -> Icons.Outlined.Language
+                                        "notes" -> Icons.Outlined.EditNote
+                                        "files" -> Icons.Outlined.FolderOpen
+                                        "run" -> Icons.Outlined.PlayArrow
+                                        "private" -> Icons.Outlined.Shield
+                                        else -> Icons.Outlined.ChatBubbleOutline
+                                    }
+                                    Icon(icon, contentDescription = null, tint = ClaudeTerracotta, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                floatingSwitcherItems.forEach { itemId ->
+                                    val icon = when (itemId.lowercase()) {
+                                        "chat" -> Icons.Outlined.ChatBubbleOutline
+                                        "ide" -> Icons.Outlined.Code
+                                        "terminal" -> Icons.Outlined.Terminal
+                                        "browser" -> Icons.Outlined.Language
+                                        "notes" -> Icons.Outlined.EditNote
+                                        "files" -> Icons.Outlined.FolderOpen
+                                        "run" -> Icons.Outlined.PlayArrow
+                                        "private" -> Icons.Outlined.Shield
+                                        else -> Icons.Outlined.ChatBubbleOutline
+                                    }
+                                    Icon(icon, contentDescription = null, tint = ClaudeTerracotta, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(14.dp))
 

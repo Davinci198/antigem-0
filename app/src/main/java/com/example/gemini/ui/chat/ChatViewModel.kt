@@ -1177,6 +1177,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
     val floatingSwitcherPosY: StateFlow<Float> = authPrefs.floatingSwitcherPosY
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), authPrefs.getFloatingSwitcherPositionSync().second)
 
+    val floatingSwitcherOverviewEnabled: StateFlow<Boolean> = authPrefs.floatingSwitcherOverviewEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), authPrefs.getFloatingSwitcherOverviewEnabledSync())
+
+    val floatingSwitcherKeepAboveInput: StateFlow<Boolean> = authPrefs.floatingSwitcherKeepAboveInput
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), authPrefs.getFloatingSwitcherKeepAboveInputSync())
+
+    val floatingSwitcherLocked: StateFlow<Boolean> = authPrefs.floatingSwitcherLocked
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), authPrefs.getFloatingSwitcherLockedSync())
+
     fun setFloatingSwitcherEnabled(enabled: Boolean) {
         viewModelScope.launch {
             authPrefs.saveFloatingSwitcherEnabled(enabled)
@@ -1227,6 +1236,24 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
         saveFloatingSwitcherJob?.cancel()
         viewModelScope.launch {
             authPrefs.saveFloatingSwitcherPosition(0.95f, 0.50f)
+        }
+    }
+
+    fun setFloatingSwitcherOverviewEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            authPrefs.saveFloatingSwitcherOverviewEnabled(enabled)
+        }
+    }
+
+    fun setFloatingSwitcherKeepAboveInput(enabled: Boolean) {
+        viewModelScope.launch {
+            authPrefs.saveFloatingSwitcherKeepAboveInput(enabled)
+        }
+    }
+
+    fun setFloatingSwitcherLocked(locked: Boolean) {
+        viewModelScope.launch {
+            authPrefs.saveFloatingSwitcherLocked(locked)
         }
     }
 

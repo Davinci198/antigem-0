@@ -132,19 +132,52 @@ class CustomPaletteTest {
     }
 
     @Test
-    fun `the shipped list is twenty-six themes, eight of them light`() {
-        assertEquals(26, colorPresets.size)
-        assertEquals(8, lightPresets.size)
-        assertEquals(18, darkPresets.size)
+    fun `the shipped list is forty-four themes, fifteen of them light`() {
+        assertEquals(44, colorPresets.size)
+        assertEquals(15, lightPresets.size)
+        assertEquals(29, darkPresets.size)
         assertEquals(lightPresets.size + darkPresets.size, colorPresets.size)
         assertEquals("Amber Night", defaultPreset.label)
         assertTrue("labels are unique", colorPresets.map { it.label }.toSet().size == colorPresets.size)
     }
 
     @Test
+    fun `the shipped names match the upstream themes, art worlds included`() {
+        // Upstream AppTheme.kt ships 44 themes: 26 plain ones plus 18 art-wallpaper "worlds".
+        // All 44 live here with the same names and the same primary/background/secondary hexes.
+        val expected = setOf(
+            "Amber Night", "Midnight Aurora", "Discord", "Obsidian", "Graphite", "Midnight",
+            "High Contrast", "Mocha", "Neon City", "Aurora", "Nord", "Dracula", "Velvet",
+            "Deep Ocean", "Ember", "Forest", "Sunset", "Solarized Dark",
+            "Starry Night", "Nebula", "Moonlit Lake", "Ocean Dusk", "Firefly Forest", "Dune Night",
+            "Neon Skyline", "Deep Sea", "Ember Peaks", "Winter Night", "Twilight Peaks",
+            "Porcelain", "Lavender", "Sky", "Sakura", "Mint", "Linen", "Paper", "Solarized Light",
+            "Mountain Mist", "Sunny Sky", "Green Meadow", "Seaside", "Desert Dawn",
+            "Lavender Fields", "Autumn Leaves"
+        )
+        assertEquals(expected, colorPresets.map { it.label }.toSet())
+    }
+
+    @Test
     fun `a preset can be found by name, in any case`() {
         assertEquals("Nord", presetNamed("nord")?.label)
         assertEquals("Solarized Light", presetNamed("  solarized light ")?.label)
+        assertEquals("Starry Night", presetNamed("starry night")?.label)
         assertEquals(null, presetNamed("No Such Theme"))
+    }
+
+    @Test
+    fun `every art world has a painter and the ids match upstream`() {
+        val expected = setOf(
+            "starry_night", "nebula", "moonlit_lake", "ocean_dusk", "firefly_forest", "dune_night",
+            "neon_skyline", "deep_sea", "ember_peaks", "winter_night", "twilight_peaks",
+            "mountain_mist", "sunny_sky", "green_meadow", "seaside", "desert_dawn",
+            "lavender_fields", "autumn_leaves"
+        )
+        val arts = colorPresets.filter { it.artId != null }
+        assertEquals(expected, arts.map { it.artId }.toSet())
+        arts.forEach { assertTrue("${it.label} has a painter", themeHasArt(it.artId)) }
+        assertTrue("no painter for unknown ids", !themeHasArt("midnight"))
+        assertTrue("no painter for null", !themeHasArt(null))
     }
 }
