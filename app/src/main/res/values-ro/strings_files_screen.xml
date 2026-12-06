@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="files_screen_search">Caută în acest folder</string>
+    <string name="files_screen_close_search">Închide căutarea</string>
+    <string name="files_screen_no_matches">Niciun nume nu corespunde căutării.</string>
     <string name="files_screen_title">Fișiere</string>
     <string name="files_screen_home">Home</string>
     <string name="files_screen_close">Închide Fișiere</string>
