@@ -30,3 +30,6 @@ Rules: one branch per workstream, PR to master, CI is the compiler, device test 
 ## Open decisions
 - single palette vs dual (light/dark) gallery: will change `ThemePrefs` keys, decide before #2 merges.
 - beta must not break self-update: keystore identity between `app/release.jks` and the CI secret has to be verified before shipping a beta switch.
+
+## Tooling
+- `scripts/ci-watch` (also at `~/.local/bin/ci-watch`): one process that waits for the latest CI run of any number of branches and prints the first compile errors per failure. One watcher instead of one shell per branch; exits as soon as the runs finish.
