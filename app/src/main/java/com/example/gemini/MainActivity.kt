@@ -116,12 +116,6 @@ class MainActivity : ComponentActivity() {
         // wire the shade-reply engine into the normal chat send path. The notifier's collectors live on the
         // application-scope AttentionHub, so there is nothing to stop on exit: they die with the process.
         AgentNotifier.start(application, chatViewModel)
-        AttentionHub.replyHandler = { chatId, text ->
-            com.example.gemini.ui.chat.ChatReplyRouter.route(chatViewModel, chatId, text)
-        }
-        TeamReplyHook.handler = { chatId, text ->
-            com.example.gemini.ui.chat.ChatReplyRouter.route(chatViewModel, chatId, text)
-        }
         // The in-app banner's Open action: switch to the chat and select it (same as a HomeLinks chat tap).
         AttentionHub.openHandler = { chatId, _ ->
             chatViewModel.requestViewMode("CHAT")
