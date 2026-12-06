@@ -59,12 +59,16 @@ import com.example.gemini.data.agent.dsh.DshMcpPresets
 import com.example.gemini.data.agent.dsh.DshModelRoute
 import com.example.gemini.data.agent.dsh.DshPlugins
 import com.example.gemini.data.agent.dsh.DshProfilePatch
+import com.example.gemini.data.agent.dsh.DshWebServer
+import com.example.gemini.data.local.LocalEnvironmentManager
 import com.example.gemini.data.agent.dsh.DshProviderPresets
 import com.example.gemini.data.agent.dsh.DshPreferences
 import com.example.gemini.data.agent.dsh.DshProviderProbe
 import com.example.gemini.data.agent.dsh.DshSkills
 import com.example.gemini.data.local.AgentProvisioner
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * DeepSeek Harness settings, grouped the way the harness groups them: one short list of sections,
@@ -186,6 +190,10 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
     val logs = remember { mutableStateListOf<String>() }
     val logState = rememberLazyListState()
     var logExpanded by remember { mutableStateOf(false) }
+    // DshWebServer keeps its state in a plain object, so a tap has to trigger a recomposition to read it again.
+    var serverTick by remember { mutableStateOf(0) }
+    val webStarting = remember(serverTick) { DshWebServer.isStarting() }
+    val webRunning = remember(serverTick) { DshWebServer.isRunning() }
     // What the install left behind: a finished run keeps the log and says so, so the screen does not
     // look stuck on the last live line once the job is over.
     val failed = logs.any { it.contains("NOT installed") }
@@ -280,6 +288,54 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
                 Text("Acest dispozitiv", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Line("Node.js", AgentProvisioner.NODE_VERSION)
                 Line("Platformă", "android · ${Build.SUPPORTED_ABIS.firstOrNull() ?: Build.CPU_ABI}")
+            }
+            Card {
+                Text("Server web", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Line(
+                    "Stare",
+                    when {
+                        webStarting -> "pornește…"
+                        webRunning -> "rulează"
+                        else -> "oprit"
+                    }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = installed && !webRunning && !webStarting,
+                        onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                val started = DshWebServer.start(context) { line -> logs.add(line) }
+                                if (started == null) logs.add("[dsh-web] pornirea a eșuat; vezi logcat-ul")
+                                withContext(Dispatchers.Main) { serverTick++ }
+                            }
+                        }
+                    ) { Text("Start") }
+                    FilledTonalButton(
+                        enabled = webRunning || webStarting,
+                        onClick = {
+                            DshWebServer.stopNow("setări: oprire manuală")
+                            serverTick++
+                        }
+                    ) { Text("Stop") }
+                    TextButton(onClick = {
+                        scope.launch(Dispatchers.IO) {
+                            val dsh = AgentProvisioner.statuses(context).firstOrNull { it.label == "dsh" }
+                            if (dsh?.installed != true) {
+                                AgentProvisioner.installDshNow(context) { line -> logs.add(line) }
+                            } else if (DshWebServer.repairPatchFile(LocalEnvironmentManager.getUbuntuRootDir(context))) {
+                                logs.add("[dsh-web] patchul gol a fost rescris ca []")
+                            } else {
+                                logs.add("[dsh-web] verificare: patchul e în regulă")
+                            }
+                            withContext(Dispatchers.Main) { serverTick++ }
+                        }
+                    }) { Text("Check / repair") }
+                }
+                Text(
+                    "Pornirea sau oprirea întrerupe răspunsurile în curs.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
