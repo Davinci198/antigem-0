@@ -140,7 +140,7 @@
     <string name="comp_question_dismissed">Question dismissed</string>
     <string name="comp_switcher_dsh">DeepSeek Harness</string>
     <string name="comp_switcher_overview_title">Pages</string>
-    <string name="comp_switcher_hint_tap">Tap to open</string>
+    <string name="comp_switcher_hint_tap">Tap to open · hold and drag to move</string>
     <string name="comp_switcher_card_hint">Open</string>
     <string name="comp_switcher_overview_close">Close overview</string>
 </resources>

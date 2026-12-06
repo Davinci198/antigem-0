@@ -3,6 +3,7 @@ package com.example.gemini.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -21,13 +22,19 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,12 +45,30 @@ import com.example.gemini.R
 import com.example.gemini.theme.ClaudeTerracotta
 
 data class OverviewEntry(
+    val id: String,
     val mode: AppViewMode,
     val labelRes: Int,
-    val icon: ImageVector
+    val icon: ImageVector,
 )
 
 private enum class OverviewLayout { GRID_2, GRID_3, LIST }
+
+private val DEFAULT_OVERVIEW_ITEMS = listOf("chat", "ide", "terminal", "browser", "notes", "files", "private", "teams")
+
+/** The overview shows exactly the pages the user enabled in the floating switcher, in their saved order. */
+private fun entryFor(id: String): OverviewEntry? = when (id.lowercase()) {
+    "chat" -> OverviewEntry(id, AppViewMode.CHAT, R.string.comp_switcher_chat, Icons.Outlined.ChatBubbleOutline)
+    "ide" -> OverviewEntry(id, AppViewMode.IDE, R.string.comp_switcher_ide, Icons.Outlined.Code)
+    "terminal" -> OverviewEntry(id, AppViewMode.TERMINAL, R.string.comp_switcher_terminal, Icons.Outlined.Terminal)
+    "browser" -> OverviewEntry(id, AppViewMode.BROWSER, R.string.comp_switcher_browser, Icons.Outlined.Language)
+    "notes" -> OverviewEntry(id, AppViewMode.NOTES, R.string.comp_switcher_notes, Icons.Outlined.EditNote)
+    "files" -> OverviewEntry(id, AppViewMode.FILES, R.string.comp_switcher_files, Icons.Outlined.FolderOpen)
+    "run" -> OverviewEntry(id, AppViewMode.RUN, R.string.comp_switcher_run, Icons.Outlined.PlayArrow)
+    "private" -> OverviewEntry(id, AppViewMode.PRIVATE_SPACE, R.string.comp_switcher_private, Icons.Outlined.Shield)
+    "teams" -> OverviewEntry(id, AppViewMode.TEAMS, R.string.comp_switcher_teams, Icons.Outlined.Groups)
+    "dsh" -> OverviewEntry(id, AppViewMode.DSH_WEB, R.string.comp_switcher_dsh, Icons.Outlined.Code)
+    else -> null
+}
 
 /** Three small drawn buttons rather than icon-pack names: the core icon set does not guarantee ViewList. */
 @Composable
@@ -66,8 +91,25 @@ private fun LayoutGlyph(layout: OverviewLayout) {
     }
 }
 
+/** A small window bar in the card's corner: a visual cue that the card stands for a page, not a button. */
 @Composable
-private fun OverviewCard(entry: OverviewEntry, selected: Boolean, onClick: () -> Unit) {
+private fun BoxScope.CardChrome() {
+    Row(
+        modifier = Modifier.align(Alignment.TopStart).padding(9.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        val tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+        for (i in 0 until 3) Box(Modifier.size(4.dp).background(tint, RoundedCornerShape(2.dp)))
+    }
+}
+
+@Composable
+private fun OverviewCard(
+    entry: OverviewEntry,
+    selected: Boolean,
+    reorder: Modifier,
+    onClick: () -> Unit,
+) {
     val accent = ClaudeTerracotta
     val foreground = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -81,9 +123,11 @@ private fun OverviewCard(entry: OverviewEntry, selected: Boolean, onClick: () ->
         modifier = Modifier
             .padding(4.dp)
             .aspectRatio(0.72f)
+            .then(reorder)
             .clickable(onClick = onClick),
     ) {
         Box(Modifier.fillMaxSize()) {
+            CardChrome()
             Icon(
                 imageVector = entry.icon,
                 contentDescription = null,
@@ -120,7 +164,12 @@ private fun OverviewCard(entry: OverviewEntry, selected: Boolean, onClick: () ->
 }
 
 @Composable
-private fun OverviewRow(entry: OverviewEntry, selected: Boolean, onClick: () -> Unit) {
+private fun OverviewRow(
+    entry: OverviewEntry,
+    selected: Boolean,
+    reorder: Modifier,
+    onClick: () -> Unit,
+) {
     val accent = ClaudeTerracotta
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -129,7 +178,7 @@ private fun OverviewRow(entry: OverviewEntry, selected: Boolean, onClick: () -> 
             width = if (selected) 2.dp else 1.dp,
             color = if (selected) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
         ),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().then(reorder).clickable(onClick = onClick),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -160,29 +209,58 @@ private fun OverviewRow(entry: OverviewEntry, selected: Boolean, onClick: () -> 
 }
 
 /**
- * The full-screen page overview opened from the floating switcher. Cards are a single ordered set in
- * three layouts (2-column, 3-column, list), with the selected page marked by the app's accent. Tapping
- * a card selects the page and closes the overview; the X does only the latter.
+ * Full-screen page overview opened from the floating switcher: the same pages, in the same order as
+ * the switcher itself. Tap opens a page, long-press and drag moves it, X only closes. The layout switch
+ * is local to this opening; the page order is saved through [onOrderChanged].
  */
 @Composable
 fun SwitcherOverviewOverlay(
     currentViewMode: AppViewMode,
+    items: List<String> = DEFAULT_OVERVIEW_ITEMS,
     onDismiss: () -> Unit,
-    onSelect: (AppViewMode) -> Unit
+    onSelect: (AppViewMode) -> Unit,
+    onOrderChanged: (List<String>) -> Unit = {},
 ) {
-    val entries = listOf(
-        OverviewEntry(AppViewMode.CHAT, R.string.comp_switcher_chat, Icons.Outlined.ChatBubbleOutline),
-        OverviewEntry(AppViewMode.IDE, R.string.comp_switcher_ide, Icons.Outlined.Code),
-        OverviewEntry(AppViewMode.TERMINAL, R.string.comp_switcher_terminal, Icons.Outlined.Terminal),
-        OverviewEntry(AppViewMode.BROWSER, R.string.comp_switcher_browser, Icons.Outlined.Language),
-        OverviewEntry(AppViewMode.NOTES, R.string.comp_switcher_notes, Icons.Outlined.EditNote),
-        OverviewEntry(AppViewMode.FILES, R.string.comp_switcher_files, Icons.Outlined.FolderOpen),
-        OverviewEntry(AppViewMode.RUN, R.string.comp_switcher_run, Icons.Outlined.PlayArrow),
-        OverviewEntry(AppViewMode.DSH_WEB, R.string.comp_switcher_dsh, Icons.Outlined.Code),
-        OverviewEntry(AppViewMode.PRIVATE_SPACE, R.string.comp_switcher_private, Icons.Outlined.Shield),
-        OverviewEntry(AppViewMode.TEAMS, R.string.comp_switcher_teams, Icons.Outlined.Groups)
-    )
+    var order by remember(items) { mutableStateOf(items) }
+    val entries = remember(order) { order.mapNotNull(::entryFor) }
+    val bounds = remember { mutableStateMapOf<String, Rect>() }
     var layout by remember { mutableStateOf(OverviewLayout.GRID_3) }
+    var dragging by remember { mutableStateOf(false) }
+    var moved by remember { mutableStateOf(0) }
+
+    LaunchedEffect(order) {
+        if (moved > 0) onOrderChanged(order)
+    }
+
+    fun move(id: String, point: Offset) {
+        val target = bounds.entries.firstOrNull { (key, rect) -> key != id && rect.contains(point) }?.key
+            ?: return
+        val mutable = order.toMutableList()
+        val from = mutable.indexOf(id)
+        val to = mutable.indexOf(target)
+        if (from < 0 || to < 0 || from == to) return
+        mutable.removeAt(from)
+        mutable.add(if (from < to) to - 1 else to, id)
+        if (mutable != order) order = mutable
+    }
+
+    fun reorderModifier(id: String): Modifier = Modifier
+        .onGloballyPositioned { bounds[id] = Rect(it.positionInRoot(), it.size.toSize()) }
+        .pointerInput(id) {
+            detectDragGesturesAfterLongPress(
+                onDragStart = { dragging = true },
+                onDrag = { change, _ ->
+                    val origin = bounds[id]?.topLeft ?: Offset.Zero
+                    move(id, change.position + origin)
+                    change.consume()
+                },
+                onDragEnd = {
+                    dragging = false
+                    moved += 1
+                },
+                onDragCancel = { dragging = false },
+            )
+        }
 
     Box(
         modifier = Modifier
@@ -253,7 +331,13 @@ fun SwitcherOverviewOverlay(
                         OverviewRow(
                             entry = entry,
                             selected = entry.mode == currentViewMode,
-                            onClick = { onSelect(entry.mode); onDismiss() },
+                            reorder = reorderModifier(entry.id),
+                            onClick = {
+                                if (!dragging) {
+                                    onSelect(entry.mode)
+                                    onDismiss()
+                                }
+                            },
                         )
                     }
                 }
@@ -267,7 +351,13 @@ fun SwitcherOverviewOverlay(
                         OverviewCard(
                             entry = entry,
                             selected = entry.mode == currentViewMode,
-                            onClick = { onSelect(entry.mode); onDismiss() },
+                            reorder = reorderModifier(entry.id),
+                            onClick = {
+                                if (!dragging) {
+                                    onSelect(entry.mode)
+                                    onDismiss()
+                                }
+                            },
                         )
                     }
                 }

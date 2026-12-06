@@ -696,11 +696,13 @@ class MainActivity : ComponentActivity() {
                                 if (showSwitcherOverview) {
                                     com.example.gemini.ui.components.SwitcherOverviewOverlay(
                                         currentViewMode = currentViewMode,
+                                        items = floatingSwitcherItems,
                                         onDismiss = { showSwitcherOverview = false },
                                         onSelect = { mode ->
                                             previousViewMode = currentViewMode
                                             currentViewMode = mode
-                                        }
+                                        },
+                                        onOrderChanged = { order -> chatViewModel.setFloatingSwitcherItems(order) }
                                     )
                                 }
 
