@@ -60,7 +60,9 @@ data class FsItemNode(
     val isDir: Boolean,
     val size: Long = 0,
     val modTime: Long = 0,
-    val ext: String = ""
+    val ext: String = "",
+    val mode: String = "",
+    val modeOctal: String = ""
 )
 
 data class FileNode(
@@ -281,7 +283,9 @@ object IdeApiClient {
                             isDir = itemObj.optBoolean("isDir"),
                             size = itemObj.optLong("size", 0),
                             modTime = itemObj.optLong("modTime", 0),
-                            ext = itemObj.optString("ext", "")
+                            ext = itemObj.optString("ext", ""),
+                            mode = itemObj.optString("mode", ""),
+                            modeOctal = itemObj.optString("modeOctal", "")
                         )
                     )
                 }
@@ -321,7 +325,9 @@ object IdeApiClient {
                             isDir = itemObj.optBoolean("isDir"),
                             size = itemObj.optLong("size", 0),
                             modTime = itemObj.optLong("modTime", 0),
-                            ext = itemObj.optString("ext", "")
+                            ext = itemObj.optString("ext", ""),
+                            mode = itemObj.optString("mode", ""),
+                            modeOctal = itemObj.optString("modeOctal", "")
                         )
                     )
                 }
@@ -584,7 +590,7 @@ object IdeApiClient {
         }
     }
 
-    suspend fun searchCode(query: String, dir: String? = null): List<SearchMatch> = withContext(Dispatchers.IO) {
+    suspend fun searchCode(query: String, dir: String? = null): List<SearchMatch>? = withContext(Dispatchers.IO) {
         try {
             val encodedQ = java.net.URLEncoder.encode(query, "UTF-8")
             val url = if (!dir.isNullOrBlank()) {
@@ -595,8 +601,8 @@ object IdeApiClient {
 
             val request = Request.Builder().url(url).get().build()
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext emptyList()
-                val bodyStr = response.body?.string() ?: return@withContext emptyList()
+                if (!response.isSuccessful) return@withContext null
+                val bodyStr = response.body?.string() ?: return@withContext null
                 val array = JSONArray(bodyStr)
                 val matches = mutableListOf<SearchMatch>()
                 for (i in 0 until array.length()) {
@@ -612,7 +618,7 @@ object IdeApiClient {
                 matches
             }
         } catch (e: Exception) {
-            emptyList()
+            null
         }
     }
 

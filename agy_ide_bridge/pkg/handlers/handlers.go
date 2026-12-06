@@ -1196,12 +1196,16 @@ func (h *Handler) FsBrowseHandler(w http.ResponseWriter, r *http.Request) {
 		fullPath := filepath.Join(dir, name)
 		var size int64
 		var modTime int64
+		var mode string
+		var modeOctal string
 		isDir := e.IsDir()
 
 		if statInfo, err := os.Stat(fullPath); err == nil {
 			isDir = statInfo.IsDir()
 			size = statInfo.Size()
 			modTime = statInfo.ModTime().UnixMilli()
+			mode = statInfo.Mode().String()
+			modeOctal = fmt.Sprintf("%04o", statInfo.Mode().Perm())
 		} else if info, err := e.Info(); err == nil && info != nil {
 			size = info.Size()
 			modTime = info.ModTime().UnixMilli()
@@ -1220,12 +1224,14 @@ func (h *Handler) FsBrowseHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		items = append(items, models.FsItemNode{
-			Name:    name,
-			Path:    fullPath,
-			IsDir:   isDir,
-			Size:    size,
-			ModTime: modTime,
-			Ext:     ext,
+			Name:      name,
+			Path:      fullPath,
+			IsDir:     isDir,
+			Size:      size,
+			ModTime:   modTime,
+			Ext:       ext,
+			Mode:      mode,
+			ModeOctal: modeOctal,
 		})
 	}
 
@@ -1327,11 +1333,13 @@ func (h *Handler) FsFindHandler(w http.ResponseWriter, r *http.Request) {
 			}
 
 			entry := models.FsItemNode{
-				Name:    name,
-				Path:    path,
-				IsDir:   d.IsDir(),
-				Size:    info.Size(),
-				ModTime: info.ModTime().UnixMilli(),
+				Name:      name,
+				Path:      path,
+				IsDir:     d.IsDir(),
+				Size:      info.Size(),
+				ModTime:   info.ModTime().UnixMilli(),
+				Mode:      info.Mode().String(),
+				ModeOctal: fmt.Sprintf("%04o", info.Mode().Perm()),
 			}
 			if !d.IsDir() {
 				if ext := strings.ToLower(filepath.Ext(name)); ext != "" {
@@ -1741,9 +1749,24 @@ func (h *Handler) FileSearchHandler(w http.ResponseWriter, r *http.Request) {
 	if dir == "" {
 		dir = h.Cfg.ProjectsBaseDir
 	}
+	// The UI passes the path it is showing, and that may still be "~"; rg knows nothing
+	// about the shortcut, and a missing folder used to look exactly like "no matches".
+	dir = expandHome(strings.TrimSpace(dir))
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "not a directory: " + dir})
+		return
+	}
 
 	cmd := exec.Command("rg", "-n", "--no-heading", query, dir)
-	output, _ := cmd.Output()
+	output, err := cmd.Output()
+	if err != nil {
+		// rg exits 1 when the pattern simply is not there; anything else is a real failure
+		// and must not be reported to the user as an empty result.
+		if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+	}
 
 	var matches []models.SearchMatch
 	lines := strings.Split(string(output), "\n")

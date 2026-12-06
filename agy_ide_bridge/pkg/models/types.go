@@ -154,12 +154,14 @@ type ProjectSummary struct {
 
 // FsItemNode represents an entry in the filesystem browser (file or directory).
 type FsItemNode struct {
-	Name    string `json:"name"`
-	Path    string `json:"path"`
-	IsDir   bool   `json:"isDir"`
-	Size    int64  `json:"size"`
-	ModTime int64  `json:"modTime"` // unix millis
-	Ext     string `json:"ext,omitempty"`
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	IsDir     bool   `json:"isDir"`
+	Size      int64  `json:"size"`
+	ModTime   int64  `json:"modTime"` // unix millis
+	Ext       string `json:"ext,omitempty"`
+	Mode      string `json:"mode,omitempty"`      // unix mode string, e.g. "-rw-r--r--" or "drwxr-xr-x"
+	ModeOctal string `json:"modeOctal,omitempty"` // permission bits in octal, e.g. "0644"
 }
 
 // FsBrowseResult represents directory navigation contents.
@@ -207,7 +209,7 @@ type FileNode struct {
 // CreateProjectReq represents a new project creation request.
 type CreateProjectReq struct {
 	Name     string `json:"name"`
-	Template string `json:"template"` // python, node, web, kotlin, cpp, blank
+	Template string `json:"template"`       // python, node, web, kotlin, cpp, blank
 	Path     string `json:"path,omitempty"` // custom parent or target directory
 }
 
@@ -240,4 +242,3 @@ type SearchMatch struct {
 	LineNumber int    `json:"lineNumber"`
 	LineText   string `json:"lineText"`
 }
-
