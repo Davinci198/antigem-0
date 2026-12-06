@@ -57,10 +57,12 @@ fun ChatWallpaperCard(cardBg: Color) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mode = ChatWallpaper.mode
+    // stringResource is a composable call; resolve it before the launcher lambda.
+    val couldNotOpen = stringResource(R.string.wallpaper_could_not_open)
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             if (!ChatWallpaper.setPicture(context, uri)) {
-                android.widget.Toast.makeText(context, stringResource(R.string.wallpaper_could_not_open), android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, couldNotOpen, android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
