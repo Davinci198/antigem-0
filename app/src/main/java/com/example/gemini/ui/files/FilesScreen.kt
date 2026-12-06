@@ -28,10 +28,12 @@ import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -97,6 +99,7 @@ fun FilesScreen(
     var homePath by rememberSaveable { mutableStateOf("") }
     var items by remember { mutableStateOf<List<FsItemNode>>(emptyList()) }
     var search by rememberSaveable(currentPath) { mutableStateOf<String?>(null) }
+    var manageHere by remember { mutableStateOf(false) }
     val prefs = remember { context.getSharedPreferences("files_screen", Context.MODE_PRIVATE) }
     var sort by rememberSaveable { mutableStateOf(prefs.getString("sort", SORT_NAME) ?: SORT_NAME) }
     var sortDesc by rememberSaveable { mutableStateOf(prefs.getBoolean("sort_desc", false)) }
@@ -444,6 +447,12 @@ fun FilesScreen(
                     modifier = Modifier.size(34.dp)
                 ) {
                     Icon(Icons.Outlined.CreateNewFolder, contentDescription = stringResource(R.string.files_screen_new_folder), modifier = Modifier.size(19.dp))
+                }
+                IconButton(
+                    onClick = { manageHere = true },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(Icons.Outlined.Folder, contentDescription = stringResource(R.string.files_manage_here), modifier = Modifier.size(19.dp))
                 }
             }
 
@@ -816,6 +825,44 @@ fun FilesScreen(
                             }
                         }
                     }
+                    if (item.name.endsWith(".zip", ignoreCase = true)) {
+                        ActionRow(Icons.Outlined.Unarchive, stringResource(R.string.files_extract)) {
+                            selected = null
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val extracted = IdeApiClient.extractArchive(item.path)
+                                    if (extracted == null) {
+                                        snackbar.showSnackbar(context.getString(R.string.files_extract_failed))
+                                    } else {
+                                        load(currentPath)
+                                        snackbar.showSnackbar(context.getString(R.string.files_extract_done, extracted))
+                                    }
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }
+                    } else {
+                        // Any entry that is not already a zip can be compressed, folders included.
+                        ActionRow(Icons.Outlined.FolderZip, stringResource(R.string.files_compress)) {
+                            selected = null
+                            scope.launch {
+                                busy = true
+                                try {
+                                    val created = IdeApiClient.compressPath(item.path)
+                                    if (created == null) {
+                                        snackbar.showSnackbar(context.getString(R.string.files_compress_failed))
+                                    } else {
+                                        load(currentPath)
+                                        snackbar.showSnackbar(context.getString(R.string.files_compress_done, created))
+                                    }
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }
+                    }
                     ActionRow(Icons.Outlined.ContentCopy, stringResource(R.string.files_screen_copy_path)) {
                         clipboard.setText(AnnotatedString(item.path))
                         selected = null
@@ -1048,6 +1095,13 @@ fun FilesScreen(
             imageUrl = file.absolutePath,
             title = file.name,
             onDismiss = { imagePreview = null }
+        )
+    }
+    // Manage here: FileManagerDialog already has cut/copy/paste, rename, delete and details.
+    if (manageHere) {
+        com.example.gemini.ui.components.FileManagerDialog(
+            initialPath = currentPath,
+            onDismiss = { manageHere = false; scope.launch { load(currentPath) } }
         )
     }
 }

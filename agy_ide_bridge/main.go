@@ -495,6 +495,8 @@ func main() {
 	mux.HandleFunc("/api/fs/browse", h.FsBrowseHandler)
 	mux.HandleFunc("/api/fs/find", h.FsFindHandler)
 	mux.HandleFunc("/api/fs/mkdir", h.FsMkdirHandler)
+	mux.HandleFunc("/api/fs/compress", h.FsCompressHandler)
+	mux.HandleFunc("/api/fs/extract", h.FsExtractHandler)
 	mux.HandleFunc("/api/tree", h.FileTreeHandler)
 	mux.HandleFunc("/api/file/read", h.FileReadHandler)
 	mux.HandleFunc("/api/file/save", h.FileSaveHandler)

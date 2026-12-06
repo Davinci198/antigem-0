@@ -45,6 +45,7 @@
     <string name="files_details_permissions">Permissions</string>
     <string name="files_details_copy_path">Copy path</string>
     <string name="files_screen_invalid_name">A name cannot contain / or \\ and cannot be . or ..</string>
+    <string name="files_manage_here">Manage files here</string>
     <string name="files_sort">Sort</string>
     <string name="files_sort_name">Name</string>
     <string name="files_sort_size">Size, largest first</string>
@@ -70,4 +71,10 @@
     <string name="files_find_content_cannot_open">That match is in a binary or very large file.</string>
     <string name="files_select_all">Select all</string>
     <string name="files_select_all_deselect">Deselect all</string>
+    <string name="files_compress">Compress to ZIP</string>
+    <string name="files_extract">Extract here</string>
+    <string name="files_compress_failed">Could not create the ZIP.</string>
+    <string name="files_extract_failed">Could not extract the ZIP.</string>
+    <string name="files_compress_done">Created %1$s</string>
+    <string name="files_extract_done">Extracted to %1$s</string>
 </resources>
