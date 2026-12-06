@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/data/data/com.termux/files/usr/bin/bash
 # ci-watch — wait for the latest CI run of one or more branches, then summarise.
 #
 # Why it exists: polling `gh run list` by hand burns battery and attention, and a
