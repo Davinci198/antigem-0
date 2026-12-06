@@ -8,5 +8,11 @@ enum class AgentKind {
     OPENCODE,
 
     /** DeepSeek Harness (`dsh`), driven over its SDK profile. */
-    DEEPSEEK_HARNESS
+    DEEPSEEK_HARNESS,
+
+    /** Codex agent (no in-app backend yet; name reserved for Teams/orch interop). */
+    CODEX,
+
+    /** Local/non-remote agent marker (no in-app backend yet; name reserved for interop). */
+    LOCAL
 }

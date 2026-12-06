@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.CheckList
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Folder
@@ -368,7 +367,7 @@ fun FilesScreen(
                     IconButton(onClick = { toggleSelectAll() }) {
                         Icon(
                             imageVector = if (allSelected) Icons.Filled.CheckBox else Icons.Outlined.CheckBox,
-                            contentDescription = stringResource(if (allSelected.value) R.string.files_select_all_deselect else R.string.files_select_all),
+                            contentDescription = stringResource(if (allSelected) R.string.files_select_all_deselect else R.string.files_select_all),
                             modifier = Modifier.size(19.dp)
                         )
                     }

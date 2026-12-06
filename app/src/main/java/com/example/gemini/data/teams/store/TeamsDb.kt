@@ -6,7 +6,6 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.example.gemini.data.teams.TeamSession
-import com.example.gemini.domain.model.AgentKind
 import java.io.File
 
 /**
@@ -62,7 +61,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
 
     fun putSession(s: TeamSession) {
         writableDatabase.insertWithOnConflict("sessions", null, ContentValues().apply {
-            put("id", s.id); put("memberId", s.memberId); put("agent", s.agent.name); put("nativeChatId", s.nativeChatId)
+            put("id", s.id); put("memberId", s.memberId); put("agent", s.agent); put("nativeChatId", s.nativeChatId)
             put("place", s.place); put("chatId", s.chatId); put("taskId", s.taskId); put("title", s.title)
             put("listed", if (s.listed) 1 else 0); put("setupHash", s.setupHash); put("contextTokens", s.contextTokens)
             put("lastLifeSeq", s.lastLifeSeq); put("freshFrom", s.freshFrom); put("freshCount", s.freshCount); put("lastLineSeq", s.lastLineSeq)
@@ -111,7 +110,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
 
     private fun sessionOf(c: Cursor) = TeamSession(
         id = c.str("id"), memberId = c.str("memberId"),
-        agent = runCatching { AgentKind.valueOf(c.str("agent")) }.getOrDefault(AgentKind.CLAUDE),
+        agent = c.str("agent"), // raw string; resolve at execution time (no silent CLAUDE fallback/write-back)
         nativeChatId = c.str("nativeChatId"), place = c.str("place"), chatId = c.strOrNull("chatId"), taskId = c.strOrNull("taskId"),
         title = c.str("title"), listed = c.int("listed") == 1, setupHash = c.str("setupHash"), contextTokens = c.long("contextTokens"),
         lastLifeSeq = c.long("lastLifeSeq"), freshFrom = c.strOrNull("freshFrom"), freshCount = c.int("freshCount"), lastLineSeq = c.long("lastLineSeq"),
@@ -455,7 +454,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
     private fun Cursor.long(col: String): Long = getLong(getColumnIndexOrThrow(col))
 
     companion object {
-        const val VERSION = 6
+        const val VERSION = 7
 
         val SCHEMA_V1 = listOf(
             """CREATE TABLE chats (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT, memberIds TEXT NOT NULL, hostId TEXT,
@@ -480,7 +479,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
             """CREATE TABLE tasks (id TEXT PRIMARY KEY, num INTEGER NOT NULL, title TEXT NOT NULL, brief TEXT NOT NULL, doneWhen TEXT,
                 owner TEXT, team TEXT, requester TEXT NOT NULL, origin TEXT, parent TEXT, rootId TEXT, depth INTEGER NOT NULL DEFAULT 0,
                 needs TEXT, reviewer TEXT, status TEXT NOT NULL, result TEXT, evidence TEXT, artifacts TEXT, question TEXT,
-                due INTEGER, sessionId TEXT, attempts INTEGER NOT NULL DEFAULT 0, rework INTEGER NOT NULL DEFAULT 0,
+                due INTEGER, sessionId TEXT, orchTaskId TEXT, attempts INTEGER NOT NULL DEFAULT 0, rework INTEGER NOT NULL DEFAULT 0,
                 createdAt INTEGER NOT NULL, startedAt INTEGER, doneAt INTEGER, updatedAt INTEGER NOT NULL)""",
             """CREATE TABLE life (seq INTEGER PRIMARY KEY AUTOINCREMENT, memberId TEXT NOT NULL, at INTEGER NOT NULL, place TEXT NOT NULL,
                 text TEXT NOT NULL)""",

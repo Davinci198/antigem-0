@@ -40,6 +40,18 @@ object Access {
     fun rank(level: String): Int = ORDER.indexOf(level).let { if (it < 0) ORDER.indexOf(EDIT) else it }
 }
 
+/** Resolve a raw agent name to an AgentKind at execution time only. Never write the result back. */
+fun resolveAgentKind(raw: String): AgentKind? = when (raw.trim().uppercase()) {
+    "AGY" -> AgentKind.AGY
+    "CLAUDE" -> AgentKind.CLAUDE
+    "HERMES" -> AgentKind.HERMES
+    "OPENCODE" -> AgentKind.OPENCODE
+    "DEEPSEEK_HARNESS", "DSH" -> AgentKind.DEEPSEEK_HARNESS
+    "CODEX" -> AgentKind.CODEX
+    "LOCAL" -> AgentKind.LOCAL
+    else -> null
+}
+
 @Serializable
 data class Member(
     val id: String,
@@ -51,7 +63,7 @@ data class Member(
     /** Team ids; the first is the home team. */
     val teams: List<String> = emptyList(),
     val reportsTo: String? = null,
-    /** [AgentKind] name. One agent per member. */
+    /** Raw [AgentKind] name (or external agent name). Persisted as-is; never overwritten by resolution. */
     val agent: String,
     /** Model and thinking level for chats. */
     val talk: ModelChoice = ModelChoice(),
@@ -74,7 +86,10 @@ data class Member(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {
-    val agentKind: AgentKind get() = runCatching { AgentKind.valueOf(agent) }.getOrDefault(AgentKind.CLAUDE)
+    /** Execution-time mapping only. Unknown names return null (caller must fallback without persisting). */
+    val agentKindOrNull: AgentKind? get() = resolveAgentKind(agent)
+    /** Legacy convenience: unknown falls back to CLAUDE for execution only; raw [agent] remains the source of truth. */
+    val agentKind: AgentKind get() = agentKindOrNull ?: AgentKind.CLAUDE
     val workChoice: ModelChoice get() = work ?: talk
 }
 
@@ -188,7 +203,8 @@ object Place {
 data class TeamSession(
     val id: String,
     val memberId: String,
-    val agent: AgentKind,
+    /** Raw agent name as stored. Never overwritten by kind resolution. */
+    val agent: String,
     val nativeChatId: String,
     val place: String,
     val chatId: String? = null,
@@ -209,7 +225,10 @@ data class TeamSession(
     val archived: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val lastTurnAt: Long = 0
-)
+) {
+    /** Execution-time mapping only; null means unknown/unmapped. */
+    val agentKind: AgentKind? get() = resolveAgentKind(agent)
+}
 
 /** Chat kinds of Teams' own transcripts (DMs are native chats, see [TeamSession]). */
 object ChatKind {
