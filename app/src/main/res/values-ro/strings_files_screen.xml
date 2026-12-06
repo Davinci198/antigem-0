@@ -28,4 +28,13 @@
     <string name="files_end_selection">Închide selecția</string>
     <string name="files_selected_count">Selectate: %1$d</string>
     <string name="files_copy_paths">Copiază căile selectate</string>
+    <string name="files_details_title">Detalii</string>
+    <string name="files_details_path">Cale</string>
+    <string name="files_details_kind">Tip</string>
+    <string name="files_details_folder">Folder</string>
+    <string name="files_details_file">Fișier</string>
+    <string name="files_details_size">Mărime</string>
+    <string name="files_details_size_value">%1$s (%2$s octeți)</string>
+    <string name="files_details_modified">Modificat</string>
+    <string name="files_details_copy_path">Copiază calea</string>
 </resources>

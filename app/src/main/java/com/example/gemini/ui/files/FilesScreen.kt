@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
@@ -96,6 +97,7 @@ fun FilesScreen(
     var renaming by remember { mutableStateOf<FsItemNode?>(null) }
     var renameText by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf<FsItemNode?>(null) }
+    var details by remember { mutableStateOf<FsItemNode?>(null) }
     var creatingFolder by remember { mutableStateOf(false) }
     var folderName by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -386,6 +388,10 @@ fun FilesScreen(
                         selectedPaths.add(item.path)
                         selected = null
                     }
+                    ActionRow(Icons.Outlined.Info, stringResource(R.string.files_details_title)) {
+                        details = item
+                        selected = null
+                    }
                     ActionRow(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.files_screen_rename)) {
                         renameText = item.name
                         renaming = item
@@ -399,6 +405,43 @@ fun FilesScreen(
             },
             confirmButton = {
                 TextButton(onClick = { selected = null }) { Text(stringResource(R.string.files_screen_cancel)) }
+            }
+        )
+    }
+
+    // Details
+    details?.let { item ->
+        val exactBytes = String.format(Locale.getDefault(), "%,d", item.size)
+        AlertDialog(
+            onDismissRequest = { details = null },
+            title = { Text(item.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column {
+                    DetailLine(stringResource(R.string.files_details_path), item.path)
+                    DetailLine(
+                        stringResource(R.string.files_details_kind),
+                        if (item.isDir) stringResource(R.string.files_details_folder)
+                        else if (item.ext.isBlank()) stringResource(R.string.files_details_file)
+                        else item.ext.uppercase(Locale.getDefault())
+                    )
+                    if (!item.isDir) {
+                        DetailLine(
+                            stringResource(R.string.files_details_size),
+                            stringResource(R.string.files_details_size_value, formatSize(item.size), exactBytes)
+                        )
+                    }
+                    if (item.modTime > 0) {
+                        DetailLine(stringResource(R.string.files_details_modified), formatDate(item.modTime))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { clipboard.setText(AnnotatedString(item.path)) }) {
+                    Text(stringResource(R.string.files_details_copy_path))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { details = null }) { Text(stringResource(R.string.files_screen_cancel)) }
             }
         )
     }
@@ -552,6 +595,22 @@ private fun FileRow(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 4.dp)) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+        )
+        Text(
+            text = value,
+            fontSize = 12.5.sp,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
