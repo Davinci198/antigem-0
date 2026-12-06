@@ -103,4 +103,18 @@
     <string name="agui_test">Testează</string>
     <string name="agui_needs_credits_suffix"> · necesită credite</string>
     <string name="agui_failed">eșuat</string>
+
+    <!-- AgentStatusUi.kt: DeepSeek Harness and the dot's spoken label -->
+    <string name="agui_dsh_not_installed">Neinstalat</string>
+    <string name="agui_dsh_not_installed_hint">Harness-ul nu este încă instalat pe acest dispozitiv.</string>
+    <string name="agui_installed">Instalat</string>
+    <string name="agui_dsh_host_proot">în container (proot)</string>
+    <string name="agui_dsh_host_bridge">prin bridge</string>
+    <string name="agui_status_menu_open">Arată starea agenților</string>
+
+    <!-- AccountsUi.kt: confirmarea deconectării și cardul de cont DSH -->
+    <string name="agui_sign_out_of_agent">Deconectezi %1$s?</string>
+    <string name="agui_sign_out_warning">Va trebui să te conectezi din nou.</string>
+    <string name="agui_dsh_no_signin">Fără conectare: ruta de model și cheia API stau în profilul harness-ului.</string>
+    <string name="agui_dsh_settings">Setări DeepSeek Harness</string>
 </resources>

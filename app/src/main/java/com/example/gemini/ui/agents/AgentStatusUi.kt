@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -190,6 +193,48 @@ fun hermesStatusEntry(
     )
 }
 
+/**
+ * DSH's status from what is on disk: the version marker an install writes, plus the saved model route.
+ * Nothing here starts the harness (the chat does), so a run that fails shows in the chat, not in this dot.
+ */
+@Composable
+fun dshStatusEntry(
+    context: Context,
+    route: com.example.gemini.data.agent.dsh.DshModelRoute,
+    serverRestarting: Boolean = false,
+    onSetup: () -> Unit = {}
+): AgentStatusEntry {
+    // the install writes the marker last, so a finished install flips this without restarting the app
+    val installing by com.example.gemini.data.local.AgentProvisioner.busy.collectAsState()
+    val version = remember(installing) { com.example.gemini.data.local.AgentProvisioner.installedDshVersion(context) }
+    if (serverRestarting) {
+        return AgentStatusEntry(
+            AgentKind.DEEPSEEK_HARNESS,
+            stringResource(R.string.agui_restarting),
+            SystemStatus.STARTING.dotColor,
+            stringResource(R.string.agui_local_server_restarting),
+            pending = true
+        )
+    }
+    if (version.isNullOrBlank()) {
+        return AgentStatusEntry(
+            agent = AgentKind.DEEPSEEK_HARNESS,
+            label = stringResource(R.string.agui_dsh_not_installed),
+            color = ClaudeStatus.ERROR.dotColor,
+            detail = stringResource(R.string.agui_dsh_not_installed_hint),
+            action = AgentStatusAction(stringResource(R.string.agui_install), onSetup)
+        )
+    }
+    val modelRoute = listOf(route.provider, route.model).filter { it.isNotBlank() }.joinToString("/")
+    return AgentStatusEntry(
+        agent = AgentKind.DEEPSEEK_HARNESS,
+        label = stringResource(R.string.agui_installed),
+        color = SystemStatus.READY.dotColor,
+        detail = listOfNotNull(version, modelRoute.takeIf { it.isNotBlank() }).joinToString(" · "),
+        isReady = true
+    )
+}
+
 /** The short OpenCode state word shown next to the agent's name, in the app's language. */
 @androidx.annotation.StringRes
 fun openCodeStateLabelRes(state: OpenCodeState): Int = when (state) {
@@ -242,9 +287,9 @@ fun AgentStatusDot(top: Color, bottom: Color?, modifier: Modifier = Modifier, si
     AgentStatusDot(listOfNotNull(top, bottom), modifier, size, pulsing)
 
 /**
- * Connection dot for up to four agents, one slice each in the order given (Antigravity, Claude Code, Hermes, OpenCode):
- * one agent is a solid dot, two are an upper and a lower half, three or more are equal slices (top, then clockwise).
- * Agents in the same state draw one solid dot.
+ * Connection dot for up to five agents, one slice each in the order given (Antigravity, Claude Code, Hermes,
+ * OpenCode, DeepSeek Harness): one agent is a solid dot, two are an upper and a lower half, three or more are
+ * equal slices (top, then clockwise). Agents in the same state draw one solid dot.
  */
 @Composable
 fun AgentStatusDot(colors: List<Color>, modifier: Modifier = Modifier, size: Dp = 11.dp, pulsing: Boolean = false) {
@@ -368,10 +413,17 @@ fun AgentStatusIndicator(
     val claude = entries.find { it.agent == AgentKind.CLAUDE }
     val hermes = entries.find { it.agent == AgentKind.HERMES }
     val openCode = entries.find { it.agent == AgentKind.OPENCODE }
+    val dsh = entries.find { it.agent == AgentKind.DEEPSEEK_HARNESS }
     // one slice per agent that has an entry (an agent the app does not run has none)
-    val colors = listOfNotNull(agy, claude, hermes, openCode).map { it.color }
+    val colors = listOfNotNull(agy, claude, hermes, openCode, dsh).map { it.color }
+    // the dot draws no text, so TalkBack gets the agents and their state words from here
+    val statusSummary = entries.joinToString(", ") { "${it.agent.label()}: ${it.label}" }
     Box(
-        modifier = modifier.size(36.dp).clip(CircleShape).clickable { open = true },
+        modifier = modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .clickable(onClickLabel = stringResource(R.string.agui_status_menu_open)) { open = true }
+            .semantics { contentDescription = statusSummary },
         contentAlignment = Alignment.Center
     ) {
         AgentStatusDot(
