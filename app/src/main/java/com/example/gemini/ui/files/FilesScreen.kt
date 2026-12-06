@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.CreateNewFolder
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,14 +55,17 @@ import com.example.gemini.R
 import com.example.gemini.data.daemon.FsFindResult
 import com.example.gemini.data.daemon.FsItemNode
 import com.example.gemini.data.daemon.IdeApiClient
+import com.example.gemini.data.daemon.SearchMatch
 import com.example.gemini.data.file.FsRoot
 import com.example.gemini.data.file.FsRoots
 import com.example.gemini.theme.ClaudeTerracotta
+import com.example.gemini.ui.components.FullScreenImageDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.io.File
 
 /**
  * The Files screen: the app's own home and shared storage, browsed through the IDE bridge.
@@ -95,6 +100,15 @@ fun FilesScreen(
     var deepSearch by remember { mutableStateOf(false) }
     var deepSearchResults by remember { mutableStateOf<FsFindResult?>(null) }
     var deepSearchLoading by remember { mutableStateOf(false) }
+    // Find-in-file-contents dialog state (bridge ripgrep search, shown over this screen).
+    var findContentOpen by remember { mutableStateOf(false) }
+    var findContentResults by remember { mutableStateOf<List<SearchMatch>?>(null) }
+    var findContentLoading by remember { mutableStateOf(false) }
+    var findContentError by remember { mutableStateOf(false) }
+    var findContentNotice by remember { mutableStateOf(false) }
+    var findContentOpening by remember { mutableStateOf<String?>(null) }
+    // Each run takes a number; a late answer for a dismissed dialog is dropped.
+    var findContentSeq by remember { mutableIntStateOf(0) }
     val deepQuery = search.orEmpty().trim()
     val deepMode = deepSearch && deepQuery.length >= 2
     val deepShown = deepMode && deepSearchResults != null
@@ -126,8 +140,11 @@ fun FilesScreen(
     var deleting by remember { mutableStateOf<FsItemNode?>(null) }
     var details by remember { mutableStateOf<FsItemNode?>(null) }
     var preview by remember { mutableStateOf<FsItemNode?>(null) }
+    var imagePreview by remember { mutableStateOf<File?>(null) }
     var creatingFolder by remember { mutableStateOf(false) }
     var folderName by remember { mutableStateOf("") }
+    var creatingFile by remember { mutableStateOf(false) }
+    var newFileName by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     // Every load takes a generation; a slower, older answer must not overwrite a newer one.
     var loadGeneration by remember { mutableIntStateOf(0) }
@@ -223,6 +240,18 @@ fun FilesScreen(
 
     fun openFile(item: FsItemNode) {
         scope.launch {
+            // Check if it's an image file first
+            val ext = item.ext.trimStart('.').lowercase()
+            if (ext in IMAGE_EXTENSIONS && !item.isDir) {
+                val hostFile = FileShare.hostFile(context, item.path)
+                if (hostFile != null && hostFile.isFile && hostFile.canRead()) {
+                    imagePreview = hostFile
+                    return@launch
+                } else {
+                    snackbar.showSnackbar(context.getString(R.string.files_preview_image_unavailable))
+                    return@launch
+                }
+            }
             busy = true
             try {
                 val read = IdeApiClient.readFileDetailed(item.path)
@@ -233,6 +262,26 @@ fun FilesScreen(
                 onOpenInIde(item.path, item.name, read.content)
             } finally {
                 busy = false
+            }
+        }
+    }
+
+    fun openContentMatch(match: SearchMatch) {
+        scope.launch {
+            findContentOpening = match.path
+            findContentNotice = false
+            try {
+                val read = IdeApiClient.readFileDetailed(match.path)
+                if (read == null || read.category != "text") {
+                    findContentNotice = true
+                } else {
+                    findContentOpen = false
+                    onOpenInIde(match.path, match.path.substringAfterLast('/'), read.content)
+                }
+            } catch (e: Exception) {
+                findContentNotice = true
+            } finally {
+                findContentOpening = null
             }
         }
     }
@@ -350,6 +399,12 @@ fun FilesScreen(
                     )
                 }
                 IconButton(
+                    onClick = { newFileName = ""; creatingFile = true },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.NoteAdd, contentDescription = stringResource(R.string.files_new_file), modifier = Modifier.size(19.dp))
+                }
+                IconButton(
                     onClick = { folderName = ""; creatingFolder = true },
                     modifier = Modifier.size(34.dp)
                 ) {
@@ -381,6 +436,36 @@ fun FilesScreen(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
+                    IconButton(
+                        onClick = {
+                            val query = search.orEmpty().trim()
+                            findContentResults = null
+                            findContentError = false
+                            findContentNotice = false
+                            findContentOpening = null
+                            findContentLoading = true
+                            findContentOpen = true
+                            val seq = ++findContentSeq
+                            scope.launch {
+                                val found = try {
+                                    IdeApiClient.searchCode(query, currentPath)
+                                } catch (e: Exception) {
+                                    null
+                                }
+                                if (seq != findContentSeq) return@launch
+                                if (found == null) {
+                                    findContentError = true
+                                } else {
+                                    findContentResults = found.take(100)
+                                }
+                                findContentLoading = false
+                            }
+                        },
+                        enabled = search.orEmpty().trim().length >= 2,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.files_find_content))
+                    }
                     FilterChip(
                         selected = deepSearch,
                         onClick = { deepSearch = !deepSearch },
@@ -551,6 +636,103 @@ fun FilesScreen(
         }
     }
 
+    // Find in file contents (bridge ripgrep search over the current folder).
+    if (findContentOpen) {
+        AlertDialog(
+            onDismissRequest = {
+                findContentOpen = false
+                findContentSeq++
+                findContentLoading = false
+                findContentResults = null
+            },
+            title = {
+                Text(
+                    stringResource(R.string.files_find_content),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            text = {
+                when {
+                    findContentLoading -> Box(
+                        Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = ClaudeTerracotta, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                    }
+                    findContentError -> Text(
+                        stringResource(R.string.files_find_content_failed),
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                    findContentResults == null -> Unit
+                    findContentResults!!.isEmpty() -> Text(
+                        stringResource(R.string.files_find_content_empty),
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                    else -> Column(Modifier.fillMaxWidth()) {
+                        if (findContentNotice) {
+                            Text(
+                                stringResource(R.string.files_find_content_cannot_open),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(bottom = 6.dp)
+                            )
+                        }
+                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                            items(findContentResults!!, key = { "${it.path}:${it.lineNumber}" }) { match ->
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = findContentOpening == null) { openContentMatch(match) }
+                                        .padding(vertical = 6.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            match.path.substringAfterLast('/'),
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (findContentOpening == match.path) {
+                                            CircularProgressIndicator(
+                                                color = ClaudeTerracotta,
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        } else {
+                                            Text(
+                                                ":${match.lineNumber}",
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        match.lineText,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 12.sp,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { findContentOpen = false }) { Text(stringResource(R.string.files_screen_cancel)) }
+            }
+        )
+    }
+
     // Item actions
     selected?.let { item ->
         AlertDialog(
@@ -586,6 +768,17 @@ fun FilesScreen(
                         ActionRow(Icons.Outlined.Visibility, stringResource(R.string.files_preview)) {
                             preview = item
                             selected = null
+                        }
+                        if (!item.isDir && item.ext.trimStart('.').lowercase() in IMAGE_EXTENSIONS) {
+                            ActionRow(Icons.Outlined.Image, stringResource(R.string.files_preview_image)) {
+                                val hostFile = FileShare.hostFile(context, item.path)
+                                if (hostFile != null && hostFile.isFile && hostFile.canRead()) {
+                                    imagePreview = hostFile
+                                } else {
+                                    scope.launch { snackbar.showSnackbar(context.getString(R.string.files_preview_image_unavailable)) }
+                                }
+                                selected = null
+                            }
                         }
                     }
                     ActionRow(Icons.Outlined.ContentCopy, stringResource(R.string.files_screen_copy_path)) {
@@ -640,6 +833,12 @@ fun FilesScreen(
                     }
                     if (item.modTime > 0) {
                         DetailLine(stringResource(R.string.files_details_modified), formatDate(item.modTime))
+                    }
+                    if (item.mode.isNotBlank()) {
+                        DetailLine(
+                            stringResource(R.string.files_details_permissions),
+                            if (item.modeOctal.isNotBlank()) "${item.mode} (${item.modeOctal})" else item.mode
+                        )
                     }
                 }
             },
@@ -761,6 +960,45 @@ fun FilesScreen(
         )
     }
 
+    // New file
+    if (creatingFile) {
+        AlertDialog(
+            onDismissRequest = { creatingFile = false },
+            title = { Text(stringResource(R.string.files_new_file), fontSize = 14.sp, fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = newFileName,
+                    onValueChange = { newFileName = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = isValidEntryName(newFileName.trim()),
+                    onClick = {
+                        val name = newFileName.trim()
+                        creatingFile = false
+                        val base = if (currentPath == "~" || currentPath.isBlank()) "~" else currentPath.trimEnd('/')
+                        val target = if (base == "~") "~/$name" else "$base/$name"
+                        if (!isValidEntryName(name) || !FsRoots.isAllowed(context, target)) {
+                            scope.launch { snackbar.showSnackbar(context.getString(R.string.files_screen_invalid_name)) }
+                        } else {
+                            scope.launch {
+                                val ok = IdeApiClient.createFileOrDir(target, isDir = false)
+                                if (!ok) snackbar.showSnackbar(context.getString(R.string.files_new_file_failed))
+                                load(currentPath)
+                            }
+                        }
+                    }
+                ) { Text(stringResource(R.string.files_screen_create)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { creatingFile = false }) { Text(stringResource(R.string.files_screen_cancel)) }
+            }
+        )
+    }
+
     // Read-only preview, layered over Files so the folder does not change underneath.
     preview?.let { item ->
         FilePreviewSheet(
@@ -768,6 +1006,13 @@ fun FilesScreen(
             name = item.name,
             onOpenInIde = onOpenInIde,
             onDismiss = { preview = null }
+        )
+    }
+    imagePreview?.let { file ->
+        FullScreenImageDialog(
+            imageUrl = file.absolutePath,
+            title = file.name,
+            onDismiss = { imagePreview = null }
         )
     }
 }
@@ -907,7 +1152,7 @@ private fun breadcrumbEntries(context: Context, roots: List<FsRoot>, path: Strin
 }
 
 private fun fileIcon(ext: String): ImageVector = when (ext.trimStart('.').lowercase()) {
-    "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg" -> Icons.Outlined.Image
+    in IMAGE_EXTENSIONS -> Icons.Outlined.Image
     else -> Icons.AutoMirrored.Filled.InsertDriveFile
 }
 
@@ -926,3 +1171,5 @@ private const val SORT_MODIFIED = "MODIFIED"
 private val dateFormat = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault())
 
 private fun formatDate(epochMillis: Long): String = dateFormat.format(Date(epochMillis))
+
+private val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg")

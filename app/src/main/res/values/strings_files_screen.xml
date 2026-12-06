@@ -42,6 +42,7 @@
     <string name="files_details_size">Size</string>
     <string name="files_details_size_value">%1$s (%2$s bytes)</string>
     <string name="files_details_modified">Modified</string>
+    <string name="files_details_permissions">Permissions</string>
     <string name="files_details_copy_path">Copy path</string>
     <string name="files_screen_invalid_name">A name cannot contain / or \\ and cannot be . or ..</string>
     <string name="files_sort">Sort</string>
@@ -56,4 +57,12 @@
     <string name="files_preview_copy">Copy text</string>
     <string name="files_hidden_show">Show hidden files</string>
     <string name="files_hidden_hide">Hide hidden files</string>
+    <string name="files_preview_image">Preview image</string>
+    <string name="files_preview_image_unavailable">This image cannot be shown from this app.</string>
+    <string name="files_new_file">New file</string>
+    <string name="files_new_file_failed">Could not create the file.</string>
+    <string name="files_find_content">Find in file contents</string>
+    <string name="files_find_content_empty">No file contains that text.</string>
+    <string name="files_find_content_failed">The search failed.</string>
+    <string name="files_find_content_cannot_open">That match is in a binary or very large file.</string>
 </resources>
