@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="about_android_version">Android version</string>
+    <string name="about_copy_diagnostics">Copy diagnostics</string>
+    <string name="about_device">Device</string>
+    <string name="about_diagnostics_copied">Diagnostics copied to clipboard</string>
+    <string name="about_diagnostics_title">Diagnostics &amp; Support</string>
+    <string name="about_install_flavor">Install flavor</string>
+    <string name="about_license">Licensed under the GNU General Public License v3.0 — see LICENSE in the repository.</string>
+    <string name="about_report_issue">Report an issue</string>
+    <string name="about_report_issue_desc">Open the GitHub issue tracker</string>
+    <string name="about_signature">Signature (SHA-256)</string>
     <string name="settings_about_badge">v%1$s (%2$s)</string>
     <string name="settings_about_subtitle">v%1$s (%2$s) • %3$s [%4$s]</string>
     <string name="settings_about_tagline">Antigravity Mobile Hub &amp; AI Pair Programmer</string>

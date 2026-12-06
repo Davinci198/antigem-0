@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="about_android_version">Versiunea Android</string>
+    <string name="about_copy_diagnostics">Copiază diagnosticarea</string>
+    <string name="about_device">Dispozitiv</string>
+    <string name="about_diagnostics_copied">Diagnosticarea a fost copiată în clipboard</string>
+    <string name="about_diagnostics_title">Diagnosticare și asistență</string>
+    <string name="about_install_flavor">Variantă de instalare</string>
+    <string name="about_license">Licențiat sub GNU General Public License v3.0 — vezi LICENSE în depozit.</string>
+    <string name="about_report_issue">Raportează o problemă</string>
+    <string name="about_report_issue_desc">Deschide tracker-ul de probleme GitHub</string>
+    <string name="about_signature">Semnătura (SHA-256)</string>
     <string name="settings_about_badge">v%1$s (%2$s)</string>
     <string name="settings_about_subtitle">v%1$s (%2$d) • %3$s [%4$s]</string>
     <string name="settings_about_tagline">Hub mobil Antigravity și programator AI împerecheat</string>
