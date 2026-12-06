@@ -125,11 +125,12 @@ private fun LanguageRow(
     cardBorder: BorderStroke,
     onSelect: () -> Unit
 ) {
+    val stroke = if (selected) BorderStroke(cardBorder.width, MaterialTheme.colorScheme.primary) else cardBorder
     Row(
         Modifier
             .fillMaxWidth()
             .background(cardBg, RoundedCornerShape(12.dp))
-            .border(cardBorder.width, if (selected) MaterialTheme.colorScheme.primary else cardBorder.brush, RoundedCornerShape(12.dp))
+            .border(stroke, RoundedCornerShape(12.dp))
             .clickable(onClick = onSelect)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
