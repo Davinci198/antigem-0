@@ -264,6 +264,8 @@ fun SettingsDialog(
     openCode: com.example.gemini.data.agent.opencode.OpenCodeChatBackend? = null,
     /** Opens on this OpenCode page (e.g. Server & install from an Install button). */
     initialOpenCodePage: com.example.gemini.ui.opencode.OpenCodeSettingsPage? = null,
+    /** Opens on this section (e.g. DeepSeek Harness from its account card). */
+    initialSection: SettingsSection? = null,
     enabledAgents: Set<com.example.gemini.domain.model.AgentKind> = setOf(com.example.gemini.domain.model.AgentKind.AGY),
     isApplyingAgents: Boolean = false,
     onApplyAgents: (Set<com.example.gemini.domain.model.AgentKind>) -> Unit = {},
@@ -271,7 +273,7 @@ fun SettingsDialog(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    var currentSection by remember { mutableStateOf(if (initialClaudePage != null && claude != null) SettingsSection.CLAUDE else if (initialOpenCodePage != null && openCode != null) SettingsSection.OPENCODE else SettingsSection.MAIN) }
+    var currentSection by remember { mutableStateOf(initialSection ?: if (initialClaudePage != null && claude != null) SettingsSection.CLAUDE else if (initialOpenCodePage != null && openCode != null) SettingsSection.OPENCODE else SettingsSection.MAIN) }
     var claudePage by remember { mutableStateOf(initialClaudePage ?: com.example.gemini.ui.claude.ClaudeSettingsPage.ACCOUNT) }
     var openCodePage by remember { mutableStateOf(initialOpenCodePage ?: com.example.gemini.ui.opencode.OpenCodeSettingsPage.SERVER) }
     // a page asked for while the dialog is already open (an Install button, the model picker, "Providers & settings")
@@ -280,6 +282,10 @@ fun SettingsDialog(
             openCodePage = initialOpenCodePage
             currentSection = SettingsSection.OPENCODE
         }
+    }
+    // the same for a section asked for from outside (the DeepSeek Harness card in Accounts)
+    LaunchedEffect(initialSection) {
+        if (initialSection != null) currentSection = initialSection
     }
     // Hoisted so the main list keeps its position while a sub-section is open
     val mainMenuScrollState = rememberScrollState()

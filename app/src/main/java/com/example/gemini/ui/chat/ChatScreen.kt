@@ -201,6 +201,8 @@ fun ChatScreen(
     val isFreshNewChat = currentConv == null || currentConv?.title == "New Chat"
     val dshBackend = viewModel.dshBackend
     val dshPending by dshBackend.pendingApprovals.collectAsState()
+    val dshRoute by dshBackend.prefs.route.collectAsState()
+    val dshHost by dshBackend.prefs.host.collectAsState()
     val claudeBackend = viewModel.claudeBackend
     val claudePending by claudeBackend.pendingPermissions.collectAsState()
     val claudeStatus by viewModel.claudeAccount.status.collectAsState()
@@ -330,6 +332,8 @@ fun ChatScreen(
     var showRawPayloadDialog by remember { mutableStateOf<String?>(null) }
     var showChatTelemetryDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    // Settings opened on one section from outside (the DeepSeek Harness card in Accounts); cleared with the dialog
+    var settingsSectionRequest by remember { mutableStateOf<com.example.gemini.ui.settings.SettingsSection?>(null) }
     // an error card's "Reconnect in Settings" (an OpenCode account the provider rejected)
     LaunchedEffect(Unit) {
         com.example.gemini.ui.opencode.OpenCodeUiEvents.openProviders.collect {
@@ -489,7 +493,18 @@ fun ChatScreen(
             onRestartServer = restartLocalServer
         )
     } else null
-    val agentEntries = listOfNotNull(agyEntry, claudeEntry, hermesEntry, openCodeEntry)
+    val dshEntry = if (com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS in enabledAgents) {
+        com.example.gemini.ui.agents.dshStatusEntry(
+            context = context,
+            route = dshRoute,
+            serverRestarting = serverRestarting,
+            onSetup = {
+                settingsSectionRequest = com.example.gemini.ui.settings.SettingsSection.DSH
+                showSettingsDialog = true
+            }
+        )
+    } else null
+    val agentEntries = listOfNotNull(agyEntry, claudeEntry, hermesEntry, openCodeEntry, dshEntry)
 
     // Slash commands Claude's CLI only shows in a terminal: the app opens its own screen instead
     val handleClaudeCommand: (com.example.gemini.data.agent.claude.ClaudeAppCommand) -> Unit = { cmd ->
@@ -1118,6 +1133,7 @@ fun ChatScreen(
                         agyAuth = agyAuthInfo,
                         claudeStatus = claudeStatus,
                         openCode = openCodeEntry,
+                        dsh = dshEntry,
                         onClick = {
                             showAccountsDialog = true
                             viewModel.refreshAgyAccounts()
@@ -2687,6 +2703,7 @@ fun ChatScreen(
             initialClaudePage = claudeSettingsPage,
             openCode = viewModel.openCodeBackend,
             initialOpenCodePage = openCodeSettingsPage,
+            initialSection = settingsSectionRequest,
             enabledAgents = enabledAgents,
             isApplyingAgents = isApplyingAgents,
             onApplyAgents = { viewModel.applyAgents(it) },
@@ -2694,6 +2711,7 @@ fun ChatScreen(
                 showSettingsDialog = false
                 claudeSettingsPage = null
                 openCodeSettingsPage = null
+                settingsSectionRequest = null
             }
         )
     }
@@ -2738,6 +2756,19 @@ fun ChatScreen(
             onOpenCodeSettings = {
                 scope.launch { drawerState.close() }
                 openCodeSettingsPage = com.example.gemini.ui.opencode.OpenCodeSettingsPage.PROVIDERS
+                showSettingsDialog = true
+            },
+            dsh = dshEntry,
+            dshFacts = listOfNotNull(
+                listOf(dshRoute.provider, dshRoute.model).filter { it.isNotBlank() }.joinToString("/").takeIf { it.isNotBlank() },
+                stringResource(
+                    if (dshHost == com.example.gemini.data.agent.dsh.DshHostKind.BRIDGE) R.string.agui_dsh_host_bridge
+                    else R.string.agui_dsh_host_proot
+                )
+            ),
+            onDshSettings = {
+                scope.launch { drawerState.close() }
+                settingsSectionRequest = com.example.gemini.ui.settings.SettingsSection.DSH
                 showSettingsDialog = true
             },
             agyAccounts = agyAccounts,

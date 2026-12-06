@@ -60,6 +60,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -87,7 +89,11 @@ private fun AccountAvatar(
     size: Dp = 26.dp
 ) {
     val accent = agent.accent()
-    Box(Modifier.size(size)) {
+    Box(
+        Modifier.size(size).semantics(mergeDescendants = true) {
+            contentDescription = "${agent.label()}, ${entry.label}"
+        }
+    ) {
         val ring = Modifier.size(size).clip(CircleShape).border(1.5.dp, accent.copy(alpha = 0.7f), CircleShape)
         when {
             !entry.isReady -> Box(ring.background(accent.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
@@ -139,10 +145,11 @@ fun AccountsButton(
     agyAuth: AgyHubClient.AgyAuthInfo,
     claudeStatus: ClaudeCliStatus?,
     openCode: AgentStatusEntry? = null,
+    dsh: AgentStatusEntry? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val entries = listOfNotNull(agy, claude, openCode)
+    val entries = listOfNotNull(agy, claude, openCode, dsh)
     val needsSignIn = entries.any { it.isSignedOut }
     val single = entries.singleOrNull()
     Surface(
@@ -157,6 +164,7 @@ fun AccountsButton(
                 agy?.let { AccountAvatar(AgentKind.AGY, it, agyAuth.displayName.firstOrNull(), agyAuth.profilePictureUrl?.takeIf { u -> u.isNotBlank() }) }
                 claude?.let { AccountAvatar(AgentKind.CLAUDE, it, claudeStatus?.auth?.email?.firstOrNull()) }
                 openCode?.let { AccountAvatar(AgentKind.OPENCODE, it, null) }
+                dsh?.let { AccountAvatar(AgentKind.DEEPSEEK_HARNESS, it, null) }
             }
             Spacer(Modifier.width(7.dp))
             val text = when {
@@ -164,6 +172,7 @@ fun AccountsButton(
                 single?.agent == AgentKind.AGY && single.isReady -> agyAuth.displayName.ifBlank { stringResource(R.string.agui_account) }
                 single?.agent == AgentKind.CLAUDE && single.isReady -> claudeStatus?.auth?.email?.substringBefore('@') ?: stringResource(R.string.agui_account)
                 single?.agent == AgentKind.OPENCODE && single.isReady -> AgentKind.OPENCODE.label()
+                single?.agent == AgentKind.DEEPSEEK_HARNESS && single.isReady -> AgentKind.DEEPSEEK_HARNESS.label()
                 single != null -> single.label
                 else -> stringResource(R.string.agui_accounts)
             }
@@ -195,6 +204,9 @@ fun AccountsDialog(
     openCode: AgentStatusEntry? = null,
     openCodeFacts: List<String> = emptyList(),
     onOpenCodeSettings: () -> Unit = {},
+    dsh: AgentStatusEntry? = null,
+    dshFacts: List<String> = emptyList(),
+    onDshSettings: () -> Unit = {},
     agyAccounts: AgyAccountsState = AgyAccountsState(),
     agyAccountsBusy: Boolean = false,
     agySwitchBlocked: Boolean = false,
@@ -207,6 +219,8 @@ fun AccountsDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    // a sign-out button appears where Sign in was a moment ago, so the tap asks before it costs a login
+    var confirmSignOut by remember { mutableStateOf<AgentKind?>(null) }
     Dialog(onDismissRequest = onDismiss) {
         Card(
             shape = RoundedCornerShape(24.dp),
@@ -246,8 +260,7 @@ fun AccountsDialog(
                                     }
                                 }
                                 SectionButton(stringResource(R.string.agui_sign_out), Icons.AutoMirrored.Outlined.Logout, danger = true) {
-                                    onAgySignOut()
-                                    onDismiss()
+                                    confirmSignOut = AgentKind.AGY
                                 }
                             }
                             entry.pending && entry.action != null -> {
@@ -299,7 +312,7 @@ fun AccountsDialog(
                                 onClaudeSettings()
                                 onDismiss()
                             }
-                            SectionButton(stringResource(R.string.agui_sign_out), Icons.AutoMirrored.Outlined.Logout, danger = true) { onClaudeSignOut() }
+                            SectionButton(stringResource(R.string.agui_sign_out), Icons.AutoMirrored.Outlined.Logout, danger = true) { confirmSignOut = AgentKind.CLAUDE }
                         } else {
                             entry.action?.let {
                                 SectionButton(it.label, primary = AgentKind.CLAUDE.accent()) {
@@ -337,9 +350,80 @@ fun AccountsDialog(
                         }
                     }
                 }
+
+                if ((agy != null || claude != null || openCode != null) && dsh != null) Spacer(Modifier.height(12.dp))
+
+                dsh?.let { entry ->
+                    AccountSection(
+                        entry = entry,
+                        avatar = { AccountAvatar(AgentKind.DEEPSEEK_HARNESS, entry, null, size = 44.dp) },
+                        title = AgentKind.DEEPSEEK_HARNESS.label(),
+                        subtitle = if (entry.isReady) stringResource(R.string.agui_dsh_no_signin) else entry.detail,
+                        facts = dshFacts
+                    ) {
+                        if (!entry.isReady) entry.action?.let {
+                            SectionButton(it.label, primary = AgentKind.DEEPSEEK_HARNESS.accent()) {
+                                it.onClick()
+                                onDismiss()
+                            }
+                        }
+                        SectionButton(stringResource(R.string.agui_dsh_settings), Icons.Outlined.Settings) {
+                            onDshSettings()
+                            onDismiss()
+                        }
+                    }
+                }
             }
         }
     }
+
+    confirmSignOut?.let { agent ->
+        ConfirmSignOutDialog(
+            agentName = agent.label(),
+            account = when (agent) {
+                AgentKind.AGY -> agyAuth.email
+                AgentKind.CLAUDE -> claudeStatus?.auth?.email
+                else -> null
+            },
+            onConfirm = {
+                when (agent) {
+                    AgentKind.AGY -> { onAgySignOut(); onDismiss() }
+                    AgentKind.CLAUDE -> onClaudeSignOut()
+                    else -> {}
+                }
+            },
+            onDismiss = { confirmSignOut = null }
+        )
+    }
+}
+
+/**
+ * "Sign out of [agentName]?" with the account shown when it is known. Asked before every sign-out: the button
+ * can appear where Sign in was a moment ago, so a quick extra tap must not sign the user out.
+ */
+@Composable
+private fun ConfirmSignOutDialog(agentName: String, account: String?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.agui_sign_out_of_agent, agentName), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column {
+                account?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(6.dp))
+                }
+                Text(stringResource(R.string.agui_sign_out_warning), fontSize = 13.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onDismiss(); onConfirm() }) {
+                Text(stringResource(R.string.agui_sign_out), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.agui_cancel)) }
+        }
+    )
 }
 
 /**

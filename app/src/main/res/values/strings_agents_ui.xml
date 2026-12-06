@@ -115,4 +115,18 @@
     <string name="agui_test">Test</string>
     <string name="agui_needs_credits_suffix"> · needs credits</string>
     <string name="agui_failed">failed</string>
+
+    <!-- AgentStatusUi.kt: DeepSeek Harness, and the dot's spoken label -->
+    <string name="agui_dsh_not_installed">Not installed</string>
+    <string name="agui_dsh_not_installed_hint">The harness is not installed on this device yet.</string>
+    <string name="agui_installed">Installed</string>
+    <string name="agui_dsh_host_proot">in the container (proot)</string>
+    <string name="agui_dsh_host_bridge">through the bridge</string>
+    <string name="agui_status_menu_open">Show agent status</string>
+
+    <!-- AccountsUi.kt: sign-out confirmation and the DSH account card -->
+    <string name="agui_sign_out_of_agent">Sign out of %1$s?</string>
+    <string name="agui_sign_out_warning">You will have to sign in again.</string>
+    <string name="agui_dsh_no_signin">No sign-in: the model route and API key live in the harness profile.</string>
+    <string name="agui_dsh_settings">DeepSeek Harness settings</string>
 </resources>
