@@ -383,7 +383,7 @@ fun FilesScreen(
                     )
                     FilterChip(
                         selected = deepSearch,
-                        onSelectedChange = { deepSearch = it },
+                        onClick = { deepSearch = !deepSearch },
                         label = { Text(stringResource(R.string.files_search_subfolders)) }
                     )
                 }
