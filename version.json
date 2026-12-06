@@ -1,15 +1,11 @@
 {
-  "version_code": 170,
-  "version_name": "1.4.25",
+  "version_code": 171,
+  "version_name": "1.4.26",
   "min_supported_version_code": 1,
   "changelog": [
-    "Teams: membri AI cu rol, model, memorie și chat, task-uri trimise în orchestrator, atașate peste orchestratorul existent (roster + board + orch CLI)",
-    "Fișiere: căutare recursivă după nume, previzualizare text și imagine, detalii cu permisiuni, sortare cu tip și direcție, select-all, comprimare/extragere zip, trimitere către altă aplicație, breadcrumbs și fișiere ascunse",
-    "Notificări de chat: răspuns direct din bara de notificări pentru orice agent, banner în aplicație și ecran de setări",
-    "Aspect: mărime text 75–130%, culori ANSI în terminal din temă, galerie light/dark separată, tapet de chat cu fade/soften",
-    "DSH: preseturi de provider și MCP în ecranul nativ, câmpuri noi în profil (reasoning_effort, max_tokens, keys_set, idle_stop_minutes, web_port)",
-    "Setări: secțiune Language (română/engleză), About cu diagnostice și semnătură, canal Beta pentru actualizări",
-    "Widget-uri pe ecranul principal: Chats (4x3) și Actions (4x1)"
+    "Comutator: overview cu ecranele aplicației (cel curent marcat, tap schimbă), preview al barei în setări, long-press pe pastilă comută orientarea",
+    "Teme: 18 lumi cu fundal desenat (7 light, 11 dark) în galerie, cu nume și culori identice upstream; două nume aliniate (Midnight, Deep Ocean)",
+    "Setări: căutare în meniu cu cuvinte-cheie în română și engleză (32 de secțiuni), cu potrivire fără diacritice"
   ],
   "is_critical": false
 }
