@@ -13,6 +13,9 @@
     <string name="files_screen_cannot_open">Fișierul nu poate fi afișat în editor (binar sau prea mare).</string>
     <string name="files_screen_open_folder">Deschide folderul</string>
     <string name="files_screen_open_in_ide">Deschide în IDE</string>
+    <string name="files_open_with">Deschide cu altă aplicație</string>
+    <string name="files_share">Trimite</string>
+    <string name="files_share_unavailable">Fișierul este în afara a ceea ce aplicația poate trimite.</string>
     <string name="files_screen_copy_path">Copiază calea</string>
     <string name="files_screen_rename">Redenumește</string>
     <string name="files_screen_delete">Șterge</string>

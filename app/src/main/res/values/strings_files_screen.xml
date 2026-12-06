@@ -13,6 +13,9 @@
     <string name="files_screen_cannot_open">This file cannot be shown in the editor (binary or too large).</string>
     <string name="files_screen_open_folder">Open folder</string>
     <string name="files_screen_open_in_ide">Open in IDE</string>
+    <string name="files_open_with">Open with another app</string>
+    <string name="files_share">Share</string>
+    <string name="files_share_unavailable">This file is outside what the app may share.</string>
     <string name="files_screen_copy_path">Copy path</string>
     <string name="files_screen_rename">Rename</string>
     <string name="files_screen_delete">Delete</string>

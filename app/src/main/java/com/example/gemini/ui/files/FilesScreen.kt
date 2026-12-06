@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -431,6 +432,28 @@ fun FilesScreen(
                     ActionRow(Icons.Outlined.OpenInNew, stringResource(if (item.isDir) R.string.files_screen_open_folder else R.string.files_screen_open_in_ide)) {
                         selected = null
                         if (item.isDir) navigate(item.path) else openFile(item)
+                    }
+                    if (!item.isDir) {
+                        ActionRow(Icons.Outlined.OpenInNew, stringResource(R.string.files_open_with)) {
+                            selected = null
+                            val launched = FileShare.openWith(
+                                context, item.path, item.name, item.ext,
+                                context.getString(R.string.files_open_with)
+                            )
+                            if (!launched) scope.launch {
+                                snackbar.showSnackbar(context.getString(R.string.files_share_unavailable))
+                            }
+                        }
+                        ActionRow(Icons.Outlined.Share, stringResource(R.string.files_share)) {
+                            selected = null
+                            val launched = FileShare.share(
+                                context, item.path, item.name, item.ext,
+                                context.getString(R.string.files_share)
+                            )
+                            if (!launched) scope.launch {
+                                snackbar.showSnackbar(context.getString(R.string.files_share_unavailable))
+                            }
+                        }
                     }
                     ActionRow(Icons.Outlined.ContentCopy, stringResource(R.string.files_screen_copy_path)) {
                         clipboard.setText(AnnotatedString(item.path))
