@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Landscape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -42,6 +46,7 @@ import com.example.gemini.R
 import com.example.gemini.theme.ColorPicker
 import com.example.gemini.theme.ColorPreset
 import com.example.gemini.theme.CustomPalette
+import com.example.gemini.theme.artWallpaperPreview
 import com.example.gemini.ui.settings.ChatWallpaperCard
 import com.example.gemini.theme.ThemePrefs
 import com.example.gemini.theme.ThemeToken
@@ -340,17 +345,52 @@ private fun PresetRow(
         presets.forEach { preset ->
             val selected = preset.accent == accent && preset.background == background
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .background(preset.accent, CircleShape)
-                        .border(
-                            width = if (selected) 3.dp else 1.dp,
-                            color = if (selected) MaterialTheme.colorScheme.onSurface else preset.accent.copy(alpha = 0.4f),
-                            shape = CircleShape
-                        )
-                        .clickable { onPick(preset) }
-                )
+                if (preset.artId != null) {
+                    // An art world: a small painted card (its world drawn over its background)
+                    // with the wallpaper badge, instead of the plain colour dot.
+                    Box(
+                        modifier = Modifier
+                            .size(width = 64.dp, height = 52.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(preset.background)
+                            .artWallpaperPreview(preset)
+                            .border(
+                                width = if (selected) 3.dp else 1.dp,
+                                color = if (selected) MaterialTheme.colorScheme.onSurface else preset.accent.copy(alpha = 0.4f),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .clickable { onPick(preset) }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 2.dp, y = (-2).dp)
+                                .size(16.dp)
+                                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                .border(1.dp, preset.background, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.Landscape,
+                                stringResource(R.string.appearance_art_badge),
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(10.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(preset.accent, CircleShape)
+                            .border(
+                                width = if (selected) 3.dp else 1.dp,
+                                color = if (selected) MaterialTheme.colorScheme.onSurface else preset.accent.copy(alpha = 0.4f),
+                                shape = CircleShape
+                            )
+                            .clickable { onPick(preset) }
+                    )
+                }
                 Text(preset.label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
             }
         }
