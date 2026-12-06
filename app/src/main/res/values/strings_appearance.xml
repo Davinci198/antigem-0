@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Appearance slice: app text size + per-side theme gallery -->
+    <string name="appearance_app_scale_title">App text size (%1$d%%)</string>
+    <string name="appearance_app_scale_desc">Scales menus, dialogs and lists from 75% to 130%. Chat messages keep their own scaling. Applying restarts the screen.</string>
+    <string name="appearance_app_scale_apply">Apply</string>
+    <string name="appearance_app_scale_reset">Reset</string>
+    <string name="appearance_gallery_dark_title">Dark side</string>
+    <string name="appearance_gallery_dark_desc">Used in dark mode. Applies to the dark side only.</string>
+    <string name="appearance_gallery_light_title">Light side</string>
+    <string name="appearance_gallery_light_desc">Used in light mode. Applies to the light side only.</string>
+    <string name="appearance_edit_side_title">Fine-tune side</string>
+    <string name="appearance_side_dark">Dark</string>
+    <string name="appearance_side_light">Light</string>
+</resources>

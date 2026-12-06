@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Appearance slice: app text size + per-side theme gallery -->
+    <string name="appearance_app_scale_title">Dimensiunea textului în aplicație (%1$d%%)</string>
+    <string name="appearance_app_scale_desc">Scalează meniurile, dialogurile și listele între 75% și 130%. Mesajele din chat își păstrează scalarea proprie. Aplicarea repornește ecranul.</string>
+    <string name="appearance_app_scale_apply">Aplică</string>
+    <string name="appearance_app_scale_reset">Resetează</string>
+    <string name="appearance_gallery_dark_title">Partea întunecată</string>
+    <string name="appearance_gallery_dark_desc">Folosită în modul întunecat. Se aplică doar părții întunecate.</string>
+    <string name="appearance_gallery_light_title">Partea deschisă</string>
+    <string name="appearance_gallery_light_desc">Folosită în modul deschis. Se aplică doar părții deschise.</string>
+    <string name="appearance_edit_side_title">Reglaj fin pe parte</string>
+    <string name="appearance_side_dark">Întunecat</string>
+    <string name="appearance_side_light">Deschis</string>
+</resources>

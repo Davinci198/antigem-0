@@ -119,6 +119,15 @@ fun GeminiTheme(
     val colorScheme = palette?.let { if (darkTheme) it.darkColors else it.lightColors }
         ?: if (darkTheme) DarkColorScheme else LightColorScheme
 
+    val context = LocalContext.current
+    // What the terminal paints with follows the theme: the shared colour scheme is what every
+    // session starts from, and running sessions are reset so they repaint at once.
+    SideEffect {
+        ThemePrefs.init(context)
+        ThemeTerminal.apply(colorScheme, colorScheme.primary)
+    }
+    val appScale = remember { AppFontScale.read(context) }
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         val activity = view.context as? Activity
@@ -135,7 +144,8 @@ fun GeminiTheme(
     }
 
     CompositionLocalProvider(
-        LocalIsDarkTheme provides darkTheme
+        LocalIsDarkTheme provides darkTheme,
+        LocalAppFontScale provides appScale,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

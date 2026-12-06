@@ -1436,6 +1436,87 @@ private fun AppearanceSubScreen(
             }
         }
 
+        // App text size: menus, dialogs, lists — not chat (chat keeps its own slider above).
+        // The size is stored in ThemePrefs and applied to the activity configuration; Apply/Reset
+        // restarts the screen once, like a change of Android's own font size does.
+        val appScaleContext = LocalContext.current
+        var pendingAppScale by remember { mutableStateOf(ThemePrefs.appFontScale) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.appearance_app_scale_title, (pendingAppScale * 100).roundToInt()),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.appearance_app_scale_desc),
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                )
+            }
+            if (pendingAppScale != ThemePrefs.appFontScale) {
+                TextButton(
+                    onClick = {
+                        ThemePrefs.appFontScale = pendingAppScale
+                        AppFontScale.restart(appScaleContext)
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(stringResource(R.string.appearance_app_scale_apply), fontSize = 12.sp, color = ClaudeTerracotta)
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            border = cardBorder
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("A", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Slider(
+                        value = pendingAppScale,
+                        onValueChange = { pendingAppScale = ((it * 20).roundToInt() / 20f).coerceIn(AppFontScale.MIN, AppFontScale.MAX) },
+                        valueRange = AppFontScale.MIN..AppFontScale.MAX,
+                        steps = 10,
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(
+                            thumbColor = ClaudeTerracotta,
+                            activeTrackColor = ClaudeTerracotta
+                        )
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text("A", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(
+                        onClick = {
+                            pendingAppScale = 1.0f
+                            ThemePrefs.appFontScale = 1.0f
+                            AppFontScale.restart(appScaleContext)
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(stringResource(R.string.appearance_app_scale_reset), fontSize = 12.sp, color = ClaudeTerracotta)
+                    }
+                }
+            }
+        }
+
         // Group Chats By Workspace Switch
         Surface(
             shape = RoundedCornerShape(12.dp),

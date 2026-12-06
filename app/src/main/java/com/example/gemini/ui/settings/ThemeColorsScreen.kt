@@ -47,30 +47,43 @@ import com.example.gemini.theme.contrastRatio
 import com.example.gemini.theme.darkPresets
 import com.example.gemini.theme.defaultPreset
 import com.example.gemini.theme.lightPresets
+import com.example.gemini.theme.isAppInDarkTheme
 import com.example.gemini.theme.mix
+import androidx.compose.foundation.BorderStroke
 
 /**
- * The theme editor: pick one of the shipped themes, then bend it.
+ * The theme editor: pick one shipped theme per side (dark / light), then bend each side.
  *
- * Three colours (accent, background, second accent) are enough for the whole app because `theme/CustomPalette.kt`
- * derives every surface, border and container from them; the tokens below are the escape hatch for the few things
- * a palette cannot guess, and each one is stored separately so it survives a preset change.
+ * Three colours (accent, background, second accent) per side are enough for the whole app because
+ * `theme/CustomPalette.kt` derives every surface, border and container from them; the tokens below
+ * are the escape hatch for the few things a palette cannot guess, and each one is stored per side
+ * so changing the dark theme never touches the light one.
  */
 @Composable
 fun ThemeColorsScreen() {
+    ThemePrefs.version.value
     var enabled by remember { mutableStateOf(ThemePrefs.enabled) }
-    var accent by remember { mutableStateOf(ThemePrefs.accent) }
-    var background by remember { mutableStateOf(ThemePrefs.background) }
-    var second by remember { mutableStateOf(ThemePrefs.secondAccent) }
-    var tokens by remember { mutableStateOf(ThemePrefs.tokens()) }
+    var side by remember { mutableStateOf(if (isAppInDarkTheme()) ThemePrefs.SIDE_DARK else ThemePrefs.SIDE_LIGHT) }
+    var accent by remember(side) { mutableStateOf(ThemePrefs.accentFor(side)) }
+    var background by remember(side) { mutableStateOf(ThemePrefs.backgroundFor(side)) }
+    var second by remember(side) { mutableStateOf(ThemePrefs.secondFor(side)) }
+    var tokens by remember(side) { mutableStateOf(ThemePrefs.tokensFor(side)) }
     var openToken by remember { mutableStateOf<String?>(null) }
+
+    fun reload() {
+        enabled = ThemePrefs.enabled
+        accent = ThemePrefs.accentFor(side)
+        background = ThemePrefs.backgroundFor(side)
+        second = ThemePrefs.secondFor(side)
+        tokens = ThemePrefs.tokensFor(side)
+    }
 
     val preview = ThemePrefs.previewPalette(accent, background, second, tokens)
 
     fun apply(next: Map<String, Color> = tokens) {
         enabled = true
         tokens = next
-        ThemePrefs.setTheme(accent, background, second, next)
+        ThemePrefs.setThemeForSide(side, accent, background, second, next)
     }
 
     Column(
@@ -94,37 +107,73 @@ fun ThemeColorsScreen() {
                 onCheckedChange = { on ->
                     enabled = on
                     if (on) apply() else ThemePrefs.reset()
+                    reload()
                 }
             )
         }
 
+        GalleryHeader(
+            title = stringResource(R.string.appearance_gallery_dark_title),
+            hint = stringResource(R.string.appearance_gallery_dark_desc)
+        )
         PresetRow(
             title = stringResource(R.string.theme_themes_dark),
             presets = darkPresets,
-            accent = accent,
-            background = background,
+            accent = ThemePrefs.accentFor(ThemePrefs.SIDE_DARK),
+            background = ThemePrefs.backgroundFor(ThemePrefs.SIDE_DARK),
             onPick = { preset ->
                 accent = preset.accent
-                background = preset.background
-                second = preset.second
-                tokens = emptyMap()
-                apply(emptyMap())
+                ThemePrefs.applyPreset(preset)
+                reload()
             }
         )
 
+        GalleryHeader(
+            title = stringResource(R.string.appearance_gallery_light_title),
+            hint = stringResource(R.string.appearance_gallery_light_desc)
+        )
         PresetRow(
             title = stringResource(R.string.theme_themes_light),
             presets = lightPresets,
-            accent = accent,
-            background = background,
+            accent = ThemePrefs.accentFor(ThemePrefs.SIDE_LIGHT),
+            background = ThemePrefs.backgroundFor(ThemePrefs.SIDE_LIGHT),
             onPick = { preset ->
-                accent = preset.accent
-                background = preset.background
-                second = preset.second
-                tokens = emptyMap()
-                apply(emptyMap())
+                ThemePrefs.applyPreset(preset)
+                reload()
             }
         )
+
+        Text(stringResource(R.string.appearance_edit_side_title), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(
+                ThemePrefs.SIDE_DARK to stringResource(R.string.appearance_side_dark),
+                ThemePrefs.SIDE_LIGHT to stringResource(R.string.appearance_side_light)
+            ).forEach { (value, label) ->
+                val isSel = side == value
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { side = value },
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSel) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                    )
+                ) {
+                    Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
 
         ColorPicker(label = stringResource(R.string.theme_accent), color = accent, onColorChange = { accent = it; apply() })
         ColorPicker(label = stringResource(R.string.theme_background), color = background, onColorChange = { background = it; apply() })
@@ -234,11 +283,8 @@ fun ThemeColorsScreen() {
         OutlinedButton(
             onClick = {
                 enabled = false
-                accent = defaultPreset.accent
-                background = defaultPreset.background
-                second = defaultPreset.second
-                tokens = emptyMap()
                 ThemePrefs.reset()
+                reload()
             }
         ) { Text(stringResource(R.string.theme_back_to_palette)) }
 
@@ -257,6 +303,18 @@ private fun resolved(palette: CustomPalette, key: String): Color = when (key) {
     ThemeToken.SECOND -> palette.accentSoft
     ThemeToken.BACKGROUND -> palette.background
     else -> palette.background
+}
+
+@Composable
+private fun GalleryHeader(title: String, hint: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            hint,
+            fontSize = 11.5.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+        )
+    }
 }
 
 @Composable

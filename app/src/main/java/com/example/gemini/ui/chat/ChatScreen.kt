@@ -1677,10 +1677,13 @@ fun ChatScreen(
                         }
                     } else {
                         val currentDensity = androidx.compose.ui.platform.LocalDensity.current
-                        val customDensity = remember(currentDensity, chatFontScale) {
+                        val appFontScale = com.example.gemini.theme.LocalAppFontScale.current
+                        val customDensity = remember(currentDensity, chatFontScale, appFontScale) {
                             androidx.compose.ui.unit.Density(
                                 density = currentDensity.density,
-                                fontScale = currentDensity.fontScale * chatFontScale
+                                // The activity's font scale already carries the app text size; take it
+                                // back out so chat keeps Android's size × its own slider.
+                                fontScale = currentDensity.fontScale / appFontScale.coerceAtLeast(0.5f) * chatFontScale
                             )
                         }
 
