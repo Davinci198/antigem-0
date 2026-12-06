@@ -1,6 +1,6 @@
 {
-  "version_code": 174,
-  "version_name": "1.4.29",
+  "version_code": 175,
+  "version_name": "1.4.30",
   "min_supported_version_code": 1,
   "changelog": [
     "Comutator flotant: item Teams (deschide ecranul echipelor), adăugat automat și la instalările existente",
