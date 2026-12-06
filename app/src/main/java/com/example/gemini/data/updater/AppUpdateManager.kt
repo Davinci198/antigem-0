@@ -18,6 +18,63 @@ import java.util.concurrent.TimeUnit
 
 private const val TAG = "AppUpdateManager"
 private const val DEFAULT_VERSION_URL = "https://raw.githubusercontent.com/Davinci198/antigem-0/master/version.json"
+private const val UPDATE_PREFS = "app_update_prefs"
+private const val KEY_BETA_UPDATES_ON_AT = "beta_updates_on_at"
+
+/**
+ * The update channel (Settings > About > Updates), persisted in SharedPreferences.
+ *
+ * Beta is stored as the version code it was turned on at, so it lasts only until the next stable
+ * release is installed: that release has a different code and the switch reads as off. A beta build
+ * ([BuildConfig.IS_BETA], set by build.gradle.kts from the newer "beta" block of version.json) always
+ * has it on and cannot turn it off.
+ */
+object BetaUpdates {
+    fun isEnabled(context: Context): Boolean =
+        BuildConfig.IS_BETA || prefs(context).getInt(KEY_BETA_UPDATES_ON_AT, -1) == BuildConfig.VERSION_CODE
+
+    fun setEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().apply {
+            if (enabled) putInt(KEY_BETA_UPDATES_ON_AT, BuildConfig.VERSION_CODE) else remove(KEY_BETA_UPDATES_ON_AT)
+        }.apply()
+    }
+
+    /** A beta APK stays on the beta channel; only a stable install can switch back. */
+    fun isLocked(): Boolean = BuildConfig.IS_BETA
+
+    private fun prefs(context: Context) = context.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE)
+}
+
+private data class RemoteRelease(val code: Int, val name: String, val changelog: List<String>)
+
+private fun changelogOf(json: JSONObject): List<String> = when (val raw = json.opt("changelog")) {
+    is org.json.JSONArray -> (0 until raw.length()).map { raw.optString(it) }
+    is String -> listOf(raw)
+    else -> listOf("General improvements and bug fixes.")
+}
+
+/**
+ * The release this install follows. Without the beta channel it is the top level only, so a stable
+ * install never sees a beta. With it, the "beta" block wins when its version_code is higher: each
+ * next beta, and once a stable release passes it, the stable one (which turns the channel off).
+ */
+private fun releaseFor(context: Context, json: JSONObject): RemoteRelease {
+    val stable = RemoteRelease(
+        code = json.optInt("version_code", 0),
+        name = json.optString("version_name", "1.0.0"),
+        changelog = changelogOf(json)
+    )
+    if (!BetaUpdates.isEnabled(context)) return stable
+    val beta = json.optJSONObject("beta") ?: return stable
+    val betaCode = beta.optInt("version_code", 0)
+    val betaName = beta.optString("version_name", "")
+    val betaNameOk = Regex("""\d+\.\d+\.\d+-beta\.[1-9]\d*""").matches(betaName)
+    return if (betaCode > stable.code && betaNameOk) {
+        RemoteRelease(betaCode, betaName, changelogOf(beta))
+    } else {
+        stable
+    }
+}
 
 data class AppUpdateInfo(
     val versionCode: Int,
@@ -72,14 +129,11 @@ class AppUpdateManager(private val context: Context) {
             val rawJson = response.body?.string() ?: return@withContext Result.failure(Exception("Empty version response from server"))
 
             val json = JSONObject(rawJson)
-            val remoteVersionCode = json.optInt("version_code", 0)
-            val remoteVersionName = json.optString("version_name", "1.0.0")
+            val release = releaseFor(context, json)
+            val remoteVersionCode = release.code
+            val remoteVersionName = release.name
             val minSupportedCode = json.optInt("min_supported_version_code", 0)
-            val changelog = when (val raw = json.opt("changelog")) {
-                is org.json.JSONArray -> (0 until raw.length()).map { raw.optString(it) }
-                is String -> listOf(raw)
-                else -> listOf("General improvements and bug fixes.")
-            }
+            val changelog = release.changelog
             val isCritical = json.optBoolean("is_critical", false) || (BuildConfig.VERSION_CODE < minSupportedCode)
 
             // Auto-generate package-specific download URL based on remote version name and flavor

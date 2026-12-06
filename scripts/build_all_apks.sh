@@ -19,12 +19,27 @@ echo "================================================================="
 echo "🚀 Building AntiGem Packages in [${MODE^^}] mode"
 echo "================================================================="
 
-# Extract version from version.json
+# Extract version from version.json (mirror build.gradle.kts: pick the beta block when it is newer).
 VERSION_NAME="1.0.0"
 VERSION_CODE="1"
 if [[ -f "${ROOT_DIR}/version.json" ]]; then
-    VERSION_NAME=$(python3 -c "import json; print(json.load(open('${ROOT_DIR}/version.json')).get('version_name', '1.0.0'))" 2>/dev/null || echo "1.0.0")
-    VERSION_CODE=$(python3 -c "import json; print(json.load(open('${ROOT_DIR}/version.json')).get('version_code', 1))" 2>/dev/null || echo "1")
+    read -r VERSION_NAME VERSION_CODE < <(python3 - "${ROOT_DIR}/version.json" <<'PY' 2>/dev/null || echo "1.0.0 1"
+import json, re, sys
+v = json.load(open(sys.argv[1]))
+stable_code = int(v.get('version_code', 1) or 1)
+stable_name = str(v.get('version_name', '1.0.0') or '1.0.0')
+beta = v.get('beta') if isinstance(v.get('beta'), dict) else {}
+try:
+    beta_code = int(beta.get('version_code', 0) or 0)
+except Exception:
+    beta_code = 0
+beta_name = str(beta.get('version_name', '') or '')
+use_beta = beta_code > stable_code and bool(re.fullmatch(r'\d+\.\d+\.\d+-beta\.[1-9]\d*', beta_name))
+print(beta_name if use_beta else stable_name, beta_code if use_beta else stable_code)
+PY
+    )
+    VERSION_NAME="${VERSION_NAME:-1.0.0}"
+    VERSION_CODE="${VERSION_CODE:-1}"
 fi
 
 echo "📦 Version Name: v${VERSION_NAME} (Code: ${VERSION_CODE})"

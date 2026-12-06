@@ -168,6 +168,11 @@
     <string name="update_later">Later</string>
     <string name="update_install">Install</string>
     <string name="update_retry">Retry</string>
+    <string name="update_channel_title">Update channel</string>
+    <string name="update_channel_stable">Stable</string>
+    <string name="update_channel_beta">Beta</string>
+    <string name="update_channel_note">Beta gets test builds; it turns off by itself when the next stable release is installed.</string>
+    <string name="update_channel_locked">This is a beta build, so the channel stays on Beta.</string>
     <string name="notes_filter_all">All</string>
     <string name="notes_filter_notes">Notes</string>
     <string name="notes_filter_todos">To-dos</string>

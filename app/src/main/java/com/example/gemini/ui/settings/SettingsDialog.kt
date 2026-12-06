@@ -64,6 +64,7 @@ import kotlinx.coroutines.withContext
 import com.example.gemini.BuildConfig
 import com.example.gemini.data.updater.AppUpdateManager
 import com.example.gemini.data.updater.AppUpdateInfo
+import com.example.gemini.data.updater.BetaUpdates
 import com.example.gemini.ui.updater.AppUpdateDialog
 import com.example.gemini.data.local.LocalServerManager
 import android.app.DownloadManager
@@ -8849,6 +8850,35 @@ private fun AboutSubScreen(
     var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var updateCheckResultText by remember { mutableStateOf<String?>(null) }
     var isUpdateCheckError by remember { mutableStateOf(false) }
+    var betaUpdatesEnabled by remember { mutableStateOf(BetaUpdates.isEnabled(context)) }
+    val betaUpdatesLocked = remember { BetaUpdates.isLocked() }
+
+    fun runUpdateCheck() {
+        if (isCheckingUpdate) return
+        isCheckingUpdate = true
+        updateCheckResultText = null
+        isUpdateCheckError = false
+        coroutineScope.launch {
+            val updateManager = AppUpdateManager(context)
+            val checkResult = updateManager.checkForUpdates(forceCheck = true)
+            isCheckingUpdate = false
+            checkResult.onSuccess { info ->
+                if (info != null) {
+                    updateInfo = info
+                    updateCheckResultText = null
+                } else {
+                    isUpdateCheckError = false
+                    updateCheckResultText = context.getString(R.string.settings_update_current, BuildConfig.VERSION_NAME)
+                    Toast.makeText(context, context.getString(R.string.settings_update_current_toast), Toast.LENGTH_SHORT).show()
+                }
+            }.onFailure { err ->
+                isUpdateCheckError = true
+                val msg = err.localizedMessage ?: context.getString(R.string.settings_github_connect_failed)
+                updateCheckResultText = msg
+                Toast.makeText(context, context.getString(R.string.settings_update_failed, msg), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     // Bridge file tracking in public Downloads directory
     val downloadDir = remember { Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) }
@@ -9078,6 +9108,51 @@ private fun AboutSubScreen(
                     lineHeight = 16.sp
                 )
 
+                // Channel row: Stable / Beta. A beta APK locks it on; a stable one can turn it off.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.update_channel_title),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.update_channel_note),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 15.sp
+                        )
+                        if (betaUpdatesLocked) {
+                            Text(
+                                text = stringResource(R.string.update_channel_locked),
+                                fontSize = 11.sp,
+                                color = ClaudeTerracotta,
+                                lineHeight = 15.sp
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(if (betaUpdatesEnabled) R.string.update_channel_beta else R.string.update_channel_stable),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (betaUpdatesEnabled) ClaudeTerracotta else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Switch(
+                        checked = betaUpdatesEnabled,
+                        enabled = !betaUpdatesLocked,
+                        onCheckedChange = { enabled ->
+                            BetaUpdates.setEnabled(context, enabled)
+                            betaUpdatesEnabled = enabled
+                            if (enabled) runUpdateCheck()
+                        }
+                    )
+                }
+
                 if (updateCheckResultText != null) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -9106,33 +9181,7 @@ private fun AboutSubScreen(
                 }
 
                 Button(
-                    onClick = {
-                        if (!isCheckingUpdate) {
-                            isCheckingUpdate = true
-                            updateCheckResultText = null
-                            isUpdateCheckError = false
-                            coroutineScope.launch {
-                                val updateManager = AppUpdateManager(context)
-                                val checkResult = updateManager.checkForUpdates(forceCheck = true)
-                                isCheckingUpdate = false
-                                checkResult.onSuccess { info ->
-                                    if (info != null) {
-                                        updateInfo = info
-                                        updateCheckResultText = null
-                                    } else {
-                                        isUpdateCheckError = false
-                                        updateCheckResultText = context.getString(R.string.settings_update_current, BuildConfig.VERSION_NAME)
-                                        Toast.makeText(context, context.getString(R.string.settings_update_current_toast), Toast.LENGTH_SHORT).show()
-                                    }
-                                }.onFailure { err ->
-                                    isUpdateCheckError = true
-                                    val msg = err.localizedMessage ?: context.getString(R.string.settings_github_connect_failed)
-                                    updateCheckResultText = msg
-                                    Toast.makeText(context, context.getString(R.string.settings_update_failed, msg), Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }
-                    },
+                    onClick = { runUpdateCheck() },
                     enabled = !isCheckingUpdate,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
