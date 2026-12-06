@@ -64,8 +64,10 @@ import androidx.compose.foundation.BorderStroke
 @Composable
 fun ThemeColorsScreen() {
     ThemePrefs.version.value
+    // LocalIsDarkTheme is a composition local: read it here, not inside remember{}.
+    val darkNow = isAppInDarkTheme()
     var enabled by remember { mutableStateOf(ThemePrefs.enabled) }
-    var side by remember { mutableStateOf(if (isAppInDarkTheme()) ThemePrefs.SIDE_DARK else ThemePrefs.SIDE_LIGHT) }
+    var side by remember { mutableStateOf(if (darkNow) ThemePrefs.SIDE_DARK else ThemePrefs.SIDE_LIGHT) }
     var accent by remember(side) { mutableStateOf(ThemePrefs.accentFor(side)) }
     var background by remember(side) { mutableStateOf(ThemePrefs.backgroundFor(side)) }
     var second by remember(side) { mutableStateOf(ThemePrefs.secondFor(side)) }
