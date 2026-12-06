@@ -27,10 +27,13 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,10 +50,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gemini.R
+import com.example.gemini.data.daemon.FsFindResult
 import com.example.gemini.data.daemon.FsItemNode
 import com.example.gemini.data.daemon.IdeApiClient
+import com.example.gemini.data.file.FsRoot
 import com.example.gemini.data.file.FsRoots
 import com.example.gemini.theme.ClaudeTerracotta
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -85,9 +91,19 @@ fun FilesScreen(
     val prefs = remember { context.getSharedPreferences("files_screen", Context.MODE_PRIVATE) }
     var sort by rememberSaveable { mutableStateOf(prefs.getString("sort", SORT_NAME) ?: SORT_NAME) }
     var sortMenu by remember { mutableStateOf(false) }
-    val visibleItems = remember(items, search, sort) {
+    var showHidden by rememberSaveable { mutableStateOf(prefs.getBoolean("show_hidden", true)) }
+    var deepSearch by remember { mutableStateOf(false) }
+    var deepSearchResults by remember { mutableStateOf<FsFindResult?>(null) }
+    var deepSearchLoading by remember { mutableStateOf(false) }
+    val deepQuery = search.orEmpty().trim()
+    val deepMode = deepSearch && deepQuery.length >= 2
+    val deepShown = deepMode && deepSearchResults != null
+    val visibleItems = remember(items, search, sort, showHidden, deepSearch, deepSearchResults) {
         val query = search.orEmpty().trim()
-        val filtered = if (query.isEmpty()) items else items.filter { it.name.contains(query, ignoreCase = true) }
+        val deep = deepSearch && deepSearchResults != null && query.length >= 2
+        val base = if (deep) deepSearchResults!!.matches else items
+        val listed = if (showHidden) base else base.filterNot { it.name.startsWith(".") }
+        val filtered = if (query.isEmpty() || deep) listed else listed.filter { it.name.contains(query, ignoreCase = true) }
         val order: Comparator<FsItemNode> = when (sort) {
             SORT_SIZE -> compareByDescending { it.size }
             SORT_MODIFIED -> compareByDescending { it.modTime }
@@ -109,6 +125,7 @@ fun FilesScreen(
     var renameText by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf<FsItemNode?>(null) }
     var details by remember { mutableStateOf<FsItemNode?>(null) }
+    var preview by remember { mutableStateOf<FsItemNode?>(null) }
     var creatingFolder by remember { mutableStateOf(false) }
     var folderName by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -121,6 +138,9 @@ fun FilesScreen(
         val safePath = if (FsRoots.isAllowed(context, path)) FsRoots.normalize(path) else "~"
         isLoading = true
         error = null
+        // Recursive results belong to the folder they were found in; drop them before the new listing.
+        deepSearchResults = null
+        deepSearchLoading = false
         val result = IdeApiClient.browseDirectory(safePath)
         if (generation != loadGeneration) return
         if (result == null) {
@@ -151,7 +171,8 @@ fun FilesScreen(
             items = result.items.sortedWith(compareByDescending<FsItemNode> { it.isDir }.thenBy { it.name.lowercase() })
         }
         isLoading = false
-        selectedPaths.retainAll(items.map { it.path }.toSet())
+        // A recursive result can be selected without ever being in `items`; keep those while that mode is on.
+        if (!deepMode) selectedPaths.retainAll(items.map { it.path }.toSet())
         loadedOnce = true
     }
 
@@ -170,9 +191,33 @@ fun FilesScreen(
     BackHandler(enabled = isVisible) {
         when {
             selecting -> selectedPaths.clear()
-            search != null -> search = null
+            search != null -> {
+                search = null
+                deepSearch = false
+                deepSearchResults = null
+            }
             canGoUp -> navigate(parentPath)
             else -> onClose()
+        }
+    }
+
+    // Deep search effect
+    val searchQuery = search?.trim().orEmpty()
+    LaunchedEffect(searchQuery, deepSearch, currentPath) {
+        if (deepSearch && searchQuery.length >= 2) {
+            val queryToSearch = searchQuery.trim()
+            deepSearchLoading = true
+            delay(500)
+            val result = IdeApiClient.findFiles(currentPath, queryToSearch)
+            // The coroutine above is cancelled on a new keystroke, but a blocking HTTP call can
+            // still return; only the answer for what the field says now may be shown.
+            if (search?.trim() == queryToSearch) {
+                deepSearchResults = result
+                deepSearchLoading = false
+            }
+        } else {
+            deepSearchResults = null
+            deepSearchLoading = false
         }
     }
 
@@ -210,6 +255,11 @@ fun FilesScreen(
                     onClick = {
                         when {
                             selecting -> selectedPaths.clear()
+                            search != null -> {
+                                search = null
+                                deepSearch = false
+                                deepSearchResults = null
+                            }
                             canGoUp -> navigate(parentPath)
                             else -> onClose()
                         }
@@ -286,6 +336,20 @@ fun FilesScreen(
                     }
                 }
                 IconButton(
+                    onClick = {
+                        val next = !showHidden
+                        showHidden = next
+                        prefs.edit().putBoolean("show_hidden", next).apply()
+                    },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = if (showHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = stringResource(if (showHidden) R.string.files_hidden_hide else R.string.files_hidden_show),
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                IconButton(
                     onClick = { folderName = ""; creatingFolder = true },
                     modifier = Modifier.size(34.dp)
                 ) {
@@ -300,18 +364,29 @@ fun FilesScreen(
                     Text(stringResource(R.string.files_screen_search))
                 }
             } else {
-                OutlinedTextField(
-                    value = search.orEmpty(),
-                    onValueChange = { search = it },
-                    label = { Text(stringResource(R.string.files_screen_search)) },
-                    trailingIcon = {
-                        IconButton(onClick = { search = null }) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.files_screen_close_search))
-                        }
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = search.orEmpty(),
+                        onValueChange = { search = it },
+                        label = { Text(stringResource(R.string.files_screen_search)) },
+                        trailingIcon = {
+                            IconButton(onClick = { search = null; deepSearch = false; deepSearchResults = null }) {
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.files_screen_close_search))
+                            }
+                        },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = deepSearch,
+                        onClick = { deepSearch = !deepSearch },
+                        label = { Text(stringResource(R.string.files_search_subfolders)) }
+                    )
+                }
             }
 
             // Roots
@@ -343,7 +418,46 @@ fun FilesScreen(
                 }
             }
 
+            // Breadcrumbs for the current path, below the roots strip.
+            val breadcrumbs = remember(currentPath, roots) { breadcrumbEntries(context, roots, currentPath) }
+            if (breadcrumbs.isNotEmpty()) {
+                val shown = if (breadcrumbs.size > MAX_BREADCRUMBS) breadcrumbs.takeLast(MAX_BREADCRUMBS) else breadcrumbs
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (shown.size < breadcrumbs.size) {
+                        Text(text = "…", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+                        Text(text = "/", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
+                    }
+                    shown.forEachIndexed { index, crumb ->
+                        if (index > 0) {
+                            Text(text = "/", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
+                        }
+                        val isLast = index == shown.lastIndex
+                        val canOpen = !isLast && FsRoots.isAllowed(context, crumb.target)
+                        Text(
+                            text = crumb.label,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isLast) MaterialTheme.colorScheme.onSurface else ClaudeTerracotta,
+                            modifier = Modifier
+                                .clickable(enabled = canOpen) { navigate(crumb.target) }
+                                .padding(horizontal = 2.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+
             when {
+                deepSearchLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = ClaudeTerracotta, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                }
+
                 isLoading && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = ClaudeTerracotta, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
                 }
@@ -385,7 +499,11 @@ fun FilesScreen(
                     Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f), modifier = Modifier.size(40.dp))
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = stringResource(if (items.isEmpty()) R.string.files_screen_empty else R.string.files_screen_no_matches),
+                        text = stringResource(
+                            if (deepShown) R.string.files_search_empty_deep
+                            else if (items.isEmpty()) R.string.files_screen_empty
+                            else R.string.files_screen_no_matches
+                        ),
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                     )
@@ -397,6 +515,17 @@ fun FilesScreen(
                     contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    // Truncated message
+                    if (deepShown && deepSearchResults?.truncated == true) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.files_search_truncated, deepSearchResults!!.matches.size),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     items(visibleItems, key = { it.path }) { item ->
                         FileRow(
                             item = item,
@@ -413,7 +542,8 @@ fun FilesScreen(
                                     selected = item
                                     renameText = item.name
                                 }
-                            }
+                            },
+                            showParentPath = deepShown
                         )
                     }
                 }
@@ -431,6 +561,32 @@ fun FilesScreen(
                     ActionRow(Icons.Outlined.OpenInNew, stringResource(if (item.isDir) R.string.files_screen_open_folder else R.string.files_screen_open_in_ide)) {
                         selected = null
                         if (item.isDir) navigate(item.path) else openFile(item)
+                    }
+                    if (!item.isDir) {
+                        ActionRow(Icons.Outlined.OpenInNew, stringResource(R.string.files_open_with)) {
+                            selected = null
+                            val launched = FileShare.openWith(
+                                context, item.path, item.name, item.ext,
+                                context.getString(R.string.files_open_with)
+                            )
+                            if (!launched) scope.launch {
+                                snackbar.showSnackbar(context.getString(R.string.files_share_unavailable))
+                            }
+                        }
+                        ActionRow(Icons.Outlined.Share, stringResource(R.string.files_share)) {
+                            selected = null
+                            val launched = FileShare.share(
+                                context, item.path, item.name, item.ext,
+                                context.getString(R.string.files_share)
+                            )
+                            if (!launched) scope.launch {
+                                snackbar.showSnackbar(context.getString(R.string.files_share_unavailable))
+                            }
+                        }
+                        ActionRow(Icons.Outlined.Visibility, stringResource(R.string.files_preview)) {
+                            preview = item
+                            selected = null
+                        }
                     }
                     ActionRow(Icons.Outlined.ContentCopy, stringResource(R.string.files_screen_copy_path)) {
                         clipboard.setText(AnnotatedString(item.path))
@@ -604,6 +760,16 @@ fun FilesScreen(
             }
         )
     }
+
+    // Read-only preview, layered over Files so the folder does not change underneath.
+    preview?.let { item ->
+        FilePreviewSheet(
+            path = item.path,
+            name = item.name,
+            onOpenInIde = onOpenInIde,
+            onDismiss = { preview = null }
+        )
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -612,7 +778,8 @@ private fun FileRow(
     item: FsItemNode,
     checked: Boolean?,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    showParentPath: Boolean = false
 ) {
     Surface(
         shape = RoundedCornerShape(9.dp),
@@ -643,18 +810,23 @@ private fun FileRow(
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                val meta = buildString {
-                    if (!item.isDir) {
-                        append(formatSize(item.size))
-                        if (item.modTime > 0) append(" · ")
+                val secondLine = if (showParentPath) {
+                    item.path.substringBeforeLast('/', ".")
+                } else {
+                    buildString {
+                        if (!item.isDir) {
+                            append(formatSize(item.size))
+                            if (item.modTime > 0) append(" · ")
+                        }
+                        if (item.modTime > 0) append(formatDate(item.modTime))
                     }
-                    if (item.modTime > 0) append(formatDate(item.modTime))
                 }
-                if (meta.isNotEmpty()) {
+                if (secondLine.isNotEmpty()) {
                     Text(
-                        text = meta,
+                        text = secondLine,
                         fontSize = 10.5.sp,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                     )
                 }
@@ -706,6 +878,33 @@ private fun ActionRow(icon: ImageVector, label: String, isDestructive: Boolean =
 /** A single path segment: no separators, no "." or "..", not blank. */
 private fun isValidEntryName(name: String): Boolean =
     name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name
+
+private data class Breadcrumb(val label: String, val target: String)
+
+private const val MAX_BREADCRUMBS = 5
+
+/**
+ * Breadcrumb entries for [path]: the label of the root that contains it first, then one
+ * entry per remaining segment, each carrying the concrete prefix it navigates to.
+ */
+private fun breadcrumbEntries(context: Context, roots: List<FsRoot>, path: String): List<Breadcrumb> {
+    val normalized = FsRoots.normalize(path).trimEnd('/')
+    if (normalized.isEmpty()) return emptyList()
+    val root = FsRoots.rootFor(context, roots, normalized) ?: return emptyList()
+    if (normalized == "~") return listOf(Breadcrumb(root.label, root.path))
+    val base = (if (root.path == "~") FsRoots.homePath(context) else root.path).trimEnd('/')
+    if (base.isEmpty() || (normalized != base && !normalized.startsWith("$base/"))) return emptyList()
+    val rest = normalized.removePrefix(base).trim('/')
+    val entries = mutableListOf(Breadcrumb(root.label, root.path))
+    var prefix = base
+    if (rest.isNotEmpty()) {
+        rest.split('/').filter { it.isNotEmpty() }.forEach { segment ->
+            prefix = "$prefix/$segment"
+            entries += Breadcrumb(segment, prefix)
+        }
+    }
+    return entries
+}
 
 private fun fileIcon(ext: String): ImageVector = when (ext.trimStart('.').lowercase()) {
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg" -> Icons.Outlined.Image

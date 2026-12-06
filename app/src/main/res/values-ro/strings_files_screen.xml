@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="files_screen_search">Caută în acest folder</string>
+    <string name="files_search_subfolders">Și în subfoldere</string>
+    <string name="files_search_empty_deep">Niciun nume nu corespunde în subfoldere.</string>
+    <string name="files_search_truncated">Primele %1$d rezultate; restrânge căutarea.</string>
     <string name="files_screen_close_search">Închide căutarea</string>
     <string name="files_screen_no_matches">Niciun nume nu corespunde căutării.</string>
     <string name="files_screen_title">Fișiere</string>
@@ -13,6 +16,9 @@
     <string name="files_screen_cannot_open">Fișierul nu poate fi afișat în editor (binar sau prea mare).</string>
     <string name="files_screen_open_folder">Deschide folderul</string>
     <string name="files_screen_open_in_ide">Deschide în IDE</string>
+    <string name="files_open_with">Deschide cu altă aplicație</string>
+    <string name="files_share">Trimite</string>
+    <string name="files_share_unavailable">Fișierul este în afara a ceea ce aplicația poate trimite.</string>
     <string name="files_screen_copy_path">Copiază calea</string>
     <string name="files_screen_rename">Redenumește</string>
     <string name="files_screen_delete">Șterge</string>
@@ -42,4 +48,12 @@
     <string name="files_sort_name">Nume</string>
     <string name="files_sort_size">Mărime, cele mari primele</string>
     <string name="files_sort_modified">Modificare, cele noi primele</string>
+    <string name="files_preview">Previzualizare</string>
+    <string name="files_preview_truncated">Previzualizare limitată la primele 20 000 de caractere.</string>
+    <string name="files_preview_binary">Fișier binar; nu are ce afișa ca text.</string>
+    <string name="files_preview_too_large">Fișierul e prea mare pentru previzualizare.</string>
+    <string name="files_preview_failed">Fișierul nu a putut fi citit.</string>
+    <string name="files_preview_copy">Copiază textul</string>
+    <string name="files_hidden_show">Arată fișierele ascunse</string>
+    <string name="files_hidden_hide">Ascunde fișierele ascunse</string>
 </resources>

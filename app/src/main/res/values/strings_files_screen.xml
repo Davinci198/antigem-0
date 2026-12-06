@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="files_screen_search">Search this folder</string>
+    <string name="files_search_subfolders">Inside subfolders</string>
+    <string name="files_search_empty_deep">No file name matches in subfolders.</string>
+    <string name="files_search_truncated">First %1$d results; narrow the search.</string>
     <string name="files_screen_close_search">Close search</string>
     <string name="files_screen_no_matches">No names match your search.</string>
     <string name="files_screen_title">Files</string>
@@ -13,6 +16,9 @@
     <string name="files_screen_cannot_open">This file cannot be shown in the editor (binary or too large).</string>
     <string name="files_screen_open_folder">Open folder</string>
     <string name="files_screen_open_in_ide">Open in IDE</string>
+    <string name="files_open_with">Open with another app</string>
+    <string name="files_share">Share</string>
+    <string name="files_share_unavailable">This file is outside what the app may share.</string>
     <string name="files_screen_copy_path">Copy path</string>
     <string name="files_screen_rename">Rename</string>
     <string name="files_screen_delete">Delete</string>
@@ -42,4 +48,12 @@
     <string name="files_sort_name">Name</string>
     <string name="files_sort_size">Size, largest first</string>
     <string name="files_sort_modified">Modified, newest first</string>
+    <string name="files_preview">Preview</string>
+    <string name="files_preview_truncated">Preview limited to the first 20 000 characters.</string>
+    <string name="files_preview_binary">This is a binary file; there is nothing to show as text.</string>
+    <string name="files_preview_too_large">This file is too large to preview.</string>
+    <string name="files_preview_failed">The file could not be read.</string>
+    <string name="files_preview_copy">Copy text</string>
+    <string name="files_hidden_show">Show hidden files</string>
+    <string name="files_hidden_hide">Hide hidden files</string>
 </resources>

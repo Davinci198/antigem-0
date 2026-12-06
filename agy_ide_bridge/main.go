@@ -364,7 +364,7 @@ func main() {
 	}
 
 	// OpenCode: one `opencode serve` for all its chats, relayed under /api/opencode/x/. Off with --no-opencode,
-// which is also what the app passes when the OpenCode agent is turned off in settings, so the CLI is never run.
+	// which is also what the app passes when the OpenCode agent is turned off in settings, so the CLI is never run.
 	var openCodeMgr *opencode.Manager
 	if noOpenCode {
 		mux.HandleFunc("/api/opencode/", func(w http.ResponseWriter, r *http.Request) {
@@ -493,6 +493,7 @@ func main() {
 	mux.HandleFunc("/api/projects/remove", h.ProjectsRemoveHandler)
 	mux.HandleFunc("/api/projects/create", h.CreateProjectHandler)
 	mux.HandleFunc("/api/fs/browse", h.FsBrowseHandler)
+	mux.HandleFunc("/api/fs/find", h.FsFindHandler)
 	mux.HandleFunc("/api/fs/mkdir", h.FsMkdirHandler)
 	mux.HandleFunc("/api/tree", h.FileTreeHandler)
 	mux.HandleFunc("/api/file/read", h.FileReadHandler)

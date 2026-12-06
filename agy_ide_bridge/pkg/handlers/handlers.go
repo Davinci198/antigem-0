@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -1250,6 +1251,109 @@ func (h *Handler) FsBrowseHandler(w http.ResponseWriter, r *http.Request) {
 		HomePath:    homeDir,
 		Directories: subdirs,
 		Items:       items,
+	})
+}
+
+// FsFindHandler handles recursive file search by name (case-insensitive substring).
+// Query params: dir (default home), q (required), limit (default 200, clamp 1..500).
+// Walks with max depth 8, skips .git directories, reports truncated=true if limit reached.
+func (h *Handler) FsFindHandler(w http.ResponseWriter, r *http.Request) {
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		homeDir = h.Cfg.ProjectsBaseDir
+	}
+
+	dir := strings.TrimSpace(r.URL.Query().Get("dir"))
+	if dir == "" || dir == "~" {
+		dir = homeDir
+	} else if strings.HasPrefix(dir, "~/") {
+		dir = filepath.Join(homeDir, strings.TrimPrefix(dir, "~/"))
+	}
+	dir = filepath.Clean(dir)
+
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if query == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "q is required"})
+		return
+	}
+
+	limitParam := r.URL.Query().Get("limit")
+	limit := 200
+	if limitParam != "" {
+		if parsed, err := strconv.Atoi(limitParam); err == nil {
+			if parsed < 1 {
+				parsed = 1
+			} else if parsed > 500 {
+				parsed = 500
+			}
+			limit = parsed
+		}
+	}
+
+	var matches []models.FsItemNode
+	truncated := false
+	queryLower := strings.ToLower(query)
+
+	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			// Skip unreadable directories/files
+			return nil
+		}
+
+		// Skip .git directories
+		if d.IsDir() && d.Name() == ".git" {
+			return fs.SkipDir
+		}
+
+		// Check depth (max 8 below start dir)
+		if d.IsDir() {
+			relPath, err := filepath.Rel(dir, path)
+			if err == nil && relPath != "." {
+				depth := len(strings.Split(relPath, string(filepath.Separator)))
+				if depth > 8 {
+					return fs.SkipDir
+				}
+			}
+		}
+
+		// Check for name match (case-insensitive substring). Folders match too: people
+		// search for a folder name as often as for a file, and a result they cannot
+		// navigate into is useless. The starting folder itself is not a result.
+		name := d.Name()
+		if path != dir && strings.Contains(strings.ToLower(name), queryLower) {
+			info, infoErr := d.Info()
+			if infoErr != nil {
+				return nil
+			}
+
+			entry := models.FsItemNode{
+				Name:    name,
+				Path:    path,
+				IsDir:   d.IsDir(),
+				Size:    info.Size(),
+				ModTime: info.ModTime().UnixMilli(),
+			}
+			if !d.IsDir() {
+				if ext := strings.ToLower(filepath.Ext(name)); ext != "" {
+					entry.Ext = ext
+				}
+			} else {
+				entry.Size = 0
+			}
+			matches = append(matches, entry)
+
+			if len(matches) >= limit {
+				truncated = true
+				return fs.SkipAll
+			}
+		}
+
+		return nil
+	})
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"matches":   matches,
+		"truncated": truncated,
 	})
 }
 
