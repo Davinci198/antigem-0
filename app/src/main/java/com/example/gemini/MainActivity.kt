@@ -180,6 +180,7 @@ class MainActivity : ComponentActivity() {
             // The harness page is hidden, not closed: the chip brings it back as it was.
             var dshWebMinimized by remember { mutableStateOf(false) }
             var previousViewMode by remember { mutableStateOf(AppViewMode.CHAT) }
+            var showSwitcherOverview by remember { mutableStateOf(false) }
 
             LaunchedEffect(requestedMode) {
                 requestedMode?.let { mode ->
@@ -231,6 +232,9 @@ class MainActivity : ComponentActivity() {
             val floatingSwitcherPosY by chatViewModel.floatingSwitcherPosY.collectAsState()
             val floatingSwitcherHandleIcon by chatViewModel.floatingSwitcherHandleIcon.collectAsState()
             val floatingSwitcherScale by chatViewModel.floatingSwitcherScale.collectAsState()
+            val floatingSwitcherOverviewEnabled by chatViewModel.floatingSwitcherOverviewEnabled.collectAsState()
+            val floatingSwitcherKeepAboveInput by chatViewModel.floatingSwitcherKeepAboveInput.collectAsState()
+            val floatingSwitcherLocked by chatViewModel.floatingSwitcherLocked.collectAsState()
             val isFloatingDiagnosticsEnabled by chatViewModel.isFloatingDiagnosticsEnabled.collectAsState()
             val isNetworkInspectorEnabled by chatViewModel.isNetworkInspectorEnabled.collectAsState()
             val isFloatingNetworkInspectorEnabled by chatViewModel.isFloatingNetworkInspectorEnabled.collectAsState()
@@ -330,7 +334,10 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     } else {
-                        BackHandler(enabled = currentViewMode != AppViewMode.CHAT && currentViewMode != AppViewMode.BROWSER) {
+                        BackHandler(enabled = showSwitcherOverview) {
+                            showSwitcherOverview = false
+                        }
+                        BackHandler(enabled = !showSwitcherOverview && currentViewMode != AppViewMode.CHAT && currentViewMode != AppViewMode.BROWSER) {
                             currentViewMode =
                                 if (previousViewMode != currentViewMode && previousViewMode != AppViewMode.BROWSER) previousViewMode else AppViewMode.CHAT
                         }
@@ -619,6 +626,10 @@ class MainActivity : ComponentActivity() {
                                         savedPosYRatio = floatingSwitcherPosY,
                                         handleIcon = floatingSwitcherHandleIcon,
                                         scale = floatingSwitcherScale,
+                                        keepAboveInput = floatingSwitcherKeepAboveInput,
+                                        positionLocked = floatingSwitcherLocked,
+                                        overviewEnabled = floatingSwitcherOverviewEnabled,
+                                        onOpenOverview = { showSwitcherOverview = true },
                                         onOrientationChange = { chatViewModel.setFloatingSwitcherOrientation(it) },
                                         onNavigateToChat = {
                                             previousViewMode = currentViewMode
@@ -654,6 +665,17 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onPositionSaved = { x, y ->
                                             chatViewModel.saveFloatingSwitcherPosition(x, y)
+                                        }
+                                    )
+                                }
+
+                                if (showSwitcherOverview) {
+                                    com.example.gemini.ui.components.SwitcherOverviewOverlay(
+                                        currentViewMode = currentViewMode,
+                                        onDismiss = { showSwitcherOverview = false },
+                                        onSelect = { mode ->
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = mode
                                         }
                                     )
                                 }

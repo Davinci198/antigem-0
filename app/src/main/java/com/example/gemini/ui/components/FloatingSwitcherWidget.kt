@@ -85,7 +85,11 @@ fun FloatingSwitcherWidget(
     savedPosYRatio: Float, // 0.0 .. 1.0 (default ~0.50f)
     handleIcon: String = "grid", // collapsed pill icon id, see FloatingSwitcherHandleIcons
     scale: Float = 1f, // size of the pill and its panel together, 1 = normal
-    onOrientationChange: (String) -> Unit = {}, // long-press on the collapsed pill flips VERTICAL/HORIZONTAL
+    keepAboveInput: Boolean = true,
+    positionLocked: Boolean = false,
+    overviewEnabled: Boolean = false,
+    onOpenOverview: () -> Unit = {},
+    onOrientationChange: (String) -> Unit = {}, // long-press on the collapsed pill flips VERTICAL/HORIZONTAL (when overview disabled)
     onNavigateToChat: () -> Unit,
     onNavigateToIde: () -> Unit,
     onNavigateToBrowser: () -> Unit,
@@ -160,7 +164,7 @@ fun FloatingSwitcherWidget(
 
     val imeBottomPx = WindowInsets.ime.getBottom(density).toFloat()
     val navBarsBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
-    val effectiveBottomInset = maxOf(imeBottomPx, navBarsBottomPx)
+    val effectiveBottomInset = if (keepAboveInput) maxOf(imeBottomPx, navBarsBottomPx) else navBarsBottomPx
 
     // Scale resizes the pill and its panel together without touching the saved position: the screen
     // size and the insets above are read with the real density, only the widget itself is drawn denser.
@@ -200,8 +204,8 @@ fun FloatingSwitcherWidget(
                         widgetSize = newSize
                     }
                 }
-                .pointerInput(Unit) {
-                    detectDragGestures(
+                .pointerInput(positionLocked) {
+                    if (!positionLocked) detectDragGestures(
                         onDragStart = {
                             isDragging = true
                             lastInteractionTimestamp = System.currentTimeMillis()
@@ -265,9 +269,13 @@ fun FloatingSwitcherWidget(
                                 },
                                 onLongClick = {
                                     lastInteractionTimestamp = System.currentTimeMillis()
-                                    val next = if (isVertical) "HORIZONTAL" else "VERTICAL"
-                                    shownOrientation = next
-                                    onOrientationChange(next)
+                                    if (overviewEnabled) {
+                                        onOpenOverview()
+                                    } else {
+                                        val next = if (isVertical) "HORIZONTAL" else "VERTICAL"
+                                        shownOrientation = next
+                                        onOrientationChange(next)
+                                    }
                                 }
                             )
                             .padding(horizontal = 9.dp, vertical = 9.dp),

@@ -220,7 +220,13 @@ fun SettingsDialog(
     floatingSwitcherAutoCollapseSec: Int = 0,
     floatingSwitcherHandleIcon: String = "grid",
     floatingSwitcherScale: Float = 1f,
+    floatingSwitcherOverviewEnabled: Boolean = false,
+    floatingSwitcherKeepAboveInput: Boolean = true,
+    floatingSwitcherLocked: Boolean = false,
     onToggleFloatingSwitcher: (Boolean) -> Unit = {},
+    onToggleFloatingSwitcherOverview: (Boolean) -> Unit = {},
+    onToggleFloatingSwitcherKeepAboveInput: (Boolean) -> Unit = {},
+    onToggleFloatingSwitcherLocked: (Boolean) -> Unit = {},
     onSetFloatingSwitcherOrientation: (String) -> Unit = {},
     onSetFloatingSwitcherItems: (List<String>) -> Unit = {},
     onSetFloatingSwitcherAutoCollapseSec: (Int) -> Unit = {},
@@ -446,6 +452,9 @@ fun SettingsDialog(
                         floatingSwitcherAutoCollapseSec = floatingSwitcherAutoCollapseSec,
                         floatingSwitcherHandleIcon = floatingSwitcherHandleIcon,
                         floatingSwitcherScale = floatingSwitcherScale,
+                        floatingSwitcherOverviewEnabled = floatingSwitcherOverviewEnabled,
+                        floatingSwitcherKeepAboveInput = floatingSwitcherKeepAboveInput,
+                        floatingSwitcherLocked = floatingSwitcherLocked,
                         cardBg = cardBg,
                         cardBorder = cardBorder,
                         onSetThemeMode = onSetThemeMode,
@@ -457,6 +466,9 @@ fun SettingsDialog(
                         onSetFloatingSwitcherAutoCollapseSec = onSetFloatingSwitcherAutoCollapseSec,
                         onSetFloatingSwitcherHandleIcon = onSetFloatingSwitcherHandleIcon,
                         onSetFloatingSwitcherScale = onSetFloatingSwitcherScale,
+                        onToggleFloatingSwitcherOverview = onToggleFloatingSwitcherOverview,
+                        onToggleFloatingSwitcherKeepAboveInput = onToggleFloatingSwitcherKeepAboveInput,
+                        onToggleFloatingSwitcherLocked = onToggleFloatingSwitcherLocked,
                         onResetFloatingSwitcherPosition = onResetFloatingSwitcherPosition,
                         onOpenColors = { currentSection = SettingsSection.THEME_COLORS }
                     )
@@ -1185,6 +1197,9 @@ private fun AppearanceSubScreen(
     floatingSwitcherAutoCollapseSec: Int,
     floatingSwitcherHandleIcon: String,
     floatingSwitcherScale: Float,
+    floatingSwitcherOverviewEnabled: Boolean = false,
+    floatingSwitcherKeepAboveInput: Boolean = true,
+    floatingSwitcherLocked: Boolean = false,
     cardBg: Color,
     cardBorder: BorderStroke,
     onSetThemeMode: (String) -> Unit,
@@ -1196,6 +1211,9 @@ private fun AppearanceSubScreen(
     onSetFloatingSwitcherAutoCollapseSec: (Int) -> Unit,
     onSetFloatingSwitcherHandleIcon: (String) -> Unit,
     onSetFloatingSwitcherScale: (Float) -> Unit,
+    onToggleFloatingSwitcherOverview: (Boolean) -> Unit = {},
+    onToggleFloatingSwitcherKeepAboveInput: (Boolean) -> Unit = {},
+    onToggleFloatingSwitcherLocked: (Boolean) -> Unit = {},
     onResetFloatingSwitcherPosition: () -> Unit,
     onOpenColors: () -> Unit
 ) {
@@ -1886,6 +1904,93 @@ private fun AppearanceSubScreen(
                             activeTrackColor = ClaudeTerracotta
                         )
                     )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Page overview toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.settings_switcher_overview_enabled),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.settings_switcher_overview_enabled_desc),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                            )
+                        }
+                        Switch(
+                            checked = floatingSwitcherOverviewEnabled,
+                            onCheckedChange = onToggleFloatingSwitcherOverview,
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ClaudeTerracotta)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Keep above input toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.settings_switcher_keep_above_input),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.settings_switcher_keep_above_input_desc),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                            )
+                        }
+                        Switch(
+                            checked = floatingSwitcherKeepAboveInput,
+                            onCheckedChange = onToggleFloatingSwitcherKeepAboveInput,
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ClaudeTerracotta)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Lock position toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.settings_switcher_lock_position),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.settings_switcher_lock_position_desc),
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                            )
+                        }
+                        Switch(
+                            checked = floatingSwitcherLocked,
+                            onCheckedChange = onToggleFloatingSwitcherLocked,
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ClaudeTerracotta)
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(14.dp))
 

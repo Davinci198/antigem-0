@@ -614,4 +614,11 @@
     <string name="settings_language_restart_body">The app language changes after a restart.</string>
     <string name="settings_language_restart_now">Restart now</string>
     <string name="settings_language_restart_later">Later</string>
+
+    <string name="settings_switcher_overview_enabled">Page overview</string>
+    <string name="settings_switcher_overview_enabled_desc">Long-press the pill to see all screens and switch</string>
+    <string name="settings_switcher_keep_above_input">Keep above input box</string>
+    <string name="settings_switcher_keep_above_input_desc">Keep the pill above the keyboard while typing</string>
+    <string name="settings_switcher_lock_position">Lock position</string>
+    <string name="settings_switcher_lock_position_desc">Dragging the pill moves nothing</string>
 </resources>

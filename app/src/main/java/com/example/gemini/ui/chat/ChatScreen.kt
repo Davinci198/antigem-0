@@ -285,6 +285,9 @@ fun ChatScreen(
     val floatingSwitcherAutoCollapseSec by viewModel.floatingSwitcherAutoCollapseSec.collectAsState()
     val floatingSwitcherHandleIcon by viewModel.floatingSwitcherHandleIcon.collectAsState()
     val floatingSwitcherScale by viewModel.floatingSwitcherScale.collectAsState()
+    val floatingSwitcherOverviewEnabled by viewModel.floatingSwitcherOverviewEnabled.collectAsState()
+    val floatingSwitcherKeepAboveInput by viewModel.floatingSwitcherKeepAboveInput.collectAsState()
+    val floatingSwitcherLocked by viewModel.floatingSwitcherLocked.collectAsState()
     val isFloatingDiagnosticsEnabled by viewModel.isFloatingDiagnosticsEnabled.collectAsState()
     val isNetworkInspectorEnabled by viewModel.isNetworkInspectorEnabled.collectAsState()
     val isFloatingNetworkInspectorEnabled by viewModel.isFloatingNetworkInspectorEnabled.collectAsState()
@@ -2659,12 +2662,18 @@ fun ChatScreen(
             floatingSwitcherAutoCollapseSec = floatingSwitcherAutoCollapseSec,
             floatingSwitcherHandleIcon = floatingSwitcherHandleIcon,
             floatingSwitcherScale = floatingSwitcherScale,
+            floatingSwitcherOverviewEnabled = floatingSwitcherOverviewEnabled,
+            floatingSwitcherKeepAboveInput = floatingSwitcherKeepAboveInput,
+            floatingSwitcherLocked = floatingSwitcherLocked,
             onToggleFloatingSwitcher = { viewModel.setFloatingSwitcherEnabled(it) },
             onSetFloatingSwitcherOrientation = { viewModel.setFloatingSwitcherOrientation(it) },
             onSetFloatingSwitcherItems = { viewModel.setFloatingSwitcherItems(it) },
             onSetFloatingSwitcherAutoCollapseSec = { viewModel.setFloatingSwitcherAutoCollapseSec(it) },
             onSetFloatingSwitcherHandleIcon = { viewModel.setFloatingSwitcherHandleIcon(it) },
             onSetFloatingSwitcherScale = { viewModel.setFloatingSwitcherScale(it) },
+            onToggleFloatingSwitcherOverview = { viewModel.setFloatingSwitcherOverviewEnabled(it) },
+            onToggleFloatingSwitcherKeepAboveInput = { viewModel.setFloatingSwitcherKeepAboveInput(it) },
+            onToggleFloatingSwitcherLocked = { viewModel.setFloatingSwitcherLocked(it) },
             onResetFloatingSwitcherPosition = { viewModel.resetFloatingSwitcherPosition() },
             commandAutoExecutionPolicy = commandAutoExecutionPolicy,
             commandSandboxEnabled = commandSandboxEnabled,

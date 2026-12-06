@@ -80,6 +80,9 @@ class AuthPreferences(private val context: Context) {
         val FLOATING_SWITCHER_AUTO_COLLAPSE_SEC = androidx.datastore.preferences.core.intPreferencesKey("floating_switcher_auto_collapse_sec")
         val FLOATING_SWITCHER_POS_X = androidx.datastore.preferences.core.floatPreferencesKey("floating_switcher_pos_x")
         val FLOATING_SWITCHER_POS_Y = androidx.datastore.preferences.core.floatPreferencesKey("floating_switcher_pos_y")
+        val FLOATING_SWITCHER_OVERVIEW_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("floating_switcher_overview_enabled")
+        val FLOATING_SWITCHER_KEEP_ABOVE_INPUT = androidx.datastore.preferences.core.booleanPreferencesKey("floating_switcher_keep_above_input")
+        val FLOATING_SWITCHER_LOCKED = androidx.datastore.preferences.core.booleanPreferencesKey("floating_switcher_locked")
         val IS_FLOATING_DIAGNOSTICS_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_floating_diagnostics_enabled")
         val IS_NETWORK_INSPECTOR_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_network_inspector_enabled")
         val IS_FLOATING_NETWORK_INSPECTOR_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_floating_network_inspector_enabled")
@@ -819,6 +822,36 @@ class AuthPreferences(private val context: Context) {
             it[FLOATING_SWITCHER_POS_X] = x
             it[FLOATING_SWITCHER_POS_Y] = y
         }
+    }
+
+    val floatingSwitcherOverviewEnabled: Flow<Boolean> = context.dataStore.data
+        .map { it[FLOATING_SWITCHER_OVERVIEW_ENABLED] ?: false }
+
+    fun getFloatingSwitcherOverviewEnabledSync(): Boolean = syncPrefs.getBoolean("floating_switcher_overview_enabled", false)
+
+    suspend fun saveFloatingSwitcherOverviewEnabled(enabled: Boolean) {
+        syncPrefs.edit().putBoolean("floating_switcher_overview_enabled", enabled).apply()
+        context.dataStore.edit { it[FLOATING_SWITCHER_OVERVIEW_ENABLED] = enabled }
+    }
+
+    val floatingSwitcherKeepAboveInput: Flow<Boolean> = context.dataStore.data
+        .map { it[FLOATING_SWITCHER_KEEP_ABOVE_INPUT] ?: true }
+
+    fun getFloatingSwitcherKeepAboveInputSync(): Boolean = syncPrefs.getBoolean("floating_switcher_keep_above_input", true)
+
+    suspend fun saveFloatingSwitcherKeepAboveInput(enabled: Boolean) {
+        syncPrefs.edit().putBoolean("floating_switcher_keep_above_input", enabled).apply()
+        context.dataStore.edit { it[FLOATING_SWITCHER_KEEP_ABOVE_INPUT] = enabled }
+    }
+
+    val floatingSwitcherLocked: Flow<Boolean> = context.dataStore.data
+        .map { it[FLOATING_SWITCHER_LOCKED] ?: false }
+
+    fun getFloatingSwitcherLockedSync(): Boolean = syncPrefs.getBoolean("floating_switcher_locked", false)
+
+    suspend fun saveFloatingSwitcherLocked(locked: Boolean) {
+        syncPrefs.edit().putBoolean("floating_switcher_locked", locked).apply()
+        context.dataStore.edit { it[FLOATING_SWITCHER_LOCKED] = locked }
     }
 
     val isFloatingDiagnosticsEnabled: Flow<Boolean> = context.dataStore.data
