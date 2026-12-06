@@ -12,4 +12,6 @@
     <string name="appearance_edit_side_title">Reglaj fin pe parte</string>
     <string name="appearance_side_dark">Întunecat</string>
     <string name="appearance_side_light">Deschis</string>
+    <!-- Art worlds: content description of the wallpaper badge on a painted theme card -->
+    <string name="appearance_art_badge">Cu fundal</string>
 </resources>
