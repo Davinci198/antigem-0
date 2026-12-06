@@ -45,4 +45,10 @@
     <string name="files_sort_name">Name</string>
     <string name="files_sort_size">Size, largest first</string>
     <string name="files_sort_modified">Modified, newest first</string>
+    <string name="files_preview">Preview</string>
+    <string name="files_preview_truncated">Preview limited to the first 20 000 characters.</string>
+    <string name="files_preview_binary">This is a binary file; there is nothing to show as text.</string>
+    <string name="files_preview_too_large">This file is too large to preview.</string>
+    <string name="files_preview_failed">The file could not be read.</string>
+    <string name="files_preview_copy">Copy text</string>
 </resources>

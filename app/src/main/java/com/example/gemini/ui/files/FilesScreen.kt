@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -110,6 +111,7 @@ fun FilesScreen(
     var renameText by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf<FsItemNode?>(null) }
     var details by remember { mutableStateOf<FsItemNode?>(null) }
+    var preview by remember { mutableStateOf<FsItemNode?>(null) }
     var creatingFolder by remember { mutableStateOf(false) }
     var folderName by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -453,6 +455,9 @@ fun FilesScreen(
                             if (!launched) scope.launch {
                                 snackbar.showSnackbar(context.getString(R.string.files_share_unavailable))
                             }
+                        ActionRow(Icons.Outlined.Visibility, stringResource(R.string.files_preview)) {
+                            preview = item
+                            selected = null
                         }
                     }
                     ActionRow(Icons.Outlined.ContentCopy, stringResource(R.string.files_screen_copy_path)) {
@@ -625,6 +630,16 @@ fun FilesScreen(
             dismissButton = {
                 TextButton(onClick = { creatingFolder = false }) { Text(stringResource(R.string.files_screen_cancel)) }
             }
+        )
+    }
+
+    // Read-only preview, layered over Files so the folder does not change underneath.
+    preview?.let { item ->
+        FilePreviewSheet(
+            path = item.path,
+            name = item.name,
+            onOpenInIde = onOpenInIde,
+            onDismiss = { preview = null }
         )
     }
 }

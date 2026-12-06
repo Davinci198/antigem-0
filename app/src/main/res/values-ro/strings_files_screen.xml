@@ -45,4 +45,10 @@
     <string name="files_sort_name">Nume</string>
     <string name="files_sort_size">Mărime, cele mari primele</string>
     <string name="files_sort_modified">Modificare, cele noi primele</string>
+    <string name="files_preview">Previzualizare</string>
+    <string name="files_preview_truncated">Previzualizare limitată la primele 20 000 de caractere.</string>
+    <string name="files_preview_binary">Fișier binar; nu are ce afișa ca text.</string>
+    <string name="files_preview_too_large">Fișierul e prea mare pentru previzualizare.</string>
+    <string name="files_preview_failed">Fișierul nu a putut fi citit.</string>
+    <string name="files_preview_copy">Copiază textul</string>
 </resources>
