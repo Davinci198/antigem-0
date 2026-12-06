@@ -1,11 +1,9 @@
 {
-  "version_code": 172,
-  "version_name": "1.4.27",
+  "version_code": 173,
+  "version_name": "1.4.28",
   "min_supported_version_code": 1,
   "changelog": [
-    "Teme: galerie cu carduri-preview live pe două coloane (fundal, card, buton, balon de chat, puncte de status), inclusiv cele 18 lumi cu fundal desenat",
-    "Comutator flotant: dublu-tap închide și revine la ecranul anterior, buton de blocare a poziției, tap deschide overview-ul când e activat",
-    "Icoane noi: aplicația și terminalul au icoane distincte, inclusiv alias-urile de launcher"
+    "Numele aplicației devine ro.antigem în launcher și în About (pachetul rămâne com.antigem, deci se instalează peste)"
   ],
   "is_critical": false
 }
