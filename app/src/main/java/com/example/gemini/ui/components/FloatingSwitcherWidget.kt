@@ -62,7 +62,6 @@ val FloatingSwitcherHandleIcons: List<Pair<String, ImageVector>> = listOf(
     "apps" to Icons.Outlined.Apps,
     "dashboard" to Icons.Outlined.Dashboard,
     "widgets" to Icons.Outlined.Widgets,
-    "layers" to Icons.Outlined.Layers,
     "hub" to Icons.Outlined.Hub,
     "drag" to Icons.Outlined.DragIndicator,
     "spark" to Icons.Outlined.AutoAwesome,
@@ -265,7 +264,7 @@ fun FloatingSwitcherWidget(
                         onDragStart = {
                             android.widget.Toast.makeText(context, "Position locked", android.widget.Toast.LENGTH_SHORT).show()
                         },
-                        onDrag = { change -> change.consume() }
+                        onDrag = { change, _ -> change.consume() }
                     )
                 }
         ) {
