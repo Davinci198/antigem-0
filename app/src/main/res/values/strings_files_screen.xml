@@ -37,4 +37,5 @@
     <string name="files_details_size_value">%1$s (%2$s bytes)</string>
     <string name="files_details_modified">Modified</string>
     <string name="files_details_copy_path">Copy path</string>
+    <string name="files_screen_invalid_name">A name cannot contain / or \\ and cannot be . or ..</string>
 </resources>
