@@ -24,7 +24,8 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Widgets
@@ -87,9 +88,12 @@ fun FloatingSwitcherWidget(
     scale: Float = 1f, // size of the pill and its panel together, 1 = normal
     keepAboveInput: Boolean = true,
     positionLocked: Boolean = false,
-    overviewEnabled: Boolean = false,
+    onPositionLockedChange: ((Boolean) -> Unit)? = null,
+    tapOpensOverview: Boolean = false,
     onOpenOverview: () -> Unit = {},
-    onOrientationChange: (String) -> Unit = {}, // long-press on the collapsed pill flips VERTICAL/HORIZONTAL (when overview disabled)
+    onNavigateBack: () -> Unit = {},
+    bottomAreaTopPx: () -> Float? = { null },
+    onOrientationChange: (String) -> Unit = {}, // long-press on the collapsed pill flips VERTICAL/HORIZONTAL
     onNavigateToChat: () -> Unit,
     onNavigateToIde: () -> Unit,
     onNavigateToBrowser: () -> Unit,
@@ -114,6 +118,14 @@ fun FloatingSwitcherWidget(
     var isExpanded by remember { mutableStateOf(false) }
     var lastInteractionTimestamp by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var isDragging by remember { mutableStateOf(false) }
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    // Double-tap "go back": a quick second tap on the collapsed pill (or in overview mode) collapses
+    // and calls onNavigateBack. Reuses upstream's timing idea (~300 ms).
+    var tapExpandPending by remember { mutableStateOf(false) }
+    var tapUpTimeMillis by remember { mutableLongStateOf(0L) }
+    val doubleTapTimeoutMillis = 300L
 
     // Auto-collapse timer
     if (autoCollapseTimeoutSec > 0 && isExpanded && !isDragging) {
@@ -164,7 +176,9 @@ fun FloatingSwitcherWidget(
 
     val imeBottomPx = WindowInsets.ime.getBottom(density).toFloat()
     val navBarsBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
-    val effectiveBottomInset = if (keepAboveInput) maxOf(imeBottomPx, navBarsBottomPx) else navBarsBottomPx
+    val bottomAreaTop = bottomAreaTopPx()
+    val bottomAreaInsetPx = if (bottomAreaTop != null) (screenHeightPx - bottomAreaTop + with(density) { 8.dp.toPx() }).coerceAtLeast(0f) else 0f
+    val effectiveBottomInset = if (keepAboveInput) maxOf(imeBottomPx, navBarsBottomPx, bottomAreaInsetPx) else maxOf(navBarsBottomPx, bottomAreaInsetPx)
 
     // Scale resizes the pill and its panel together without touching the saved position: the screen
     // size and the insets above are read with the real density, only the widget itself is drawn denser.
@@ -204,7 +218,7 @@ fun FloatingSwitcherWidget(
                         widgetSize = newSize
                     }
                 }
-                .pointerInput(positionLocked) {
+                .pointerInput(positionLocked, context) {
                     if (!positionLocked) detectDragGestures(
                         onDragStart = {
                             isDragging = true
@@ -247,6 +261,11 @@ fun FloatingSwitcherWidget(
                             anchorTopY = (anchorTopY + dragAmount.y).coerceIn(0f, maxY)
                             anchorBottomY = anchorTopY + widgetSize.height
                         }
+                    ) else detectDragGestures(
+                        onDragStart = {
+                            android.widget.Toast.makeText(context, "Position locked", android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                        onDrag = { change -> change.consume() }
                     )
                 }
         ) {
@@ -265,17 +284,22 @@ fun FloatingSwitcherWidget(
                             .combinedClickable(
                                 onClick = {
                                     lastInteractionTimestamp = System.currentTimeMillis()
-                                    isExpanded = true
+                                    val now = System.currentTimeMillis()
+                                    if (tapExpandPending && now - tapUpTimeMillis <= doubleTapTimeoutMillis) {
+                                        tapExpandPending = false
+                                        isExpanded = false
+                                        onNavigateBack()
+                                    } else {
+                                        tapUpTimeMillis = now
+                                        tapExpandPending = true
+                                        if (tapOpensOverview) onOpenOverview() else isExpanded = true
+                                    }
                                 },
                                 onLongClick = {
                                     lastInteractionTimestamp = System.currentTimeMillis()
-                                    if (overviewEnabled) {
-                                        onOpenOverview()
-                                    } else {
-                                        val next = if (isVertical) "HORIZONTAL" else "VERTICAL"
-                                        shownOrientation = next
-                                        onOrientationChange(next)
-                                    }
+                                    val next = if (isVertical) "HORIZONTAL" else "VERTICAL"
+                                    shownOrientation = next
+                                    onOrientationChange(next)
                                 }
                             )
                             .padding(horizontal = 9.dp, vertical = 9.dp),
@@ -284,7 +308,7 @@ fun FloatingSwitcherWidget(
                     ) {
                         Icon(
                             imageVector = if (handleIcon == FLOATING_SWITCHER_ARROW_ICON) expandArrowIcon else floatingSwitcherHandleIcon(handleIcon),
-                            contentDescription = stringResource(R.string.l4_expand_switcher),
+                            contentDescription = if (tapOpensOverview) "Open page overview" else stringResource(R.string.l4_expand_switcher),
                             tint = ClaudeTerracotta,
                             modifier = Modifier.size(20.dp)
                         )
@@ -301,6 +325,7 @@ fun FloatingSwitcherWidget(
                             IconButton(
                                 onClick = {
                                     lastInteractionTimestamp = System.currentTimeMillis()
+                                    tapExpandPending = false
                                     isExpanded = false
                                 },
                                 modifier = Modifier.size(32.dp)
@@ -311,6 +336,23 @@ fun FloatingSwitcherWidget(
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                                     modifier = Modifier.size(18.dp)
                                 )
+                            }
+
+                            if (onPositionLockedChange != null) {
+                                IconButton(
+                                    onClick = {
+                                        lastInteractionTimestamp = System.currentTimeMillis()
+                                        onPositionLockedChange(!positionLocked)
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                                        contentDescription = if (positionLocked) "Unlock position" else "Lock position",
+                                        tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
 
                             HorizontalDivider(
@@ -364,6 +406,7 @@ fun FloatingSwitcherWidget(
                                     isSelected = isSelected,
                                     onClick = {
                                         lastInteractionTimestamp = System.currentTimeMillis()
+                                        tapExpandPending = false
                                         when (itemId.lowercase()) {
                                             "chat" -> onNavigateToChat()
                                             "ide" -> onNavigateToIde()
@@ -429,6 +472,7 @@ fun FloatingSwitcherWidget(
                                     isSelected = isSelected,
                                     onClick = {
                                         lastInteractionTimestamp = System.currentTimeMillis()
+                                        tapExpandPending = false
                                         when (itemId.lowercase()) {
                                             "chat" -> onNavigateToChat()
                                             "ide" -> onNavigateToIde()
@@ -450,10 +494,28 @@ fun FloatingSwitcherWidget(
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
                             )
 
+                            if (onPositionLockedChange != null) {
+                                IconButton(
+                                    onClick = {
+                                        lastInteractionTimestamp = System.currentTimeMillis()
+                                        onPositionLockedChange(!positionLocked)
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                                        contentDescription = if (positionLocked) "Unlock position" else "Lock position",
+                                        tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+
                             // Collapse Arrow Button on the Right Side
                             IconButton(
                                 onClick = {
                                     lastInteractionTimestamp = System.currentTimeMillis()
+                                    tapExpandPending = false
                                     isExpanded = false
                                 },
                                 modifier = Modifier.size(32.dp)

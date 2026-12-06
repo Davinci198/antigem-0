@@ -628,8 +628,11 @@ class MainActivity : ComponentActivity() {
                                         scale = floatingSwitcherScale,
                                         keepAboveInput = floatingSwitcherKeepAboveInput,
                                         positionLocked = floatingSwitcherLocked,
-                                        overviewEnabled = floatingSwitcherOverviewEnabled,
+                                        onPositionLockedChange = { locked -> chatViewModel.setFloatingSwitcherLocked(locked) },
+                                        tapOpensOverview = floatingSwitcherOverviewEnabled,
                                         onOpenOverview = { showSwitcherOverview = true },
+                                        onNavigateBack = { if (previousViewMode != currentViewMode) currentViewMode = previousViewMode; showSwitcherOverview = false },
+                                        bottomAreaTopPx = { null },
                                         onOrientationChange = { chatViewModel.setFloatingSwitcherOrientation(it) },
                                         onNavigateToChat = {
                                             previousViewMode = currentViewMode
