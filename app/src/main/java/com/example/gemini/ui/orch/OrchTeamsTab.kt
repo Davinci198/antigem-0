@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Divider
@@ -264,7 +266,9 @@ fun OrchTeamsHost(
             onExport()
         },
         onBack = onBack,
-        onEnsureTeam = { state.teams.firstOrNull()?.let(store::selectTeam) }
+        onEnsureTeam = {
+            state.teams.firstOrNull()?.let { team -> store.selectTeam(team.id) }
+        }
     )
 
     if (settingsOpen) {
@@ -749,7 +753,8 @@ private fun ChatsTab(
     if (state.teams.isEmpty()) {
         Column(
             Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 stringResource(R.string.teams_no_team),
@@ -875,7 +880,7 @@ private fun ActivityTab() {
             stringResource(R.string.teams_activity_empty),
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.TextAlign.Center
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
     }
 }
