@@ -53,6 +53,41 @@ object DshMaintenance {
     }
 
     /**
+     * Declares the route chosen in Settings in the SDK profile patch, using the same writer the
+     * chat host uses at session boot. This is how the native provider picker reaches DSH without
+     * the bridge's `/api/dsh/config` endpoint. Returns a short report for the screen.
+     */
+    fun applyRoutePatch(context: Context): String {
+        val file = sdkPatchFile(context)
+        if (!file.isFile) return "No sdk profile yet — open a DSH chat once, then try again."
+        val prefs = DshPreferences(context)
+        val route = prefs.route.value
+        if (route.provider.isBlank()) return "No provider selected; the patch was left alone."
+        val preset = DshProviderPresets.declared(route.provider)
+        val env = DshGuestEnvironment.of(context, prefs.fullAccessNow())
+        val before = DshProfilePatch.normalizePatch(file.readText())
+        val after = DshProfilePatch.rewriteFor(
+            existing = before,
+            provider = route.provider,
+            apiKeyEnv = preset?.apiKeyEnv ?: prefs.keyEnvFor(route),
+            model = route.model,
+            api = preset?.api,
+            baseUrl = preset?.baseUrl,
+            mcpPort = AndroidLocalBridgeServer.instance.boundPort.takeIf { it > 0 },
+            deviceId = env["ANTIGEM_DEVICE_ID"],
+            bridgeKey = env["ANTIGEM_BRIDGE_TOKEN"],
+            enabledServers = DshGuestEnvironment.enabledServers(context),
+            settings = prefs.localSettings(),
+        )
+        return try {
+            if (after != before) file.writeText(after)
+            "Patch declared '${route.provider}' (${preset?.apiKeyEnv ?: "custom key"})."
+        } catch (e: Exception) {
+            "Could not write the patch: ${e.message.orEmpty()}"
+        }
+    }
+
+    /**
      * Rewrites the harness's own title cache so the DSH web page stops showing `<antigem-expansion …>`
      * as a session name. The app already cleans titles in its own list; the page reads this file directly.
      *

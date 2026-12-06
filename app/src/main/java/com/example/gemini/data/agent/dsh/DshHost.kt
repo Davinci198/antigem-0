@@ -332,7 +332,8 @@ class ProotDshHost(
         // anything the user added through the harness' Models page only exists in the web profile — copy its api and
         // endpoint over, or the sdk route answers "needs an api; the installed catalog does not describe it".
         // The bridge port and the device id, so the session gets the app's own MCP servers (see mcpClients).
-        val bridgeEnv = DshGuestEnvironment.of(context, DshPreferences(context).fullAccessNow())
+        val prefs = DshPreferences(context)
+        val bridgeEnv = DshGuestEnvironment.of(context, prefs.fullAccessNow())
         val elsewhere = declaredProvider(home, route.provider)
         val known = DshConfigParser.preset(route.provider)
         val api = elsewhere?.api ?: if (known == null) DshConfigParser.DEFAULT_API else null
@@ -355,6 +356,8 @@ class ProotDshHost(
                 bridgeKey = bridgeEnv["ANTIGEM_BRIDGE_TOKEN"],
                 // A server that is switched off would only add a client that fails at every boot.
                 enabledServers = DshGuestEnvironment.enabledServers(context),
+                // Local mirror of the bridge-config fields; survives the next rewrite of this file.
+                settings = prefs.localSettings(),
             )
         }
         if (next != sdkRaw) sdkPatch.writeText(if (next.endsWith("\n")) next else next + "\n")
@@ -449,26 +452,11 @@ class ProotDshHost(
         fun keyEnvFor(name: String): String =
             name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY"
 
-        /** The variable a preset reads: nvidia is `NVIDIA_API_KEY`, deepseek-official is `DEEPSEEK_API_KEY`. */
-        fun presetKeyEnv(name: String): String = PRESET_KEY_ENV[name] ?: keyEnvFor(name)
-
         /**
-         * Env vars DSH's own presets read, so a key can be handed to a route the
-         * harness resolves itself. The picker's provider id is the preset id.
+         * The variable a preset reads, from the same 24-row table the native picker uses.
+         * Unknown custom routes still fall back to `<ID>_API_KEY`.
          */
-        val PRESET_KEY_ENV = mapOf(
-            "deepseek-official" to "DEEPSEEK_API_KEY",
-            "nvidia" to "NVIDIA_API_KEY",
-            "openrouter" to "OPENROUTER_API_KEY",
-            "groq" to "GROQ_API_KEY",
-            "google" to "GEMINI_API_KEY",
-            "huggingface" to "HF_TOKEN",
-            "minimax" to "MINIMAX_API_KEY",
-            "meta" to "META_API_KEY",
-            "kimi-coding" to "KIMI_API_KEY",
-            "github-copilot" to "COPILOT_GITHUB_TOKEN",
-            "xai" to "XAI_API_KEY",
-        )
+        fun presetKeyEnv(name: String): String = DshProviderPresets.envFor(name) ?: keyEnvFor(name)
     }
 }
 
