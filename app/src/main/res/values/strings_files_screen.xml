@@ -51,4 +51,6 @@
     <string name="files_preview_too_large">This file is too large to preview.</string>
     <string name="files_preview_failed">The file could not be read.</string>
     <string name="files_preview_copy">Copy text</string>
+    <string name="files_hidden_show">Show hidden files</string>
+    <string name="files_hidden_hide">Hide hidden files</string>
 </resources>

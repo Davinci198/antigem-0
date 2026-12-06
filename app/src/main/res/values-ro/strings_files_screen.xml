@@ -51,4 +51,6 @@
     <string name="files_preview_too_large">Fișierul e prea mare pentru previzualizare.</string>
     <string name="files_preview_failed">Fișierul nu a putut fi citit.</string>
     <string name="files_preview_copy">Copiază textul</string>
+    <string name="files_hidden_show">Arată fișierele ascunse</string>
+    <string name="files_hidden_hide">Ascunde fișierele ascunse</string>
 </resources>

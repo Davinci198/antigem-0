@@ -27,6 +27,8 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CheckBox
@@ -51,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.example.gemini.R
 import com.example.gemini.data.daemon.FsItemNode
 import com.example.gemini.data.daemon.IdeApiClient
+import com.example.gemini.data.file.FsRoot
 import com.example.gemini.data.file.FsRoots
 import com.example.gemini.theme.ClaudeTerracotta
 import kotlinx.coroutines.launch
@@ -87,9 +90,11 @@ fun FilesScreen(
     val prefs = remember { context.getSharedPreferences("files_screen", Context.MODE_PRIVATE) }
     var sort by rememberSaveable { mutableStateOf(prefs.getString("sort", SORT_NAME) ?: SORT_NAME) }
     var sortMenu by remember { mutableStateOf(false) }
-    val visibleItems = remember(items, search, sort) {
+    var showHidden by rememberSaveable { mutableStateOf(prefs.getBoolean("show_hidden", true)) }
+    val visibleItems = remember(items, search, sort, showHidden) {
+        val listed = if (showHidden) items else items.filterNot { it.name.startsWith(".") }
         val query = search.orEmpty().trim()
-        val filtered = if (query.isEmpty()) items else items.filter { it.name.contains(query, ignoreCase = true) }
+        val filtered = if (query.isEmpty()) listed else listed.filter { it.name.contains(query, ignoreCase = true) }
         val order: Comparator<FsItemNode> = when (sort) {
             SORT_SIZE -> compareByDescending { it.size }
             SORT_MODIFIED -> compareByDescending { it.modTime }
@@ -289,6 +294,20 @@ fun FilesScreen(
                     }
                 }
                 IconButton(
+                    onClick = {
+                        val next = !showHidden
+                        showHidden = next
+                        prefs.edit().putBoolean("show_hidden", next).apply()
+                    },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = if (showHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = stringResource(if (showHidden) R.string.files_hidden_hide else R.string.files_hidden_show),
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                IconButton(
                     onClick = { folderName = ""; creatingFolder = true },
                     modifier = Modifier.size(34.dp)
                 ) {
@@ -341,6 +360,41 @@ fun FilesScreen(
                             fontSize = 11.5.sp,
                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                             color = if (isCurrent) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+                        )
+                    }
+                }
+            }
+
+            // Breadcrumbs for the current path, below the roots strip.
+            val breadcrumbs = remember(currentPath, roots) { breadcrumbEntries(context, roots, currentPath) }
+            if (breadcrumbs.isNotEmpty()) {
+                val shown = if (breadcrumbs.size > MAX_BREADCRUMBS) breadcrumbs.takeLast(MAX_BREADCRUMBS) else breadcrumbs
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (shown.size < breadcrumbs.size) {
+                        Text(text = "…", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+                        Text(text = "/", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
+                    }
+                    shown.forEachIndexed { index, crumb ->
+                        if (index > 0) {
+                            Text(text = "/", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
+                        }
+                        val isLast = index == shown.lastIndex
+                        val canOpen = !isLast && FsRoots.isAllowed(context, crumb.target)
+                        Text(
+                            text = crumb.label,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isLast) MaterialTheme.colorScheme.onSurface else ClaudeTerracotta,
+                            modifier = Modifier
+                                .clickable(enabled = canOpen) { navigate(crumb.target) }
+                                .padding(horizontal = 2.dp, vertical = 3.dp)
                         )
                     }
                 }
@@ -744,6 +798,33 @@ private fun ActionRow(icon: ImageVector, label: String, isDestructive: Boolean =
 /** A single path segment: no separators, no "." or "..", not blank. */
 private fun isValidEntryName(name: String): Boolean =
     name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name
+
+private data class Breadcrumb(val label: String, val target: String)
+
+private const val MAX_BREADCRUMBS = 5
+
+/**
+ * Breadcrumb entries for [path]: the label of the root that contains it first, then one
+ * entry per remaining segment, each carrying the concrete prefix it navigates to.
+ */
+private fun breadcrumbEntries(context: Context, roots: List<FsRoot>, path: String): List<Breadcrumb> {
+    val normalized = FsRoots.normalize(path).trimEnd('/')
+    if (normalized.isEmpty()) return emptyList()
+    val root = FsRoots.rootFor(context, roots, normalized) ?: return emptyList()
+    if (normalized == "~") return listOf(Breadcrumb(root.label, root.path))
+    val base = (if (root.path == "~") FsRoots.homePath(context) else root.path).trimEnd('/')
+    if (base.isEmpty() || (normalized != base && !normalized.startsWith("$base/"))) return emptyList()
+    val rest = normalized.removePrefix(base).trim('/')
+    val entries = mutableListOf(Breadcrumb(root.label, root.path))
+    var prefix = base
+    if (rest.isNotEmpty()) {
+        rest.split('/').filter { it.isNotEmpty() }.forEach { segment ->
+            prefix = "$prefix/$segment"
+            entries += Breadcrumb(segment, prefix)
+        }
+    }
+    return entries
+}
 
 private fun fileIcon(ext: String): ImageVector = when (ext.trimStart('.').lowercase()) {
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg" -> Icons.Outlined.Image
