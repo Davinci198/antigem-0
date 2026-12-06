@@ -40,7 +40,8 @@ while :; do
     id=$(latest_run "$b")
     [ -z "$id" ] && continue
     st=$(gh run view "$id" --json status --jq '.status' 2>/dev/null || echo unknown)
-    [ "$st" != "completed" ] && all_done=0
+    # An empty or failed lookup must never look like "finished".
+    case "$st" in completed) ;; *) all_done=0 ;; esac
   done
   [ $all_done -eq 1 ] && break
   [ $(date +%s) -ge $deadline ] && { echo "timeout after ${TIMEOUT_MIN}m" >&2; exit 2; }
