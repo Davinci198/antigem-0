@@ -507,6 +507,7 @@
     <string name="settings_switcher_browser">Browser web</string>
     <string name="settings_switcher_chat">Chat</string>
     <string name="settings_switcher_files">Fișiere</string>
+    <string name="settings_switcher_run">Rulare (comenzi)</string>
     <string name="settings_switcher_handle_icon_title">Pictograma pastilei</string>
     <string name="settings_switcher_handle_icon_desc">Pictograma afișată cât timp comutatorul este pliat</string>
     <string name="settings_switcher_scale_title">Mărime</string>

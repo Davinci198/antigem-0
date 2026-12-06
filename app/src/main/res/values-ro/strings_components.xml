@@ -69,6 +69,7 @@
     <string name="comp_switcher_browser">Browser</string>
     <string name="comp_switcher_notes">Note</string>
     <string name="comp_switcher_files">Fișiere</string>
+    <string name="comp_switcher_run">Rulare</string>
     <string name="comp_switcher_private">Spațiu Privat</string>
 
     <!-- LocalServerOutputDialog.kt -->

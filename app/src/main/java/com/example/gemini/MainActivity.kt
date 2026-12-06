@@ -40,6 +40,7 @@ enum class AppViewMode {
     BROWSER,
     NOTES,
     FILES,
+    RUN,
     DSH_WEB,
     PRIVATE_SPACE
 }
@@ -152,6 +153,7 @@ class MainActivity : ComponentActivity() {
                     "BROWSER" -> AppViewMode.BROWSER
                     "NOTES" -> AppViewMode.NOTES
                     "FILES" -> AppViewMode.FILES
+                    "RUN" -> AppViewMode.RUN
                     else -> AppViewMode.CHAT
                 }
             }
@@ -191,6 +193,11 @@ class MainActivity : ComponentActivity() {
                         "FILES" -> {
                             previousViewMode = currentViewMode
                             currentViewMode = AppViewMode.FILES
+                        }
+
+                        "RUN" -> {
+                            previousViewMode = currentViewMode
+                            currentViewMode = AppViewMode.RUN
                         }
                     }
                     chatViewModel.consumeRequestedViewMode()
@@ -563,6 +570,25 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
+                                // Persistent Run Screen (a command and its output survive switching away)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val isVisible = currentViewMode == AppViewMode.RUN
+                                            alpha = if (isVisible) 1f else 0f
+                                            translationX = if (isVisible) 0f else 20000f
+                                        }
+                                ) {
+                                    com.example.gemini.ui.run.RunScreen(
+                                        isVisible = currentViewMode == AppViewMode.RUN,
+                                        onClose = {
+                                            currentViewMode =
+                                                if (previousViewMode == AppViewMode.RUN) AppViewMode.CHAT else previousViewMode
+                                        }
+                                    )
+                                }
+
                                 // Floating App Switcher Across Whole App (Renders on top of Chat, IDE, Terminal, Browser)
                                 if (isFloatingSwitcherEnabled) {
                                     com.example.gemini.ui.components.FloatingSwitcherWidget(
@@ -597,6 +623,10 @@ class MainActivity : ComponentActivity() {
                                         onNavigateToFiles = {
                                             previousViewMode = currentViewMode
                                             currentViewMode = AppViewMode.FILES
+                                        },
+                                        onNavigateToRun = {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.RUN
                                         },
                                         onNavigateToPrivateSpace = {
                                             previousViewMode = currentViewMode
