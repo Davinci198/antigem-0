@@ -13,8 +13,8 @@ porting another upstream OpenCode change: a difference that is not written down 
 
 ## Not ported yet
 
-- `browser_computer` (screenshot plus coordinate clicks; ours covers the same ground with
-  `browser_screenshot` + `browser_interact` x/y) and `browser_read_network` are still missing.
+- `browser_read_network` is not a separate tool here: `browser_get_console_logs` already returns the
+  tab's console log lines and network errors together.
 - The CDP multiplexer (`CdpBrowserMux.kt`, 915 lines) that lets Playwright/Puppeteer attach to a tab.
 - `browser_computer` (screenshot + coordinate clicks) and `browser_read_network`.
 
