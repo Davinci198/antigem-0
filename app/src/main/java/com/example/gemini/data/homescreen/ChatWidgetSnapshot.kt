@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -85,7 +84,6 @@ object ChatWidgetSnapshot {
         val app = context.applicationContext
         scope.launch {
             vm.conversations
-                .distinctUntilChanged()
                 .debounce(700)
                 .collectLatest { list -> publish(app, list) }
         }
