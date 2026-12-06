@@ -20,7 +20,7 @@ Sunt trei medii, iar confuzia dintre ele este cea mai frecventă greșeală:
 | mediu | ce poți face | ce nu poți face |
 | --- | --- | --- |
 | **Termux** | editezi `~/.config/opencode/opencode.json`, rulezi `orch-roster` (publicare), `orch-sync`, `orch-runner` cu lane-uri CLI | nu vede configul containerului |
-| **Containerul aplicației** (`com.antigem`) | citește/scrie tabloul din `/sdcard`, aplică rosterul în configul containerului, verifică paritatea, rulează agenții din aplicație | nu poate scrie configul privat din Termux |
+| **Containerul aplicației** (`ro.antigem`) | citește/scrie tabloul din `/sdcard`, aplică rosterul în configul containerului, verifică paritatea, rulează agenții din aplicație | nu poate scrie configul privat din Termux |
 | **Aplicația** | panoul, formularele, confirmările, chatul agenților | nu ține un proces în fundal după ce îl închizi |
 
 Tabloul este unul singur: `/sdcard/AntiGem/orch/workspace`. Și Termux, și containerul îl citesc
