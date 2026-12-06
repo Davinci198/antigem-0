@@ -14,6 +14,8 @@
     <string name="appearance_side_light">Light</string>
     <!-- Art worlds: content description of the wallpaper badge on a painted theme card -->
     <string name="appearance_art_badge">With a wallpaper</string>
-    <string name="appearance_gallery_colors_title">Colors</string>
-    <string name="appearance_gallery_worlds_title">Worlds</string>
+    <!-- Live preview card: content description of the check mark on the theme in use -->
+    <string name="appearance_gallery_in_use">In use</string>
+    <!-- No custom-theme storage exists (one colour set per side), so the gallery only says so -->
+    <string name="appearance_gallery_custom_note">Your own themes can\'t be saved yet: each side holds one colour set, so there is nothing to delete.</string>
 </resources>

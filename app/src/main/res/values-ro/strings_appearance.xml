@@ -14,6 +14,8 @@
     <string name="appearance_side_light">Deschis</string>
     <!-- Art worlds: content description of the wallpaper badge on a painted theme card -->
     <string name="appearance_art_badge">Cu fundal</string>
-    <string name="appearance_gallery_colors_title">Culori</string>
-    <string name="appearance_gallery_worlds_title">Lumi</string>
+    <!-- Live preview card: content description of the check mark on the theme in use -->
+    <string name="appearance_gallery_in_use">În uz</string>
+    <!-- No custom-theme storage exists (one colour set per side), so the gallery only says so -->
+    <string name="appearance_gallery_custom_note">Temele proprii nu pot fi încă salvate: fiecare parte păstrează un singur set de culori, deci nu există nimic de șters.</string>
 </resources>
