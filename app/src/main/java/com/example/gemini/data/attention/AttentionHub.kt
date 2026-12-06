@@ -30,7 +30,7 @@ import org.json.JSONObject
  * finished or failed, the step it is on. AgentNotifier turns it into notifications and the in-app banner.
  *
  * Fork adaptations (vs upstream):
- * - AgentKind mapping: fork has no CODEX lane, so "codex" feed items are ignored (agentOf returns null);
+ * - AgentKind mapping: an agent with no backend here is ignored (agentOf returns null);
  *   fork DEEPSEEK_HARNESS takes the place of upstream DSH ("dsh" on the wire). Fork HERMES has no wire name
  *   (local-only) and is never produced by the feed.
  * - reply(): upstream sent via JarvisDriver; fork has no Jarvis stack, so it returns a failure until Teams (or a
@@ -138,7 +138,7 @@ object AttentionHub {
     private fun agentOf(name: String): AgentKind? = when (name) {
         "claude" -> AgentKind.CLAUDE
         "opencode" -> AgentKind.OPENCODE
-        // Fork has no CODEX lane: codex feed items are ignored (null) until one exists.
+        // No backend for this agent: the feed item is ignored (null) rather than misrouted.
         "dsh" -> AgentKind.DEEPSEEK_HARNESS
         else -> null
     }

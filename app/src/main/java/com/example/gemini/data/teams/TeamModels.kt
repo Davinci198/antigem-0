@@ -47,8 +47,6 @@ fun resolveAgentKind(raw: String): AgentKind? = when (raw.trim().uppercase()) {
     "HERMES" -> AgentKind.HERMES
     "OPENCODE" -> AgentKind.OPENCODE
     "DEEPSEEK_HARNESS", "DSH" -> AgentKind.DEEPSEEK_HARNESS
-    "CODEX" -> AgentKind.CODEX
-    "LOCAL" -> AgentKind.LOCAL
     else -> null
 }
 

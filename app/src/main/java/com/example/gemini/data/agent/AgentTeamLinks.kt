@@ -1,7 +1,6 @@
 package com.example.gemini.data.agent
 
 import com.example.gemini.data.agent.claude.CrewSpawnFrame
-import com.example.gemini.data.agent.codex.CodexChatBackend
 
 /**
  * A Teams member's setup for a chat shown on screen (docs/teams/PROGRESS.md § Phase 1 design notes). The screen's own
@@ -13,5 +12,4 @@ object AgentTeamLinks {
     var claude: ((chatId: String) -> CrewSpawnFrame?)? = null
 
     @Volatile
-    var codex: ((threadId: String) -> CodexChatBackend.TeamThreadSetup?)? = null
 }

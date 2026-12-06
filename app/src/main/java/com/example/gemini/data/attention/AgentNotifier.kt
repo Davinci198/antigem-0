@@ -370,8 +370,6 @@ object AgentNotifier {
         AgentKind.OPENCODE -> "OpenCode"
         AgentKind.DEEPSEEK_HARNESS -> "DeepSeek Harness"
         // No in-app backend yet for these two: mirror the labels used in AgentPicker.
-        AgentKind.CODEX -> "Codex"
-        AgentKind.LOCAL -> "Local"
     }
 
     private fun updateWorkingLine(now: Map<String, ChatState>) {
