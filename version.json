@@ -1,11 +1,10 @@
 {
-  "version_code": 176,
-  "version_name": "1.4.31",
+  "version_code": 177,
+  "version_name": "1.4.32",
   "min_supported_version_code": 1,
   "changelog": [
-    "Pachetul aplicației devine ro.antigem (ediția standard); se instalează ca aplicație nouă, cu datele ei",
-    "Comutator flotant: item Teams (deschide ecranul echipelor), adăugat automat și la instalările existente",
-    "Comutator flotant: panoul aliniat la upstream — pastilă 12dp, fundal solid, săgeata și lacătul după ancoră, long-press pe item schimbă orientarea"
+    "DSH: profilul web pornea cu un fișier YAML invalid ([] urmat de rândurile MCP) și harness-ul nu pornea; placeholder-ul e eliminat, cu teste",
+    "Porturi proprii pentru ro.antigem: 1246/1247/8777, ca să poată rula simultan cu ai.antigem (1236/1237/8767)"
   ],
   "is_critical": false
 }
