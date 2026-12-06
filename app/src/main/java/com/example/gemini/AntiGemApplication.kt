@@ -56,6 +56,7 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory {
         com.example.gemini.data.ssh.SshSessionFactory.init(this)
         // The palette the user picked, read by every screen.
         com.example.gemini.theme.ThemePrefs.init(this)
+        com.example.gemini.theme.ChatWallpaper.init(this)
         // Fork builds are signed with a different key, so analytics stays off for them.
         // Return silently: the old toast nagged on every cold start and looked like a
         // system notification.

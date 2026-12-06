@@ -40,6 +40,7 @@ import com.example.gemini.R
 import com.example.gemini.theme.ColorPicker
 import com.example.gemini.theme.ColorPreset
 import com.example.gemini.theme.CustomPalette
+import com.example.gemini.ui.settings.ChatWallpaperCard
 import com.example.gemini.theme.ThemePrefs
 import com.example.gemini.theme.ThemeToken
 import com.example.gemini.theme.bestForeground
@@ -176,6 +177,8 @@ fun ThemeColorsScreen() {
                 onClear = { apply(tokens - key) }
             )
         }
+
+        ChatWallpaperCard(cardBg = MaterialTheme.colorScheme.surfaceVariant)
 
         ContrastNotes(preview)
 

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_title">Chat wallpaper</string>
+    <string name="wallpaper_hint">What shows behind the chat messages.</string>
+    <string name="wallpaper_mode_theme">Theme</string>
+    <string name="wallpaper_mode_none">None</string>
+    <string name="wallpaper_mode_picture">My picture</string>
+    <string name="wallpaper_could_not_open">Could not open that picture.</string>
+    <string name="wallpaper_change_picture">Change picture</string>
+    <string name="wallpaper_remove">Remove</string>
+    <string name="wallpaper_fade_value">Fade: %1$d%%</string>
+    <string name="wallpaper_fade_at_least">At least %1$d%% here for readable text.</string>
+    <string name="wallpaper_soften">Soften</string>
+    <string name="wallpaper_soften_hint">Light blur for a calmer background.</string>
+    <string name="wallpaper_theme_none">This theme has no wallpaper.</string>
+</resources>

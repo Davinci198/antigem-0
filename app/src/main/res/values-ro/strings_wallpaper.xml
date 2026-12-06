@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_title">Fundal chat</string>
+    <string name="wallpaper_hint">Ce se afișează în spatele mesajelor din chat.</string>
+    <string name="wallpaper_mode_theme">Temă</string>
+    <string name="wallpaper_mode_none">Niciunul</string>
+    <string name="wallpaper_mode_picture">Poza mea</string>
+    <string name="wallpaper_could_not_open">Nu am putut deschide poza.</string>
+    <string name="wallpaper_change_picture">Schimbă poza</string>
+    <string name="wallpaper_remove">Elimină</string>
+    <string name="wallpaper_fade_value">Estompare: %1$d%%</string>
+    <string name="wallpaper_fade_at_least">Cel puțin %1$d%% aici pentru text lizibil.</string>
+    <string name="wallpaper_soften">Estompează</string>
+    <string name="wallpaper_soften_hint">Ușoară estompare pentru un fundal mai calm.</string>
+    <string name="wallpaper_theme_none">Această temă nu are fundal.</string>
+</resources>
