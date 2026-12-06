@@ -38,7 +38,8 @@ while :; do
   all_done=1
   for b in "${BRANCHES[@]}"; do
     id=$(latest_run "$b")
-    [ -z "$id" ] && continue
+    # A run that GitHub has not created yet is not a finished run; keep waiting.
+    if [ -z "$id" ]; then all_done=0; continue; fi
     st=$(gh run view "$id" --json status --jq '.status' 2>/dev/null || echo unknown)
     # An empty or failed lookup must never look like "finished".
     case "$st" in completed) ;; *) all_done=0 ;; esac
