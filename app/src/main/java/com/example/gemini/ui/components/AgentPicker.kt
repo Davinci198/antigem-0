@@ -40,6 +40,12 @@ val OpenCodeAccent = Color(0xFF10B981)
 /** DeepSeek Harness accent — DeepSeek's brand blue. */
 val DshAccent = Color(0xFF4D6BFE)
 
+/** Codex accent — neutral (no in-app backend yet). */
+val CodexAccent = Color(0xFF6B7280)
+
+/** Local agent accent — neutral (no in-app backend yet). */
+val LocalAccent = Color(0xFF9CA3AF)
+
 fun AgentKind.label(): String = when (this) {
     AgentKind.AGY -> "Antigravity"
     AgentKind.CLAUDE -> "Claude Code"
@@ -56,8 +62,8 @@ fun AgentKind.accent(): Color = when (this) {
     AgentKind.HERMES -> HermesAccent
     AgentKind.OPENCODE -> OpenCodeAccent
     AgentKind.DEEPSEEK_HARNESS -> DshAccent
-    AgentKind.CODEX -> DshAccent
-    AgentKind.LOCAL -> DshAccent
+    AgentKind.CODEX -> CodexAccent
+    AgentKind.LOCAL -> LocalAccent
 }
 
 /**

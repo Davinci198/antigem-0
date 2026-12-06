@@ -35,4 +35,19 @@
     <string name="teams_member_added">Membru adăugat</string>
     <string name="teams_member_removed">Membru eliminat</string>
     <string name="teams_memory_label">Memorie</string>
+
+    <!-- Adăugate pentru fila Teams (OrchTeamsTab) -->
+    <string name="teams_no_team">Nicio echipă încă.</string>
+    <string name="teams_team_chat">Chatul echipei %1$s</string>
+    <string name="teams_chat_empty">Niciun mesaj încă.</string>
+    <string name="teams_chat_you">Tu</string>
+    <string name="teams_needs_row">%1$d au nevoie de tine · %2$d în recenzie</string>
+    <string name="teams_tasks_filter_open">Deschise</string>
+    <string name="teams_tasks_filter_mine">Ale mele</string>
+    <string name="teams_member_save">Salvează</string>
+    <string name="teams_cancel">Anulează</string>
+    <string name="teams_team_name">Numele echipei</string>
+    <string name="teams_team_purpose">Scop</string>
+    <string name="teams_team_create">Creează echipa</string>
+    <string name="teams_orch_open_board">Deschide în board</string>
 </resources>

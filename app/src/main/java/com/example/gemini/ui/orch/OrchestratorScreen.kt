@@ -56,7 +56,8 @@ fun OrchestratorScreen(laneHost: OrchLaneHost? = null) {
         stringResource(R.string.orch_tab_task) to 1,
         stringResource(R.string.orch_tab_roster) to 2,
         stringResource(R.string.orch_tab_agents) to 3,
-        stringResource(R.string.orch_tab_guide) to 4
+        stringResource(R.string.teams_tab_title) to 4,
+        stringResource(R.string.orch_tab_guide) to 5
     )
 
     LaunchedEffect(reload) {
@@ -147,6 +148,7 @@ fun OrchestratorScreen(laneHost: OrchLaneHost? = null) {
                 1 -> OrchCommandsTab(env, onRan = { reload += 1 })
                 2 -> OrchRosterTab(env, onResult = { result = it }, onEnvReload = { reload += 1 })
                 3 -> OrchAgentsTab(env, laneHost, onResult = { result = it }, onRan = { reload += 1 })
+                4 -> OrchTeamsHost(env, onResult = { result = it }, onOpenBoard = { selected = 0 })
                 else -> OrchGuideTab()
             }
         }

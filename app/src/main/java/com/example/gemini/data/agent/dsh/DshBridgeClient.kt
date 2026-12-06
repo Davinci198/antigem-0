@@ -288,7 +288,7 @@ data class DshContextUse(val tokens: Long = 0, val window: Long = 0)
 
 /** One chat on disk (`GET /sessions`, works while dsh is stopped). */
 @Serializable
-data class DshSession(
+data class DshStoredSession(
     val id: String = "",
     val title: String = "",
     val custom_title: Boolean = false,
@@ -313,7 +313,7 @@ data class DshSession(
 )
 
 @Serializable
-private data class SessionsResponse(val success: Boolean = false, val error: String? = null, val sessions: List<DshSession> = emptyList())
+private data class SessionsResponse(val success: Boolean = false, val error: String? = null, val sessions: List<DshStoredSession> = emptyList())
 
 /** A chat's events, or a page of them (`GET /transcript`). */
 @Serializable
@@ -579,7 +579,7 @@ class DshBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.in
 
     // ---- chats on disk
 
-    suspend fun sessions(): Result<List<DshSession>> = runCatching {
+    suspend fun sessions(): Result<List<DshStoredSession>> = runCatching {
         val text = execute(get("/sessions"))
         val r = withContext(Dispatchers.Default) { DshJson.decodeFromString<SessionsResponse>(text) }
         if (!r.success) error(r.error ?: "no chats")

@@ -136,7 +136,8 @@ fun OrchAgentsTab(
                             when (agent) {
                                 AgentKind.CLAUDE, AgentKind.OPENCODE, AgentKind.DEEPSEEK_HARNESS ->
                                     "honours the task worktree (workspaceUri)"
-                                AgentKind.AGY -> "uses the active project; the worktree becomes that project"
+                                AgentKind.AGY, AgentKind.CODEX, AgentKind.LOCAL ->
+                                    "uses the active project; the worktree becomes that project" // CODEX/LOCAL have no dedicated orch backend yet (dispatchLane falls back to agyBackend)
                                 AgentKind.HERMES -> "no per-chat directory; runs in the bridge workspace"
                             },
                             fontSize = 10.5.sp,
