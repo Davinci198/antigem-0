@@ -287,6 +287,30 @@ object DshWebServer {
         if (repairPatchFile(LocalEnvironmentManager.getUbuntuRootDir(context))) {
             log("[dsh-web] rewrote an empty cordis.patch.yml as [] before booting")
         }
+        // The chat session rewrites this profile's MCP rows too (ProotDshHost), but that path has not run on a
+        // fresh install: the file the harness UI left behind is a comment header plus an empty `[]`, and rows
+        // appended under that placeholder are not YAML. The harness then refuses to boot with "end of the stream
+        // or a document separator is expected" — a failure that only shows up here, right before the spawn.
+        val webPatchRewritten = runCatching {
+            val home = File(
+                LocalEnvironmentManager.getUbuntuRootDir(context),
+                DshGuestPaths.DSH_HOME.removePrefix("/"),
+            )
+            val env = DshGuestEnvironment.of(context, DshPreferences(context).fullAccessNow())
+            DshProfilePatch.applyRows(
+                File(home, "profiles/web/cordis.patch.yml"),
+                DshProfilePatch.mcpClients(
+                    port = env["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
+                    deviceId = env["ANTIGEM_DEVICE_ID"],
+                    bridgeKey = env["ANTIGEM_BRIDGE_TOKEN"],
+                    enabledServers = DshGuestEnvironment.enabledServers(context),
+                ),
+            )
+        }.getOrElse { error ->
+            Log.w(TAG, "web profile patch rewrite failed: ${error.message}")
+            false
+        }
+        if (webPatchRewritten) log("[dsh-web] rewrote profiles/web/cordis.patch.yml before booting")
         return try {
             killStrayWebProfiles(context, log)
             // The fixed port is preferred (a stable origin keeps the GUI on the same conversation), but a

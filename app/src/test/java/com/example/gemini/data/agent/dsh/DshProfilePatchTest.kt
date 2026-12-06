@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * The `sdk` profile is what the in-app chat boots, and it must declare every provider
@@ -21,6 +22,45 @@ class DshProfilePatchTest {
         models = emptyList(),
     )
 
+
+    private fun tempPatch(): File =
+        File(java.nio.file.Files.createTempDirectory("dsh-patch").toFile(), "cordis.patch.yml")
+
+    @Test
+    fun `apply rows rewrites the web patch and drops the placeholder`() {
+        // The file the page writes before anything is added: a comment header and `[]`. The web server
+        // rewrites it before the harness boots, which is the only path that ran on a fresh install.
+        val file = tempPatch()
+        file.writeText("# overrides, disables, and inserts\n[]\n")
+
+        val changed = DshProfilePatch.applyRows(
+            file,
+            "- id: antigem-mcp-antigem\n  config:\n    command: bridge\n",
+        )
+
+        assertTrue(changed)
+        val text = file.readText()
+        assertFalse("the placeholder must be gone", text.lines().any { it.trim() == "[]" })
+        assertTrue("the header stays", text.startsWith("# overrides"))
+        assertTrue("the row is written", text.contains("- id: antigem-mcp-antigem"))
+        assertTrue("the file ends with a newline", text.endsWith("\n"))
+    }
+
+    @Test
+    fun `apply rows leaves the file alone without rows`() {
+        // A bridge that is not listening answers no rows: stripping the file would drop the page's own tools.
+        val file = tempPatch()
+        val before = "# overrides, disables, and inserts\n[]\n"
+        file.writeText(before)
+
+        assertFalse(DshProfilePatch.applyRows(file, ""))
+        assertEquals(before, file.readText())
+    }
+
+    @Test
+    fun `apply rows does nothing when the file is missing`() {
+        assertFalse(DshProfilePatch.applyRows(File(tempPatch().parentFile, "absent.yml"), "- id: x\n"))
+    }
 
     @Test
     fun `replacing mcp rows drops the empty list placeholder`() {
