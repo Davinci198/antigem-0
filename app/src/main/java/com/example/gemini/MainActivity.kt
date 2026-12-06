@@ -619,6 +619,7 @@ class MainActivity : ComponentActivity() {
                                         savedPosYRatio = floatingSwitcherPosY,
                                         handleIcon = floatingSwitcherHandleIcon,
                                         scale = floatingSwitcherScale,
+                                        onOrientationChange = { chatViewModel.setFloatingSwitcherOrientation(it) },
                                         onNavigateToChat = {
                                             previousViewMode = currentViewMode
                                             currentViewMode = AppViewMode.CHAT

@@ -3,6 +3,7 @@ package com.example.gemini.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -84,6 +85,7 @@ fun FloatingSwitcherWidget(
     savedPosYRatio: Float, // 0.0 .. 1.0 (default ~0.50f)
     handleIcon: String = "grid", // collapsed pill icon id, see FloatingSwitcherHandleIcons
     scale: Float = 1f, // size of the pill and its panel together, 1 = normal
+    onOrientationChange: (String) -> Unit = {}, // long-press on the collapsed pill flips VERTICAL/HORIZONTAL
     onNavigateToChat: () -> Unit,
     onNavigateToIde: () -> Unit,
     onNavigateToBrowser: () -> Unit,
@@ -136,7 +138,8 @@ fun FloatingSwitcherWidget(
         }
     }
 
-    val isVertical = orientation.equals("VERTICAL", ignoreCase = true)
+    var shownOrientation by remember(orientation) { mutableStateOf(orientation) }
+    val isVertical = shownOrientation.equals("VERTICAL", ignoreCase = true)
     val isNearRightEdge = anchorRightX > (screenWidthPx / 2)
     val isNearBottom = anchorBottomY > (screenHeightPx / 2)
 
@@ -255,10 +258,18 @@ fun FloatingSwitcherWidget(
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(24.dp))
-                            .clickable {
-                                lastInteractionTimestamp = System.currentTimeMillis()
-                                isExpanded = true
-                            }
+                            .combinedClickable(
+                                onClick = {
+                                    lastInteractionTimestamp = System.currentTimeMillis()
+                                    isExpanded = true
+                                },
+                                onLongClick = {
+                                    lastInteractionTimestamp = System.currentTimeMillis()
+                                    val next = if (isVertical) "HORIZONTAL" else "VERTICAL"
+                                    shownOrientation = next
+                                    onOrientationChange(next)
+                                }
+                            )
                             .padding(horizontal = 9.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center

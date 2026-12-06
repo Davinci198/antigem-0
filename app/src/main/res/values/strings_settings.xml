@@ -526,6 +526,7 @@
     <string name="settings_switcher_ide">IDE (Code Editor)</string>
     <string name="settings_switcher_notes">Notes &amp; To-dos</string>
     <string name="settings_switcher_orientation_title">Layout Orientation</string>
+    <string name="settings_switcher_preview_title">Preview</string>
     <string name="settings_switcher_private">Private Space (encrypted vault)</string>
     <string name="settings_switcher_terminal">Terminal</string>
     <string name="settings_switcher_title">Floating App Switcher</string>

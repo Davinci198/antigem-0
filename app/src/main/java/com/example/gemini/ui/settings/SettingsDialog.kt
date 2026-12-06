@@ -1889,6 +1889,67 @@ private fun AppearanceSubScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
+                    // Preview of the bar
+                    Text(
+                        text = stringResource(R.string.settings_switcher_preview_title),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (floatingSwitcherOrientation.equals("VERTICAL", ignoreCase = true)) {
+                            Column(
+                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                floatingSwitcherItems.forEach { itemId ->
+                                    val icon = when (itemId.lowercase()) {
+                                        "chat" -> Icons.Outlined.ChatBubbleOutline
+                                        "ide" -> Icons.Outlined.Code
+                                        "terminal" -> Icons.Outlined.Terminal
+                                        "browser" -> Icons.Outlined.Language
+                                        "notes" -> Icons.Outlined.EditNote
+                                        "files" -> Icons.Outlined.FolderOpen
+                                        "run" -> Icons.Outlined.PlayArrow
+                                        "private" -> Icons.Outlined.Shield
+                                        else -> Icons.Outlined.ChatBubbleOutline
+                                    }
+                                    Icon(icon, contentDescription = null, tint = ClaudeTerracotta, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                floatingSwitcherItems.forEach { itemId ->
+                                    val icon = when (itemId.lowercase()) {
+                                        "chat" -> Icons.Outlined.ChatBubbleOutline
+                                        "ide" -> Icons.Outlined.Code
+                                        "terminal" -> Icons.Outlined.Terminal
+                                        "browser" -> Icons.Outlined.Language
+                                        "notes" -> Icons.Outlined.EditNote
+                                        "files" -> Icons.Outlined.FolderOpen
+                                        "run" -> Icons.Outlined.PlayArrow
+                                        "private" -> Icons.Outlined.Shield
+                                        else -> Icons.Outlined.ChatBubbleOutline
+                                    }
+                                    Icon(icon, contentDescription = null, tint = ClaudeTerracotta, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
                     // Customize Items Order & Visibility
                     Text(
                         text = stringResource(R.string.settings_switcher_customize_title),

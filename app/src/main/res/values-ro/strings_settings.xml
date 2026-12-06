@@ -526,6 +526,7 @@
     <string name="settings_switcher_ide">IDE (editor de cod)</string>
     <string name="settings_switcher_notes">Note și sarcini</string>
     <string name="settings_switcher_orientation_title">Orientarea aspectului</string>
+    <string name="settings_switcher_preview_title">Previzualizare</string>
     <string name="settings_switcher_private">Spațiu privat (seif criptat)</string>
     <string name="settings_switcher_terminal">Terminal</string>
     <string name="settings_switcher_title">Comutator plutitor de aplicații</string>
