@@ -37,4 +37,8 @@
     <string name="files_details_size_value">%1$s (%2$s bytes)</string>
     <string name="files_details_modified">Modified</string>
     <string name="files_details_copy_path">Copy path</string>
+    <string name="files_sort">Sort</string>
+    <string name="files_sort_name">Name</string>
+    <string name="files_sort_size">Size, largest first</string>
+    <string name="files_sort_modified">Modified, newest first</string>
 </resources>
