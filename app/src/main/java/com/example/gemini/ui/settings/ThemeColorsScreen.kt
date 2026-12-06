@@ -3,7 +3,6 @@ package com.example.gemini.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,11 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gemini.R
@@ -52,6 +54,7 @@ import com.example.gemini.theme.ThemePrefs
 import com.example.gemini.theme.ThemeToken
 import com.example.gemini.theme.bestForeground
 import com.example.gemini.theme.contrastRatio
+import com.example.gemini.theme.customPalette
 import com.example.gemini.theme.darkPresets
 import com.example.gemini.theme.defaultPreset
 import com.example.gemini.theme.lightPresets
@@ -151,6 +154,15 @@ fun ThemeColorsScreen() {
                 ThemePrefs.applyPreset(preset)
                 reload()
             }
+        )
+
+        // CustomPalette stores one colour set per side and no named custom themes,
+        // so there is nothing to delete — this only says so instead of inventing storage.
+        Text(
+            stringResource(R.string.appearance_gallery_custom_note),
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
         )
 
         Text(stringResource(R.string.appearance_edit_side_title), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
@@ -337,61 +349,158 @@ private fun PresetRow(
     background: Color,
     onPick: (ColorPreset) -> Unit,
 ) {
+    // One 2-column grid of live preview cards for plain and art presets alike,
+    // like upstream's ThemeGrid: art worlds keep their painted preview plus the
+    // landscape badge, plain themes show the same card on a flat background.
     Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        presets.forEach { preset ->
-            val selected = preset.accent == accent && preset.background == background
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (preset.artId != null) {
-                    // An art world: a small painted card (its world drawn over its background)
-                    // with the wallpaper badge, instead of the plain colour dot.
-                    Box(
-                        modifier = Modifier
-                            .size(width = 64.dp, height = 52.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(preset.background)
-                            .artWallpaperPreview(preset)
-                            .border(
-                                width = if (selected) 3.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.onSurface else preset.accent.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                            .clickable { onPick(preset) }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .offset(x = 2.dp, y = (-2).dp)
-                                .size(16.dp)
-                                .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                .border(1.dp, preset.background, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.Landscape,
-                                stringResource(R.string.appearance_art_badge),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(10.dp)
-                            )
-                        }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .background(preset.accent, CircleShape)
-                            .border(
-                                width = if (selected) 3.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.onSurface else preset.accent.copy(alpha = 0.4f),
-                                shape = CircleShape
-                            )
-                            .clickable { onPick(preset) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        presets.chunked(2).forEach { row ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                row.forEach { preset ->
+                    val selected = preset.accent == accent && preset.background == background
+                    ThemePreviewCard(
+                        preset = preset,
+                        selected = selected,
+                        modifier = Modifier.weight(1f),
+                        onPick = onPick
                     )
                 }
-                Text(preset.label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/**
+ * A small live preview, after upstream's ThemeCard: the theme's background (and its
+ * painted world when it has one), a card with two text lines and a button shape, the
+ * user's chat bubble, and three status dots. Every colour comes from [customPalette]
+ * run on the preset's own three colours — no second colour model.
+ */
+@Composable
+private fun ThemePreviewCard(
+    preset: ColorPreset,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onPick: (ColorPreset) -> Unit,
+) {
+    val derived = remember(preset) { customPalette(preset.accent, preset.background, preset.second) }
+    val text = derived.darkColors.onBackground
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                shape = shape
+            )
+            .clickable { onPick(preset) }
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(84.dp)
+                .background(preset.background)
+                .artWallpaperPreview(preset)
+                .padding(8.dp)
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth(0.72f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(derived.surface)
+                    .padding(7.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.8f)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(text)
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth(0.55f)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(derived.muted)
+                )
+                Box(
+                    Modifier
+                        .width(30.dp)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(derived.accent)
+                )
+            }
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .width(34.dp)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(derived.surfaceVariant)
+            )
+            Row(Modifier.align(Alignment.BottomStart), verticalAlignment = Alignment.CenterVertically) {
+                listOf(derived.accent, derived.accentSoft, derived.muted).forEach { dot ->
+                    Box(
+                        Modifier
+                            .padding(end = 3.dp)
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(dot)
+                    )
+                }
+            }
+            if (preset.artId != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 2.dp, y = (-2).dp)
+                        .size(16.dp)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                        .border(1.dp, preset.background, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Landscape,
+                        stringResource(R.string.appearance_art_badge),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(10.dp)
+                    )
+                }
+            }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                preset.label,
+                fontSize = 11.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (selected) {
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    Icons.Filled.CheckCircle,
+                    stringResource(R.string.appearance_gallery_in_use),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
