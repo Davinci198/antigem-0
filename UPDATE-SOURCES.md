@@ -159,3 +159,46 @@ gh api repos/santoshkurmi/antigem/contents/version.json -H "Accept: application/
 bash ~/Android/build-tools/36.1.0/apksigner verify --print-certs \
   app/build/outputs/apk/standard/release/antiGem-standard-release.apk | grep SHA-256
 ```
+
+---
+
+## Canal beta (`version.json`)
+
+`version.json` ține release-ul **stabil** la nivelul de sus și poate avea, opțional, un bloc `beta`:
+
+```json
+{
+  "version_code": 169,
+  "version_name": "1.4.24",
+  "changelog": ["ce s-a schimbat în stabil"],
+  "beta": {
+    "version_code": 170,
+    "version_name": "1.4.25-beta.1",
+    "changelog": ["ce s-a schimbat în beta"]
+  }
+}
+```
+
+- `version_name` de beta respectă `x.y.z-beta.N` (N ≥ 1), forma pe care o acceptă build-ul.
+- `version_code` crește strict pe ambele canale: un beta e mereu peste stabil, iar următorul
+  stabil e mereu peste beta. Android refuză un APK cu cod mai mic (downgrade), iar updater-ul
+  urmărește doar un cod strict mai mare; un cod refolosit lasă testerii blocați.
+- Cine citește: `app/build.gradle.kts` (alege release-ul mai nou după cod și setează `IS_BETA`),
+  `AppUpdateManager.releaseFor` (beta doar când canalul e pornit și codul e mai mare) și
+  `scripts/release_version.py` (numele APK-urilor în `build_all_apks.sh`, tag-ul în `release.yml`).
+  Toți aplică aceeași regulă: **stabil, dacă beta nu e strict mai nou**.
+- Instalările stabile ignoră `beta` complet: îl văd doar dacă utilizatorul pornește canalul.
+
+### Cum se publică un beta
+
+1. În `version.json`: `beta.version_code` = cel mai mare cod + 1, `beta.version_name` =
+   `x.y.z-beta.N`, `beta.changelog`.
+2. Push pe `master`. `release.yml` publică tag-ul `vx.y.z-beta.N` cu `prerelease: true` și
+   `make_latest: false`, iar APK-urile se numesc după versiunea beta.
+3. Testerii pornesc canalul Beta din Settings → About → Updates, sau instalează direct APK-ul beta
+   (un build beta ține canalul blocat pe Beta).
+4. Promovare: urcă `version_code`/`version_name` de sus peste beta și șterge blocul `beta` (dacă
+   rămâne, e ignorat cu avertisment cât timp codul lui e mai mic).
+
+Un bloc `beta` cu cod ≤ stabil e ignorat (avertisment), iar un beta mai nou cu nume invalid
+oprește build-ul, în loc să producă un APK care nu poate fi descărcat de app.
