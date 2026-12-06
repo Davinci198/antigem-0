@@ -60,7 +60,8 @@ fun parseProfileAvatarModel(profilePictureUrl: String?): Any? {
 fun ProfileDetailDialog(
     authInfo: AgyHubClient.AgyAuthInfo,
     onDismiss: () -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onOpenThemeSettings: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -389,6 +390,38 @@ fun ProfileDetailDialog(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Theme shortcut (opens the theme settings screen)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onOpenThemeSettings)
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Palette,
+                        contentDescription = stringResource(R.string.profile_theme_shortcut),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.profile_theme_shortcut),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                        )
+                        Text(
+                            text = stringResource(R.string.profile_theme_shortcut_value),
+                            fontSize = 12.sp,
+                            color = ClaudeTerracotta
+                        )
                     }
                 }
 
