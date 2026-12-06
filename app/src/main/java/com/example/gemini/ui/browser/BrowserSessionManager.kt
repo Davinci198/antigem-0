@@ -1604,6 +1604,14 @@ class BrowserSessionManager private constructor() {
         }
     }
 
+    /** Takes (or releases) the tab for an agent: page input is blocked and the user sees the working overlay. */
+    fun setAgentLocked(tabId: String? = null, locked: Boolean): Boolean {
+        val tab = getTab(tabId) ?: return false
+        tab.aiLocked = locked
+        tab.userUnlocked = false
+        return true
+    }
+
     /** The dialog the page is waiting on, if any: type, message and default text. */
     fun currentDialog(tabId: String? = null): JSONObject? {
         val tab = getTab(tabId) ?: return null

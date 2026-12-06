@@ -793,6 +793,60 @@ class AndroidLocalBridgeServer private constructor() {
             })
         })
 
+        // 6g. Browser Batch
+        tools.put(JSONObject().apply {
+            put("name", "browser_batch")
+            put("description", "Run several browser steps in one call, in order: click, fill, scroll, get_page_text, read_page, handle_dialog. Each step reports ok and a short result; stop_on_error (default true) stops at the first failure.")
+            put("inputSchema", JSONObject().apply {
+                put("type", "object")
+                put("properties", JSONObject().apply {
+                    put("tab_id", JSONObject().apply { put("type", "string") })
+                    put("stop_on_error", JSONObject().apply { put("type", "boolean") })
+                    put("actions", JSONObject().apply {
+                        put("type", "array")
+                        put("items", JSONObject().apply {
+                            put("type", "object")
+                            put("properties", JSONObject().apply {
+                                put("action", JSONObject().apply {
+                                    put("type", "string")
+                                    put("enum", JSONArray().apply {
+                                        put("click"); put("fill"); put("scroll")
+                                        put("get_page_text"); put("read_page"); put("handle_dialog")
+                                    })
+                                })
+                                put("selector", JSONObject().apply { put("type", "string") })
+                                put("x", JSONObject().apply { put("type", "number") })
+                                put("y", JSONObject().apply { put("type", "number") })
+                                put("value", JSONObject().apply { put("type", "string") })
+                                put("submit", JSONObject().apply { put("type", "boolean") })
+                                put("dx", JSONObject().apply { put("type", "integer") })
+                                put("dy", JSONObject().apply { put("type", "integer") })
+                                put("max_chars", JSONObject().apply { put("type", "integer") })
+                                put("accept", JSONObject().apply { put("type", "boolean") })
+                                put("text", JSONObject().apply { put("type", "string") })
+                            })
+                            put("required", JSONArray().apply { put("action") })
+                        })
+                    })
+                })
+                put("required", JSONArray().apply { put("actions") })
+            })
+        })
+
+        // 6h. Browser Lock
+        tools.put(JSONObject().apply {
+            put("name", "browser_lock")
+            put("description", "Take the tab for the agent (locked=true) so the user cannot interact while it works, or release it (locked=false). Shows the working overlay in the browser.")
+            put("inputSchema", JSONObject().apply {
+                put("type", "object")
+                put("properties", JSONObject().apply {
+                    put("tab_id", JSONObject().apply { put("type", "string") })
+                    put("locked", JSONObject().apply { put("type", "boolean") })
+                })
+                put("required", JSONArray().apply { put("locked") })
+            })
+        })
+
         // 7. Browser Interact
         tools.put(JSONObject().apply {
             put("name", "browser_interact")
@@ -1232,6 +1286,89 @@ class AndroidLocalBridgeServer private constructor() {
                             put("text", "Answered ${pending.optString("type")} with ${if (args.optBoolean("accept", true)) "accept" else "cancel"}: ${pending.optString("message").take(160)}")
                         })
                     }
+                }
+                "browser_lock" -> {
+                    val tabId = args.optString("tab_id").ifBlank { null }
+                    val locked = args.optBoolean("locked", true)
+                    val ok = bManager.setAgentLocked(tabId, locked)
+                    content.put(JSONObject().apply {
+                        put("type", "text")
+                        put("text", if (ok) (if (locked) "Tab locked for the agent." else "Tab released to the user.") else "Tab not found")
+                    })
+                }
+                "browser_batch" -> {
+                    val tabId = args.optString("tab_id").ifBlank { null }
+                    val stopOnError = args.optBoolean("stop_on_error", true)
+                    val steps = args.optJSONArray("actions") ?: JSONArray()
+                    val results = JSONArray()
+                    for (i in 0 until steps.length()) {
+                        val step = steps.optJSONObject(i) ?: continue
+                        val name = step.optString("action")
+                        var ok = true
+                        var text = ""
+                        when (name) {
+                            "click" -> {
+                                val r = bManager.clickElement(
+                                    tabId,
+                                    step.optString("selector").ifBlank { null },
+                                    if (step.has("x")) step.optDouble("x").toFloat() else null,
+                                    if (step.has("y")) step.optDouble("y").toFloat() else null
+                                )
+                                ok = r.isSuccess
+                                text = if (ok) "clicked" else (r.exceptionOrNull()?.message ?: "click failed")
+                            }
+                            "fill" -> {
+                                val r = bManager.fillField(
+                                    tabId,
+                                    step.optString("selector"),
+                                    step.optString("value", ""),
+                                    step.optBoolean("submit", false)
+                                )
+                                ok = r.isSuccess
+                                text = if (ok) "filled" else (r.exceptionOrNull()?.message ?: "fill failed")
+                            }
+                            "scroll" -> {
+                                val r = bManager.scrollPage(
+                                    tabId,
+                                    step.optInt("dx", 0),
+                                    step.optInt("dy", 0),
+                                    step.optString("selector").ifBlank { null }
+                                )
+                                ok = r.isSuccess
+                                text = if (ok) "scrolled" else (r.exceptionOrNull()?.message ?: "scroll failed")
+                            }
+                            "get_page_text" -> {
+                                val r = bManager.pageText(tabId, step.optInt("max_chars", 20000))
+                                ok = r.isSuccess
+                                text = if (ok) r.getOrNull().orEmpty().take(2000) else (r.exceptionOrNull()?.message ?: "read failed")
+                            }
+                            "read_page" -> {
+                                val r = bManager.readPage(tabId, step.optInt("max_chars", 12000))
+                                ok = r.isSuccess
+                                text = if (ok) r.getOrNull()!!.toString() else (r.exceptionOrNull()?.message ?: "read failed")
+                            }
+                            "handle_dialog" -> {
+                                ok = bManager.answerDialog(
+                                    tabId,
+                                    step.optBoolean("accept", true),
+                                    step.optString("text").ifBlank { null }
+                                )
+                                text = if (ok) "answered" else "no dialog open"
+                                if (!ok) ok = true // nothing to answer is not a failed step
+                            }
+                            else -> { ok = false; text = "unknown action: $name" }
+                        }
+                        results.put(JSONObject().apply {
+                            put("action", name)
+                            put("ok", ok)
+                            put("result", text)
+                        })
+                        if (!ok && stopOnError) break
+                    }
+                    content.put(JSONObject().apply {
+                        put("type", "text")
+                        put("text", results.toString(2))
+                    })
                 }
                 "browser_interact" -> {
                     val tabId = args.optString("tab_id").ifBlank { null }

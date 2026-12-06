@@ -13,9 +13,8 @@ porting another upstream OpenCode change: a difference that is not written down 
 
 ## Not ported yet
 
-- `browser_*` tools still missing next to `browser_find`, `browser_get_page_text`, `browser_read_page`,
-  `browser_form_input` and `browser_handle_dialog` (upstream's `BrowserMcp.kt`, 1 375 lines):
-  `browser_batch`, `browser_lock`.
+- `browser_computer` (screenshot plus coordinate clicks; ours covers the same ground with
+  `browser_screenshot` + `browser_interact` x/y) and `browser_read_network` are still missing.
 - The CDP multiplexer (`CdpBrowserMux.kt`, 915 lines) that lets Playwright/Puppeteer attach to a tab.
 - `browser_computer` (screenshot + coordinate clicks) and `browser_read_network`.
 
