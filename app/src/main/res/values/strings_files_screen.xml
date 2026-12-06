@@ -21,4 +21,8 @@
     <string name="files_screen_create_failed">Could not create the folder.</string>
     <string name="files_screen_save">Save</string>
     <string name="files_screen_cancel">Cancel</string>
+    <string name="files_select_multiple">Select multiple items</string>
+    <string name="files_end_selection">End selection</string>
+    <string name="files_selected_count">Selected: %1$d</string>
+    <string name="files_copy_paths">Copy selected paths</string>
 </resources>

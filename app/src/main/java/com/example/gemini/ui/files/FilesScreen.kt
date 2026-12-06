@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -81,6 +82,11 @@ fun FilesScreen(
     var loadedOnce by remember { mutableStateOf(false) }
 
     var selected by remember { mutableStateOf<FsItemNode?>(null) }
+    val selectedPaths = remember(currentPath) { mutableStateListOf<String>() }
+    val selecting = selectedPaths.isNotEmpty()
+    fun togglePath(path: String) {
+        if (!selectedPaths.remove(path)) selectedPaths.add(path)
+    }
     var renaming by remember { mutableStateOf<FsItemNode?>(null) }
     var renameText by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf<FsItemNode?>(null) }
@@ -115,6 +121,7 @@ fun FilesScreen(
             items = result.items.sortedWith(compareByDescending<FsItemNode> { it.isDir }.thenBy { it.name.lowercase() })
         }
         isLoading = false
+        selectedPaths.retainAll(items.map { it.path }.toSet())
         loadedOnce = true
     }
 
@@ -135,6 +142,8 @@ fun FilesScreen(
             else -> onClose()
         }
     }
+
+    BackHandler(enabled = isVisible && selecting) { selectedPaths.clear() }
 
     fun openFile(item: FsItemNode) {
         scope.launch {
@@ -164,19 +173,26 @@ fun FilesScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = { if (canGoUp) navigate(parentPath) else onClose() },
+                    onClick = {
+                        when {
+                            selecting -> selectedPaths.clear()
+                            canGoUp -> navigate(parentPath)
+                            else -> onClose()
+                        }
+                    },
                     modifier = Modifier.size(38.dp)
                 ) {
                     Icon(
                         imageVector = if (canGoUp) Icons.AutoMirrored.Filled.ArrowBack else Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.files_screen_close),
+                        contentDescription = stringResource(if (selecting) R.string.files_end_selection else R.string.files_screen_close),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
                     )
                 }
                 Spacer(Modifier.width(2.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.files_screen_title),
+                        text = if (selecting) stringResource(R.string.files_selected_count, selectedPaths.size)
+                            else stringResource(R.string.files_screen_title),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -192,6 +208,14 @@ fun FilesScreen(
                 if (busy) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = ClaudeTerracotta)
                     Spacer(Modifier.width(8.dp))
+                }
+                if (selecting) {
+                    IconButton(onClick = {
+                        clipboard.setText(AnnotatedString(selectedPaths.joinToString("\n")))
+                        selectedPaths.clear()
+                    }) {
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.files_copy_paths))
+                    }
                 }
                 IconButton(
                     onClick = { scope.launch { load(currentPath) } },
@@ -294,10 +318,19 @@ fun FilesScreen(
                     items(items, key = { it.path }) { item ->
                         FileRow(
                             item = item,
-                            onClick = { if (item.isDir) navigate(item.path) else openFile(item) },
+                            checked = if (selecting) item.path in selectedPaths else null,
+                            onClick = {
+                                when {
+                                    selecting -> togglePath(item.path)
+                                    item.isDir -> navigate(item.path)
+                                    else -> openFile(item)
+                                }
+                            },
                             onLongClick = {
-                                selected = item
-                                renameText = item.name
+                                if (selecting) togglePath(item.path) else {
+                                    selected = item
+                                    renameText = item.name
+                                }
                             }
                         )
                     }
@@ -319,6 +352,10 @@ fun FilesScreen(
                     }
                     ActionRow(Icons.Outlined.ContentCopy, stringResource(R.string.files_screen_copy_path)) {
                         clipboard.setText(AnnotatedString(item.path))
+                        selected = null
+                    }
+                    ActionRow(Icons.Outlined.CheckBox, stringResource(R.string.files_select_multiple)) {
+                        selectedPaths.add(item.path)
                         selected = null
                     }
                     ActionRow(Icons.Outlined.DriveFileRenameOutline, stringResource(R.string.files_screen_rename)) {
@@ -437,6 +474,7 @@ fun FilesScreen(
 @Composable
 private fun FileRow(
     item: FsItemNode,
+    checked: Boolean?,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -452,7 +490,8 @@ private fun FileRow(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
+            if (checked != null) Checkbox(checked = checked, onCheckedChange = null)
+            else Icon(
                 imageVector = if (item.isDir) Icons.Outlined.Folder else fileIcon(item.ext),
                 contentDescription = null,
                 tint = if (item.isDir) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),

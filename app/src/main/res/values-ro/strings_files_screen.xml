@@ -21,4 +21,8 @@
     <string name="files_screen_create_failed">Folderul nu a putut fi creat.</string>
     <string name="files_screen_save">Salvează</string>
     <string name="files_screen_cancel">Anulează</string>
+    <string name="files_select_multiple">Selectează mai multe elemente</string>
+    <string name="files_end_selection">Închide selecția</string>
+    <string name="files_selected_count">Selectate: %1$d</string>
+    <string name="files_copy_paths">Copiază căile selectate</string>
 </resources>
