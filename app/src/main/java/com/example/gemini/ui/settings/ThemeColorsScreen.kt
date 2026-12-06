@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +42,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gemini.R
@@ -337,63 +341,124 @@ private fun PresetRow(
     background: Color,
     onPick: (ColorPreset) -> Unit,
 ) {
+    // Plain colours stay in the small horizontal swatch row; the painted art
+    // worlds get their own wrapping grid below so none hide off-screen right.
+    val plain = presets.filter { it.artId == null }
+    val art = presets.filter { it.artId != null }
     Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        presets.forEach { preset ->
-            val selected = preset.accent == accent && preset.background == background
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (preset.artId != null) {
-                    // An art world: a small painted card (its world drawn over its background)
-                    // with the wallpaper badge, instead of the plain colour dot.
-                    Box(
-                        modifier = Modifier
-                            .size(width = 64.dp, height = 52.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(preset.background)
-                            .artWallpaperPreview(preset)
-                            .border(
-                                width = if (selected) 3.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.onSurface else preset.accent.copy(alpha = 0.4f),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                            .clickable { onPick(preset) }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .offset(x = 2.dp, y = (-2).dp)
-                                .size(16.dp)
-                                .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                .border(1.dp, preset.background, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.Landscape,
-                                stringResource(R.string.appearance_art_badge),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(10.dp)
-                            )
-                        }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .background(preset.accent, CircleShape)
-                            .border(
-                                width = if (selected) 3.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.onSurface else preset.accent.copy(alpha = 0.4f),
-                                shape = CircleShape
-                            )
-                            .clickable { onPick(preset) }
-                    )
-                }
-                Text(preset.label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+    if (plain.isNotEmpty()) {
+        Text(
+            stringResource(R.string.appearance_gallery_colors_title),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            plain.forEach { preset ->
+                PlainSwatch(preset = preset, accent = accent, background = background, onPick = onPick)
             }
         }
+    }
+    if (art.isNotEmpty()) {
+        Text(
+            stringResource(R.string.appearance_gallery_worlds_title),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            maxItemsInEachRow = 4
+        ) {
+            art.forEach { preset ->
+                ArtCard(preset = preset, accent = accent, background = background, onPick = onPick)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlainSwatch(
+    preset: ColorPreset,
+    accent: Color,
+    background: Color,
+    onPick: (ColorPreset) -> Unit,
+) {
+    val selected = preset.accent == accent && preset.background == background
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .background(preset.accent, CircleShape)
+                .border(
+                    width = if (selected) 3.dp else 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.onSurface else preset.accent.copy(alpha = 0.4f),
+                    shape = CircleShape
+                )
+                .clickable { onPick(preset) }
+        )
+        Text(preset.label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+    }
+}
+
+@Composable
+private fun ArtCard(
+    preset: ColorPreset,
+    accent: Color,
+    background: Color,
+    onPick: (ColorPreset) -> Unit,
+) {
+    // An art world: a small painted card (its world drawn over its background)
+    // with the wallpaper badge, instead of the plain colour dot.
+    val selected = preset.accent == accent && preset.background == background
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(72.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 64.dp, height = 52.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(preset.background)
+                .artWallpaperPreview(preset)
+                .border(
+                    width = if (selected) 3.dp else 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.onSurface else preset.accent.copy(alpha = 0.4f),
+                    shape = RoundedCornerShape(10.dp)
+                )
+                .clickable { onPick(preset) }
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 2.dp, y = (-2).dp)
+                    .size(16.dp)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                    .border(1.dp, preset.background, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.Landscape,
+                    stringResource(R.string.appearance_art_badge),
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(10.dp)
+                )
+            }
+        }
+        Text(
+            preset.label,
+            fontSize = 11.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+            modifier = Modifier.width(72.dp)
+        )
     }
 }
 
