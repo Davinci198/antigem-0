@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -190,6 +191,7 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
     val logs = remember { mutableStateListOf<String>() }
     val logState = rememberLazyListState()
     var logExpanded by remember { mutableStateOf(false) }
+    var removeConfirm by remember { mutableStateOf(false) }
     // DshWebServer keeps its state in a plain object, so a tap has to trigger a recomposition to read it again.
     var serverTick by remember { mutableStateOf(0) }
     val webStarting = remember(serverTick) { DshWebServer.isStarting() }
@@ -337,7 +339,56 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Card {
+                Text("Oprește când e inactiv", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Timpul se măsoară de la ultima deschidere din aplicație, nu de la ultimul request HTTP.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val idleMinutes by prefs.idleStopMinutes.collectAsState()
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (minutes in listOf(10, 30, 120, 0)) {
+                        FilterChip(
+                            selected = idleMinutes == minutes,
+                            onClick = {
+                                prefs.setIdleStopMinutes(minutes)
+                                DshWebServer.setIdleTimeoutMinutes(minutes)
+                            },
+                            label = { Text(if (minutes == 0) "Niciodată" else "$minutes min", fontSize = 11.sp) }
+                        )
+                    }
+                }
+            }
+            if (installed) {
+                TextButton(onClick = { removeConfirm = true }) {
+                    Text(
+                        stringResource(R.string.dsh_remove),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
         }
+    }
+
+    if (removeConfirm) {
+        AlertDialog(
+            onDismissRequest = { removeConfirm = false },
+            title = { Text(stringResource(R.string.dsh_remove)) },
+            text = { Text(stringResource(R.string.dsh_remove_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    removeConfirm = false
+                    AgentProvisioner.removeDsh(context) { line -> logs.add(line) }
+                    serverTick++
+                }) { Text(stringResource(R.string.dsh_remove_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeConfirm = false }) {
+                    Text(stringResource(R.string.dsh_remove_cancel))
+                }
+            }
+        )
     }
 
     if (logExpanded) {

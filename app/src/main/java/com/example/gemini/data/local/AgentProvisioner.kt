@@ -1204,6 +1204,44 @@ PYEOF
     }
 
     /**
+     * Removes the harness payload from the container. Chats and the profile files are left alone —
+     * only the installed package, its symlink and its marker go, so a later install starts fresh.
+     */
+    fun removeDsh(context: Context, log: (String) -> Unit = {}) {
+        val appContext = context.applicationContext
+        if (LocalEnvironmentManager.isTermuxPackage(appContext)) return
+        val agent = agents.firstOrNull { it.label == "dsh" } ?: return
+        scope.launch {
+            try {
+                _busy.value = "dsh"
+                com.example.gemini.data.agent.dsh.DshWebServer.stopNow("dsh removed from settings")
+                provisionMutex.withLock {
+                    val removed = runGuest(
+                        context = appContext,
+                        agent = agent.label,
+                        log = log,
+                        timeoutSeconds = 120,
+                        script = """
+                            set -e
+                            rm -rf /usr/local/lib/dsh /usr/local/lib/dsh.previous /usr/local/lib/dsh.updating
+                            rm -f $DSH_BIN
+                            echo removed
+                        """.trimIndent(),
+                    )
+                    if (removed != null) {
+                        markerFile(appContext, agent).delete()
+                        log("Agent tools: dsh removed (chats and profiles kept)")
+                    } else {
+                        log("Agent tools: dsh removal failed")
+                    }
+                }
+            } finally {
+                _busy.value = null
+            }
+        }
+    }
+
+    /**
      * Installs a specific dsh version, which is the rollback path: the pinned one is in [DSH_VERSION],
      * and an older release is fetched from npm rather than kept on disk (the payload is ~1.1 GB).
      *

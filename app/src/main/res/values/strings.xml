@@ -96,6 +96,10 @@
     <string name="dsh_settings_update_action">Update the harness</string>
     <string name="dsh_settings_version_label">Harness version</string>
     <string name="dsh_settings_version_action">Install this version</string>
+    <string name="dsh_remove">Remove DeepSeek Harness</string>
+    <string name="dsh_remove_body">Frees about 0.7 GB. Chats, profiles and settings are kept; the harness must be installed again.</string>
+    <string name="dsh_remove_confirm">Remove</string>
+    <string name="dsh_remove_cancel">Cancel</string>
     <string name="dsh_settings_context_window">Context window (tokens, optional)</string>
     <string name="dsh_settings_max_tokens">Max output tokens (optional)</string>
     <string name="dsh_settings_efforts">Thinking levels (level=wire, e.g. low=low; high=high)</string>
