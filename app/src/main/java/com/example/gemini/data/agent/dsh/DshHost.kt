@@ -200,8 +200,9 @@ class ProotDshHost(
         // the stored value and every turn would fail as unauthorised.
         val custom = request.route.custom
         if (custom != null || request.route.apiKey.isNotBlank()) {
+            // keyEnvFor maps both a route provider id and a custom route name to its env var;
+            // there is no separate preset table to consult here.
             val keyEnv = custom?.let { keyEnvFor(it.name) }
-                ?: PRESET_KEY_ENV[request.route.provider]
                 ?: keyEnvFor(request.route.provider)
             environment[keyEnv] = request.route.apiKey.ifBlank { KEYLESS_PLACEHOLDER }
         }

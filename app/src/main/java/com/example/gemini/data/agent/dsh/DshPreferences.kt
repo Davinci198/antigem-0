@@ -136,7 +136,7 @@ class DshPreferences(context: Context) {
     }
 
     /** The full local mirror written into the SDK profile patch on the next route save / session boot. */
-    fun localSettings(): DshProfilePatch.LocalSettings = DshProfilePatch.LocalSettings(
+    internal fun localSettings(): DshProfilePatch.LocalSettings = DshProfilePatch.LocalSettings(
         reasoningEffort = _reasoningEffort.value,
         maxTokens = _globalMaxTokens.value,
         keysSet = keysSet().toList().sorted(),
