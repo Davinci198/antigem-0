@@ -316,10 +316,14 @@ object AttentionHub {
     /**
      * Opens the chat in the app (the app is in front).
      * Fork repoint (AttentionHub.kt:301 upstream): ChatViewModelHolder.peek() and openChatFromOutside() do not
-     * exist in fork, so notification taps already open the chat via HomeLinks Target.Chat (AgentNotifier.openIntent);
-     * this stays a logged no-op until the Teams UI port wires it to MainActivity.
+     * exist in fork. MainActivity installs [openHandler] to switch to CHAT and select the conversation; the
+     * notification taps keep using HomeLinks Target.Chat (AgentNotifier.openIntent).
      */
+    @Volatile var openHandler: ((chatId: String, agent: AgentKind) -> Unit)? = null
+
     fun openInApp(chatId: String, agent: AgentKind) {
-        Log.i(TAG, "openInApp $agent/$chatId (no-op until Teams UI wires MainActivity)")
+        val h = openHandler
+        if (h != null) h(chatId, agent)
+        else Log.i(TAG, "openInApp $agent/$chatId (no handler)")
     }
 }

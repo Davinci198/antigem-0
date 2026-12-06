@@ -122,6 +122,11 @@ class MainActivity : ComponentActivity() {
         TeamReplyHook.handler = { chatId, text ->
             com.example.gemini.ui.chat.ChatReplyRouter.route(chatViewModel, chatId, text)
         }
+        // The in-app banner's Open action: switch to the chat and select it (same as a HomeLinks chat tap).
+        AttentionHub.openHandler = { chatId, _ ->
+            chatViewModel.requestViewMode("CHAT")
+            chatViewModel.selectConversation(chatId)
+        }
         com.example.gemini.data.diagnostics.MainThreadWatchdog.start()
         com.example.gemini.data.remote.inspector.NetworkInspectorManager.isEnabled =
             chatViewModel.authPreferences.getNetworkInspectorEnabledSync()

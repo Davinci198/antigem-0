@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -35,8 +36,8 @@ import kotlinx.coroutines.launch
  * the same AttentionHub state as the shade notifications (no new notification system).
  *
  * It shows the waiting item's Approve / Deny or question options in-line (AttentionHub.answer), plus an Open
- * action. Open dismisses the banner; opening the chat itself is done by the notification taps via HomeLinks
- * (AttentionHub.openInApp is a logged no-op until the Teams UI wires MainActivity).
+ * action. Open goes through AttentionHub.openInApp (MainActivity installs the handler: switch to CHAT and
+ * select the conversation) and then dismisses the banner.
  */
 @Composable
 fun AttentionBanner(modifier: Modifier = Modifier) {
@@ -46,7 +47,7 @@ fun AttentionBanner(modifier: Modifier = Modifier) {
     val onSurface = MaterialTheme.colorScheme.onSurface
 
     Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = 6.dp,
@@ -82,8 +83,10 @@ fun AttentionBanner(modifier: Modifier = Modifier) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {
-                                scope.launch { AttentionHub.answer(b.chatId, item.id, "approve", agentHint = b.agent) }
-                                AgentNotifier.dismissBanner(b.key)
+                                scope.launch {
+                                    val r = AttentionHub.answer(b.chatId, item.id, "approve", agentHint = b.agent)
+                                    if (r.isSuccess) AgentNotifier.dismissBanner(b.key)
+                                }
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -91,8 +94,10 @@ fun AttentionBanner(modifier: Modifier = Modifier) {
                         }
                         OutlinedButton(
                             onClick = {
-                                scope.launch { AttentionHub.answer(b.chatId, item.id, "deny", agentHint = b.agent) }
-                                AgentNotifier.dismissBanner(b.key)
+                                scope.launch {
+                                    val r = AttentionHub.answer(b.chatId, item.id, "deny", agentHint = b.agent)
+                                    if (r.isSuccess) AgentNotifier.dismissBanner(b.key)
+                                }
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -104,8 +109,10 @@ fun AttentionBanner(modifier: Modifier = Modifier) {
                         item.options.take(2).forEach { option ->
                             OutlinedButton(
                                 onClick = {
-                                    scope.launch { AttentionHub.answer(b.chatId, item.id, "answer", answer = option, agentHint = b.agent) }
-                                    AgentNotifier.dismissBanner(b.key)
+                                    scope.launch {
+                                        val r = AttentionHub.answer(b.chatId, item.id, "answer", answer = option, agentHint = b.agent)
+                                        if (r.isSuccess) AgentNotifier.dismissBanner(b.key)
+                                    }
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
