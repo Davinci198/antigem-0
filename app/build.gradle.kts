@@ -14,8 +14,21 @@ val parsedVersion = if (versionFile.exists()) {
 // it back. Nothing here changes the name or the release behaviour.
 val versionCodeFloor = (project.findProperty("versionCodeFloor") as String?)?.toIntOrNull()
 val appSourceVersionCode = (parsedVersion["version_code"] as? Number)?.toInt() ?: 1
-val appVersionCode = maxOf(appSourceVersionCode, versionCodeFloor ?: 0)
-val appVersionName = (parsedVersion["version_name"] as? String) ?: "1.0.0"
+
+// `version.json` can describe two channels: the stable release at the top level and an optional
+// "beta" block (version_code, version_name like 1.5.0-beta.1, changelog). A build takes the newer of
+// the two by version_code, exactly like the app does when checking for updates, and IS_BETA records
+// which one this APK got. IS_BETA is what locks the update channel on Beta; a stable APK can switch
+// it off. The app itself never sees this flag for an install that was not built from a beta block.
+@Suppress("UNCHECKED_CAST")
+val betaBlock = parsedVersion["beta"] as? Map<String, Any>
+val betaVersionCode = (betaBlock?.get("version_code") as? Number)?.toInt() ?: 0
+val betaVersionName = (betaBlock?.get("version_name") as? String).orEmpty()
+val isBetaBuild = betaVersionCode > appSourceVersionCode &&
+    Regex("""\d+\.\d+\.\d+-beta\.[1-9]\d*""").matches(betaVersionName)
+val releaseVersionCode = if (isBetaBuild) betaVersionCode else appSourceVersionCode
+val appVersionCode = maxOf(releaseVersionCode, versionCodeFloor ?: 0)
+val appVersionName = if (isBetaBuild) betaVersionName else ((parsedVersion["version_name"] as? String) ?: "1.0.0")
 
 plugins {
   alias(libs.plugins.android.application)
@@ -33,10 +46,14 @@ android {
         targetSdk = 28
         versionCode = appVersionCode
         versionName = appVersionName
-        // The code version.json declares, before the installability floor. The updater compares the
-        // published version against THIS one: a branch build floored to the release's code would
-        // otherwise be told it is already current.
-        buildConfigField("int", "SOURCE_VERSION_CODE", appSourceVersionCode.toString())
+        // The code version.json declares for this build's release (the newer of stable and beta),
+        // before the installability floor. The updater compares the published version against THIS
+        // one: a branch build floored to the release's code would otherwise be told it is already
+        // current.
+        buildConfigField("int", "SOURCE_VERSION_CODE", releaseVersionCode.toString())
+        // True when this APK was built from the "beta" block of version.json (newer than the stable
+        // release). The update channel is locked on Beta for such a build.
+        buildConfigField("boolean", "IS_BETA", isBetaBuild.toString())
         // Only arm64 runs AntiGem (its glibc, proot and IDE bridge are arm64): leave the other ABIs' copies of
         // dependency libraries out of the APK
         ndk { abiFilters += "arm64-v8a" }

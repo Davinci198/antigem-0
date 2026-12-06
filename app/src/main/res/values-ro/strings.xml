@@ -171,6 +171,11 @@
     <string name="update_later">Mai târziu</string>
     <string name="update_install">Instalează</string>
     <string name="update_retry">Reîncearcă</string>
+    <string name="update_channel_title">Canal de actualizare</string>
+    <string name="update_channel_stable">Stabil</string>
+    <string name="update_channel_beta">Beta</string>
+    <string name="update_channel_note">Beta primește versiuni de test; se oprește singur când se instalează următoarea versiune stabilă.</string>
+    <string name="update_channel_locked">Aceasta este o versiune beta, deci canalul rămâne pe Beta.</string>
     <string name="notes_filter_all">Toate</string>
     <string name="notes_filter_notes">Notițe</string>
     <string name="notes_filter_todos">Liste</string>
