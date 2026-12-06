@@ -377,6 +377,31 @@
             android:theme="@style/Theme.Gemini" />
 
         <!-- Home-screen widgets removed (P5 retired per user request). -->
+        <!-- Home-screen widgets (4x3 chats, 4x1 actions). Exported=false: widget broadcasts are app-internal. -->
+        <receiver
+            android:name="com.example.gemini.ui.homescreen.ChatsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_chats_description">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_chats_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.example.gemini.ui.homescreen.ActionsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_actions_description">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_actions_info" />
+        </receiver>
+
     </application>
 
 </manifest>

@@ -19,12 +19,14 @@ echo "================================================================="
 echo "🚀 Building AntiGem Packages in [${MODE^^}] mode"
 echo "================================================================="
 
-# Extract version from version.json
+# The release these APKs belong to, through the same rule the app uses (scripts/release_version.py):
+# the stable top level, or the "beta" block when its version_code is newer. The file names must match
+# the release the updater is served, or its download URL points at an asset that does not exist.
 VERSION_NAME="1.0.0"
 VERSION_CODE="1"
 if [[ -f "${ROOT_DIR}/version.json" ]]; then
-    VERSION_NAME=$(python3 -c "import json; print(json.load(open('${ROOT_DIR}/version.json')).get('version_name', '1.0.0'))" 2>/dev/null || echo "1.0.0")
-    VERSION_CODE=$(python3 -c "import json; print(json.load(open('${ROOT_DIR}/version.json')).get('version_code', 1))" 2>/dev/null || echo "1")
+    VERSION_NAME=$(python3 "${SCRIPT_DIR}/release_version.py" --field version_name)
+    VERSION_CODE=$(python3 "${SCRIPT_DIR}/release_version.py" --field version_code)
 fi
 
 echo "📦 Version Name: v${VERSION_NAME} (Code: ${VERSION_CODE})"

@@ -38,6 +38,11 @@ import com.example.gemini.ui.ide.IdeScreen
 
 class FloatingChatActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase)
+        com.example.gemini.theme.AppFontScale.applyTo(this, newBase)
+    }
+
     private val chatViewModel: ChatViewModel by lazy { ChatViewModelHolder.get(application) }
 
     @Suppress("DEPRECATION")

@@ -54,8 +54,22 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory {
         // Reconnects adb when Wireless debugging turns back on (it gets a new port every time)
         AdbConnectManager.init(this)
         com.example.gemini.data.ssh.SshSessionFactory.init(this)
+        // Reply handlers exist before any screen: a shade reply can cold-start the process, and an
+        // activity-scoped install would find no handler and drop the text.
+        com.example.gemini.data.context.GlobalContext.init(this)
+        com.example.gemini.data.attention.AttentionHub.replyHandler = { chatId, text ->
+            com.example.gemini.ui.chat.ChatReplyRouter.route(
+                com.example.gemini.ui.chat.ChatViewModelHolder.get(this), chatId, text
+            )
+        }
+        com.example.gemini.data.attention.TeamReplyHook.handler = { chatId, text ->
+            com.example.gemini.ui.chat.ChatReplyRouter.route(
+                com.example.gemini.ui.chat.ChatViewModelHolder.get(this), chatId, text
+            )
+        }
         // The palette the user picked, read by every screen.
         com.example.gemini.theme.ThemePrefs.init(this)
+        com.example.gemini.theme.ChatWallpaper.init(this)
         // Fork builds are signed with a different key, so analytics stays off for them.
         // Return silently: the old toast nagged on every cold start and looked like a
         // system notification.

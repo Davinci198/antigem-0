@@ -67,6 +67,95 @@ class DshPreferences(context: Context) {
     /** Read from storage, for the second instance the backend holds (see [fullAccessNow]). */
     fun idleStopMinutesNow(): Int = readIdleStopMinutes()
 
+    // ── Bridge-config fields mirrored into the profile patch ──────────────────
+    // Our bridge has no /api/dsh/config, so these are persisted locally and written to the SDK
+    // profile patch by DshProfilePatch.settingsEntry. The UI says plainly that the bridge endpoint
+    // is still needed for DSH itself to consume them.
+
+    private val _reasoningEffort = MutableStateFlow(prefs.getString(KEY_REASONING_EFFORT, "").orEmpty())
+    val reasoningEffort: StateFlow<String> = _reasoningEffort.asStateFlow()
+
+    fun setReasoningEffort(value: String) {
+        val safe = value.trim().lowercase().takeIf { it in EFFORT_LEVELS }.orEmpty()
+        prefs.edit().putString(KEY_REASONING_EFFORT, safe).apply()
+        _reasoningEffort.value = safe
+    }
+
+    private val _globalMaxTokens = MutableStateFlow(
+        prefs.getInt(KEY_GLOBAL_MAX_TOKENS, DshProfilePatch.DEFAULT_GLOBAL_MAX_TOKENS).coerceIn(1, 1_000_000),
+    )
+    val globalMaxTokens: StateFlow<Int> = _globalMaxTokens.asStateFlow()
+
+    fun setGlobalMaxTokens(value: Int) {
+        val safe = value.coerceIn(1, 1_000_000)
+        prefs.edit().putInt(KEY_GLOBAL_MAX_TOKENS, safe).apply()
+        _globalMaxTokens.value = safe
+    }
+
+    private val _modelTitles = MutableStateFlow(prefs.getBoolean(KEY_MODEL_TITLES, true))
+    val modelTitles: StateFlow<Boolean> = _modelTitles.asStateFlow()
+
+    fun setModelTitles(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_MODEL_TITLES, enabled).apply()
+        _modelTitles.value = enabled
+    }
+
+    private val _web = MutableStateFlow(prefs.getBoolean(KEY_WEB, false))
+    val web: StateFlow<Boolean> = _web.asStateFlow()
+
+    fun setWeb(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_WEB, enabled).apply()
+        _web.value = enabled
+    }
+
+    private val _webPort = MutableStateFlow(prefs.getInt(KEY_WEB_PORT, 0).coerceIn(0, 65535))
+    val webPort: StateFlow<Int> = _webPort.asStateFlow()
+
+    fun setWebPort(port: Int) {
+        val safe = port.coerceIn(0, 65535)
+        prefs.edit().putInt(KEY_WEB_PORT, safe).apply()
+        _webPort.value = safe
+    }
+
+    /** Env vars the bridge would inject for the selected route (`keys_set`). */
+    fun keysSet(): Set<String> = prefs.getString(KEY_KEYS_SET, null).orEmpty()
+        .split(';').map { it.trim() }.filter { it.isNotBlank() }.toSet()
+
+    fun setKeysSet(values: Collection<String>) {
+        prefs.edit().putString(KEY_KEYS_SET, values.map { it.trim() }.filter { it.isNotBlank() }.joinToString(";")).apply()
+    }
+
+    /** Custom provider id → key env (`custom_key_envs`), stored as `id=ENV; id2=ENV2`. */
+    fun customKeyEnvs(): Map<String, String> = parsePairs(prefs.getString(KEY_CUSTOM_KEY_ENVS, null))
+
+    fun setCustomKeyEnvs(values: Map<String, String>) {
+        prefs.edit().putString(
+            KEY_CUSTOM_KEY_ENVS,
+            values.entries.joinToString(";") { "${it.key.trim()}=${it.value.trim()}" },
+        ).apply()
+    }
+
+    /** The full local mirror written into the SDK profile patch on the next route save / session boot. */
+    internal fun localSettings(): DshProfilePatch.LocalSettings = DshProfilePatch.LocalSettings(
+        reasoningEffort = _reasoningEffort.value,
+        maxTokens = _globalMaxTokens.value,
+        keysSet = keysSet().toList().sorted(),
+        customKeyEnvs = customKeyEnvs(),
+        modelTitles = _modelTitles.value,
+        idleStopMinutes = idleStopMinutesNow(),
+        web = _web.value,
+        webPort = _webPort.value,
+    )
+
+    private fun parsePairs(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return raw.split(';').mapNotNull { pair ->
+            val id = pair.substringBefore('=', "").trim()
+            val env = pair.substringAfter('=', "").trim()
+            if (id.isBlank() || env.isBlank()) null else id to env
+        }.toMap()
+    }
+
     /**
      * Bridge servers the user turned off.
      *
@@ -165,6 +254,16 @@ class DshPreferences(context: Context) {
         private const val KEY_CUSTOM_CONTEXT = "custom_context_window"
         private const val KEY_CUSTOM_MAX_TOKENS = "custom_max_tokens"
         private const val KEY_CUSTOM_EFFORTS = "custom_efforts"
+        private const val KEY_REASONING_EFFORT = "reasoning_effort"
+        private const val KEY_GLOBAL_MAX_TOKENS = "max_tokens"
+        private const val KEY_MODEL_TITLES = "model_titles"
+        private const val KEY_WEB = "web"
+        private const val KEY_WEB_PORT = "web_port"
+        private const val KEY_KEYS_SET = "keys_set"
+        private const val KEY_CUSTOM_KEY_ENVS = "custom_key_envs"
+
+        /** The seven reasoning levels upstream's `DshSettings` exposes. */
+        val EFFORT_LEVELS = setOf("", "off", "minimal", "low", "medium", "high", "xhigh", "max")
 
         /** DSH's own provider; its credentials service picks the key out of the environment. */
         const val DEFAULT_PROVIDER = "deepseek-official"

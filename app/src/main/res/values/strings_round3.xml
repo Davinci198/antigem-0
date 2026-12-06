@@ -78,6 +78,8 @@
     <string name="profile_upgrade">Upgrade</string>
     <string name="profile_subscription">Subscription</string>
     <string name="profile_manage_upgrade">Manage / Upgrade Plan</string>
+    <string name="profile_theme_shortcut">Theme</string>
+    <string name="profile_theme_shortcut_value">Open Appearance &amp; Theme</string>
     <string name="profile_sign_out">Sign Out</string>
 
     <!-- Custom system prompt dialog -->

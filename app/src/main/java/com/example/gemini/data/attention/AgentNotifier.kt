@@ -244,6 +244,9 @@ object AgentNotifier {
             _bannerOn.value = p.getBoolean("in_app_banner", true)
             _vibrateNeeds.value = p.getBoolean("vibrate_needs_you", true)
         }
+        // Create the channels now, from the foreground activity: a channel first created by a background
+        // broadcast never shows Android 13's permission prompt (targetSdk 28), so its post is dropped silently.
+        ensureChannels()
         AttentionHub.scope.launch { AttentionHub.chats.collect { onChats(it) } }
         AttentionHub.scope.launch {
             combine(viewModel.currentConversation, AttentionHub.appVisible) { c, visible -> c?.id to visible }
@@ -292,7 +295,7 @@ object AgentNotifier {
         if (fresh.isNotEmpty() && fresh.first().since >= startedAt) {
             petCue(c, PetCue.NEEDS_YOU, visible, open)
             // on any screen, even this chat's: the user may be reading something else while it waits
-            if (_vibrateNeeds.value) buzzNeeds()
+            if (_on.value && _vibrateNeeds.value) buzzNeeds()
         }
         if (fresh.isEmpty()) {
             // one of several was answered: the notification shows the next, quietly

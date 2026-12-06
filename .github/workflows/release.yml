@@ -85,17 +85,25 @@ jobs:
       - name: Prefetch Gradle distribution (with retries)
         run: bash scripts/prefetch_gradle.sh
 
-      - name: Parse version.json
+      # One release per version.json push: the stable top level, or the "beta" block when its
+      # version_code is newer. scripts/release_version.py is the same rule the app and the APK names
+      # use, so the tag, the assets and what the updater offers can never disagree.
+      - name: Resolve the release version.json describes
         id: version
+        run: python3 scripts/release_version.py --github-output "$GITHUB_OUTPUT"
+
+      # A beta may never carry a version_code at or below the stable one: Android refuses the
+      # install as a downgrade and the updater only follows a strictly higher code, so testers would
+      # stay on stable while the release claims to be a beta.
+      - name: Guard the beta channel
+        if: steps.version.outputs.is_beta == 'true'
         run: |
-          VERSION_NAME=$(python3 -c "import json; print(json.load(open('version.json')).get('version_name', '1.0.0'))")
-          VERSION_CODE=$(python3 -c "import json; print(json.load(open('version.json')).get('version_code', 1))")
-          CHANGELOG=$(python3 -c "import json; cl = json.load(open('version.json')).get('changelog', ''); print('\n'.join(cl) if isinstance(cl, list) else cl)")
-          echo "tag=v${VERSION_NAME}" >> $GITHUB_OUTPUT
-          echo "name=v${VERSION_NAME}" >> $GITHUB_OUTPUT
-          echo "changelog<<EOF" >> $GITHUB_OUTPUT
-          echo "$CHANGELOG" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          if [ "${{ steps.version.outputs.version_code }}" -le "${{ steps.version.outputs.stable_version_code }}" ]; then
+            echo "::error::beta version_code ${{ steps.version.outputs.version_code }} must be greater than stable ${{ steps.version.outputs.stable_version_code }}"
+            exit 1
+          fi
+          echo "beta ${{ steps.version.outputs.version_name }} (${{ steps.version.outputs.version_code }}) over stable ${{ steps.version.outputs.stable_version_name }} (${{ steps.version.outputs.stable_version_code }})"
+
 
       - name: Restore Keystore from Secret
         run: |
@@ -134,6 +142,11 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.name }}
           body: ${{ steps.version.outputs.changelog }}
+          # A beta is a prerelease and is never "Latest": stable installs must keep being offered
+          # the stable release, not a beta they did not ask for. A stable release keeps both
+          # defaults (prerelease false, make_latest true), so its path is unchanged.
+          prerelease: ${{ steps.version.outputs.is_beta == 'true' }}
+          make_latest: ${{ steps.version.outputs.is_beta == 'true' && 'false' || 'true' }}
           generate_release_notes: true
           files: output/*
         env:

@@ -33,6 +33,9 @@ import com.example.gemini.ui.chat.ChatScreen
 import com.example.gemini.ui.browser.BrowserScreen
 import com.example.gemini.ui.chat.ChatViewModel
 import com.example.gemini.ui.chat.ChatViewModelHolder
+import com.example.gemini.data.attention.AgentNotifier
+import com.example.gemini.data.attention.TeamReplyHook
+import com.example.gemini.ui.attention.AttentionBanner
 import com.example.gemini.ui.ide.IdeScreen
 
 enum class AppViewMode {
@@ -51,6 +54,7 @@ class MainActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(com.example.gemini.data.preferences.LocaleManager.wrap(newBase))
+        com.example.gemini.theme.AppFontScale.applyTo(this, newBase)
     }
 
 
@@ -109,6 +113,15 @@ class MainActivity : ComponentActivity() {
         instanceRef = java.lang.ref.WeakReference(this)
         // Settings → Agents → Global context: read the saved entries before the first chat is opened.
         com.example.gemini.data.context.GlobalContext.init(this)
+        // Chat & agent notifications: start the ported notifier (it reads its chat_alerts prefs here) and
+        // wire the shade-reply engine into the normal chat send path. The notifier's collectors live on the
+        // application-scope AttentionHub, so there is nothing to stop on exit: they die with the process.
+        AgentNotifier.start(application, chatViewModel)
+        // The in-app banner's Open action: switch to the chat and select it (same as a HomeLinks chat tap).
+        AttentionHub.openHandler = { chatId, _ ->
+            chatViewModel.requestViewMode("CHAT")
+            chatViewModel.selectConversation(chatId)
+        }
         com.example.gemini.data.diagnostics.MainThreadWatchdog.start()
         com.example.gemini.data.remote.inspector.NetworkInspectorManager.isEnabled =
             chatViewModel.authPreferences.getNetworkInspectorEnabledSync()
@@ -129,6 +142,8 @@ class MainActivity : ComponentActivity() {
         com.example.gemini.data.local.LocalTerminalBridge.instance.init(this)
         com.example.gemini.data.notes.NotesRepository.init(this)
         com.example.gemini.data.remote.AndroidLocalBridgeServer.instance.start(this)
+        // Home-screen widgets: persist a small chat snapshot and refresh widgets on change.
+        com.example.gemini.data.homescreen.ChatWidgetSnapshot.start(this, chatViewModel)
         handleIncomingFileIntent(intent)
         // Home links arrive as explicit ACTION_OPEN intents; on a cold start only (rotation must not replay).
         if (savedInstanceState == null) routeHomeLink(intent)
@@ -667,6 +682,9 @@ class MainActivity : ComponentActivity() {
                                         onDismiss = { showNetworkInspectorDialog = false }
                                     )
                                 }
+
+                                // In-app Chat notifications banner (drawn over whatever screen is current)
+                                AttentionBanner()
 
                                 // Centralized In-App Update Dialog
                                 pendingUpdateInfo?.let { updateInfo ->

@@ -64,6 +64,7 @@ import kotlinx.coroutines.withContext
 import com.example.gemini.BuildConfig
 import com.example.gemini.data.updater.AppUpdateManager
 import com.example.gemini.data.updater.AppUpdateInfo
+import com.example.gemini.data.updater.BetaUpdates
 import com.example.gemini.ui.updater.AppUpdateDialog
 import com.example.gemini.data.local.LocalServerManager
 import android.app.DownloadManager
@@ -113,6 +114,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     DSH(R.string.settings_section_dsh_title, R.string.settings_section_dsh_subtitle),
     GLOBAL_CONTEXT(R.string.settings_section_global_context_title, R.string.settings_section_global_context_subtitle),
     AGENT_MEMORY(R.string.settings_section_agent_memory_title, R.string.settings_section_agent_memory_subtitle),
+    CHAT_NOTIFICATIONS(R.string.settings_section_chat_notifications_title, R.string.settings_section_chat_notifications_subtitle),
     GITHUB(R.string.settings_section_github_title, R.string.settings_section_github_subtitle),
     ANDROID_DEV(R.string.settings_section_android_dev_title, R.string.settings_section_android_dev_subtitle),
     DIAGNOSTICS(R.string.settings_section_diagnostics_title, R.string.settings_section_diagnostics_subtitle),
@@ -121,12 +123,13 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     ANDROID_AUTOMATION(R.string.settings_section_automation_title, R.string.settings_section_automation_subtitle),
     ORCH_TASKS(R.string.orch_section_title, R.string.orch_section_subtitle),
     SIMPLE_ORCH(R.string.orch_panel_title, R.string.orch_panel_subtitle),
+    LANGUAGE(R.string.settings_section_language_title, R.string.settings_section_language_subtitle),
     ABOUT(R.string.settings_section_about_title, R.string.settings_section_about_subtitle);
 
     /** Where Back goes from this section. */
     val parent: SettingsSection
         get() = when (this) {
-            ADB_CONNECT, ANDROID_AUTOMATION, GLOBAL_CONTEXT, AGENT_MEMORY, AGENT_TOOLS, DSH -> AGENTS
+            ADB_CONNECT, ANDROID_AUTOMATION, GLOBAL_CONTEXT, AGENT_MEMORY, AGENT_TOOLS, DSH, CHAT_NOTIFICATIONS -> AGENTS
             SLASH_LIST, ORCH_TASKS -> SLASH_COMMANDS
             HERMES_PLUGINS -> HERMES
             else -> MAIN
@@ -262,6 +265,8 @@ fun SettingsDialog(
     openCode: com.example.gemini.data.agent.opencode.OpenCodeChatBackend? = null,
     /** Opens on this OpenCode page (e.g. Server & install from an Install button). */
     initialOpenCodePage: com.example.gemini.ui.opencode.OpenCodeSettingsPage? = null,
+    /** Opens on this section (e.g. DeepSeek Harness from its account card). */
+    initialSection: SettingsSection? = null,
     enabledAgents: Set<com.example.gemini.domain.model.AgentKind> = setOf(com.example.gemini.domain.model.AgentKind.AGY),
     isApplyingAgents: Boolean = false,
     onApplyAgents: (Set<com.example.gemini.domain.model.AgentKind>) -> Unit = {},
@@ -269,7 +274,7 @@ fun SettingsDialog(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    var currentSection by remember { mutableStateOf(if (initialClaudePage != null && claude != null) SettingsSection.CLAUDE else if (initialOpenCodePage != null && openCode != null) SettingsSection.OPENCODE else SettingsSection.MAIN) }
+    var currentSection by remember { mutableStateOf(initialSection ?: if (initialClaudePage != null && claude != null) SettingsSection.CLAUDE else if (initialOpenCodePage != null && openCode != null) SettingsSection.OPENCODE else SettingsSection.MAIN) }
     var claudePage by remember { mutableStateOf(initialClaudePage ?: com.example.gemini.ui.claude.ClaudeSettingsPage.ACCOUNT) }
     var openCodePage by remember { mutableStateOf(initialOpenCodePage ?: com.example.gemini.ui.opencode.OpenCodeSettingsPage.SERVER) }
     // a page asked for while the dialog is already open (an Install button, the model picker, "Providers & settings")
@@ -278,6 +283,10 @@ fun SettingsDialog(
             openCodePage = initialOpenCodePage
             currentSection = SettingsSection.OPENCODE
         }
+    }
+    // the same for a section asked for from outside (the DeepSeek Harness card in Accounts)
+    LaunchedEffect(initialSection) {
+        if (initialSection != null) currentSection = initialSection
     }
     // Hoisted so the main list keeps its position while a sub-section is open
     val mainMenuScrollState = rememberScrollState()
@@ -604,12 +613,14 @@ fun SettingsDialog(
                         onOpenGlobalContext = { currentSection = SettingsSection.GLOBAL_CONTEXT },
                         onOpenAgentMemory = { currentSection = SettingsSection.AGENT_MEMORY },
                         onOpenAgentTools = { currentSection = SettingsSection.AGENT_TOOLS },
-                        onOpenDsh = { currentSection = SettingsSection.DSH }
+                        onOpenDsh = { currentSection = SettingsSection.DSH },
+                        onOpenChatNotifications = { currentSection = SettingsSection.CHAT_NOTIFICATIONS }
                     )
                     SettingsSection.AGENT_TOOLS -> AgentsInstallScreen()
                     SettingsSection.DSH -> DshSettingsScreen()
                     SettingsSection.GLOBAL_CONTEXT -> GlobalContextScreen()
                     SettingsSection.AGENT_MEMORY -> AgentMemoryScreen()
+                    SettingsSection.CHAT_NOTIFICATIONS -> com.example.gemini.ui.settings.ChatNotificationsScreen()
                     SettingsSection.GITHUB -> GitHubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder
@@ -670,6 +681,10 @@ fun SettingsDialog(
                     )
                     SettingsSection.ORCH_TASKS -> com.example.gemini.ui.orch.OrchestratorScreen(laneHost = orchLaneHost)
                     SettingsSection.SIMPLE_ORCH -> com.example.gemini.ui.orch.OrchSimpleScreen(laneHost = orchLaneHost)
+                    SettingsSection.LANGUAGE -> LanguageSelectionScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder
+                    )
                     SettingsSection.ABOUT -> AboutSubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder
@@ -965,6 +980,18 @@ private fun MainSettingsMenu(
             onClick = { onNavigate(SettingsSection.ANDROID_DEV) }
         )
 
+        // Language selection
+        SettingsCategoryCard(
+            icon = Icons.Outlined.Public,
+            iconTint = MaterialTheme.colorScheme.primary,
+            title = stringResource(SettingsSection.LANGUAGE.titleRes),
+            subtitle = stringResource(SettingsSection.LANGUAGE.subtitleRes),
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = { onNavigate(SettingsSection.LANGUAGE) }
+        )
+
+        // Project Checkpoints
         // Section 7: About & Info
         val variantLabel = if (BuildConfig.IS_SHARED_USER_ID) stringResource(R.string.settings_variant_shared) else stringResource(R.string.settings_variant_standalone)
         SettingsCategoryCard(
@@ -1431,6 +1458,87 @@ private fun AppearanceSubScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // App text size: menus, dialogs, lists — not chat (chat keeps its own slider above).
+        // The size is stored in ThemePrefs and applied to the activity configuration; Apply/Reset
+        // restarts the screen once, like a change of Android's own font size does.
+        val appScaleContext = LocalContext.current
+        var pendingAppScale by remember { mutableStateOf(ThemePrefs.appFontScale) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.appearance_app_scale_title, (pendingAppScale * 100).roundToInt()),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.appearance_app_scale_desc),
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                )
+            }
+            if (pendingAppScale != ThemePrefs.appFontScale) {
+                TextButton(
+                    onClick = {
+                        ThemePrefs.appFontScale = pendingAppScale
+                        AppFontScale.restart(appScaleContext)
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(stringResource(R.string.appearance_app_scale_apply), fontSize = 12.sp, color = ClaudeTerracotta)
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            border = cardBorder
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("A", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Slider(
+                        value = pendingAppScale,
+                        onValueChange = { pendingAppScale = ((it * 20).roundToInt() / 20f).coerceIn(AppFontScale.MIN, AppFontScale.MAX) },
+                        valueRange = AppFontScale.MIN..AppFontScale.MAX,
+                        steps = 10,
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(
+                            thumbColor = ClaudeTerracotta,
+                            activeTrackColor = ClaudeTerracotta
+                        )
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text("A", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(
+                        onClick = {
+                            pendingAppScale = 1.0f
+                            ThemePrefs.appFontScale = 1.0f
+                            AppFontScale.restart(appScaleContext)
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(stringResource(R.string.appearance_app_scale_reset), fontSize = 12.sp, color = ClaudeTerracotta)
                     }
                 }
             }
@@ -8765,6 +8873,35 @@ private fun AboutSubScreen(
     var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var updateCheckResultText by remember { mutableStateOf<String?>(null) }
     var isUpdateCheckError by remember { mutableStateOf(false) }
+    var betaUpdatesEnabled by remember { mutableStateOf(BetaUpdates.isEnabled(context)) }
+    val betaUpdatesLocked = remember { BetaUpdates.isLocked() }
+
+    fun runUpdateCheck() {
+        if (isCheckingUpdate) return
+        isCheckingUpdate = true
+        updateCheckResultText = null
+        isUpdateCheckError = false
+        coroutineScope.launch {
+            val updateManager = AppUpdateManager(context)
+            val checkResult = updateManager.checkForUpdates(forceCheck = true)
+            isCheckingUpdate = false
+            checkResult.onSuccess { info ->
+                if (info != null) {
+                    updateInfo = info
+                    updateCheckResultText = null
+                } else {
+                    isUpdateCheckError = false
+                    updateCheckResultText = context.getString(R.string.settings_update_current, BuildConfig.VERSION_NAME)
+                    Toast.makeText(context, context.getString(R.string.settings_update_current_toast), Toast.LENGTH_SHORT).show()
+                }
+            }.onFailure { err ->
+                isUpdateCheckError = true
+                val msg = err.localizedMessage ?: context.getString(R.string.settings_github_connect_failed)
+                updateCheckResultText = msg
+                Toast.makeText(context, context.getString(R.string.settings_update_failed, msg), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     // Bridge file tracking in public Downloads directory
     val downloadDir = remember { Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) }
@@ -8952,6 +9089,48 @@ private fun AboutSubScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.about_device),
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${Build.MANUFACTURER} ${Build.MODEL}",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.about_android_version),
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
         }
 
@@ -8994,6 +9173,51 @@ private fun AboutSubScreen(
                     lineHeight = 16.sp
                 )
 
+                // Channel row: Stable / Beta. A beta APK locks it on; a stable one can turn it off.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.update_channel_title),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.update_channel_note),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 15.sp
+                        )
+                        if (betaUpdatesLocked) {
+                            Text(
+                                text = stringResource(R.string.update_channel_locked),
+                                fontSize = 11.sp,
+                                color = ClaudeTerracotta,
+                                lineHeight = 15.sp
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(if (betaUpdatesEnabled) R.string.update_channel_beta else R.string.update_channel_stable),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (betaUpdatesEnabled) ClaudeTerracotta else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Switch(
+                        checked = betaUpdatesEnabled,
+                        enabled = !betaUpdatesLocked,
+                        onCheckedChange = { enabled ->
+                            BetaUpdates.setEnabled(context, enabled)
+                            betaUpdatesEnabled = enabled
+                            if (enabled) runUpdateCheck()
+                        }
+                    )
+                }
+
                 if (updateCheckResultText != null) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -9022,33 +9246,7 @@ private fun AboutSubScreen(
                 }
 
                 Button(
-                    onClick = {
-                        if (!isCheckingUpdate) {
-                            isCheckingUpdate = true
-                            updateCheckResultText = null
-                            isUpdateCheckError = false
-                            coroutineScope.launch {
-                                val updateManager = AppUpdateManager(context)
-                                val checkResult = updateManager.checkForUpdates(forceCheck = true)
-                                isCheckingUpdate = false
-                                checkResult.onSuccess { info ->
-                                    if (info != null) {
-                                        updateInfo = info
-                                        updateCheckResultText = null
-                                    } else {
-                                        isUpdateCheckError = false
-                                        updateCheckResultText = context.getString(R.string.settings_update_current, BuildConfig.VERSION_NAME)
-                                        Toast.makeText(context, context.getString(R.string.settings_update_current_toast), Toast.LENGTH_SHORT).show()
-                                    }
-                                }.onFailure { err ->
-                                    isUpdateCheckError = true
-                                    val msg = err.localizedMessage ?: context.getString(R.string.settings_github_connect_failed)
-                                    updateCheckResultText = msg
-                                    Toast.makeText(context, context.getString(R.string.settings_update_failed, msg), Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }
-                    },
+                    onClick = { runUpdateCheck() },
                     enabled = !isCheckingUpdate,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
@@ -9333,10 +9531,188 @@ private fun AboutSubScreen(
                         )
                     }
                 }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Davinci198/antigem-0/issues"))
+                            context.startActivity(intent)
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BugReport,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.about_report_issue),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.about_report_issue_desc),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
         }
+
+        // 6. Diagnostics & Support (all local values, no network fetch on open)
+        val flavorLabel = if (BuildConfig.IS_SHARED_USER_ID) stringResource(R.string.settings_variant_shared) else stringResource(R.string.settings_variant_standalone)
+        val sigFull = remember { signingCertSha256(context) }
+        val sigShort = if (sigFull.length > 16) sigFull.take(16) + "…" else sigFull
+        val deviceLabel = stringResource(R.string.about_device)
+        val androidLabel = stringResource(R.string.about_android_version)
+        val flavorRowLabel = stringResource(R.string.about_install_flavor)
+        val sigRowLabel = stringResource(R.string.about_signature)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = cardBg),
+            border = cardBorder
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ContentPaste,
+                        contentDescription = null,
+                        tint = Color(0xFF8B5CF6),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.about_diagnostics_title),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = flavorRowLabel,
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = flavorLabel,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = sigRowLabel,
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = sigShort,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        val report = buildString {
+                            appendLine("AntiGem diagnostics")
+                            appendLine("App: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • ${BuildConfig.BUILD_TYPE.uppercase(Locale.ROOT)} • $flavorLabel")
+                            appendLine("Package: ${BuildConfig.APPLICATION_ID}")
+                            appendLine("Signature SHA-256: $sigFull")
+                            appendLine("$deviceLabel: ${Build.MANUFACTURER} ${Build.MODEL}")
+                            appendLine("$androidLabel: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                            append("Bridge: ${AuthPreferences.currentBridgeHttpUrl}")
+                        }
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("antigem-diagnostics", report))
+                        Toast.makeText(context, context.getString(R.string.about_diagnostics_copied), Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.about_copy_diagnostics), fontSize = 12.5.sp)
+                }
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.about_license),
+            fontSize = 11.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
+
+/**
+ * SHA-256 of the first signing certificate, as lowercase hex. "unknown" when
+ * the package info cannot be read. Used for the About diagnostics report.
+ */
+private fun signingCertSha256(context: Context): String = runCatching {
+    val pm = context.packageManager
+    val sigs: Array<out android.content.pm.Signature>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        val si = info.signingInfo ?: return "unknown"
+        if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+    } else {
+        @Suppress("DEPRECATION")
+        pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures
+    }
+    val first = sigs?.firstOrNull() ?: return "unknown"
+    java.security.MessageDigest.getInstance("SHA-256").digest(first.toByteArray())
+        .joinToString("") { "%02x".format(it) }
+}.getOrDefault("unknown")
 
 /**
  * Language picker. Deliberately self-contained: it reads and writes the preference itself and

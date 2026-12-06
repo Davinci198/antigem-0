@@ -344,4 +344,18 @@
     <string name="ccontrol_switch_after_reply">Switch after this reply</string>
     <string name="ccontrol_switch_anyway">Switch anyway</string>
     <string name="ccontrol_wait_count">(%1$d)</string>
+
+    <!-- Chat & agent notifications (ui/settings/ChatNotificationsScreen.kt, ui/attention/AttentionBanner.kt) -->
+    <string name="settings_section_chat_notifications_title">Chat notifications</string>
+    <string name="settings_section_chat_notifications_subtitle">Alerts from your agents\' chats</string>
+    <string name="notif_title">Chat notifications</string>
+    <string name="notif_intro">Choose how your agent chats reach you — as a shade notification or the in-app banner.</string>
+    <string name="notif_master">Enable chat notifications</string>
+    <string name="notif_needs_you">Notify when a chat needs you</string>
+    <string name="notif_finished">Notify when a chat finishes</string>
+    <string name="notif_in_app_banner">Show in-app banner</string>
+    <string name="notif_vibrate">Vibrate</string>
+    <string name="notif_approve">Approve</string>
+    <string name="notif_deny">Deny</string>
+    <string name="notif_open">Open</string>
 </resources>

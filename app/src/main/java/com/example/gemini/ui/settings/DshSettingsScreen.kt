@@ -49,8 +49,11 @@ import com.example.gemini.data.agent.dsh.DshDiskSessions
 import com.example.gemini.data.agent.dsh.DshGuestPaths
 import com.example.gemini.data.agent.dsh.DshHostKind
 import com.example.gemini.data.agent.dsh.DshMaintenance
+import com.example.gemini.data.agent.dsh.DshMcpPresets
 import com.example.gemini.data.agent.dsh.DshModelRoute
 import com.example.gemini.data.agent.dsh.DshPlugins
+import com.example.gemini.data.agent.dsh.DshProfilePatch
+import com.example.gemini.data.agent.dsh.DshProviderPresets
 import com.example.gemini.data.agent.dsh.DshPreferences
 import com.example.gemini.data.agent.dsh.DshProviderProbe
 import com.example.gemini.data.agent.dsh.DshSkills
@@ -240,9 +243,42 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
     }
     var report by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf<String?>(null) }
+    var reasoningEffort by remember(route) { mutableStateOf(prefs.reasoningEffort.value) }
+    var globalMaxTokens by remember(route) { mutableStateOf(prefs.globalMaxTokens.value.toString()) }
+    var modelTitles by remember(route) { mutableStateOf(prefs.modelTitles.value) }
+    var customKeyEnvs by remember(route) {
+        mutableStateOf(prefs.customKeyEnvs().entries.joinToString("; ") { "${it.key}=${it.value}" })
+    }
 
     Page("Provideri și modele", onBack) {
         Card {
+            Text("Preseturi provider (24)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Numele și variabilele de cheie sunt identice cu tabelul din bridge-ul upstream; " +
+                    "salvarea declară ruta în patchul profilului sdk, nu prin /api/dsh/config (lipsă aici).",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            DshProviderPresets.all.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { preset ->
+                        Chip(selected = provider == preset.id, label = preset.name, onClick = {
+                            provider = preset.id
+                            preset.defaultModel?.let { model = it }
+                            baseUrl = ""
+                            apiType = preset.api
+                            apiKey = ""
+                            report = "${preset.name}: cheia se citește din ${preset.env}. Apasă Salvează pentru patch."
+                        })
+                    }
+                }
+            }
+            Text(
+                "Provider / model curent: ${DshProviderPresets.labelFor(provider)} · $model" +
+                    if (DshProviderPresets.envFor(provider) != null) " · key ${DshProviderPresets.envFor(provider)}" else "",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
             OutlinedTextField(provider, { provider = it }, label = { Text("Provider") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(model, { model = it }, label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(
@@ -293,6 +329,42 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            Text("Câmpuri config (oglindite în patchul profilului)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "reasoning_effort, max_tokens, keys_set, custom_key_envs și model_titles se salvează local și în " +
+                    "cordis.patch.yml. DSH le aplică pe deplin doar când bridge-ul implementează POST /api/dsh/config.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("", "off", "minimal", "low", "medium", "high", "xhigh", "max").forEach { level ->
+                    Chip(
+                        selected = reasoningEffort == level,
+                        label = if (level.isEmpty()) "implicit" else level,
+                        onClick = { reasoningEffort = level },
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = globalMaxTokens,
+                onValueChange = { globalMaxTokens = it.filter(Char::isDigit) },
+                label = { Text("max_tokens (global, implicit 32768)", fontSize = 11.sp) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = customKeyEnvs,
+                onValueChange = { customKeyEnvs = it },
+                label = { Text("custom_key_envs  id=ENV; id2=ENV2", fontSize = 11.sp) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Toggle(
+                title = "model_titles",
+                subtitle = "Titlurile chatului după model",
+                checked = modelTitles,
+                onChange = { modelTitles = it },
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     val custom = baseUrl.trim().takeIf { it.isNotBlank() }?.let {
@@ -306,7 +378,19 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
                         )
                     }
                     prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), custom))
-                    report = "Rută salvată."
+                    prefs.setReasoningEffort(reasoningEffort)
+                    prefs.setGlobalMaxTokens(
+                        globalMaxTokens.toIntOrNull() ?: DshProfilePatch.DEFAULT_GLOBAL_MAX_TOKENS,
+                    )
+                    prefs.setModelTitles(modelTitles)
+                    prefs.setCustomKeyEnvs(parseEnvPairs(customKeyEnvs))
+                    prefs.setKeysSet(
+                        listOfNotNull(
+                            DshProviderPresets.envFor(provider.trim())
+                                ?: custom?.let { it.name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY" },
+                        ),
+                    )
+                    report = "Rută salvată. ${DshMaintenance.applyRoutePatch(context)}"
                 }) { Text(stringResource(R.string.dsh_settings_save_route)) }
                 FilledTonalButton(
                     enabled = baseUrl.isNotBlank() && apiType.startsWith("openai") && busy == null && testing == null,
@@ -358,6 +442,46 @@ private fun DshMcpPage(prefs: DshPreferences, onBack: () -> Unit) {
                     )
                 }
             }
+        }
+        Card {
+            Text("Preseturi rapide (15)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            DshMcpPresets.all.forEach { preset ->
+                val serverId = preset.serverId
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(preset.name, fontSize = 13.sp)
+                        Text(
+                            if (serverId == null) {
+                                "${preset.subtitle} — necesită endpointul bridge POST /api/dsh/config, " +
+                                    "care lipsește în acest fork; nu adăugăm nimic fictiv."
+                            } else {
+                                "${preset.subtitle} — server local ($serverId)"
+                            },
+                            fontSize = 10.sp,
+                            color = if (serverId == null) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (serverId != null) {
+                        Switch(
+                            checked = serverId !in disabled,
+                            onCheckedChange = { on ->
+                                prefs.setServerEnabled(serverId, on)
+                                disabled = prefs.disabledServers()
+                                report = DshMaintenance.rewriteRows(context)
+                            },
+                        )
+                    } else {
+                        Text("indisponibil", fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            Text(
+                "Server custom (add/edit/delete, stdio/http, env/cwd/headers) necesită POST /api/dsh/config. " +
+                    "Bridge-ul acestui fork nu îl implementează, deci nu există un formular care să pretindă salvarea.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
@@ -609,9 +733,14 @@ private fun DshMaintenancePage(onBack: () -> Unit) {
 
 @Composable
 private fun DshHostPage(prefs: DshPreferences, onBack: () -> Unit) {
+    val context = LocalContext.current
     val host = prefs.host.collectAsState().value
     val fullAccess = prefs.fullAccess.collectAsState().value
     val idleStop = prefs.idleStopMinutes.collectAsState().value
+    val web = prefs.web.collectAsState().value
+    val webPort by prefs.webPort.collectAsState()
+    var portText by remember(webPort) { mutableStateOf(webPort.takeIf { it > 0 }?.toString().orEmpty()) }
+    var report by remember { mutableStateOf<String?>(null) }
 
     Page("Gazdă și permisiuni", onBack) {
         Card {
@@ -643,6 +772,49 @@ private fun DshHostPage(prefs: DshPreferences, onBack: () -> Unit) {
                 checked = idleStop > 0,
                 onChange = { prefs.setIdleStopMinutes(if (it) DshPreferences.DEFAULT_IDLE_STOP_MINUTES else 0) }
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0, 10, 30, 120).forEach { minutes ->
+                    Chip(
+                        selected = idleStop == minutes,
+                        label = if (minutes == 0) "0 (off)" else "$minutes min",
+                        onClick = { prefs.setIdleStopMinutes(minutes) },
+                    )
+                }
+            }
+            Text(
+                "idle_stop_minutes se scrie în patchul profilului; DSH îl citește din config.json al bridge-ului, " +
+                    "care nu este implementat în acest fork.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Card {
+            Toggle(
+                title = "web (acces browser)",
+                subtitle = if (web) "Pornit în configul local" else "Oprit (implicit)",
+                checked = web,
+                onChange = { prefs.setWeb(it); report = DshMaintenance.applyRoutePatch(context) },
+            )
+            OutlinedTextField(
+                value = portText,
+                onValueChange = { portText = it.filter(Char::isDigit).take(5) },
+                label = { Text("web_port (0 = port implicit)", fontSize = 11.sp) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            FilledTonalButton(
+                onClick = {
+                    prefs.setWebPort(portText.toIntOrNull() ?: 0)
+                    report = DshMaintenance.applyRoutePatch(context)
+                },
+            ) { Text("Salvează web_port în patch", fontSize = 12.sp) }
+            Text(
+                "web / web_port: oglindă în patch; pornirea efectivă a serverului web al bridge-ului necesită " +
+                    "GET/POST /api/dsh/config, absent aici.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -754,6 +926,14 @@ private val SERVER_LABELS = listOf(
     "notes" to "Notes",
     "theme" to "Theme",
 )
+
+/** `id=ENV; id2=ENV2` -> `custom_key_envs`; malformed pairs are dropped. */
+private fun parseEnvPairs(raw: String): Map<String, String> = raw.split(';', ',')
+    .mapNotNull { pair ->
+        val id = pair.substringBefore('=', "").trim()
+        val env = pair.substringAfter('=', "").trim()
+        if (id.isBlank() || env.isBlank()) null else id to env
+    }.toMap()
 
 /** `low=low; high=high` -> the map DSH validates; unknown levels and empty wire values are dropped. */
 private fun parseEfforts(raw: String): Map<String, String> {

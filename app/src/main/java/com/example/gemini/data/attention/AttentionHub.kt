@@ -302,20 +302,28 @@ object AttentionHub {
 
     /**
      * Sends [text] to the chat as the user's next message (the chat need not be open).
-     * Fork: upstream used JarvisDriver; fork has no Jarvis stack, so this fails until the Teams port (or a
-     * native send path) provides one. Signature kept for Teams.
+     * Fork: upstream used JarvisDriver; fork has no Jarvis stack. The app wiring (MainActivity) installs
+     * [replyHandler], which routes the text into the target chat's normal send path (ChatReplyRouter). Until
+     * it is installed the reply fails, as before.
      */
+    @Volatile var replyHandler: ((chatId: String, text: String) -> Result<Unit>)? = null
+
     suspend fun reply(chatId: String, text: String): Result<Unit> {
-        return Result.failure(IllegalStateException("Open the app to reply to this chat."))
+        val h = replyHandler ?: return Result.failure(IllegalStateException("Open the app to reply to this chat."))
+        return h(chatId, text)
     }
 
     /**
      * Opens the chat in the app (the app is in front).
      * Fork repoint (AttentionHub.kt:301 upstream): ChatViewModelHolder.peek() and openChatFromOutside() do not
-     * exist in fork, so notification taps already open the chat via HomeLinks Target.Chat (AgentNotifier.openIntent);
-     * this stays a logged no-op until the Teams UI port wires it to MainActivity.
+     * exist in fork. MainActivity installs [openHandler] to switch to CHAT and select the conversation; the
+     * notification taps keep using HomeLinks Target.Chat (AgentNotifier.openIntent).
      */
+    @Volatile var openHandler: ((chatId: String, agent: AgentKind) -> Unit)? = null
+
     fun openInApp(chatId: String, agent: AgentKind) {
-        Log.i(TAG, "openInApp $agent/$chatId (no-op until Teams UI wires MainActivity)")
+        val h = openHandler
+        if (h != null) h(chatId, agent)
+        else Log.i(TAG, "openInApp $agent/$chatId (no handler)")
     }
 }

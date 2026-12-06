@@ -220,7 +220,9 @@ internal object DshConfigParser {
         "groq" to Preset("GROQ_API_KEY", "https://api.groq.com/openai/v1"),
         "google" to Preset("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta"),
         "huggingface" to Preset("HF_TOKEN", "https://router.huggingface.co/v1"),
-        "minimax" to Preset("MINIMAX_API_KEY", ""),
+        // Upstream's bridge table has no base URL for MiniMax; an empty one made
+        // every MiniMax route fall through to the harness default and fail to resolve.
+        "minimax" to Preset("MINIMAX_API_KEY", "https://api.minimax.io/v1"),
         "meta" to Preset("META_API_KEY", "https://api.meta.ai/v1"),
         "kimi-coding" to Preset("KIMI_API_KEY", "https://api.kimi.com/coding/v1"),
         "github-copilot" to Preset("COPILOT_GITHUB_TOKEN", "https://api.individual.githubcopilot.com"),

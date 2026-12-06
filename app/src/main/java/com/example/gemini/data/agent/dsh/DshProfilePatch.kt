@@ -54,6 +54,49 @@ internal object DshProfilePatch {
     /** A completion budget small enough to leave a conversation in a 262k window and large enough to be useful. */
     const val DEFAULT_MAX_TOKENS = 8192
 
+    /** Global max_tokens in upstream's bridge config (`config.go`), and DSH's own catalog default. */
+    const val DEFAULT_GLOBAL_MAX_TOKENS = 32768
+
+    /**
+     * Bridge-config settings this fork can carry in the profile patch without a bridge endpoint.
+     *
+     * The patch is our own file: DSH warns and skips an entry whose id it does not know, so this block
+     * is a durable local mirror, not a live override of `~/.local/share/dsh/config.json`. Applying it
+     * in DSH/bridge semantics still needs `POST /api/dsh/config`, which our Go bridge does not serve.
+     * The one field DSH itself understands is also written into `agent-default-model` via the route.
+     */
+    data class LocalSettings(
+        val reasoningEffort: String = "",
+        val maxTokens: Int = DEFAULT_GLOBAL_MAX_TOKENS,
+        val keysSet: List<String> = emptyList(),
+        val customKeyEnvs: Map<String, String> = emptyMap(),
+        val modelTitles: Boolean = true,
+        val idleStopMinutes: Int = 30,
+        val web: Boolean = false,
+        val webPort: Int = 0,
+    )
+
+    /** The app-owned settings entry, in the snake_case names upstream's bridge config uses. */
+    fun settingsEntry(settings: LocalSettings): String = buildString {
+        appendLine("- id: antigem-local-settings")
+        appendLine("  config:")
+        appendLine("    reasoning_effort: ${yamlQuote(settings.reasoningEffort)}")
+        appendLine("    max_tokens: ${settings.maxTokens.coerceIn(1, 1_000_000)}")
+        appendLine("    keys_set: [${settings.keysSet.filter { it.isNotBlank() }.joinToString(", ")}]")
+        if (settings.customKeyEnvs.isEmpty()) {
+            appendLine("    custom_key_envs: {}")
+        } else {
+            appendLine("    custom_key_envs:")
+            settings.customKeyEnvs.forEach { (id, env) ->
+                appendLine("      ${yamlQuote(id)}: ${yamlQuote(env)}")
+            }
+        }
+        appendLine("    model_titles: ${settings.modelTitles}")
+        appendLine("    idle_stop_minutes: ${settings.idleStopMinutes.coerceIn(0, 24 * 60)}")
+        appendLine("    web: ${settings.web}")
+        appendLine("    web_port: ${settings.webPort.coerceIn(0, 65535)}")
+    }.trimEnd('\n')
+
     /**
      * [existing] plus the entry for a preset provider — or [existing] untouched when it already declares that
      * provider. Never returns a blank string for a non-blank input: blanking this file is how the declaration the
@@ -78,11 +121,13 @@ internal object DshProfilePatch {
         deviceId: String? = null,
         bridgeKey: String? = null,
         enabledServers: Set<String>? = null,
+        settings: LocalSettings? = null,
     ): String {
         val header = existing.lines().filter { it.trimStart().startsWith("#") }.joinToString("\n")
         val entry = presetEntry(provider, apiKeyEnv, model, maxTokens, api, baseUrl)
         val mcp = mcpClients(mcpPort, deviceId, bridgeKey, enabledServers)
-        return listOf(header, entry, mcp).filter { it.isNotBlank() }.joinToString("\n") + "\n"
+        val local = settings?.let { settingsEntry(it) }.orEmpty()
+        return listOf(header, entry, mcp, local).filter { it.isNotBlank() }.joinToString("\n") + "\n"
     }
 
     /**
