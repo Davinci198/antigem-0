@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.OpenInNew
@@ -76,6 +77,11 @@ fun FilesScreen(
     var parentPath by rememberSaveable { mutableStateOf("") }
     var homePath by rememberSaveable { mutableStateOf("") }
     var items by remember { mutableStateOf<List<FsItemNode>>(emptyList()) }
+    var search by rememberSaveable(currentPath) { mutableStateOf<String?>(null) }
+    val visibleItems = remember(items, search) {
+        val query = search.orEmpty().trim()
+        if (query.isEmpty()) items else items.filter { it.name.contains(query, ignoreCase = true) }
+    }
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var loadedOnce by remember { mutableStateOf(false) }
@@ -131,6 +137,7 @@ fun FilesScreen(
 
     BackHandler(enabled = isVisible) {
         when {
+            search != null -> search = null
             canGoUp -> navigate(parentPath)
             else -> onClose()
         }
@@ -208,6 +215,27 @@ fun FilesScreen(
                 }
             }
 
+            if (search == null) {
+                TextButton(onClick = { search = "" }) {
+                    Icon(Icons.Outlined.Search, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.files_screen_search))
+                }
+            } else {
+                OutlinedTextField(
+                    value = search.orEmpty(),
+                    onValueChange = { search = it },
+                    label = { Text(stringResource(R.string.files_screen_search)) },
+                    trailingIcon = {
+                        IconButton(onClick = { search = null }) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.files_screen_close_search))
+                        }
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)
+                )
+            }
+
             // Roots
             val roots = remember { FsRoots.all(context) }
             Row(
@@ -271,7 +299,7 @@ fun FilesScreen(
                     }
                 }
 
-                items.isEmpty() -> Column(
+                visibleItems.isEmpty() -> Column(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
@@ -279,7 +307,7 @@ fun FilesScreen(
                     Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f), modifier = Modifier.size(40.dp))
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = stringResource(R.string.files_screen_empty),
+                        text = stringResource(if (items.isEmpty()) R.string.files_screen_empty else R.string.files_screen_no_matches),
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                     )
@@ -291,7 +319,7 @@ fun FilesScreen(
                     contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    items(items, key = { it.path }) { item ->
+                    items(visibleItems, key = { it.path }) { item ->
                         FileRow(
                             item = item,
                             onClick = { if (item.isDir) navigate(item.path) else openFile(item) },

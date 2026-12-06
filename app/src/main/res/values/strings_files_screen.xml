@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="files_screen_search">Search this folder</string>
+    <string name="files_screen_close_search">Close search</string>
+    <string name="files_screen_no_matches">No names match your search.</string>
     <string name="files_screen_title">Files</string>
     <string name="files_screen_home">Home</string>
     <string name="files_screen_close">Close Files</string>
