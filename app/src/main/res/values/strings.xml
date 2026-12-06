@@ -207,4 +207,6 @@
     <string name="agent_service_title">An agent is answering</string>
     <string name="agent_service_text">Keeps the conversation alive while you are away</string>
     <string name="agent_service_stop">Stop</string>
+    <string name="widget_chats_description">Recent chats. Tap to open a chat or start a new one.</string>
+    <string name="widget_actions_description">Quick actions: new chat, files, run, teams.</string>
 </resources>
