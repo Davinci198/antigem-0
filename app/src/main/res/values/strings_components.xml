@@ -137,4 +137,7 @@
     <string name="comp_waiting_answer">Waiting for your answer</string>
     <string name="comp_answer_sent">Answer sent</string>
     <string name="comp_question_dismissed">Question dismissed</string>
+    <string name="comp_switcher_dsh">DeepSeek Harness</string>
+    <string name="comp_switcher_overview_title">Page overview</string>
+    <string name="comp_switcher_overview_close">Close overview</string>
 </resources>
