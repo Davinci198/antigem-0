@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="files_screen_search">Search this folder</string>
+    <string name="files_search_subfolders">Inside subfolders</string>
+    <string name="files_search_empty_deep">No file name matches in subfolders.</string>
+    <string name="files_search_truncated">First %1$d results; narrow the search.</string>
     <string name="files_screen_close_search">Close search</string>
     <string name="files_screen_no_matches">No names match your search.</string>
     <string name="files_screen_title">Files</string>

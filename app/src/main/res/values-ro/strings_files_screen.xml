@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="files_screen_search">Caută în acest folder</string>
+    <string name="files_search_subfolders">Și în subfoldere</string>
+    <string name="files_search_empty_deep">Niciun nume nu corespunde în subfoldere.</string>
+    <string name="files_search_truncated">Primele %1$d rezultate; restrânge căutarea.</string>
     <string name="files_screen_close_search">Închide căutarea</string>
     <string name="files_screen_no_matches">Niciun nume nu corespunde căutării.</string>
     <string name="files_screen_title">Fișiere</string>

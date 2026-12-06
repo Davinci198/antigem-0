@@ -51,11 +51,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gemini.R
+import com.example.gemini.data.daemon.FsFindResult
 import com.example.gemini.data.daemon.FsItemNode
 import com.example.gemini.data.daemon.IdeApiClient
 import com.example.gemini.data.file.FsRoot
 import com.example.gemini.data.file.FsRoots
 import com.example.gemini.theme.ClaudeTerracotta
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -91,10 +93,17 @@ fun FilesScreen(
     var sort by rememberSaveable { mutableStateOf(prefs.getString("sort", SORT_NAME) ?: SORT_NAME) }
     var sortMenu by remember { mutableStateOf(false) }
     var showHidden by rememberSaveable { mutableStateOf(prefs.getBoolean("show_hidden", true)) }
-    val visibleItems = remember(items, search, sort, showHidden) {
-        val listed = if (showHidden) items else items.filterNot { it.name.startsWith(".") }
+    var deepSearch by remember { mutableStateOf(false) }
+    var deepSearchResults by remember { mutableStateOf<FsFindResult?>(null) }
+    var deepSearchLoading by remember { mutableStateOf(false) }
+    val deepQuery = search.orEmpty().trim()
+    val deepMode = deepSearch && deepQuery.length >= 2
+    val visibleItems = remember(items, search, sort, showHidden, deepSearch, deepSearchResults) {
         val query = search.orEmpty().trim()
-        val filtered = if (query.isEmpty()) listed else listed.filter { it.name.contains(query, ignoreCase = true) }
+        val deep = deepSearch && deepSearchResults != null && query.length >= 2
+        val base = if (deep) deepSearchResults!!.matches else items
+        val listed = if (showHidden) base else base.filterNot { it.name.startsWith(".") }
+        val filtered = if (query.isEmpty() || deep) listed else listed.filter { it.name.contains(query, ignoreCase = true) }
         val order: Comparator<FsItemNode> = when (sort) {
             SORT_SIZE -> compareByDescending { it.size }
             SORT_MODIFIED -> compareByDescending { it.modTime }
@@ -178,9 +187,32 @@ fun FilesScreen(
     BackHandler(enabled = isVisible) {
         when {
             selecting -> selectedPaths.clear()
-            search != null -> search = null
+            search != null -> {
+                search = null
+                deepSearch = false
+                deepSearchResults = null
+            }
             canGoUp -> navigate(parentPath)
             else -> onClose()
+        }
+    }
+
+    // Deep search effect
+    val searchQuery = search?.trim().orEmpty()
+    LaunchedEffect(searchQuery, deepSearch, currentPath) {
+        if (deepSearch && searchQuery.length >= 2) {
+            val queryToSearch = searchQuery.trim()
+            deepSearchLoading = true
+            delay(500)
+            val result = IdeApiClient.findFiles(currentPath, queryToSearch)
+            // Cancel/ignore stale responses
+            if (queryToSearch == searchQuery.trim()) {
+                deepSearchResults = result
+            }
+            deepSearchLoading = false
+        } else {
+            deepSearchResults = null
+            deepSearchLoading = false
         }
     }
 
@@ -322,18 +354,29 @@ fun FilesScreen(
                     Text(stringResource(R.string.files_screen_search))
                 }
             } else {
-                OutlinedTextField(
-                    value = search.orEmpty(),
-                    onValueChange = { search = it },
-                    label = { Text(stringResource(R.string.files_screen_search)) },
-                    trailingIcon = {
-                        IconButton(onClick = { search = null }) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.files_screen_close_search))
-                        }
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = search.orEmpty(),
+                        onValueChange = { search = it },
+                        label = { Text(stringResource(R.string.files_screen_search)) },
+                        trailingIcon = {
+                            IconButton(onClick = { search = null; deepSearch = false; deepSearchResults = null }) {
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.files_screen_close_search))
+                            }
+                        },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = deepSearch,
+                        onSelectedChange = { deepSearch = it },
+                        label = { Text(stringResource(R.string.files_search_subfolders)) }
+                    )
+                }
             }
 
             // Roots
@@ -401,6 +444,10 @@ fun FilesScreen(
             }
 
             when {
+                deepSearchLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = ClaudeTerracotta, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                }
+
                 isLoading && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = ClaudeTerracotta, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
                 }
@@ -442,7 +489,11 @@ fun FilesScreen(
                     Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f), modifier = Modifier.size(40.dp))
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = stringResource(if (items.isEmpty()) R.string.files_screen_empty else R.string.files_screen_no_matches),
+                        text = stringResource(
+                            if (deepMode) R.string.files_search_empty_deep
+                            else if (items.isEmpty()) R.string.files_screen_empty
+                            else R.string.files_screen_no_matches
+                        ),
                         fontSize = 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                     )
@@ -454,6 +505,17 @@ fun FilesScreen(
                     contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    // Truncated message
+                    if (deepMode && deepSearchResults?.truncated == true) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.files_search_truncated, deepSearchResults!!.matches.size),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     items(visibleItems, key = { it.path }) { item ->
                         FileRow(
                             item = item,
@@ -470,7 +532,8 @@ fun FilesScreen(
                                     selected = item
                                     renameText = item.name
                                 }
-                            }
+                            },
+                            showParentPath = deepMode
                         )
                     }
                 }
@@ -704,7 +767,8 @@ private fun FileRow(
     item: FsItemNode,
     checked: Boolean?,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    showParentPath: Boolean = false
 ) {
     Surface(
         shape = RoundedCornerShape(9.dp),
@@ -735,18 +799,23 @@ private fun FileRow(
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                val meta = buildString {
-                    if (!item.isDir) {
-                        append(formatSize(item.size))
-                        if (item.modTime > 0) append(" · ")
+                val secondLine = if (showParentPath) {
+                    item.path.substringBeforeLast('/', ".")
+                } else {
+                    buildString {
+                        if (!item.isDir) {
+                            append(formatSize(item.size))
+                            if (item.modTime > 0) append(" · ")
+                        }
+                        if (item.modTime > 0) append(formatDate(item.modTime))
                     }
-                    if (item.modTime > 0) append(formatDate(item.modTime))
                 }
-                if (meta.isNotEmpty()) {
+                if (secondLine.isNotEmpty()) {
                     Text(
-                        text = meta,
+                        text = secondLine,
                         fontSize = 10.5.sp,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                     )
                 }

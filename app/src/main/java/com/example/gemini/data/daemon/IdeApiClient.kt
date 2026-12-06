@@ -92,6 +92,11 @@ data class FsBrowseResult(
     val items: List<FsItemNode> = emptyList()
 )
 
+data class FsFindResult(
+    val matches: List<FsItemNode> = emptyList(),
+    val truncated: Boolean = false
+)
+
 sealed class FileSaveResult {
     data class Success(val path: String, val hash: String) : FileSaveResult()
     data class Conflict(val diskHash: String, val diskContent: String, val message: String) : FileSaveResult()
@@ -284,6 +289,46 @@ object IdeApiClient {
             }
         } catch (e: Exception) {
             Log.e(TAG, "browseDirectory failed: ${e.message}")
+            null
+        }
+    }
+
+    suspend fun findFiles(dir: String? = null, query: String, limit: Int = 200): FsFindResult? = withContext(Dispatchers.IO) {
+        try {
+            val dirParam = if (!dir.isNullOrBlank()) {
+                java.net.URLEncoder.encode(dir, "UTF-8")
+            } else {
+                ""
+            }
+            val url = if (dirParam.isNotEmpty()) {
+                "$baseUrl/api/fs/find?dir=$dirParam&q=${java.net.URLEncoder.encode(query, "UTF-8")}&limit=$limit"
+            } else {
+                "$baseUrl/api/fs/find?q=${java.net.URLEncoder.encode(query, "UTF-8")}&limit=$limit"
+            }
+            val request = Request.Builder().url(url).get().build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val bodyStr = response.body?.string() ?: return@withContext null
+                val obj = JSONObject(bodyStr)
+                val matchesArr = obj.optJSONArray("matches") ?: JSONArray()
+                val matches = mutableListOf<FsItemNode>()
+                for (i in 0 until matchesArr.length()) {
+                    val itemObj = matchesArr.getJSONObject(i)
+                    matches.add(
+                        FsItemNode(
+                            name = itemObj.optString("name"),
+                            path = itemObj.optString("path"),
+                            isDir = itemObj.optBoolean("isDir"),
+                            size = itemObj.optLong("size", 0),
+                            modTime = itemObj.optLong("modTime", 0),
+                            ext = itemObj.optString("ext", "")
+                        )
+                    )
+                }
+                FsFindResult(matches = matches, truncated = obj.optBoolean("truncated", false))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "findFiles failed: ${e.message}")
             null
         }
     }
