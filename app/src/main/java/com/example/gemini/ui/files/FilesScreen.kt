@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -113,30 +112,41 @@ fun FilesScreen(
     var creatingFolder by remember { mutableStateOf(false) }
     var folderName by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    // Every load takes a generation; a slower, older answer must not overwrite a newer one.
+    var loadGeneration by remember { mutableIntStateOf(0) }
 
     suspend fun load(path: String) {
+        val generation = ++loadGeneration
+        // The gate every navigation goes through; a stale saved path must not reach the bridge.
+        val safePath = if (FsRoots.isAllowed(context, path)) FsRoots.normalize(path) else "~"
         isLoading = true
         error = null
-        val result = IdeApiClient.browseDirectory(path)
+        val result = IdeApiClient.browseDirectory(safePath)
+        if (generation != loadGeneration) return
         if (result == null) {
             // A stale path from an older build can point outside the trees the bridge serves.
-            if (path != "~") {
+            if (safePath != "~") {
                 val home = IdeApiClient.browseDirectory("~")
+                if (generation != loadGeneration) return
                 if (home != null) {
                     currentPath = home.currentPath
                     parentPath = home.parentPath
                     homePath = home.homePath
                     items = home.items
-                    error = context.getString(R.string.files_err_dir_not_found, path)
+                    error = context.getString(R.string.files_err_dir_not_found, safePath)
                 } else {
                     error = context.getString(R.string.files_err_cannot_browse)
                 }
             } else {
                 error = context.getString(R.string.files_err_cannot_browse)
             }
+        } else if (!FsRoots.isAllowed(context, result.currentPath)) {
+            // The bridge answered with a path outside the two trees (or a stale saved one).
+            // Do not adopt it, and do not let later actions work on it.
+            error = context.getString(R.string.files_err_cannot_browse)
         } else {
             currentPath = result.currentPath
-            parentPath = result.parentPath
+            parentPath = if (FsRoots.isAllowed(context, result.parentPath)) result.parentPath else ""
             homePath = result.homePath
             items = result.items.sortedWith(compareByDescending<FsItemNode> { it.isDir }.thenBy { it.name.lowercase() })
         }
@@ -156,26 +166,29 @@ fun FilesScreen(
 
     val canGoUp = parentPath.isNotBlank() && FsRoots.isAllowed(context, parentPath)
 
+    // One handler, explicit priority: selection, then search, then up, then leave.
     BackHandler(enabled = isVisible) {
         when {
+            selecting -> selectedPaths.clear()
             search != null -> search = null
             canGoUp -> navigate(parentPath)
             else -> onClose()
         }
     }
 
-    BackHandler(enabled = isVisible && selecting) { selectedPaths.clear() }
-
     fun openFile(item: FsItemNode) {
         scope.launch {
             busy = true
-            val read = IdeApiClient.readFileDetailed(item.path)
-            busy = false
-            if (read == null || read.category != "text") {
-                snackbar.showSnackbar(context.getString(R.string.files_screen_cannot_open))
-                return@launch
+            try {
+                val read = IdeApiClient.readFileDetailed(item.path)
+                if (read == null || read.category != "text") {
+                    snackbar.showSnackbar(context.getString(R.string.files_screen_cannot_open))
+                    return@launch
+                }
+                onOpenInIde(item.path, item.name, read.content)
+            } finally {
+                busy = false
             }
-            onOpenInIde(item.path, item.name, read.content)
         }
     }
 
@@ -424,7 +437,7 @@ fun FilesScreen(
                         selected = null
                     }
                     ActionRow(Icons.Outlined.CheckBox, stringResource(R.string.files_select_multiple)) {
-                        selectedPaths.add(item.path)
+                        if (item.path !in selectedPaths) selectedPaths.add(item.path)
                         selected = null
                     }
                     ActionRow(Icons.Outlined.Info, stringResource(R.string.files_details_title)) {
@@ -461,7 +474,7 @@ fun FilesScreen(
                         stringResource(R.string.files_details_kind),
                         if (item.isDir) stringResource(R.string.files_details_folder)
                         else if (item.ext.isBlank()) stringResource(R.string.files_details_file)
-                        else item.ext.uppercase(Locale.getDefault())
+                        else item.ext.trimStart('.').uppercase(Locale.getDefault())
                     )
                     if (!item.isDir) {
                         DetailLine(
@@ -500,16 +513,21 @@ fun FilesScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = renameText.trim().isNotEmpty() && renameText.trim() != item.name,
+                    enabled = isValidEntryName(renameText.trim()) && renameText.trim() != item.name,
                     onClick = {
                         val newName = renameText.trim()
                         renaming = null
-                        scope.launch {
-                            val parent = item.path.substringBeforeLast('/', "")
-                            val target = if (parent.isEmpty()) newName else "$parent/$newName"
-                            val ok = IdeApiClient.renameFileOrDir(item.path, target)
-                            if (!ok) snackbar.showSnackbar(context.getString(R.string.files_screen_rename_failed))
-                            load(currentPath)
+                        val parent = item.path.substringBeforeLast('/', "")
+                        val target = if (parent.isEmpty()) newName else "$parent/$newName"
+                        if (!isValidEntryName(newName) || !FsRoots.isAllowed(context, target)) {
+                            // A name with a separator or ".." would leave the folder; refuse it here.
+                            scope.launch { snackbar.showSnackbar(context.getString(R.string.files_screen_invalid_name)) }
+                        } else {
+                            scope.launch {
+                                val ok = IdeApiClient.renameFileOrDir(item.path, target)
+                                if (!ok) snackbar.showSnackbar(context.getString(R.string.files_screen_rename_failed))
+                                load(currentPath)
+                            }
                         }
                     }
                 ) { Text(stringResource(R.string.files_screen_save)) }
@@ -530,10 +548,14 @@ fun FilesScreen(
                 TextButton(
                     onClick = {
                         deleting = null
-                        scope.launch {
-                            val ok = IdeApiClient.deleteFileOrDir(item.path)
-                            if (!ok) snackbar.showSnackbar(context.getString(R.string.files_screen_delete_failed))
-                            load(currentPath)
+                        if (!FsRoots.isAllowed(context, item.path)) {
+                            scope.launch { snackbar.showSnackbar(context.getString(R.string.files_screen_delete_failed)) }
+                        } else {
+                            scope.launch {
+                                val ok = IdeApiClient.deleteFileOrDir(item.path)
+                                if (!ok) snackbar.showSnackbar(context.getString(R.string.files_screen_delete_failed))
+                                load(currentPath)
+                            }
                         }
                     }
                 ) { Text(stringResource(R.string.files_screen_delete), color = MaterialTheme.colorScheme.error) }
@@ -559,16 +581,20 @@ fun FilesScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = folderName.trim().isNotEmpty(),
+                    enabled = isValidEntryName(folderName.trim()),
                     onClick = {
                         val name = folderName.trim()
                         creatingFolder = false
-                        scope.launch {
-                            val base = if (currentPath == "~" || currentPath.isBlank()) "~" else currentPath.trimEnd('/')
-                            val target = if (base == "~") "~/$name" else "$base/$name"
-                            val ok = IdeApiClient.createDirectory(target)
-                            if (!ok) snackbar.showSnackbar(context.getString(R.string.files_screen_create_failed))
-                            load(currentPath)
+                        val base = if (currentPath == "~" || currentPath.isBlank()) "~" else currentPath.trimEnd('/')
+                        val target = if (base == "~") "~/$name" else "$base/$name"
+                        if (!isValidEntryName(name) || !FsRoots.isAllowed(context, target)) {
+                            scope.launch { snackbar.showSnackbar(context.getString(R.string.files_screen_invalid_name)) }
+                        } else {
+                            scope.launch {
+                                val ok = IdeApiClient.createDirectory(target)
+                                if (!ok) snackbar.showSnackbar(context.getString(R.string.files_screen_create_failed))
+                                load(currentPath)
+                            }
                         }
                     }
                 ) { Text(stringResource(R.string.files_screen_create)) }
@@ -677,7 +703,11 @@ private fun ActionRow(icon: ImageVector, label: String, isDestructive: Boolean =
     }
 }
 
-private fun fileIcon(ext: String): ImageVector = when (ext.lowercase()) {
+/** A single path segment: no separators, no "." or "..", not blank. */
+private fun isValidEntryName(name: String): Boolean =
+    name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name
+
+private fun fileIcon(ext: String): ImageVector = when (ext.trimStart('.').lowercase()) {
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg" -> Icons.Outlined.Image
     else -> Icons.AutoMirrored.Filled.InsertDriveFile
 }
