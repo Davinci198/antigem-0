@@ -591,4 +591,16 @@
     <string name="settings_working_animation_title">Working Animation</string>
     <string name="settings_yes_continue">Yes, Continue</string>
     <string name="slash_hub_intro">Choose what to open.</string>
+    <!-- Language section (additional strings not in main strings.xml) -->
+    <string name="settings_section_language_title">Language</string>
+    <string name="settings_section_language_subtitle">App language selection</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_romanian">Română</string>
+    <string name="settings_language_app_lang">App language</string>
+    <string name="settings_language_change_hint">Changing language requires an app restart</string>
+    <!-- Project Checkpoints section -->
+    <string name="settings_language_restart_title">Restart to apply</string>
+    <string name="settings_language_restart_body">The app language changes after a restart.</string>
+    <string name="settings_language_restart_now">Restart now</string>
+    <string name="settings_language_restart_later">Later</string>
 </resources>

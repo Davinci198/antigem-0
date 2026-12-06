@@ -123,6 +123,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     ANDROID_AUTOMATION(R.string.settings_section_automation_title, R.string.settings_section_automation_subtitle),
     ORCH_TASKS(R.string.orch_section_title, R.string.orch_section_subtitle),
     SIMPLE_ORCH(R.string.orch_panel_title, R.string.orch_panel_subtitle),
+    LANGUAGE(R.string.settings_section_language_title, R.string.settings_section_language_subtitle),
     ABOUT(R.string.settings_section_about_title, R.string.settings_section_about_subtitle);
 
     /** Where Back goes from this section. */
@@ -680,6 +681,10 @@ fun SettingsDialog(
                     )
                     SettingsSection.ORCH_TASKS -> com.example.gemini.ui.orch.OrchestratorScreen(laneHost = orchLaneHost)
                     SettingsSection.SIMPLE_ORCH -> com.example.gemini.ui.orch.OrchSimpleScreen(laneHost = orchLaneHost)
+                    SettingsSection.LANGUAGE -> LanguageSelectionScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder
+                    )
                     SettingsSection.ABOUT -> AboutSubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder
@@ -975,6 +980,18 @@ private fun MainSettingsMenu(
             onClick = { onNavigate(SettingsSection.ANDROID_DEV) }
         )
 
+        // Language selection
+        SettingsCategoryCard(
+            icon = Icons.Outlined.Public,
+            iconTint = MaterialTheme.colorScheme.primary,
+            title = stringResource(SettingsSection.LANGUAGE.titleRes),
+            subtitle = stringResource(SettingsSection.LANGUAGE.subtitleRes),
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = { onNavigate(SettingsSection.LANGUAGE) }
+        )
+
+        // Project Checkpoints
         // Section 7: About & Info
         val variantLabel = if (BuildConfig.IS_SHARED_USER_ID) stringResource(R.string.settings_variant_shared) else stringResource(R.string.settings_variant_standalone)
         SettingsCategoryCard(

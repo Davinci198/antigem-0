@@ -591,4 +591,16 @@
     <string name="settings_working_animation_title">Animație de lucru</string>
     <string name="settings_yes_continue">Da, continuă</string>
     <string name="slash_hub_intro">Alege ce vrei să deschizi.</string>
+    <!-- Language section (additional strings not in main strings.xml) -->
+    <string name="settings_section_language_title">Limbă</string>
+    <string name="settings_section_language_subtitle">Selectarea limbii aplicației</string>
+    <string name="settings_language_english">Engleză</string>
+    <string name="settings_language_romanian">Română</string>
+    <string name="settings_language_app_lang">Limbă aplicație</string>
+    <string name="settings_language_change_hint">Schimbarea limbii necesită repornirea aplicației</string>
+    <!-- Project Checkpoints section -->
+    <string name="settings_language_restart_title">Repornește pentru a aplica</string>
+    <string name="settings_language_restart_body">Limba aplicației se schimbă după o repornire.</string>
+    <string name="settings_language_restart_now">Repornește acum</string>
+    <string name="settings_language_restart_later">Mai târziu</string>
 </resources>
