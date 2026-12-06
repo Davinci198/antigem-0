@@ -1,5 +1,6 @@
 package com.example.gemini.ui.files
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -15,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
@@ -79,9 +82,18 @@ fun FilesScreen(
     var homePath by rememberSaveable { mutableStateOf("") }
     var items by remember { mutableStateOf<List<FsItemNode>>(emptyList()) }
     var search by rememberSaveable(currentPath) { mutableStateOf<String?>(null) }
-    val visibleItems = remember(items, search) {
+    val prefs = remember { context.getSharedPreferences("files_screen", Context.MODE_PRIVATE) }
+    var sort by rememberSaveable { mutableStateOf(prefs.getString("sort", SORT_NAME) ?: SORT_NAME) }
+    var sortMenu by remember { mutableStateOf(false) }
+    val visibleItems = remember(items, search, sort) {
         val query = search.orEmpty().trim()
-        if (query.isEmpty()) items else items.filter { it.name.contains(query, ignoreCase = true) }
+        val filtered = if (query.isEmpty()) items else items.filter { it.name.contains(query, ignoreCase = true) }
+        val order: Comparator<FsItemNode> = when (sort) {
+            SORT_SIZE -> compareByDescending { it.size }
+            SORT_MODIFIED -> compareByDescending { it.modTime }
+            else -> compareBy { it.name.lowercase() }
+        }
+        filtered.sortedWith(compareByDescending<FsItemNode> { it.isDir }.thenComparing(order))
     }
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -245,6 +257,33 @@ fun FilesScreen(
                     modifier = Modifier.size(34.dp)
                 ) {
                     Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.files_screen_refresh), modifier = Modifier.size(19.dp))
+                }
+                Box {
+                    IconButton(
+                        onClick = { sortMenu = true },
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.files_sort), modifier = Modifier.size(19.dp))
+                    }
+                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                        listOf(
+                            SORT_NAME to R.string.files_sort_name,
+                            SORT_SIZE to R.string.files_sort_size,
+                            SORT_MODIFIED to R.string.files_sort_modified
+                        ).forEach { (key, label) ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(label), fontSize = 13.sp) },
+                                leadingIcon = if (sort == key) {
+                                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                                } else null,
+                                onClick = {
+                                    sort = key
+                                    prefs.edit().putString("sort", key).apply()
+                                    sortMenu = false
+                                }
+                            )
+                        }
+                    }
                 }
                 IconButton(
                     onClick = { folderName = ""; creatingFolder = true },
@@ -682,6 +721,9 @@ private fun formatSize(bytes: Long): String {
     return String.format(Locale.US, "%.1f GB", mb / 1024.0)
 }
 
+private const val SORT_NAME = "NAME"
+private const val SORT_SIZE = "SIZE"
+private const val SORT_MODIFIED = "MODIFIED"
 private val dateFormat = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault())
 
 private fun formatDate(epochMillis: Long): String = dateFormat.format(Date(epochMillis))
