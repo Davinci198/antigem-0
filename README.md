@@ -237,7 +237,7 @@ antigem/
 ├── extension_docs/        # Plugin SDK documentation and examples
 ├── proto_generator/       # Protobuf definitions and generators for the agy API
 ├── scripts/               # Build, backup and restore scripts
-└── version.json           # Version and changelog used by the in-app updater
+└── version.json           # Version and changelog used by the in-app updater (beta block: UPDATE-SOURCES.md)
 ```
 
 ---
