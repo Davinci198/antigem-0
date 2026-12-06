@@ -2236,7 +2236,7 @@ private fun AppearanceSubScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    val allAvailable = listOf("chat", "ide", "terminal", "browser", "notes", "files", "run", "private")
+                    val allAvailable = listOf("chat", "ide", "terminal", "browser", "notes", "files", "run", "private", "teams")
                     val currentItems = floatingSwitcherItems.toMutableList()
                     val displayedList = currentItems + allAvailable.filterNot { currentItems.contains(it) }
 
@@ -2251,6 +2251,7 @@ private fun AppearanceSubScreen(
                             "files" -> stringResource(R.string.settings_switcher_files)
                             "run" -> stringResource(R.string.settings_switcher_run)
                             "private" -> stringResource(R.string.settings_switcher_private)
+                            "teams" -> stringResource(R.string.comp_switcher_teams)
                             else -> itemId
                         }
                         val itemIcon = when (itemId) {
@@ -2262,6 +2263,7 @@ private fun AppearanceSubScreen(
                             "files" -> Icons.Outlined.FolderOpen
                             "run" -> Icons.Outlined.PlayArrow
                             "private" -> Icons.Outlined.Shield
+                            "teams" -> Icons.Outlined.Groups
                             else -> Icons.Outlined.ChatBubbleOutline
                         }
 

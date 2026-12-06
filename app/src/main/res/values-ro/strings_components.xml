@@ -71,6 +71,7 @@
     <string name="comp_switcher_files">Fișiere</string>
     <string name="comp_switcher_run">Rulare</string>
     <string name="comp_switcher_private">Spațiu Privat</string>
+    <string name="comp_switcher_teams">Echipe</string>
 
     <!-- LocalServerOutputDialog.kt -->
     <string name="comp_server_logs_ssh">Jurnale Server (SSH)</string>

@@ -47,7 +47,8 @@ enum class AppViewMode {
     FILES,
     RUN,
     DSH_WEB,
-    PRIVATE_SPACE
+    PRIVATE_SPACE,
+    TEAMS
 }
 
 class MainActivity : ComponentActivity() {
@@ -173,6 +174,7 @@ class MainActivity : ComponentActivity() {
                     "NOTES" -> AppViewMode.NOTES
                     "FILES" -> AppViewMode.FILES
                     "RUN" -> AppViewMode.RUN
+                    "TEAMS" -> AppViewMode.TEAMS
                     else -> AppViewMode.CHAT
                 }
             }
@@ -615,6 +617,21 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
+                                // Persistent Teams Screen (orchestrator + teams; survives switching away)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val isVisible = currentViewMode == AppViewMode.TEAMS
+                                            alpha = if (isVisible) 1f else 0f
+                                            translationX = if (isVisible) 0f else 20000f
+                                        }
+                                ) {
+                                    com.example.gemini.ui.orch.OrchestratorScreen(
+                                        laneHost = chatViewModel
+                                    )
+                                }
+
                                 // Floating App Switcher Across Whole App (Renders on top of Chat, IDE, Terminal, Browser)
                                 if (isFloatingSwitcherEnabled) {
                                     com.example.gemini.ui.components.FloatingSwitcherWidget(
@@ -665,6 +682,10 @@ class MainActivity : ComponentActivity() {
                                         onNavigateToPrivateSpace = {
                                             previousViewMode = currentViewMode
                                             currentViewMode = AppViewMode.PRIVATE_SPACE
+                                        },
+                                        onNavigateToTeams = {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.TEAMS
                                         },
                                         onPositionSaved = { x, y ->
                                             chatViewModel.saveFloatingSwitcherPosition(x, y)

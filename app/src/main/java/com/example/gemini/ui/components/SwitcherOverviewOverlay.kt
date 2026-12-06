@@ -9,6 +9,7 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Shield
@@ -47,7 +48,8 @@ fun SwitcherOverviewOverlay(
         OverviewEntry(AppViewMode.FILES, R.string.comp_switcher_files, Icons.Outlined.FolderOpen),
         OverviewEntry(AppViewMode.RUN, R.string.comp_switcher_run, Icons.Outlined.PlayArrow),
         OverviewEntry(AppViewMode.DSH_WEB, R.string.comp_switcher_dsh, Icons.Outlined.Code),
-        OverviewEntry(AppViewMode.PRIVATE_SPACE, R.string.comp_switcher_private, Icons.Outlined.Shield)
+        OverviewEntry(AppViewMode.PRIVATE_SPACE, R.string.comp_switcher_private, Icons.Outlined.Shield),
+        OverviewEntry(AppViewMode.TEAMS, R.string.comp_switcher_teams, Icons.Outlined.Groups)
     )
 
     Box(

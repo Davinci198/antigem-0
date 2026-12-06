@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Language
@@ -38,6 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -101,6 +104,7 @@ fun FloatingSwitcherWidget(
     onNavigateToFiles: () -> Unit = {},
     onNavigateToRun: () -> Unit = {},
     onNavigateToPrivateSpace: () -> Unit = {},
+    onNavigateToTeams: () -> Unit = {},
     onPositionSaved: (Float, Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -155,6 +159,12 @@ fun FloatingSwitcherWidget(
 
     var shownOrientation by remember(orientation) { mutableStateOf(orientation) }
     val isVertical = shownOrientation.equals("VERTICAL", ignoreCase = true)
+    val toggleOrientation: () -> Unit = {
+        lastInteractionTimestamp = System.currentTimeMillis()
+        val next = if (isVertical) "HORIZONTAL" else "VERTICAL"
+        shownOrientation = next
+        onOrientationChange(next)
+    }
     val isNearRightEdge = anchorRightX > (screenWidthPx / 2)
     val isNearBottom = anchorBottomY > (screenHeightPx / 2)
 
@@ -270,10 +280,9 @@ fun FloatingSwitcherWidget(
         ) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
                 shadowElevation = 8.dp,
-                modifier = Modifier.shadow(8.dp, RoundedCornerShape(24.dp))
             ) {
                 if (!isExpanded) {
                     // Collapsed Compact Pill with Directional Arrow
@@ -301,7 +310,7 @@ fun FloatingSwitcherWidget(
                                     onOrientationChange(next)
                                 }
                             )
-                            .padding(horizontal = 9.dp, vertical = 9.dp),
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
@@ -320,46 +329,48 @@ fun FloatingSwitcherWidget(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            // Collapse Arrow Button (Up / Down for vertical)
-                            IconButton(
-                                onClick = {
-                                    lastInteractionTimestamp = System.currentTimeMillis()
-                                    tapExpandPending = false
-                                    isExpanded = false
-                                },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = collapseArrowIcon,
-                                    contentDescription = stringResource(R.string.l4_collapse_switcher),
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            if (onPositionLockedChange != null) {
+                            if (!isNearBottom) {
+                                // Collapse Arrow Button (Up / Down for vertical)
                                 IconButton(
                                     onClick = {
                                         lastInteractionTimestamp = System.currentTimeMillis()
-                                        onPositionLockedChange(!positionLocked)
+                                        tapExpandPending = false
+                                        isExpanded = false
                                     },
                                     modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
-                                        imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                                        contentDescription = if (positionLocked) "Unlock position" else "Lock position",
-                                        tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                        imageVector = collapseArrowIcon,
+                                        contentDescription = stringResource(R.string.l4_collapse_switcher),
+                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
-                            }
 
-                            HorizontalDivider(
-                                modifier = Modifier
-                                    .width(22.dp)
-                                    .padding(vertical = 2.dp),
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                            )
+                                if (onPositionLockedChange != null) {
+                                    IconButton(
+                                        onClick = {
+                                            lastInteractionTimestamp = System.currentTimeMillis()
+                                            onPositionLockedChange(!positionLocked)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                                            contentDescription = if (positionLocked) "Unlock position" else "Lock position",
+                                            tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+
+                                HorizontalDivider(
+                                    modifier = Modifier
+                                        .width(22.dp)
+                                        .padding(vertical = 2.dp),
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                                )
+                            }
 
                             // Configured Items
                             shownItems.forEach { itemId ->
@@ -372,6 +383,7 @@ fun FloatingSwitcherWidget(
                                     "files" -> currentViewMode == AppViewMode.FILES
                                     "run" -> currentViewMode == AppViewMode.RUN
                                     "private" -> currentViewMode == AppViewMode.PRIVATE_SPACE
+                                    "teams" -> currentViewMode == AppViewMode.TEAMS
                                     else -> false
                                 }
 
@@ -384,6 +396,7 @@ fun FloatingSwitcherWidget(
                                     "files" -> Icons.Outlined.FolderOpen
                                     "run" -> Icons.Outlined.PlayArrow
                                     "private" -> Icons.Outlined.Shield
+                                    "teams" -> Icons.Outlined.Groups
                                     else -> Icons.Outlined.ChatBubbleOutline
                                 }
 
@@ -396,6 +409,7 @@ fun FloatingSwitcherWidget(
                                     "files" -> stringResource(R.string.comp_switcher_files)
                                     "run" -> stringResource(R.string.comp_switcher_run)
                                     "private" -> stringResource(R.string.comp_switcher_private)
+                                    "teams" -> stringResource(R.string.comp_switcher_teams)
                                     else -> itemId
                                 }
 
@@ -403,6 +417,7 @@ fun FloatingSwitcherWidget(
                                     icon = iconVector,
                                     contentDescription = contentDesc,
                                     isSelected = isSelected,
+                                    onLongClick = toggleOrientation,
                                     onClick = {
                                         lastInteractionTimestamp = System.currentTimeMillis()
                                         tapExpandPending = false
@@ -415,9 +430,49 @@ fun FloatingSwitcherWidget(
                                             "files" -> onNavigateToFiles()
                                             "run" -> onNavigateToRun()
                                             "private" -> onNavigateToPrivateSpace()
+                                            "teams" -> onNavigateToTeams()
                                         }
                                     }
                                 )
+                            }
+                            if (isNearBottom) {
+                                HorizontalDivider(
+                                    modifier = Modifier
+                                        .width(22.dp)
+                                        .padding(vertical = 2.dp),
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                                )
+                                if (onPositionLockedChange != null) {
+                                    IconButton(
+                                        onClick = {
+                                            lastInteractionTimestamp = System.currentTimeMillis()
+                                            onPositionLockedChange(!positionLocked)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                                            contentDescription = if (positionLocked) "Unlock position" else "Lock position",
+                                            tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = {
+                                        lastInteractionTimestamp = System.currentTimeMillis()
+                                        tapExpandPending = false
+                                        isExpanded = false
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = collapseArrowIcon,
+                                        contentDescription = stringResource(R.string.l4_collapse_switcher),
+                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -427,6 +482,47 @@ fun FloatingSwitcherWidget(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            if (!isNearRightEdge) {
+                                // Collapse Arrow Button on the Left Side
+                                IconButton(
+                                    onClick = {
+                                        lastInteractionTimestamp = System.currentTimeMillis()
+                                        tapExpandPending = false
+                                        isExpanded = false
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = collapseArrowIcon,
+                                        contentDescription = stringResource(R.string.l4_collapse_switcher),
+                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                if (onPositionLockedChange != null) {
+                                    IconButton(
+                                        onClick = {
+                                            lastInteractionTimestamp = System.currentTimeMillis()
+                                            onPositionLockedChange(!positionLocked)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                                            contentDescription = if (positionLocked) "Unlock position" else "Lock position",
+                                            tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                VerticalDivider(
+                                    modifier = Modifier
+                                        .height(22.dp)
+                                        .padding(horizontal = 2.dp),
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                                )
+                            }
+
                             // Configured Items
                             shownItems.forEach { itemId ->
                                 val isSelected = when (itemId.lowercase()) {
@@ -438,6 +534,7 @@ fun FloatingSwitcherWidget(
                                     "files" -> currentViewMode == AppViewMode.FILES
                                     "run" -> currentViewMode == AppViewMode.RUN
                                     "private" -> currentViewMode == AppViewMode.PRIVATE_SPACE
+                                    "teams" -> currentViewMode == AppViewMode.TEAMS
                                     else -> false
                                 }
 
@@ -450,6 +547,7 @@ fun FloatingSwitcherWidget(
                                     "files" -> Icons.Outlined.FolderOpen
                                     "run" -> Icons.Outlined.PlayArrow
                                     "private" -> Icons.Outlined.Shield
+                                    "teams" -> Icons.Outlined.Groups
                                     else -> Icons.Outlined.ChatBubbleOutline
                                 }
 
@@ -462,6 +560,7 @@ fun FloatingSwitcherWidget(
                                     "files" -> stringResource(R.string.comp_switcher_files)
                                     "run" -> stringResource(R.string.comp_switcher_run)
                                     "private" -> stringResource(R.string.comp_switcher_private)
+                                    "teams" -> stringResource(R.string.comp_switcher_teams)
                                     else -> itemId
                                 }
 
@@ -469,6 +568,7 @@ fun FloatingSwitcherWidget(
                                     icon = iconVector,
                                     contentDescription = contentDesc,
                                     isSelected = isSelected,
+                                    onLongClick = toggleOrientation,
                                     onClick = {
                                         lastInteractionTimestamp = System.currentTimeMillis()
                                         tapExpandPending = false
@@ -481,50 +581,51 @@ fun FloatingSwitcherWidget(
                                             "files" -> onNavigateToFiles()
                                             "run" -> onNavigateToRun()
                                             "private" -> onNavigateToPrivateSpace()
+                                            "teams" -> onNavigateToTeams()
                                         }
                                     }
                                 )
                             }
 
-                            VerticalDivider(
-                                modifier = Modifier
-                                    .height(22.dp)
-                                    .padding(horizontal = 2.dp),
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                            )
-
-                            if (onPositionLockedChange != null) {
+                            if (isNearRightEdge) {
+                                VerticalDivider(
+                                    modifier = Modifier
+                                        .height(22.dp)
+                                        .padding(horizontal = 2.dp),
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                                )
+                                if (onPositionLockedChange != null) {
+                                    IconButton(
+                                        onClick = {
+                                            lastInteractionTimestamp = System.currentTimeMillis()
+                                            onPositionLockedChange(!positionLocked)
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                                            contentDescription = if (positionLocked) "Unlock position" else "Lock position",
+                                            tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                // Collapse Arrow Button on the Right Side
                                 IconButton(
                                     onClick = {
                                         lastInteractionTimestamp = System.currentTimeMillis()
-                                        onPositionLockedChange(!positionLocked)
+                                        tapExpandPending = false
+                                        isExpanded = false
                                     },
                                     modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
-                                        imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                                        contentDescription = if (positionLocked) "Unlock position" else "Lock position",
-                                        tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                        imageVector = collapseArrowIcon,
+                                        contentDescription = stringResource(R.string.l4_collapse_switcher),
+                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
-                            }
-
-                            // Collapse Arrow Button on the Right Side
-                            IconButton(
-                                onClick = {
-                                    lastInteractionTimestamp = System.currentTimeMillis()
-                                    tapExpandPending = false
-                                    isExpanded = false
-                                },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = collapseArrowIcon,
-                                    contentDescription = stringResource(R.string.l4_collapse_switcher),
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                    modifier = Modifier.size(18.dp)
-                                )
                             }
                         }
                     }
@@ -540,7 +641,8 @@ private fun FloatingSwitcherItemButton(
     icon: ImageVector,
     contentDescription: String,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {}
 ) {
     Surface(
         shape = CircleShape,
@@ -549,7 +651,11 @@ private fun FloatingSwitcherItemButton(
         modifier = Modifier
             .size(36.dp)
             .clip(CircleShape)
-            .clickable(onClick = onClick)
+            .semantics { selected = isSelected }
+            .combinedClickable(
+                onLongClick = onLongClick,
+                onClick = onClick
+            )
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
