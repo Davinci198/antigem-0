@@ -21,6 +21,11 @@ import java.util.Locale
 /** Manage scheduled prompts (P7). Plain view: list + add/remove. */
 class SchedulesActivity : Activity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase)
+        com.example.gemini.theme.AppFontScale.applyTo(this, newBase)
+    }
+
     private lateinit var store: ScheduleStore
     private lateinit var adapter: ArrayAdapter<String>
     private val prompts = mutableListOf<ScheduledPrompt>()

@@ -1,15 +1,12 @@
 package com.example.gemini.theme
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 
 /**
  * Puts the theme's terminal colours into the terminal emulator: its shared colour scheme is what
  * every session starts from, and running sessions are reset to it so they repaint in the new
- * colours at once. [version] changes after each update, so terminal views know to redraw.
+ * colours at once.
  *
  * Our palette holds eight tokens (not the upstream ~81), so the mapping is: foreground =
  * on-background, background = scheme background, cursor = accent; black/white/bright shades are
@@ -18,8 +15,6 @@ import androidx.compose.ui.graphics.toArgb
  */
 object ThemeTerminal {
     @Volatile private var appliedKey: String? = null
-    var version by mutableIntStateOf(0)
-        private set
 
     private fun hex(c: Color) = "#%06X".format(c.toArgb() and 0xFFFFFF)
 
@@ -59,6 +54,5 @@ object ThemeTerminal {
                 runCatching { s.terminalSession.emulator?.mColors?.reset() }
             }
         }
-        version++
     }
 }

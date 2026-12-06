@@ -82,6 +82,11 @@ import java.io.File
 
 class ManageSpaceActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase)
+        com.example.gemini.theme.AppFontScale.applyTo(this, newBase)
+    }
+
     private val authPreferences: AuthPreferences by lazy { AuthPreferences(applicationContext) }
 
     companion object {

@@ -14,6 +14,11 @@ import com.example.gemini.theme.GeminiTheme
  * section Utilitare, then Sarcini" instruction through the chat screen's parameters.
  */
 class OrchTasksActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(newBase)
+        com.example.gemini.theme.AppFontScale.applyTo(this, newBase)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {

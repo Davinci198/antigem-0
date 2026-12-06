@@ -102,6 +102,12 @@ object ThemePrefs {
         if (hasLegacy) {
             copyLegacyTo(SIDE_DARK)
             copyLegacyTo(SIDE_LIGHT)
+            // Drop the single-palette keys: everything now reads the per-side keys, and leaving
+            // them would let a future reader mistake them for the source of truth.
+            val edit = p.edit()
+            edit.remove(KEY_ACCENT).remove(KEY_BACKGROUND).remove(KEY_SECOND)
+            ThemeToken.keys.forEach { edit.remove(KEY_TOKENS + it) }
+            edit.apply()
         } else {
             val (da, db, ds) = defaultTripleFor(SIDE_DARK)
             val (la, lb, ls) = defaultTripleFor(SIDE_LIGHT)
