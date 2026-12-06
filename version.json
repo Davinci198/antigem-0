@@ -1,9 +1,10 @@
 {
-  "version_code": 173,
-  "version_name": "1.4.28",
+  "version_code": 174,
+  "version_name": "1.4.29",
   "min_supported_version_code": 1,
   "changelog": [
-    "Numele aplicației devine ro.antigem în launcher și în About (pachetul rămâne com.antigem, deci se instalează peste)"
+    "Comutator flotant: item Teams (deschide ecranul echipelor), adăugat automat și la instalările existente",
+    "Comutator flotant: panoul aliniat la upstream — pastilă 12dp, fundal solid fără shadow dublu, săgeata și lacătul plasate după ancoră, long-press pe item schimbă orientarea"
   ],
   "is_critical": false
 }
