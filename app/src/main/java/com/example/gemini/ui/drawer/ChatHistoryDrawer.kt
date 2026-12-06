@@ -1358,7 +1358,11 @@ fun ChatHistoryDrawer(
                 ProfileDetailDialog(
                     authInfo = authInfo,
                     onDismiss = { showProfileDialog = false },
-                    onLogout = onLogout
+                    onLogout = onLogout,
+                    onOpenThemeSettings = {
+                        onOpenSettings()
+                        showProfileDialog = false
+                    }
                 )
             }
 
