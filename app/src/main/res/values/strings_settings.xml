@@ -599,7 +599,6 @@
     <string name="settings_language_app_lang">App language</string>
     <string name="settings_language_change_hint">Changing language requires an app restart</string>
     <!-- Project Checkpoints section -->
-    <string name="settings_language_system">System language</string>
     <string name="settings_language_restart_title">Restart to apply</string>
     <string name="settings_language_restart_body">The app language changes after a restart.</string>
     <string name="settings_language_restart_now">Restart now</string>

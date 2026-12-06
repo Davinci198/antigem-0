@@ -599,7 +599,6 @@
     <string name="settings_language_app_lang">Limbă aplicație</string>
     <string name="settings_language_change_hint">Schimbarea limbii necesită repornirea aplicației</string>
     <!-- Project Checkpoints section -->
-    <string name="settings_language_system">Limba sistemului</string>
     <string name="settings_language_restart_title">Repornește pentru a aplica</string>
     <string name="settings_language_restart_body">Limba aplicației se schimbă după o repornire.</string>
     <string name="settings_language_restart_now">Repornește acum</string>
