@@ -2,7 +2,7 @@
     <!-- Romanian strings. The harness page itself is rendered by dsh and is
          English-only upstream; only the chrome this app draws around it is
          translated. Brand names (AntiGem, AntiTerm, Termux) are identical. -->
-    <string name="app_name">AntiGem</string>
+    <string name="app_name">ro.antigem</string>
     <string name="anti_term_name">AntiTerm</string>
     <string name="termux_name">Termux</string>
     <string name="space_manager_name">Manager de spațiu AntiGem</string>
