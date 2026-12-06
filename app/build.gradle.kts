@@ -70,14 +70,15 @@ android {
 
     flavorDimensions += "mode"
     productFlavors {
-        // Local ports differ per app so ro.antigem and com.termux can be installed and run side by side
-        // (ro.antigem: +2, so its bridge port never equals com.termux's hub port).
+        // Local ports differ per app so ro.antigem, upstream ai.antigem and com.termux can be installed side by
+        // side. Upstream holds 1236/1237/8767 and the termux flavour 1234/1235/8765, so this one takes the next
+        // block: 1246/1247/8777.
         create("standard") {
             dimension = "mode"
             applicationId = "ro.antigem"
-            buildConfigField("int", "BRIDGE_PORT", "1236")
-            buildConfigField("int", "HUB_PORT", "1237")
-            buildConfigField("int", "BROWSER_MCP_PORT", "8767")
+            buildConfigField("int", "BRIDGE_PORT", "1246")
+            buildConfigField("int", "HUB_PORT", "1247")
+            buildConfigField("int", "BROWSER_MCP_PORT", "8777")
             buildConfigField("boolean", "IS_SHARED_USER_ID", "false")
         }
         create("termux") {
