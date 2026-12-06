@@ -847,6 +847,32 @@ class AndroidLocalBridgeServer private constructor() {
             })
         })
 
+        // 6i. Browser Computer
+        tools.put(JSONObject().apply {
+            put("name", "browser_computer")
+            put("description", "One vision-style entry point: screenshot, click a point, type into the focused field, or scroll. Coordinates are CSS pixels (as browser_read_page reports).")
+            put("inputSchema", JSONObject().apply {
+                put("type", "object")
+                put("properties", JSONObject().apply {
+                    put("tab_id", JSONObject().apply { put("type", "string") })
+                    put("action", JSONObject().apply {
+                        put("type", "string")
+                        put("enum", JSONArray().apply {
+                            put("screenshot"); put("click"); put("type"); put("scroll")
+                        })
+                    })
+                    put("x", JSONObject().apply { put("type", "number") })
+                    put("y", JSONObject().apply { put("type", "number") })
+                    put("text", JSONObject().apply { put("type", "string") })
+                    put("dx", JSONObject().apply { put("type", "integer") })
+                    put("dy", JSONObject().apply { put("type", "integer") })
+                    put("full_page", JSONObject().apply { put("type", "boolean") })
+                    put("quality", JSONObject().apply { put("type", "integer") })
+                })
+                put("required", JSONArray().apply { put("action") })
+            })
+        })
+
         // 7. Browser Interact
         tools.put(JSONObject().apply {
             put("name", "browser_interact")
@@ -1369,6 +1395,68 @@ class AndroidLocalBridgeServer private constructor() {
                         put("type", "text")
                         put("text", results.toString(2))
                     })
+                }
+                "browser_computer" -> {
+                    val tabId = args.optString("tab_id").ifBlank { null }
+                    when (args.optString("action")) {
+                        "screenshot" -> {
+                            val res = bManager.captureScreenshotBase64(
+                                tabId,
+                                args.optBoolean("full_page", false),
+                                args.optInt("quality", 80)
+                            )
+                            if (res.isSuccess) {
+                                content.put(JSONObject().apply {
+                                    put("type", "image")
+                                    put("data", res.getOrNull()!!.removePrefix("data:image/jpeg;base64,"))
+                                    put("mimeType", "image/jpeg")
+                                })
+                            } else {
+                                return JSONObject().apply {
+                                    put("isError", true)
+                                    put("content", JSONArray().apply {
+                                        put(JSONObject().apply {
+                                            put("type", "text")
+                                            put("text", "Screenshot failed: ${res.exceptionOrNull()?.message}")
+                                        })
+                                    })
+                                }
+                            }
+                        }
+                        "click" -> {
+                            val r = bManager.clickElement(
+                                tabId,
+                                selector = args.optString("selector").ifBlank { null },
+                                x = args.optDouble("x", Double.NaN).takeIf { !it.isNaN() }?.toFloat(),
+                                y = args.optDouble("y", Double.NaN).takeIf { !it.isNaN() }?.toFloat()
+                            )
+                            content.put(JSONObject().apply {
+                                put("type", "text")
+                                put("text", if (r.isSuccess) "Clicked" else "Click failed: ${r.exceptionOrNull()?.message}")
+                            })
+                        }
+                        "type" -> {
+                            val x = args.optDouble("x", Double.NaN).takeIf { !it.isNaN() }?.toFloat()
+                            val y = args.optDouble("y", Double.NaN).takeIf { !it.isNaN() }?.toFloat()
+                            if (x != null && y != null) bManager.clickElement(tabId, null, x, y)
+                            val r = bManager.typeIntoFocus(tabId, args.optString("text", ""))
+                            content.put(JSONObject().apply {
+                                put("type", "text")
+                                put("text", if (r.isSuccess && r.getOrNull() == true) "Typed into the focused field" else "Typing failed: ${r.exceptionOrNull()?.message ?: "no focused field"}")
+                            })
+                        }
+                        "scroll" -> {
+                            val r = bManager.scrollPage(tabId, args.optInt("dx", 0), args.optInt("dy", 0), null)
+                            content.put(JSONObject().apply {
+                                put("type", "text")
+                                put("text", if (r.isSuccess) "Scrolled" else "Scroll failed: ${r.exceptionOrNull()?.message}")
+                            })
+                        }
+                        else -> content.put(JSONObject().apply {
+                            put("type", "text")
+                            put("text", "Unknown action; use screenshot, click, type or scroll")
+                        })
+                    }
                 }
                 "browser_interact" -> {
                     val tabId = args.optString("tab_id").ifBlank { null }

@@ -1604,6 +1604,28 @@ class BrowserSessionManager private constructor() {
         }
     }
 
+    /** Types [text] into whatever element has focus (browser_computer: click the field first). */
+    suspend fun typeIntoFocus(tabId: String? = null, text: String): Result<Boolean> {
+        val quoted = JSONObject.quote(text)
+        val script = """
+        (function() {
+            try {
+                var el = document.activeElement;
+                if (!el || el === document.body) return JSON.stringify({ success: false, error: 'No focused element' });
+                var tag = el.tagName.toLowerCase();
+                var proto = (tag === 'textarea') ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+                var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+                if (desc && desc.set) { desc.set.call(el, el.value + $quoted); }
+                else { el.value = el.value + $quoted; }
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.dispatchEvent(new Event('change', { bubbles: true }));
+                return JSON.stringify({ success: true, tag: tag });
+            } catch (e) { return JSON.stringify({ success: false, error: String(e) }); }
+        })();
+        """.trimIndent()
+        return evaluateJs(tabId, script).mapCatching { JSONObject(it).optBoolean("success", false) }
+    }
+
     /** Takes (or releases) the tab for an agent: page input is blocked and the user sees the working overlay. */
     fun setAgentLocked(tabId: String? = null, locked: Boolean): Boolean {
         val tab = getTab(tabId) ?: return false
