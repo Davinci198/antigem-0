@@ -68,7 +68,8 @@ private fun releaseFor(context: Context, json: JSONObject): RemoteRelease {
     val beta = json.optJSONObject("beta") ?: return stable
     val betaCode = beta.optInt("version_code", 0)
     val betaName = beta.optString("version_name", "")
-    return if (betaCode > stable.code && betaName.isNotBlank()) {
+    val betaNameOk = Regex("""\d+\.\d+\.\d+-beta\.[1-9]\d*""").matches(betaName)
+    return if (betaCode > stable.code && betaNameOk) {
         RemoteRelease(betaCode, betaName, changelogOf(beta))
     } else {
         stable

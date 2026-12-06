@@ -88,14 +88,14 @@ jobs:
       - name: Parse version.json
         id: version
         run: |
-          VERSION_NAME=$(python3 -c "import json; print(json.load(open('version.json')).get('version_name', '1.0.0'))")
-          VERSION_CODE=$(python3 -c "import json; print(json.load(open('version.json')).get('version_code', 1))")
-          CHANGELOG=$(python3 -c "import json; cl = json.load(open('version.json')).get('changelog', ''); print('\n'.join(cl) if isinstance(cl, list) else cl)")
+          VERSION_NAME=$(python3 -c "import json,re; v=json.load(open('version.json')); s=int(v.get('version_code',1) or 1); sn=str(v.get('version_name','1.0.0') or '1.0.0'); b=v.get('beta') if isinstance(v.get('beta'), dict) else {}; bc=int(b.get('version_code',0) or 0); bn=str(b.get('version_name','') or ''); print(bn if bc>s and re.fullmatch(r'\d+\.\d+\.\d+-beta\.[1-9]\d*', bn) else sn)")
+          CHANGELOG=$(python3 -c "import json,re; v=json.load(open('version.json')); s=int(v.get('version_code',1) or 1); sc=v.get('changelog',''); b=v.get('beta') if isinstance(v.get('beta'), dict) else {}; bc=int(b.get('version_code',0) or 0); bn=str(b.get('version_name','') or ''); use=bc>s and re.fullmatch(r'\d+\.\d+\.\d+-beta\.[1-9]\d*', bn); cl=(b.get('changelog',sc) if use else sc); print('\n'.join(cl) if isinstance(cl, list) else cl)")
           echo "tag=v${VERSION_NAME}" >> $GITHUB_OUTPUT
           echo "name=v${VERSION_NAME}" >> $GITHUB_OUTPUT
           echo "changelog<<EOF" >> $GITHUB_OUTPUT
           echo "$CHANGELOG" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
+
 
       - name: Restore Keystore from Secret
         run: |
