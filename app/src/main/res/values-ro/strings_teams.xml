@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fila Teams (membri, chat, sarcini, dispecerizare) -->
+    <string name="teams_tab_title">Echipe</string>
+    <string name="teams_members_title">Membri</string>
+    <string name="teams_members_empty">Niciun membru în echipă încă.</string>
+    <string name="teams_tasks_empty">Nicio sarcină încă.</string>
+    <string name="teams_tasks_title">Sarcini</string>
+
+    <string name="teams_member_add">Adaugă membru</string>
+    <string name="teams_member_edit">Editează membrul</string>
+    <string name="teams_member_name">Nume</string>
+    <string name="teams_member_role">Rol</string>
+    <string name="teams_member_agent">Agent</string>
+    <string name="teams_member_model">Model</string>
+    <string name="teams_member_status">Stare</string>
+
+    <string name="teams_chat_placeholder">Scrie un mesaj…</string>
+    <string name="teams_chat_send">Trimite</string>
+
+    <string name="teams_task_title">Titlu</string>
+    <string name="teams_task_owner">Responsabil</string>
+
+    <string name="teams_status_todo">De făcut</string>
+    <string name="teams_status_doing">În lucru</string>
+    <string name="teams_status_waiting">În așteptare</string>
+    <string name="teams_status_needs_you">Are nevoie de tine</string>
+    <string name="teams_status_review">În recenzie</string>
+    <string name="teams_status_done">Finalizată</string>
+    <string name="teams_status_failed">Eșuată</string>
+    <string name="teams_status_cancelled">Anulată</string>
+
+    <string name="teams_dispatch">Trimite la orchestrator</string>
+    <string name="teams_dispatch_failed">Trimiterea la orchestrator a eșuat</string>
+    <string name="teams_member_added">Membru adăugat</string>
+    <string name="teams_member_removed">Membru eliminat</string>
+    <string name="teams_memory_label">Memorie</string>
+
+    <!-- Adăugate pentru fila Teams (OrchTeamsTab) -->
+    <string name="teams_no_team">Nicio echipă încă.</string>
+    <string name="teams_team_chat">Chatul echipei %1$s</string>
+    <string name="teams_chat_empty">Niciun mesaj încă.</string>
+    <string name="teams_chat_you">Tu</string>
+    <string name="teams_needs_row">%1$d au nevoie de tine · %2$d în recenzie</string>
+    <string name="teams_tasks_filter_open">Deschise</string>
+    <string name="teams_tasks_filter_mine">Ale mele</string>
+    <string name="teams_member_save">Salvează</string>
+    <string name="teams_cancel">Anulează</string>
+    <string name="teams_team_name">Numele echipei</string>
+    <string name="teams_team_purpose">Scop</string>
+    <string name="teams_team_create">Creează echipa</string>
+    <string name="teams_orch_open_board">Deschide în board</string>
+</resources>

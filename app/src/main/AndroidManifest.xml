@@ -360,6 +360,12 @@
             android:name="com.example.gemini.data.receiver.ApprovalActionReceiver"
             android:exported="false" />
 
+        <!-- Attention notification buttons; all broadcasts are explicit, so no intent-filter is needed.
+             Actions: ai.antigem.attention.ANSWER, ai.antigem.attention.REPLY, ai.antigem.attention.TEAM_REPLY. -->
+        <receiver
+            android:name="com.example.gemini.data.attention.AttentionActionReceiver"
+            android:exported="false" />
+
         <!-- Scheduled prompts (P7): alarm receiver + management activity -->
         <receiver
             android:name="com.example.gemini.data.receiver.ScheduleAlarmReceiver"

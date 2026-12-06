@@ -77,6 +77,9 @@ class OpenCodeChatBackend(
 
     override val kind = AgentKind.OPENCODE
 
+    /** Teams: hidden agent id for this session; null for ordinary chats. */
+    var teamAgent: String? = null
+
     /** User-visible text goes through the resources so the OpenCode screens follow the app's language. */
     private fun tr(id: Int, vararg args: Any): String = application.getString(id, *args)
 

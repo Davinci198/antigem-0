@@ -2,6 +2,8 @@ package com.example.gemini
 
 import android.content.Intent
 import android.os.Bundle
+import com.example.gemini.data.attention.AttentionHub
+import com.example.gemini.data.homescreen.HomeLinks
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -128,6 +130,8 @@ class MainActivity : ComponentActivity() {
         com.example.gemini.data.notes.NotesRepository.init(this)
         com.example.gemini.data.remote.AndroidLocalBridgeServer.instance.start(this)
         handleIncomingFileIntent(intent)
+        // Home links arrive as explicit ACTION_OPEN intents; on a cold start only (rotation must not replay).
+        if (savedInstanceState == null) routeHomeLink(intent)
         maybeRequestAllFilesAccess()
         // Automation hook: `adb shell am start -n com.antigem/com.example.gemini.MainActivity
         // --es cmd "<command>"` runs one command inside the Ubuntu container and appends its output
@@ -682,6 +686,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        AttentionHub.setAppVisible(true)
         com.example.gemini.data.AppVisibility.onResume()
         val finished = com.example.gemini.data.notifications.AgentNotifications.takePending()
         if (finished.isNotEmpty()) {
@@ -695,6 +700,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        AttentionHub.setAppVisible(false)
         com.example.gemini.data.AppVisibility.onPause()
         super.onPause()
     }
@@ -705,9 +711,53 @@ class MainActivity : ComponentActivity() {
         handleIncomingFileIntent(intent)
         routeShadeApproval(intent)
         routeScheduledPrompt(intent)
+        routeHomeLink(intent)
         // The guest hook also works while the app is already running, so a scripted check does not
         // have to force-stop the app first.
         intent.getStringExtra("cmd")?.takeIf { it.isNotBlank() }?.let { runGuestDebugCommand(it) }
+    }
+
+    /**
+     * A home/shortcut/notification link: parse, pass the trust gate, switch the view, and consume the intent.
+     * Script/voice/jarvis/miniapps only pass the gate for our own signed explicit intents (see HomeLinks.isAllowed).
+     */
+    private fun routeHomeLink(intent: Intent?) {
+        val action = intent?.action
+        if (action != HomeLinks.ACTION_OPEN && action != HomeLinks.ACTION_SHOW) return
+        val target = HomeLinks.parse(intent.data)
+        val allowed = target != null && HomeLinks.isAllowed(this, intent, target)
+        // Consume once: a rotation/recreate must not re-open a chat or replay a link.
+        intent.action = Intent.ACTION_MAIN
+        intent.data = null
+        intent.removeExtra(HomeLinks.EXTRA_KEY)
+        intent.removeExtra(HomeLinks.EXTRA_SIG)
+        val t = target ?: return
+        if (!allowed) return
+
+        fun openChat(id: String) {
+            chatViewModel.requestViewMode("CHAT")
+            chatViewModel.selectConversation(id)
+        }
+        when (t) {
+            is HomeLinks.Target.Chat -> openChat(t.id)
+            is HomeLinks.Target.Reply -> openChat(t.id) // no floating chat in this fork
+            is HomeLinks.Target.NewChat -> {
+                chatViewModel.requestViewMode("CHAT")
+                if (t.agent == null) chatViewModel.startNewChat() else chatViewModel.startNewChat(t.agent)
+            }
+            is HomeLinks.Target.OpenPage -> chatViewModel.requestViewMode(t.page.viewMode)
+            is HomeLinks.Target.Web -> {
+                com.example.gemini.ui.browser.BrowserSessionManager.instance.openUrl(t.url, newTab = true)
+                chatViewModel.requestViewMode("BROWSER")
+            }
+            is HomeLinks.Target.Script -> Unit // no HomeScripts here; never run a shell path from an unsigned link
+            is HomeLinks.Target.RunEntry -> chatViewModel.requestViewMode("RUN")
+            HomeLinks.Target.TerminalWindow -> chatViewModel.requestViewMode("TERMINAL")
+            is HomeLinks.Target.Settings -> chatViewModel.requestViewMode("CHAT") // section nav absent
+            is HomeLinks.Target.TeamChat, HomeLinks.Target.TeamNeeds,
+            HomeLinks.Target.VoiceCall, HomeLinks.Target.Jarvis,
+            HomeLinks.Target.FloatingChat, HomeLinks.Target.MiniApps -> Unit // absent until Teams/Jarvis/voice ports
+        }
     }
 
     private fun routeScheduledPrompt(intent: Intent?) {
