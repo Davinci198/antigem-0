@@ -5,6 +5,7 @@ import com.example.gemini.data.teams.Member
 import com.example.gemini.data.teams.Team
 import com.example.gemini.data.teams.TeamJson
 import java.io.File
+import java.io.FileOutputStream
 
 /**
  * The Markdown and JSON files of Teams under `~/.antigem/teams/` (docs/teams/10-storage-and-tools.md § Files). Everything
@@ -78,8 +79,15 @@ class TeamFiles(val root: File) {
 
     // ------------------------------------------------------------------ helpers
 
-    private fun <T> readJson(f: File, parse: (String) -> T): T? =
-        if (!f.isFile) null else runCatching { parse(f.readText()) }.getOrNull()
+    private fun <T> readJson(f: File, parse: (String) -> T): T? {
+        if (!f.isFile) return null
+        return try {
+            parse(f.readText())
+        } catch (e: Exception) {
+            // Surface parse errors (corrupt/partial file) instead of silently falling back to defaults.
+            throw IllegalStateException("Failed to parse team JSON: ${f.absolutePath}: ${e.message}", e)
+        }
+    }
 
     private fun readText(f: File): String = if (f.isFile) runCatching { f.readText() }.getOrDefault("") else ""
 
@@ -92,12 +100,16 @@ class TeamFiles(val root: File) {
 
         fun writeText(f: File, text: String) {
             f.parentFile?.mkdirs()
-            val tmp = File(f.parentFile, ".${f.name}.tmp")
-            tmp.writeText(text)
+            val tmp = File(f.parentFile, ".${f.name}.${Thread.currentThread().id}.${System.nanoTime()}.tmp")
+            FileOutputStream(tmp).use { out ->
+                out.write(text.toByteArray())
+                out.fd.sync() // fsync so a crash after rename doesn't leave a zero/truncated file
+            }
             if (!tmp.renameTo(f)) {
                 f.delete()
                 if (!tmp.renameTo(f)) {
-                    f.writeText(text)
+                    // Last resort: direct write (still fsynced) to avoid leaving no file at all.
+                    FileOutputStream(f).use { out -> out.write(text.toByteArray()); out.fd.sync() }
                     tmp.delete()
                 }
             }

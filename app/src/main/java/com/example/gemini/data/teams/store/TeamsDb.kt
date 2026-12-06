@@ -55,6 +55,24 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
             db.execSQL("ALTER TABLE routines ADD COLUMN title TEXT")
             db.execSQL("ALTER TABLE routines ADD COLUMN createdAt INTEGER NOT NULL DEFAULT 0")
         }
+        // v7: tasks persist the orch board row id (hybrid bridge). Guarded + transactional so a partial upgrade
+        // never leaves a half-applied schema; fresh installs may already have the column from SCHEMA_V1.
+        if (oldVersion < 7) {
+            db.beginTransaction()
+            try {
+                if (!hasColumn(db, "tasks", "orchTaskId")) {
+                    db.execSQL("ALTER TABLE tasks ADD COLUMN orchTaskId TEXT")
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }
+    }
+
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Refuse downgrade: recreating/dropping would silently lose user team data; keeping the newer schema is safe.
+        // Caller must use a build that understands this schema version.
     }
 
     // ------------------------------------------------------------------ sessions
@@ -197,7 +215,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
             put("cardChat", t.cardChat); t.cardSeq?.let { put("cardSeq", it) }; put("parent", t.parent); put("rootId", t.rootId)
             put("depth", t.depth); put("needs", t.needs.joinToString(",")); put("reviewer", t.reviewer); put("status", t.status)
             put("note", t.note); put("result", t.result); put("evidence", t.evidence); put("question", t.question)
-            put("sessionId", t.sessionId); put("attempts", t.attempts); put("rework", t.rework); put("userWords", t.userWords)
+            put("sessionId", t.sessionId); put("orchTaskId", t.orchTaskId); put("attempts", t.attempts); put("rework", t.rework); put("userWords", t.userWords)
             put("qa", t.qa); put("routineId", t.routineId)
             put("createdAt", t.createdAt); t.startedAt?.let { put("startedAt", it) }; t.doneAt?.let { put("doneAt", it) }
             put("updatedAt", t.updatedAt)
@@ -224,7 +242,8 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
         parent = c.strOrNull("parent"), rootId = c.str("rootId"), depth = c.int("depth"),
         needs = (c.strOrNull("needs") ?: "").split(',').filter { it.isNotBlank() }, reviewer = c.strOrNull("reviewer"), status = c.str("status"),
         note = c.strOrNull("note") ?: "", result = c.strOrNull("result") ?: "", evidence = c.strOrNull("evidence") ?: "",
-        question = c.strOrNull("question"), sessionId = c.strOrNull("sessionId"), attempts = c.int("attempts"), rework = c.int("rework"),
+        question = c.strOrNull("question"), sessionId = c.strOrNull("sessionId"), orchTaskId = c.strOrNull("orchTaskId"),
+        attempts = c.int("attempts"), rework = c.int("rework"),
         userWords = c.strOrNull("userWords"), qa = c.strOrNull("qa") ?: "", routineId = c.strOrNull("routineId"), createdAt = c.long("createdAt"),
         startedAt = c.getColumnIndexOrThrow("startedAt").let { i -> if (c.isNull(i)) null else c.getLong(i) },
         doneAt = c.getColumnIndexOrThrow("doneAt").let { i -> if (c.isNull(i)) null else c.getLong(i) }, updatedAt = c.long("updatedAt")
@@ -447,6 +466,15 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
     fun setSeen(key: String, value: Long) {
         writableDatabase.insertWithOnConflict("seen", null, ContentValues().apply { put("key", key); put("value", value) }, SQLiteDatabase.CONFLICT_REPLACE)
     }
+
+    private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
+        db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            val nameIdx = c.getColumnIndex("name")
+            while (c.moveToNext()) {
+                if (nameIdx >= 0 && c.getString(nameIdx) == column) return@use true
+            }
+            false
+        }
 
     private fun Cursor.str(col: String): String = getString(getColumnIndexOrThrow(col)) ?: ""
     private fun Cursor.strOrNull(col: String): String? = getString(getColumnIndexOrThrow(col))
