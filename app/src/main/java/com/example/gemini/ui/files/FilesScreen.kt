@@ -27,7 +27,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -98,6 +97,7 @@ fun FilesScreen(
     var deepSearchLoading by remember { mutableStateOf(false) }
     val deepQuery = search.orEmpty().trim()
     val deepMode = deepSearch && deepQuery.length >= 2
+    val deepShown = deepMode && deepSearchResults != null
     val visibleItems = remember(items, search, sort, showHidden, deepSearch, deepSearchResults) {
         val query = search.orEmpty().trim()
         val deep = deepSearch && deepSearchResults != null && query.length >= 2
@@ -138,6 +138,9 @@ fun FilesScreen(
         val safePath = if (FsRoots.isAllowed(context, path)) FsRoots.normalize(path) else "~"
         isLoading = true
         error = null
+        // Recursive results belong to the folder they were found in; drop them before the new listing.
+        deepSearchResults = null
+        deepSearchLoading = false
         val result = IdeApiClient.browseDirectory(safePath)
         if (generation != loadGeneration) return
         if (result == null) {
@@ -168,7 +171,8 @@ fun FilesScreen(
             items = result.items.sortedWith(compareByDescending<FsItemNode> { it.isDir }.thenBy { it.name.lowercase() })
         }
         isLoading = false
-        selectedPaths.retainAll(items.map { it.path }.toSet())
+        // A recursive result can be selected without ever being in `items`; keep those while that mode is on.
+        if (!deepMode) selectedPaths.retainAll(items.map { it.path }.toSet())
         loadedOnce = true
     }
 
@@ -205,11 +209,12 @@ fun FilesScreen(
             deepSearchLoading = true
             delay(500)
             val result = IdeApiClient.findFiles(currentPath, queryToSearch)
-            // Cancel/ignore stale responses
-            if (queryToSearch == searchQuery.trim()) {
+            // The coroutine above is cancelled on a new keystroke, but a blocking HTTP call can
+            // still return; only the answer for what the field says now may be shown.
+            if (search?.trim() == queryToSearch) {
                 deepSearchResults = result
+                deepSearchLoading = false
             }
-            deepSearchLoading = false
         } else {
             deepSearchResults = null
             deepSearchLoading = false
@@ -250,6 +255,11 @@ fun FilesScreen(
                     onClick = {
                         when {
                             selecting -> selectedPaths.clear()
+                            search != null -> {
+                                search = null
+                                deepSearch = false
+                                deepSearchResults = null
+                            }
                             canGoUp -> navigate(parentPath)
                             else -> onClose()
                         }
@@ -490,7 +500,7 @@ fun FilesScreen(
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = stringResource(
-                            if (deepMode) R.string.files_search_empty_deep
+                            if (deepShown) R.string.files_search_empty_deep
                             else if (items.isEmpty()) R.string.files_screen_empty
                             else R.string.files_screen_no_matches
                         ),
@@ -506,7 +516,7 @@ fun FilesScreen(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     // Truncated message
-                    if (deepMode && deepSearchResults?.truncated == true) {
+                    if (deepShown && deepSearchResults?.truncated == true) {
                         item {
                             Text(
                                 text = stringResource(R.string.files_search_truncated, deepSearchResults!!.matches.size),
@@ -533,7 +543,7 @@ fun FilesScreen(
                                     renameText = item.name
                                 }
                             },
-                            showParentPath = deepMode
+                            showParentPath = deepShown
                         )
                     }
                 }
@@ -572,6 +582,7 @@ fun FilesScreen(
                             if (!launched) scope.launch {
                                 snackbar.showSnackbar(context.getString(R.string.files_share_unavailable))
                             }
+                        }
                         ActionRow(Icons.Outlined.Visibility, stringResource(R.string.files_preview)) {
                             preview = item
                             selected = null
