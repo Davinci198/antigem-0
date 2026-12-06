@@ -142,6 +142,8 @@ class MainActivity : ComponentActivity() {
         com.example.gemini.data.local.LocalTerminalBridge.instance.init(this)
         com.example.gemini.data.notes.NotesRepository.init(this)
         com.example.gemini.data.remote.AndroidLocalBridgeServer.instance.start(this)
+        // Home-screen widgets: persist a small chat snapshot and refresh widgets on change.
+        com.example.gemini.data.homescreen.ChatWidgetSnapshot.start(this, chatViewModel)
         handleIncomingFileIntent(intent)
         // Home links arrive as explicit ACTION_OPEN intents; on a cold start only (rotation must not replay).
         if (savedInstanceState == null) routeHomeLink(intent)

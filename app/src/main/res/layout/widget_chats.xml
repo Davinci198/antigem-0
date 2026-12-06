@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_chats_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="10dp"
+    android:background="@drawable/widget_bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:id="@+id/widget_chats_header"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Chats"
+            android:textStyle="bold"
+            android:textSize="16sp"
+            android:textColor="#FFFFFFFF"
+            android:padding="4dp" />
+
+        <TextView
+            android:id="@+id/widget_chats_new"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="+ New"
+            android:textSize="12sp"
+            android:textColor="#FFBBD0FF"
+            android:padding="6dp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_chats_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Open AntiGem once to show chats."
+        android:textSize="12sp"
+        android:textColor="#CCFFFFFF"
+        android:padding="8dp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/widget_chat_row_1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="6dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/widget_chat_title_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_chat_sub_1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#CCFFFFFF" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_chat_row_2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="6dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/widget_chat_title_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_chat_sub_2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#CCFFFFFF" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_chat_row_3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="6dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/widget_chat_title_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_chat_sub_3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#CCFFFFFF" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_chat_row_4"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="6dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/widget_chat_title_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_chat_sub_4" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#CCFFFFFF" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_chat_row_5"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="6dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/widget_chat_title_5" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:textColor="#FFFFFFFF" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_chat_sub_5" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="#CCFFFFFF" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+
+</LinearLayout>
