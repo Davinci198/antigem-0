@@ -773,6 +773,26 @@ class AndroidLocalBridgeServer private constructor() {
             })
         })
 
+        // 6f. Browser Handle Dialog
+        tools.put(JSONObject().apply {
+            put("name", "browser_handle_dialog")
+            put("description", "Answer a JavaScript alert/confirm/prompt that is waiting on an agent-driven tab (accept true/false, and text for a prompt). If no dialog is open it says so.")
+            put("inputSchema", JSONObject().apply {
+                put("type", "object")
+                put("properties", JSONObject().apply {
+                    put("tab_id", JSONObject().apply { put("type", "string") })
+                    put("accept", JSONObject().apply {
+                        put("type", "boolean")
+                        put("description", "true = OK/confirm, false = Cancel (default true)")
+                    })
+                    put("text", JSONObject().apply {
+                        put("type", "string")
+                        put("description", "Answer text for a prompt")
+                    })
+                })
+            })
+        })
+
         // 7. Browser Interact
         tools.put(JSONObject().apply {
             put("name", "browser_interact")
@@ -1192,6 +1212,26 @@ class AndroidLocalBridgeServer private constructor() {
                             else "Fill failed: ${res.exceptionOrNull()?.message}"
                         )
                     })
+                }
+                "browser_handle_dialog" -> {
+                    val tabId = args.optString("tab_id").ifBlank { null }
+                    val pending = bManager.currentDialog(tabId)
+                    if (pending == null) {
+                        content.put(JSONObject().apply {
+                            put("type", "text")
+                            put("text", "No JavaScript dialog is open.")
+                        })
+                    } else {
+                        val accepted = bManager.answerDialog(
+                            tabId = tabId,
+                            accept = args.optBoolean("accept", true),
+                            text = args.optString("text").ifBlank { null }
+                        )
+                        content.put(JSONObject().apply {
+                            put("type", "text")
+                            put("text", "Answered ${pending.optString("type")} with ${if (args.optBoolean("accept", true)) "accept" else "cancel"}: ${pending.optString("message").take(160)}")
+                        })
+                    }
                 }
                 "browser_interact" -> {
                     val tabId = args.optString("tab_id").ifBlank { null }

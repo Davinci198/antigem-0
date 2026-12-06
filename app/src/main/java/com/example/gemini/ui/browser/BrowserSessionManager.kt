@@ -104,6 +104,28 @@ data class BrowserNetworkError(
 /**
  * Model representing a persistent browser tab.
  */
+/**
+ * A JavaScript alert/confirm/prompt the page is waiting on. Stored instead of shown while an agent
+ * drives the tab, so the agent can answer it with browser_handle_dialog; a tab a human uses keeps
+ * WebView's own dialog (the overrides below call super in that case).
+ */
+class BrowserJsDialog(
+    val type: String,
+    val message: String,
+    val defaultText: String,
+    val url: String,
+    private val result: android.webkit.JsResult
+) {
+    fun answer(accept: Boolean, text: String? = null) {
+        val prompt = result as? android.webkit.JsPromptResult
+        when {
+            prompt != null -> if (accept) prompt.confirm(text ?: defaultText) else prompt.cancel()
+            accept -> result.confirm()
+            else -> result.cancel()
+        }
+    }
+}
+
 class BrowserTabSession(
     val id: String = java.util.UUID.randomUUID().toString(),
     initialUrl: String = "",
@@ -123,6 +145,9 @@ class BrowserTabSession(
     var isDevToolsEnabled by mutableStateOf(false)
     var isDesktopMode by mutableStateOf(false)
     var previewBitmap by mutableStateOf<Bitmap?>(null)
+
+    /** The alert/confirm/prompt an agent-driven page is waiting on (null when none). */
+    var pendingDialog by mutableStateOf<BrowserJsDialog?>(null)
 
     /** What an agent asked this tab not to load ([ResourceBlocker] flags; 0 = everything loads) and how much it stopped. */
     @Volatile var blockMask: Int = 0
@@ -647,6 +672,8 @@ class BrowserSessionManager private constructor() {
         if (index == -1) return false
         val tabToRemove = tabs[index]
         setAutomationInput(tabToRemove, false)
+        tabToRemove.pendingDialog?.answer(false)
+        tabToRemove.pendingDialog = null
         mainHandler.post {
             try {
                 tabToRemove.webView?.onPause()
@@ -1215,6 +1242,42 @@ class BrowserSessionManager private constructor() {
                     tabs.firstOrNull { it.webView === window }?.let { closeTab(it.id) }
                 }
 
+                // JS dialogs: while an agent drives this tab, keep the dialog and let the agent answer it
+                // (browser_handle_dialog). A tab a human is using keeps WebView's own dialog.
+                private fun keepDialog(
+                    type: String,
+                    url: String?,
+                    message: String?,
+                    defaultText: String?,
+                    result: android.webkit.JsResult
+                ): Boolean {
+                    if (!tab.aiBusy && !tab.aiLocked) return false
+                    tab.pendingDialog?.answer(false)
+                    tab.pendingDialog = BrowserJsDialog(type, message.orEmpty(), defaultText.orEmpty(), url.orEmpty(), result)
+                    return true
+                }
+
+                override fun onJsAlert(view: WebView?, url: String?, message: String?, result: android.webkit.JsResult?): Boolean {
+                    if (result == null) return super.onJsAlert(view, url, message, result)
+                    return keepDialog("alert", url, message, null, result) || super.onJsAlert(view, url, message, result)
+                }
+
+                override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: android.webkit.JsResult?): Boolean {
+                    if (result == null) return super.onJsConfirm(view, url, message, result)
+                    return keepDialog("confirm", url, message, null, result) || super.onJsConfirm(view, url, message, result)
+                }
+
+                override fun onJsPrompt(
+                    view: WebView?,
+                    url: String?,
+                    message: String?,
+                    defaultValue: String?,
+                    result: android.webkit.JsPromptResult?
+                ): Boolean {
+                    if (result == null) return super.onJsPrompt(view, url, message, defaultValue, result)
+                    return keepDialog("prompt", url, message, defaultValue, result) || super.onJsPrompt(view, url, message, defaultValue, result)
+                }
+
                 override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
                     if (consoleMessage != null) {
                         val level = when (consoleMessage.messageLevel()) {
@@ -1539,6 +1602,27 @@ class BrowserSessionManager private constructor() {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /** The dialog the page is waiting on, if any: type, message and default text. */
+    fun currentDialog(tabId: String? = null): JSONObject? {
+        val tab = getTab(tabId) ?: return null
+        val d = tab.pendingDialog ?: return null
+        return JSONObject().apply {
+            put("type", d.type)
+            put("message", d.message)
+            if (d.defaultText.isNotEmpty()) put("defaultText", d.defaultText)
+            put("url", d.url)
+        }
+    }
+
+    /** Answers the page's pending dialog; false when there was nothing to answer. */
+    fun answerDialog(tabId: String? = null, accept: Boolean, text: String? = null): Boolean {
+        val tab = getTab(tabId) ?: return false
+        val d = tab.pendingDialog ?: return false
+        tab.pendingDialog = null
+        d.answer(accept, text)
+        return true
     }
 
     /**
