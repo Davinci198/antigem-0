@@ -8,8 +8,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -178,6 +183,13 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
     val installedVersion = remember { AgentProvisioner.installedDshVersion(context) }
     var target by remember { mutableStateOf(AgentProvisioner.DSH_VERSION) }
     var report by remember { mutableStateOf<String?>(null) }
+    val logs = remember { mutableStateListOf<String>() }
+    val logState = rememberLazyListState()
+    var logExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(logs.size, logs.lastOrNull()) {
+        if (logs.isNotEmpty()) logState.scrollToItem(logs.size - 1)
+    }
 
     Page("Instalare și server", onBack) {
         Card {
@@ -206,18 +218,66 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
                     enabled = busy == null && target.isNotBlank(),
                     onClick = {
                         report = "Instalez dsh ${target.trim()}…"
-                        AgentProvisioner.installDshVersion(context, target)
+                        logs.clear()
+                        AgentProvisioner.installDshVersion(context, target) { line -> logs.add(line) }
                     }
                 ) { Text(stringResource(R.string.dsh_settings_version_action)) }
                 if (!installed) {
                     FilledTonalButton(
                         enabled = busy == null,
-                        onClick = { AgentProvisioner.installAgent(context, "dsh") }
+                        onClick = {
+                            report = "Instalez agentul dsh…"
+                            logs.clear()
+                            AgentProvisioner.installAgent(context, "dsh") { line -> logs.add(line) }
+                        }
                     ) { Text(stringResource(R.string.dsh_settings_install)) }
                 }
             }
             report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (logs.isNotEmpty()) {
+                LazyColumn(
+                    state = logState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 180.dp)
+                        .padding(top = 6.dp)
+                ) {
+                    items(logs) { line ->
+                        Text(
+                            line,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            lineHeight = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                TextButton(onClick = { logExpanded = true }) { Text("Vezi tot logul") }
+            }
         }
+    }
+
+    if (logExpanded) {
+        AlertDialog(
+            onDismissRequest = { logExpanded = false },
+            confirmButton = {
+                TextButton(onClick = { logExpanded = false }) { Text("Închide") }
+            },
+            title = { Text("Log instalare dsh") },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 460.dp)) {
+                    items(logs.toList()) { line ->
+                        Text(
+                            line,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            lineHeight = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        )
     }
 }
 
