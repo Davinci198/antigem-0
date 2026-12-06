@@ -37,4 +37,8 @@
     <string name="files_details_size_value">%1$s (%2$s octeți)</string>
     <string name="files_details_modified">Modificat</string>
     <string name="files_details_copy_path">Copiază calea</string>
+    <string name="files_sort">Sortează</string>
+    <string name="files_sort_name">Nume</string>
+    <string name="files_sort_size">Mărime, cele mari primele</string>
+    <string name="files_sort_modified">Modificare, cele noi primele</string>
 </resources>
