@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="run_title">Run</string>
+    <string name="run_close">Close Run</string>
+    <string name="run_clear">Clear output</string>
+    <string name="run_placeholder">Command in the project folder…</string>
+    <string name="run_start">Run</string>
+    <string name="run_stop">Stop</string>
+    <string name="run_waiting">Running…</string>
+    <string name="run_empty">Run a command to see its output here.</string>
+    <string name="run_no_session">Could not open a terminal session for this project.</string>
+</resources>

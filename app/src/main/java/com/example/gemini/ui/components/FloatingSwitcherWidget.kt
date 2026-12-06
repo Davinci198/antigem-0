@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.Terminal
@@ -89,6 +90,7 @@ fun FloatingSwitcherWidget(
     onNavigateToTerminal: () -> Unit,
     onNavigateToNotes: () -> Unit = {},
     onNavigateToFiles: () -> Unit = {},
+    onNavigateToRun: () -> Unit = {},
     onNavigateToPrivateSpace: () -> Unit = {},
     onPositionSaved: (Float, Float) -> Unit,
     modifier: Modifier = Modifier
@@ -308,6 +310,7 @@ fun FloatingSwitcherWidget(
                                     "terminal" -> currentViewMode == AppViewMode.TERMINAL
                                     "notes" -> currentViewMode == AppViewMode.NOTES
                                     "files" -> currentViewMode == AppViewMode.FILES
+                                    "run" -> currentViewMode == AppViewMode.RUN
                                     "private" -> currentViewMode == AppViewMode.PRIVATE_SPACE
                                     else -> false
                                 }
@@ -319,6 +322,7 @@ fun FloatingSwitcherWidget(
                                     "browser" -> Icons.Outlined.Language
                                     "notes" -> Icons.Outlined.EditNote
                                     "files" -> Icons.Outlined.FolderOpen
+                                    "run" -> Icons.Outlined.PlayArrow
                                     "private" -> Icons.Outlined.Shield
                                     else -> Icons.Outlined.ChatBubbleOutline
                                 }
@@ -330,6 +334,7 @@ fun FloatingSwitcherWidget(
                                     "browser" -> stringResource(R.string.comp_switcher_browser)
                                     "notes" -> stringResource(R.string.comp_switcher_notes)
                                     "files" -> stringResource(R.string.comp_switcher_files)
+                                    "run" -> stringResource(R.string.comp_switcher_run)
                                     "private" -> stringResource(R.string.comp_switcher_private)
                                     else -> itemId
                                 }
@@ -347,6 +352,7 @@ fun FloatingSwitcherWidget(
                                             "terminal" -> onNavigateToTerminal()
                                             "notes" -> onNavigateToNotes()
                                             "files" -> onNavigateToFiles()
+                                            "run" -> onNavigateToRun()
                                             "private" -> onNavigateToPrivateSpace()
                                         }
                                     }
@@ -369,6 +375,7 @@ fun FloatingSwitcherWidget(
                                     "terminal" -> currentViewMode == AppViewMode.TERMINAL
                                     "notes" -> currentViewMode == AppViewMode.NOTES
                                     "files" -> currentViewMode == AppViewMode.FILES
+                                    "run" -> currentViewMode == AppViewMode.RUN
                                     "private" -> currentViewMode == AppViewMode.PRIVATE_SPACE
                                     else -> false
                                 }
@@ -380,6 +387,7 @@ fun FloatingSwitcherWidget(
                                     "browser" -> Icons.Outlined.Language
                                     "notes" -> Icons.Outlined.EditNote
                                     "files" -> Icons.Outlined.FolderOpen
+                                    "run" -> Icons.Outlined.PlayArrow
                                     "private" -> Icons.Outlined.Shield
                                     else -> Icons.Outlined.ChatBubbleOutline
                                 }
@@ -391,6 +399,7 @@ fun FloatingSwitcherWidget(
                                     "browser" -> stringResource(R.string.comp_switcher_browser)
                                     "notes" -> stringResource(R.string.comp_switcher_notes)
                                     "files" -> stringResource(R.string.comp_switcher_files)
+                                    "run" -> stringResource(R.string.comp_switcher_run)
                                     "private" -> stringResource(R.string.comp_switcher_private)
                                     else -> itemId
                                 }
@@ -408,6 +417,7 @@ fun FloatingSwitcherWidget(
                                             "terminal" -> onNavigateToTerminal()
                                             "notes" -> onNavigateToNotes()
                                             "files" -> onNavigateToFiles()
+                                            "run" -> onNavigateToRun()
                                             "private" -> onNavigateToPrivateSpace()
                                         }
                                     }

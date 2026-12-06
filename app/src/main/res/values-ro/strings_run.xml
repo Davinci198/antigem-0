@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="run_title">Rulare</string>
+    <string name="run_close">Închide Rularea</string>
+    <string name="run_clear">Golește ieșirea</string>
+    <string name="run_placeholder">Comandă în folderul proiectului…</string>
+    <string name="run_start">Rulează</string>
+    <string name="run_stop">Oprește</string>
+    <string name="run_waiting">Rulează…</string>
+    <string name="run_empty">Rulează o comandă ca să vezi ieșirea aici.</string>
+    <string name="run_no_session">Nu am putut deschide o sesiune de terminal pentru acest proiect.</string>
+</resources>

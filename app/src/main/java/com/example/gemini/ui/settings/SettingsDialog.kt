@@ -1790,7 +1790,7 @@ private fun AppearanceSubScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    val allAvailable = listOf("chat", "ide", "terminal", "browser", "notes", "files", "private")
+                    val allAvailable = listOf("chat", "ide", "terminal", "browser", "notes", "files", "run", "private")
                     val currentItems = floatingSwitcherItems.toMutableList()
                     val displayedList = currentItems + allAvailable.filterNot { currentItems.contains(it) }
 
@@ -1803,6 +1803,7 @@ private fun AppearanceSubScreen(
                             "browser" -> stringResource(R.string.settings_switcher_browser)
                             "notes" -> stringResource(R.string.settings_switcher_notes)
                             "files" -> stringResource(R.string.settings_switcher_files)
+                            "run" -> stringResource(R.string.settings_switcher_run)
                             "private" -> stringResource(R.string.settings_switcher_private)
                             else -> itemId
                         }
@@ -1813,6 +1814,7 @@ private fun AppearanceSubScreen(
                             "browser" -> Icons.Outlined.Language
                             "notes" -> Icons.Outlined.EditNote
                             "files" -> Icons.Outlined.FolderOpen
+                            "run" -> Icons.Outlined.PlayArrow
                             "private" -> Icons.Outlined.Shield
                             else -> Icons.Outlined.ChatBubbleOutline
                         }
