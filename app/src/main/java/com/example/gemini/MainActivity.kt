@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(com.example.gemini.data.preferences.LocaleManager.wrap(newBase))
+        com.example.gemini.theme.AppFontScale.applyTo(this, newBase)
     }
 
 
