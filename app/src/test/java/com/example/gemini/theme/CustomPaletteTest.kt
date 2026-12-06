@@ -142,6 +142,19 @@ class CustomPaletteTest {
     }
 
     @Test
+    fun `the shipped names match the upstream non-art themes`() {
+        // Upstream AppTheme.kt ships 44 themes; 18 are art-wallpaper "worlds" (ThemeArt, out of scope here).
+        // The other 26 live here with the same names and the same primary/background/secondary hexes.
+        val expected = setOf(
+            "Amber Night", "Midnight Aurora", "Discord", "Obsidian", "Graphite", "Midnight",
+            "High Contrast", "Mocha", "Neon City", "Aurora", "Nord", "Dracula", "Velvet",
+            "Deep Ocean", "Ember", "Forest", "Sunset", "Solarized Dark",
+            "Porcelain", "Lavender", "Sky", "Sakura", "Mint", "Linen", "Paper", "Solarized Light"
+        )
+        assertEquals(expected, colorPresets.map { it.label }.toSet())
+    }
+
+    @Test
     fun `a preset can be found by name, in any case`() {
         assertEquals("Nord", presetNamed("nord")?.label)
         assertEquals("Solarized Light", presetNamed("  solarized light ")?.label)
