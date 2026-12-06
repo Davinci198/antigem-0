@@ -590,6 +590,60 @@ object IdeApiClient {
         }
     }
 
+    /**
+     * Zips [path] next to itself (or into [archive]) and returns the archive the bridge wrote,
+     * null when it refused or failed. The bridge skips symlinks and stops at its entry/size caps.
+     */
+    suspend fun compressPath(path: String, archive: String? = null): String? = withContext(Dispatchers.IO) {
+        try {
+            val payload = JSONObject().apply {
+                put("path", path)
+                put("archive", archive.orEmpty())
+            }.toString()
+            val request = Request.Builder()
+                .url("$baseUrl/api/fs/compress")
+                .post(payload.toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val bodyStr = response.body?.string() ?: return@withContext null
+                val obj = JSONObject(bodyStr)
+                if (!obj.optBoolean("ok")) return@withContext null
+                obj.optString("path").takeIf { it.isNotBlank() }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "compressPath failed: ${e.message}")
+            null
+        }
+    }
+
+    /**
+     * Extracts a .zip into a new folder named after it (or into [dest]) and returns that folder,
+     * null when the bridge refused or failed.
+     */
+    suspend fun extractArchive(path: String, dest: String? = null): String? = withContext(Dispatchers.IO) {
+        try {
+            val payload = JSONObject().apply {
+                put("path", path)
+                put("dest", dest.orEmpty())
+            }.toString()
+            val request = Request.Builder()
+                .url("$baseUrl/api/fs/extract")
+                .post(payload.toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val bodyStr = response.body?.string() ?: return@withContext null
+                val obj = JSONObject(bodyStr)
+                if (!obj.optBoolean("ok")) return@withContext null
+                obj.optString("path").takeIf { it.isNotBlank() }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "extractArchive failed: ${e.message}")
+            null
+        }
+    }
+
     suspend fun searchCode(query: String, dir: String? = null): List<SearchMatch>? = withContext(Dispatchers.IO) {
         try {
             val encodedQ = java.net.URLEncoder.encode(query, "UTF-8")

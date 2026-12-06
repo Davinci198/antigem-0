@@ -1400,6 +1400,372 @@ func (h *Handler) FsMkdirHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// Zip limits for the Files screen: compression and extraction both stop at 20 000 entries
+// and 4 GiB of uncompressed data, so one archive cannot fill the phone's storage.
+const (
+	fsZipMaxEntries = 20000
+	fsZipMaxBytes   = int64(4) << 30
+)
+
+// fsZipUnique returns p when it is free, otherwise "name (n)[.ext]" next to it.
+func fsZipUnique(p string, isDir bool) string {
+	free := func(candidate string) bool {
+		_, err := os.Lstat(candidate)
+		return os.IsNotExist(err)
+	}
+	if free(p) {
+		return p
+	}
+	ext := ""
+	stem := p
+	if !isDir {
+		ext = filepath.Ext(p)
+		stem = strings.TrimSuffix(p, ext)
+	}
+	for i := 1; i <= 9999; i++ {
+		candidate := fmt.Sprintf("%s (%d)%s", stem, i, ext)
+		if free(candidate) {
+			return candidate
+		}
+	}
+	return fmt.Sprintf("%s (%d)%s", stem, time.Now().UnixNano(), ext)
+}
+
+// fsZipEntryName maps an archive name to a path under the destination. It refuses anything
+// that could escape it; a name that is only "." (rel == "") is skipped by the caller.
+func fsZipEntryName(name string) (string, bool) {
+	clean := strings.TrimPrefix(strings.TrimPrefix(name, "/"), "\\")
+	rel := filepath.Clean(filepath.FromSlash(clean))
+	if rel == "." {
+		return "", true
+	}
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", false
+	}
+	return rel, true
+}
+
+// FsCompressHandler writes a zip next to one file or folder (default "<name>.zip").
+// Folders are walked recursively; symlinks and non-regular files are skipped, and the
+// archive stores paths relative to the item's parent.
+func (h *Handler) FsCompressHandler(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Path    string `json:"path"`
+		Archive string `json:"archive"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": "invalid request: " + err.Error()})
+		return
+	}
+	if strings.TrimSpace(req.Path) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": "Path is required"})
+		return
+	}
+	src := filepath.Clean(expandHome(strings.TrimSpace(req.Path)))
+	info, err := os.Lstat(src)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": "Path does not exist: " + src})
+		return
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": "Symlinks are not compressed: " + src})
+		return
+	}
+
+	archive := strings.TrimSpace(req.Archive)
+	if archive == "" {
+		archive = src + ".zip"
+	} else {
+		archive = filepath.Clean(expandHome(archive))
+		if !strings.HasSuffix(strings.ToLower(archive), ".zip") {
+			archive += ".zip"
+		}
+	}
+	if archive == src {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": "The archive cannot replace its source"})
+		return
+	}
+	archive = fsZipUnique(archive, false)
+
+	out, err := os.Create(archive)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]interface{}{"ok": false, "error": err.Error()})
+		return
+	}
+	zw := zip.NewWriter(out)
+	base := filepath.Dir(src)
+	entries := 0
+	var total int64
+	fail := func(status int, msg string) {
+		_ = zw.Close()
+		_ = out.Close()
+		_ = os.Remove(archive)
+		writeJSON(w, status, map[string]interface{}{"ok": false, "error": msg})
+	}
+
+	walkErr := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path == archive {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Type()&os.ModeSymlink != 0 {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		rel, relErr := filepath.Rel(base, path)
+		if relErr != nil {
+			return relErr
+		}
+		rel = filepath.ToSlash(rel)
+		if rel == ".." || strings.HasPrefix(rel, "../") || strings.HasPrefix(rel, "/") {
+			// Only relative names at or below the item may be stored.
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() {
+			entries++
+			if entries > fsZipMaxEntries {
+				return fmt.Errorf("too many entries (limit %d)", fsZipMaxEntries)
+			}
+			_, err := zw.Create(rel + "/")
+			return err
+		}
+		fileInfo, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if !fileInfo.Mode().IsRegular() {
+			return nil // sockets, pipes, devices
+		}
+		entries++
+		if entries > fsZipMaxEntries {
+			return fmt.Errorf("too many entries (limit %d)", fsZipMaxEntries)
+		}
+		total += fileInfo.Size()
+		if total > fsZipMaxBytes {
+			return fmt.Errorf("source is larger than the %d GiB limit", fsZipMaxBytes>>30)
+		}
+		hdr, err := zip.FileInfoHeader(fileInfo)
+		if err != nil {
+			return err
+		}
+		hdr.Name = rel
+		hdr.Method = zip.Deflate
+		dst, err := zw.CreateHeader(hdr)
+		if err != nil {
+			return err
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		_, copyErr := io.Copy(dst, f)
+		_ = f.Close()
+		return copyErr
+	})
+	if walkErr != nil {
+		fail(http.StatusInternalServerError, "Compress failed: "+walkErr.Error())
+		return
+	}
+	if err := zw.Close(); err != nil {
+		_ = out.Close()
+		_ = os.Remove(archive)
+		writeJSON(w, http.StatusInternalServerError, map[string]interface{}{"ok": false, "error": "Compress failed: " + err.Error()})
+		return
+	}
+	if err := out.Close(); err != nil {
+		_ = os.Remove(archive)
+		writeJSON(w, http.StatusInternalServerError, map[string]interface{}{"ok": false, "error": "Compress failed: " + err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"ok":      true,
+		"path":    archive,
+		"entries": entries,
+	})
+}
+
+// FsExtractHandler extracts a .zip into a folder named after it (or into dest).
+// Entries that would land outside the destination are refused, and only regular files
+// and folders are written; symlinks inside the archive are never created.
+func (h *Handler) FsExtractHandler(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Path string `json:"path"`
+		Dest string `json:"dest"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": "invalid request: " + err.Error()})
+		return
+	}
+	if strings.TrimSpace(req.Path) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": "Path is required"})
+		return
+	}
+	src := filepath.Clean(expandHome(strings.TrimSpace(req.Path)))
+	info, err := os.Lstat(src)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": "Path does not exist: " + src})
+		return
+	}
+	if !info.Mode().IsRegular() || !strings.HasSuffix(strings.ToLower(src), ".zip") {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": "Not a .zip file: " + src})
+		return
+	}
+
+	dest := strings.TrimSpace(req.Dest)
+	if dest == "" {
+		dest = filepath.Join(filepath.Dir(src), strings.TrimSuffix(filepath.Base(src), filepath.Ext(src)))
+		dest = fsZipUnique(dest, true)
+	} else {
+		dest = filepath.Clean(expandHome(dest))
+	}
+	if dest == src {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": "The destination cannot be the archive itself"})
+		return
+	}
+
+	// Only a folder this call creates may be removed when the archive turns out to be bad.
+	created := false
+	if _, err := os.Lstat(dest); os.IsNotExist(err) {
+		created = true
+	}
+	if err := os.MkdirAll(dest, 0755); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]interface{}{"ok": false, "error": err.Error()})
+		return
+	}
+	zr, err := zip.OpenReader(src)
+	if err != nil {
+		if created {
+			_ = os.RemoveAll(dest)
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"ok": false, "error": "Not a readable zip: " + err.Error()})
+		return
+	}
+	defer zr.Close()
+	// A failed extract must not leave half an archive behind. A folder this call created
+	// goes away whole; in a folder that already existed, only the entries this call wrote
+	// are removed, deepest empty directories first.
+	var written []string
+	cleanupPartial := func() {
+		for _, f := range written {
+			_ = os.Remove(f)
+		}
+		for _, f := range written {
+			dir := filepath.Dir(f)
+			for dir != dest && strings.HasPrefix(dir, dest+string(filepath.Separator)) {
+				if os.Remove(dir) != nil {
+					break // not empty: something the user had is in it
+				}
+				dir = filepath.Dir(dir)
+			}
+		}
+	}
+	fail := func(status int, msg string) {
+		if created {
+			_ = os.RemoveAll(dest)
+		} else {
+			cleanupPartial()
+		}
+		writeJSON(w, status, map[string]interface{}{"ok": false, "error": msg})
+	}
+
+	if len(zr.File) > fsZipMaxEntries {
+		fail(http.StatusBadRequest, fmt.Sprintf("Archive has more than %d entries", fsZipMaxEntries))
+		return
+	}
+	var declared uint64
+	for _, f := range zr.File {
+		declared += f.UncompressedSize64
+		if declared > uint64(fsZipMaxBytes) {
+			fail(http.StatusBadRequest, fmt.Sprintf("Archive expands past the %d GiB limit", fsZipMaxBytes>>30))
+			return
+		}
+	}
+
+	var total int64
+	files := 0
+	for _, f := range zr.File {
+		rel, ok := fsZipEntryName(f.Name)
+		if !ok {
+			fail(http.StatusBadRequest, "Unsafe path in archive: "+f.Name)
+			return
+		}
+		if rel == "" {
+			continue
+		}
+		target := filepath.Join(dest, rel)
+		if back, err := filepath.Rel(dest, target); err != nil || back == ".." || strings.HasPrefix(back, ".."+string(filepath.Separator)) {
+			fail(http.StatusBadRequest, "Unsafe path in archive: "+f.Name)
+			return
+		}
+		entryInfo := f.FileInfo()
+		if entryInfo.IsDir() {
+			if err := os.MkdirAll(target, 0755); err != nil {
+				fail(http.StatusInternalServerError, "Extract failed: "+err.Error())
+				return
+			}
+			continue
+		}
+		if !entryInfo.Mode().IsRegular() {
+			continue // symlinks and devices are never created
+		}
+		remaining := fsZipMaxBytes - total
+		if f.UncompressedSize64 > uint64(remaining) {
+			fail(http.StatusBadRequest, fmt.Sprintf("Archive expands past the %d GiB limit", fsZipMaxBytes>>30))
+			return
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+			fail(http.StatusInternalServerError, "Extract failed: "+err.Error())
+			return
+		}
+		rc, err := f.Open()
+		if err != nil {
+			fail(http.StatusInternalServerError, "Extract failed: "+err.Error())
+			return
+		}
+		out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+		if err != nil {
+			_ = rc.Close()
+			fail(http.StatusInternalServerError, "Extract failed: "+err.Error())
+			return
+		}
+		// One byte past what is left: a lying header cannot fill the disk.
+		n, copyErr := io.Copy(out, io.LimitReader(rc, remaining+1))
+		closeErr := out.Close()
+		_ = rc.Close()
+		if copyErr != nil {
+			fail(http.StatusInternalServerError, "Extract failed: "+copyErr.Error())
+			return
+		}
+		if closeErr != nil {
+			fail(http.StatusInternalServerError, "Extract failed: "+closeErr.Error())
+			return
+		}
+		if n > remaining {
+			fail(http.StatusBadRequest, fmt.Sprintf("Archive expands past the %d GiB limit", fsZipMaxBytes>>30))
+			return
+		}
+		written = append(written, target)
+		total += n
+		files++
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"ok":    true,
+		"path":  dest,
+		"files": files,
+	})
+}
+
 // FileTreeHandler recursively lists all files and folders without arbitrary depth limits.
 func (h *Handler) FileTreeHandler(w http.ResponseWriter, r *http.Request) {
 	dir := r.URL.Query().Get("dir")
