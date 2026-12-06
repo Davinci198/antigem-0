@@ -154,8 +154,8 @@ object IdeApiClient {
                 .get()
                 .build()
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext null
-                val bodyStr = response.body?.string() ?: return@withContext null
+                if (!response.isSuccessful) return@withContext emptyList()
+                val bodyStr = response.body?.string() ?: return@withContext emptyList()
                 val list = mutableListOf<ProjectItem>()
                 if (bodyStr.trim().startsWith("[")) {
                     val jsonArr = JSONArray(bodyStr)
@@ -601,8 +601,8 @@ object IdeApiClient {
 
             val request = Request.Builder().url(url).get().build()
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext emptyList()
-                val bodyStr = response.body?.string() ?: return@withContext emptyList()
+                if (!response.isSuccessful) return@withContext null
+                val bodyStr = response.body?.string() ?: return@withContext null
                 val array = JSONArray(bodyStr)
                 val matches = mutableListOf<SearchMatch>()
                 for (i in 0 until array.length()) {
