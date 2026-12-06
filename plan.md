@@ -20,7 +20,7 @@ Rules: one branch per workstream, PR to master, CI is the compiler, device test 
 | 7 | settings sections | 55 sections upstream vs 33 here (18 present, 12 partial, 5 missing: About ~2000, Themes ~200, Language ~50, Hermes, Project checkpoints ~100) | poolside-settings.md | 13-18h; branch takes Language + checkpoints + Themes entry, About next round | wip (poolside, feat/ui-settings) |
 | 8 | home-screen widgets | Chats (4x3) + Actions (4x1) Glance widgets; Scripts (3x2) high risk | iceman-widgets.md | ~900-1300; Scripts +500 | wip (iceman, feat/ui-widgets) |
 | 9 | small surfaces | drawer/onboarding/bubble merge-ins | solar-small-surfaces.md | ~4-5 days | wip (solar, feat/ui-small; merge-ins only) |
-| 10 | i18n | EN+RO for every ported surface; do it per workstream, not at the end; inkling's estimate failed twice and is being retried | inkling (rerun) | per area | wip (inkling retry) |
+| 10 | i18n | EN+RO per workstream, not at the end. Measured: 3614 distinct keys, ~90% net-new, ~7228-7450 entries EN+RO. Per area: settings 2640 (401 placeholders, 23 plurals), dsh 519, agents 213, appearance 176, homescreen 133, updater 26, attention 17 | inkling-i18n-cost.md | ~7.3k entries | todo (per workstream) |
 
 ## Decisions already made
 - Codex: not ported, the fork has no such backend; raw `CODEX` values stay undispatchable.
