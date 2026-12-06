@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -245,7 +246,13 @@ fun SwitcherOverviewOverlay(
     }
 
     fun reorderModifier(id: String): Modifier = Modifier
-        .onGloballyPositioned { bounds[id] = Rect(it.positionInRoot(), it.size.toSize()) }
+        .onGloballyPositioned { coords ->
+            // Member calls only: the extension imports (positionInRoot / toSize) are not in this module's
+            // compile classpath surface and broke the build once already.
+            val topLeft = coords.localToRoot(Offset.Zero)
+            val size = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
+            bounds[id] = Rect(topLeft, size)
+        }
         .pointerInput(id) {
             detectDragGesturesAfterLongPress(
                 onDragStart = { dragging = true },
