@@ -10,6 +10,4 @@ import com.example.gemini.data.agent.claude.CrewSpawnFrame
 object AgentTeamLinks {
     @Volatile
     var claude: ((chatId: String) -> CrewSpawnFrame?)? = null
-
-    @Volatile
 }

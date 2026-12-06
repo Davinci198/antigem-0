@@ -50,7 +50,7 @@ object OrchTeamEngine {
         task: TeamTask,
         member: Member,
         roster: OrchRoster
-    ): OrchResult<OrchTeamBridge.Dispatch> = lock.withLock {
+    ): OrchResult<Dispatch> = lock.withLock {
         withDb(context) { db ->
             val fresh = db.task(task.id) ?: task
             if (fresh.status == TaskStatus.DOING) {
