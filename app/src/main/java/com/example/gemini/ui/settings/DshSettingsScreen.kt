@@ -1,8 +1,10 @@
 package com.example.gemini.ui.settings
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material3.AlertDialog
@@ -82,6 +86,66 @@ private enum class DshPage { MAIN, INSTALL, ROUTE, MCP, PLUGINS, SKILLS, SESSION
 @Composable
 fun DshSettingsScreen() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val ctl = remember { com.example.gemini.ui.dsh.DshSettingsController(scope) }
+    var page by remember { mutableStateOf<com.example.gemini.ui.dsh.DshSettingsPage?>(null) }
+    var legacy by remember { mutableStateOf(false) }
+    // The fork's bridge does not serve the /api/dsh settings routes: the rows still show what the app knows itself.
+    val prefs = remember { DshPreferences(context) }
+    val web by prefs.web.collectAsState()
+    val local = remember(web) {
+        com.example.gemini.ui.dsh.DshLocalSnapshot(
+            version = AgentProvisioner.installedDshVersion(context),
+            running = DshWebServer.isRunning(),
+            keyCount = prefs.keysSet().size + prefs.customKeyEnvs().size,
+            web = web
+        )
+    }
+    LaunchedEffect(ctl) {
+        ctl.toasts.collect { com.example.gemini.ui.components.AppToastHelper.showToast(it) }
+    }
+    BackHandler(enabled = legacy || page != null) {
+        if (page != null) page = null else legacy = false
+    }
+    if (legacy) {
+        Column(Modifier.fillMaxSize()) {
+            TextButton(onClick = { legacy = false }, modifier = Modifier.padding(start = 8.dp)) {
+                Text("← DeepSeek Harness settings", fontSize = 13.sp)
+            }
+            Box(Modifier.weight(1f)) { DshLegacyHost() }
+        }
+    } else {
+        val open = page
+        if (open == null) {
+            com.example.gemini.ui.dsh.DshSettingsGroup(
+                ctl = ctl,
+                cardBg = com.example.gemini.ui.claude.claudeCardColor(),
+                onOpen = { page = it },
+                local = local
+            )
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                TextButton(onClick = { page = null }, modifier = Modifier.padding(start = 8.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("DeepSeek Harness", fontSize = 13.sp)
+                }
+                Box(Modifier.weight(1f)) {
+                    com.example.gemini.ui.dsh.DshSettingsScreen(
+                        ctl, open,
+                        onBack = { page = null },
+                        onOpenLegacy = { page = null; legacy = true }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The fork's own DSH pages (saved chats, host, maintenance), kept whole behind one row of the new list. */
+@Composable
+private fun DshLegacyHost() {
+    val context = LocalContext.current
     val prefs = remember { DshPreferences(context) }
     var page by remember { mutableStateOf(DshPage.MAIN) }
 
@@ -97,6 +161,7 @@ fun DshSettingsScreen() {
         DshPage.MAINT -> DshMaintenancePage { page = DshPage.MAIN }
     }
 }
+
 
 @Composable
 private fun DshMainPage(prefs: DshPreferences, onOpen: (DshPage) -> Unit) {
