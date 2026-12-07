@@ -3,6 +3,7 @@ package com.example.gemini.ui.settings
 import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -80,7 +81,59 @@ import kotlinx.coroutines.withContext
 private enum class DshPage { MAIN, INSTALL, ROUTE, MCP, PLUGINS, SKILLS, SESSIONS, HOST, MAINT }
 
 @Composable
-fun DshSettingsScreen() {
+fun DshSettingsScreen(onOpen: (com.example.gemini.ui.dsh.DshSettingsPage) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val ctl = remember { com.example.gemini.ui.dsh.DshSettingsController(scope) }
+    // The fork's bridge does not serve the /api/dsh settings routes: the rows still show what the app knows itself.
+    val prefs = remember { DshPreferences(context) }
+    val web by prefs.web.collectAsState()
+    val local = remember(web) {
+        com.example.gemini.ui.dsh.DshLocalSnapshot(
+            version = AgentProvisioner.installedDshVersion(context),
+            running = DshWebServer.isRunning(),
+            keyCount = prefs.keysSet().size + prefs.customKeyEnvs().size,
+            web = web
+        )
+    }
+    LaunchedEffect(ctl) {
+        ctl.toasts.collect { com.example.gemini.ui.components.AppToastHelper.showToast(it) }
+    }
+    com.example.gemini.ui.dsh.DshSettingsGroup(
+        ctl = ctl,
+        cardBg = com.example.gemini.ui.claude.claudeCardColor(),
+        onOpen = onOpen,
+        local = local
+    )
+}
+
+/** One DSH page; the dialog's Back goes to the DSH list. The fork's own pages stay one tap away. */
+@Composable
+fun DshSettingsPageScreen(page: com.example.gemini.ui.dsh.DshSettingsPage) {
+    val scope = rememberCoroutineScope()
+    val ctl = remember { com.example.gemini.ui.dsh.DshSettingsController(scope) }
+    var legacy by remember { mutableStateOf(false) }
+    LaunchedEffect(ctl) {
+        ctl.toasts.collect { com.example.gemini.ui.components.AppToastHelper.showToast(it) }
+    }
+    if (legacy) {
+        Column(Modifier.fillMaxSize()) {
+            TextButton(onClick = { legacy = false }, modifier = Modifier.padding(start = 8.dp)) {
+                Text("← Install & server", fontSize = 13.sp)
+            }
+            Box(Modifier.weight(1f)) { DshLegacyHost() }
+        }
+    } else {
+        com.example.gemini.ui.dsh.DshSettingsScreen(
+            ctl, page,
+            onOpenLegacy = { legacy = true }
+        )
+    }
+}
+
+/** The fork's own DSH pages (saved chats, host, maintenance), kept whole behind one row of the new list. */
+@Composable
+private fun DshLegacyHost() {
     val context = LocalContext.current
     val prefs = remember { DshPreferences(context) }
     var page by remember { mutableStateOf(DshPage.MAIN) }
@@ -97,6 +150,7 @@ fun DshSettingsScreen() {
         DshPage.MAINT -> DshMaintenancePage { page = DshPage.MAIN }
     }
 }
+
 
 @Composable
 private fun DshMainPage(prefs: DshPreferences, onOpen: (DshPage) -> Unit) {

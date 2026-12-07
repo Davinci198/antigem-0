@@ -113,6 +113,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     AGENTS(R.string.settings_section_agents_title, R.string.settings_section_agents_subtitle),
     AGENT_TOOLS(R.string.settings_section_agent_tools_title, R.string.settings_section_agent_tools_subtitle),
     DSH(R.string.settings_section_dsh_title, R.string.settings_section_dsh_subtitle),
+    DSH_PAGE(R.string.settings_section_dsh_title, R.string.settings_section_dsh_subtitle),
     GLOBAL_CONTEXT(R.string.settings_section_global_context_title, R.string.settings_section_global_context_subtitle),
     AGENT_MEMORY(R.string.settings_section_agent_memory_title, R.string.settings_section_agent_memory_subtitle),
     CHAT_NOTIFICATIONS(R.string.settings_section_chat_notifications_title, R.string.settings_section_chat_notifications_subtitle),
@@ -132,6 +133,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     val parent: SettingsSection
         get() = when (this) {
             ADB_CONNECT, ANDROID_AUTOMATION, GLOBAL_CONTEXT, AGENT_MEMORY, AGENT_TOOLS, DSH, CHAT_NOTIFICATIONS -> AGENTS
+            DSH_PAGE -> DSH
             SLASH_LIST, ORCH_TASKS -> SLASH_COMMANDS
             HERMES_PLUGINS -> HERMES
             else -> MAIN
@@ -162,6 +164,7 @@ private val SECTION_SEARCH_KEYWORDS: Map<SettingsSection, String> = mapOf(
     SettingsSection.AGENTS to "agents claude opencode hermes agenti",
     SettingsSection.AGENT_TOOLS to "tools install agent unelte instalare",
     SettingsSection.DSH to "deepseek harness dsh",
+    SettingsSection.DSH_PAGE to "deepseek harness dsh",
     SettingsSection.GLOBAL_CONTEXT to "global context instructiuni",
     SettingsSection.AGENT_MEMORY to "memory remember memorie amintire",
     SettingsSection.CHAT_NOTIFICATIONS to "chat notifications notificari",
@@ -352,6 +355,7 @@ fun SettingsDialog(
     var currentSection by remember { mutableStateOf(initialSection ?: if (initialClaudePage != null && claude != null) SettingsSection.CLAUDE else if (initialOpenCodePage != null && openCode != null) SettingsSection.OPENCODE else SettingsSection.MAIN) }
     var claudePage by remember { mutableStateOf(initialClaudePage ?: com.example.gemini.ui.claude.ClaudeSettingsPage.ACCOUNT) }
     var openCodePage by remember { mutableStateOf(initialOpenCodePage ?: com.example.gemini.ui.opencode.OpenCodeSettingsPage.SERVER) }
+    var dshPage by remember { mutableStateOf(com.example.gemini.ui.dsh.DshSettingsPage.SERVER) }
     // a page asked for while the dialog is already open (an Install button, the model picker, "Providers & settings")
     LaunchedEffect(initialOpenCodePage) {
         if (initialOpenCodePage != null && openCode != null) {
@@ -704,7 +708,11 @@ fun SettingsDialog(
                         onOpenChatNotifications = { currentSection = SettingsSection.CHAT_NOTIFICATIONS }
                     )
                     SettingsSection.AGENT_TOOLS -> AgentsInstallScreen()
-                    SettingsSection.DSH -> DshSettingsScreen()
+                    SettingsSection.DSH -> DshSettingsScreen { page ->
+                        dshPage = page
+                        currentSection = SettingsSection.DSH_PAGE
+                    }
+                    SettingsSection.DSH_PAGE -> DshSettingsPageScreen(dshPage)
                     SettingsSection.GLOBAL_CONTEXT -> GlobalContextScreen()
                     SettingsSection.AGENT_MEMORY -> AgentMemoryScreen()
                     SettingsSection.CHAT_NOTIFICATIONS -> com.example.gemini.ui.settings.ChatNotificationsScreen()
@@ -815,6 +823,8 @@ private fun MainSettingsMenu(
     // null: no search, the normal menu shows; a list: the sections matching the query
     val matchingSections = if (query.isEmpty()) null else SettingsSection.entries.filter { section ->
         section != SettingsSection.MAIN &&
+            // a DSH page is reached from the DSH list; it is not a section of its own in the results
+            section != SettingsSection.DSH_PAGE &&
             (section != SettingsSection.CLAUDE || claudeGroup != null) &&
             (section != SettingsSection.OPENCODE || openCodeGroup != null) &&
             section.matchesSettingsSearch(context, query)
