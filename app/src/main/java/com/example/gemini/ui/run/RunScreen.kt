@@ -35,6 +35,7 @@ import com.example.gemini.R
 import com.example.gemini.data.daemon.TermuxDaemonManager
 import com.example.gemini.data.local.LocalTerminalBridge
 import com.example.gemini.theme.ClaudeTerracotta
+import com.example.gemini.ui.components.SwitcherPageState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -91,8 +92,9 @@ fun RunScreen(
                 running = false
                 return@launch
             }
-            // A marker line tells us when the command finished without parsing prompts.
-            LocalTerminalBridge.instance.sendCommand(sid, "clear; $cmd; echo ${'$'}? >/dev/null; echo __ANTIGEM_RUN_DONE__")
+            SwitcherPageState.startRun(cmd)
+            // A marker line with the exit code tells us when the command finished and how it ended.
+            LocalTerminalBridge.instance.sendCommand(sid, "clear; $cmd; ${'$'}__rc=${'$'}?; echo __ANTIGEM_RUN_DONE__:${'$'}__rc")
             var last = ""
             var stableTicks = 0
             while (running) {
@@ -107,12 +109,22 @@ fun RunScreen(
                     stableTicks++
                 }
                 if (text.contains("__ANTIGEM_RUN_DONE__")) {
+                    val afterMarker = text.substringAfterLast("__ANTIGEM_RUN_DONE__").trim()
+                    val exitCode = Regex("""^\s*(-?\d+)""").find(afterMarker)?.groupValues?.get(1)?.toIntOrNull()
                     output = text.substringBeforeLast("__ANTIGEM_RUN_DONE__").trimEnd()
+                    SwitcherPageState.finishRun(
+                        if (exitCode == 0) SwitcherPageState.RunStatus.SUCCEEDED
+                        else SwitcherPageState.RunStatus.FAILED
+                    )
                     running = false
                     break
                 }
                 // A command that never prints the marker (a REPL that exited, or a killed shell) still ends.
-                if (stableTicks > 20) { running = false; break }
+                if (stableTicks > 20) {
+                    SwitcherPageState.finishRun(SwitcherPageState.RunStatus.STOPPED)
+                    running = false
+                    break
+                }
             }
         }
     }
@@ -120,6 +132,7 @@ fun RunScreen(
     fun stop() {
         scope.launch {
             sessionId?.let { LocalTerminalBridge.instance.sendControlKey(it, "SIGINT") }
+            SwitcherPageState.finishRun(SwitcherPageState.RunStatus.STOPPED)
             running = false
         }
     }
