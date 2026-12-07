@@ -1069,6 +1069,7 @@ private fun GroupRow(glyph: String, title: String, summary: String, onClick: () 
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun Chip(selected: Boolean, label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
