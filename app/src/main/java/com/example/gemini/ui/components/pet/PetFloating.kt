@@ -138,7 +138,7 @@ object PetFloating : LifecycleOwner, SavedStateRegistryOwner {
     private val working: StateFlow<Boolean> = chat
         .flatMapLatest { vm ->
             if (vm == null) flowOf(false)
-            else combine(vm.allConversations, vm.systemConnectionState, vm.isCurrentChatActivelyRunning) { convs, conn, current ->
+            else combine(vm.conversations, vm.systemConnectionState, vm.isCurrentChatActivelyRunning) { convs, conn, current ->
                 val hub = conn.isHubOnline
                 current || convs.any { c ->
                     (c.isRunning && (hub || c.agent != AgentKind.AGY)) || (c.agent == AgentKind.AGY && hub && c.notFullyIdle)
@@ -472,7 +472,10 @@ object PetFloating : LifecycleOwner, SavedStateRegistryOwner {
             vm == null -> best?.let { com.example.gemini.data.homescreen.HomeLinks.intent(a, com.example.gemini.data.homescreen.HomeLinks.Target.Chat(it.second, it.first)) }
                 ?: Intent(a, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             float && MainActivity.currentInstance != null -> {
-                best?.let { vm.openChatFromOutside(it.first, it.second) }
+                best?.let {
+                    vm.requestViewMode("CHAT")
+                    vm.selectConversation(it.first)
+                }
                 Intent(a, com.example.gemini.ui.bubble.FloatingChatActivity::class.java).addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
@@ -481,7 +484,7 @@ object PetFloating : LifecycleOwner, SavedStateRegistryOwner {
             else -> {
                 best?.let {
                     vm.requestViewMode("CHAT")
-                    vm.openChatFromOutside(it.first, it.second)
+                    vm.selectConversation(it.first)
                 }
                 Intent(a, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
@@ -498,19 +501,15 @@ object PetFloating : LifecycleOwner, SavedStateRegistryOwner {
         }
     }
 
-    /** Stop on the glance: the chat's current turn ends (as its stop button in the chat). */
+    /** Stop on the glance: best-effort no-op on fork (JarvisController not present). */
     private fun stopFromGlance(c: com.example.gemini.data.attention.AttentionHub.ChatState) {
-        if (!com.example.gemini.data.jarvis.JarvisController.isAttached) return
-        scope.launch { runCatching { com.example.gemini.data.jarvis.JarvisDriver.stop(c.id) }.onFailure { Log.w(TAG, "stop: ${it.message}") } }
+        // Fork has no JarvisController/Driver; keep glance compile-safe.
     }
 
-    /** Opens AntiGem on Settings → Pets (the pet's menu). */
+    /** Opens AntiGem (settings deep-link not available on fork). */
     private fun openSettings() {
         val a = app ?: return
-        chat.value?.let {
-            it.requestViewMode("CHAT")
-            it.requestSettingsSection("PETS")
-        }
+        chat.value?.requestViewMode("CHAT")
         runCatching {
             a.startActivity(Intent(a, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         }.onFailure { Log.w(TAG, "open app: ${it.message}") }

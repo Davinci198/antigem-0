@@ -2,7 +2,6 @@ package com.example.gemini.ui.components.pet
 
 import com.example.gemini.data.attention.AgentNotifier
 import com.example.gemini.data.attention.AttentionHub
-import com.example.gemini.data.homescreen.HomeIcons
 import com.example.gemini.i18n.L
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -120,7 +119,7 @@ private fun GlanceCard(
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(8.dp))
-            Text(HomeIcons.agentLabel(c.agent), color = Muted, fontSize = 11.5.sp, maxLines = 1)
+            Text(c.agent.name.lowercase().replace('_', ' '), color = Muted, fontSize = 11.5.sp, maxLines = 1)
         }
         Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

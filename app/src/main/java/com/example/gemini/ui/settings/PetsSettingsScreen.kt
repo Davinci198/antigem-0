@@ -992,8 +992,13 @@ private fun MakePetWithAiDialog(onDismiss: () -> Unit, onStarted: () -> Unit) {
     val vm = remember(context) { com.example.gemini.ui.chat.ChatViewModelHolder.get(context.applicationContext as android.app.Application) }
     val enabled by vm.enabledAgents.collectAsState()
     val agents = remember(enabled) {
-        listOf(com.example.gemini.domain.model.AgentKind.CLAUDE, com.example.gemini.domain.model.AgentKind.CODEX, com.example.gemini.domain.model.AgentKind.OPENCODE, com.example.gemini.domain.model.AgentKind.DSH, com.example.gemini.domain.model.AgentKind.AGY)
-            .filter { it in enabled }
+        listOf(
+            com.example.gemini.domain.model.AgentKind.CLAUDE,
+            com.example.gemini.domain.model.AgentKind.OPENCODE,
+            com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS,
+            com.example.gemini.domain.model.AgentKind.HERMES,
+            com.example.gemini.domain.model.AgentKind.AGY
+        ).filter { it in enabled }
     }
     var agent by remember(agents) { mutableStateOf(agents.firstOrNull()) }
     var idea by remember { mutableStateOf("") }

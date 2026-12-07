@@ -73,7 +73,76 @@ object L {
         }
     }
     object attention {
-
+    object notifier {
+        val needsYouChannel: String = "A chat needs you"
+        val needsYouChannelInfo: String = "An agent asks for your approval or an answer"
+        val finishedChannel: String = "Chat finished"
+        val finishedChannelInfo: String = "An agent finished its work or stopped with an error"
+        fun wantsToRunValue(value: String): String = "Wants to run: {value}".replace("{value}", value)
+        fun wantsToEditValue(value: String): String = "Wants to edit {value}".replace("{value}", value)
+        val wantsToEditFiles: String = "Wants to edit files"
+        fun wantsToUseValue(value: String): String = "Wants to use {value}".replace("{value}", value)
+        val wantsYourApproval: String = "Waiting for your approval"
+        fun asksValue(value: String): String = "Asks: {value}".replace("{value}", value)
+        val asksAQuestion: String = "Asks you a question"
+        val planReady: String = "Plan ready for your review"
+        fun moreWaiting(n: Int): String = (if (n == 1) "+{count} more waiting" else "+{count} more waiting").replace("{count}", n.toString())
+        val finished: String = "Finished"
+        fun finishedInValue(value: String): String = "Finished in {value}".replace("{value}", value)
+        val stoppedWithError: String = "Stopped with an error"
+        val approve: String = "Approve"
+        val deny: String = "Deny"
+        val open: String = "Open"
+        val reply: String = "Reply"
+        fun replyToValue(value: String): String = "Reply to {value}".replace("{value}", value)
+        val aChatNeedsYou: String = "A chat needs your approval or an answer"
+        val aChatFinished: String = "A chat finished"
+        fun chatUpdates(n: Int): String = (if (n == 1) "{count} chat update" else "{count} chat updates").replace("{count}", n.toString())
+        fun sentToValue(value: String): String = "Sent to {value}".replace("{value}", value)
+        fun didNotWorkValue(value: String): String = "Didn't work: {value}".replace("{value}", value)
+        fun workingOnValue(value: String): String = "Working: {value}".replace("{value}", value)
+        fun chatsWorking(n: Int): String = (if (n == 1) "{count} chat working" else "{count} chats working").replace("{count}", n.toString())
+    }
+    object banner {
+        val dismiss: String = "Dismiss"
+    }
+    object settings {
+        val needsYou: String = "Notify when a chat needs you"
+        val needsYouInfo: String = "Approvals and questions from any chat, with Approve and Deny in the notification. Approving from the lock screen asks you to unlock first."
+        val finished: String = "Notify when a chat finishes"
+        val finishedInfo: String = "With the start of its answer and a Reply field. Also when it stops with an error."
+        val banner: String = "Banner while AntiGem is open"
+        val bannerInfo: String = "When another chat needs you or finishes, a small banner at the top instead of a notification."
+        val soundAndPopUp: String = "Sound and pop-up"
+        val soundAndPopUpInfo: String = "Android's settings for these notifications"
+        val notificationsOff: String = "Notifications are turned off for AntiGem. Tap to turn them on."
+        val chatNotifications: String = "Chat notifications"
+        val chatNotificationsInfo: String = "Notifications and the in-app banner when a chat needs you or finishes. Off: AntiGem shows none of them."
+    }
+    object pet {
+        fun needsYouValue(value: String): String = "👋 {value} needs you".replace("{value}", value)
+        val chatFailed: String = "Uh-oh, a chat hit an error 😵"
+        val openChat: String = "Open chat"
+        val float: String = "Float"
+    }
+    object glance {
+        fun waitingForYouValue(value: String): String = "Waiting for you · {value}".replace("{value}", value)
+        fun workingValue(value: String): String = "Working · {value}".replace("{value}", value)
+        fun finishedAgoValue(value: String): String = "Finished · {value} ago".replace("{value}", value)
+        val stopped: String = "Stopped"
+        val answerInChat: String = "Answer it in the chat (Open chat or Float)."
+        val stop: String = "Stop"
+        fun stepRun(value: String): String = "Running: {value}".replace("{value}", value)
+        fun stepRead(value: String): String = "Reading {value}".replace("{value}", value)
+        fun stepEdit(value: String): String = "Editing {value}".replace("{value}", value)
+        fun stepSearch(value: String): String = "Searching: {value}".replace("{value}", value)
+        fun stepWeb(value: String): String = "Web: {value}".replace("{value}", value)
+        fun stepAgent(value: String): String = "Subagent: {value}".replace("{value}", value)
+        fun stepTool(value: String): String = "Using {value}".replace("{value}", value)
+    }
+    object agentNotifier {
+        val keepPlanning: String = "Keep planning"
+    }
     }
     object pets {
         object common {
