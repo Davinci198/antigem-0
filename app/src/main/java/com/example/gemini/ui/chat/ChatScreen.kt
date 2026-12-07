@@ -45,6 +45,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -137,7 +139,8 @@ fun ChatScreen(
     onNavigateToIde: () -> Unit = {},
     onNavigateToTerminal: () -> Unit = {},
     onNavigateToBrowser: () -> Unit = {},
-    onNavigateToDshWeb: () -> Unit = {}
+    onNavigateToDshWeb: () -> Unit = {},
+    onBottomAreaTopChanged: (Float?) -> Unit = {}
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -1486,10 +1489,16 @@ fun ChatScreen(
                     .navigationBarsPadding()
                     .windowInsetsPadding(WindowInsets.imeAnimationTarget)
             ) {
+                val inputDensity = LocalDensity.current
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        .onGloballyPositioned { coords ->
+                            // The messages box ends where the input area starts. Y only: hidden pages move sideways.
+                            val bottomY = coords.localToRoot(Offset(0f, coords.size.height.toFloat())).y
+                            onBottomAreaTopChanged(bottomY - with(inputDensity) { 50.dp.toPx() })
+                        }
                         .chatWallpaper()
                 ) {
                     val sysStatus = systemConnectionState.status

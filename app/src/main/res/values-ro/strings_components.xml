@@ -143,4 +143,62 @@
     <string name="comp_switcher_hint_tap">Apasă pentru a deschide · ține și trage pentru a muta</string>
     <string name="comp_switcher_card_hint">Deschide</string>
     <string name="comp_switcher_overview_close">Închide prezentarea</string>
+
+    <!-- Floating App Switcher / page overview parity -->
+    <string name="sw_l_common_back">Înapoi</string>
+    <string name="sw_l_common_browser">Browser</string>
+    <string name="sw_l_common_chat">Chat</string>
+    <string name="sw_l_common_files">Fișiere</string>
+    <string name="sw_l_common_home">Acasă</string>
+    <string name="sw_l_common_list">Listă</string>
+    <string name="sw_l_common_new_tab">Tab nou</string>
+    <string name="sw_l_common_notes">Note</string>
+    <string name="sw_l_common_run">Rulează</string>
+    <string name="sw_l_common_teams">Echipe</string>
+    <string name="sw_l_common_terminal">Terminal</string>
+    <string name="sw_l_common_working">Se lucrează…</string>
+    <string name="sw_l_components_a11y_current_page">Pagina curentă</string>
+    <string name="sw_l_components_a11y_move_earlier">Mută mai devreme</string>
+    <string name="sw_l_components_a11y_move_later">Mută mai târziu</string>
+    <string name="sw_l_components_floating_switcher_widget_collapse_switcher">Împachetează comutatorul</string>
+    <string name="sw_l_components_floating_switcher_widget_expand_switcher">Desfășoară comutatorul</string>
+    <string name="sw_l_components_floating_switcher_widget_lock_the_pills_position">Blochează poziția pilulei</string>
+    <string name="sw_l_components_floating_switcher_widget_open_page_overview">Deschide prezentarea paginilor</string>
+    <string name="sw_l_components_floating_switcher_widget_pill_position_locked">Poziția pilulei este blocată</string>
+    <string name="sw_l_components_floating_switcher_widget_toggle_switcher_orientation">Schimbă orientarea comutatorului</string>
+    <string name="sw_l_components_floating_switcher_widget_unlock_the_pills_position">Deblochează poziția pilulei</string>
+    <string name="sw_l_components_page_overview_close_page_overview">Închide prezentarea paginilor</string>
+    <string name="sw_l_components_page_overview_fit_screen">Tot ecranul</string>
+    <string name="sw_l_components_page_overview_large_cards">Carduri mari</string>
+    <string name="sw_l_components_page_overview_new_chat">Chat nou</string>
+    <string name="sw_l_components_page_overview_no_file_open">Niciun fișier deschis</string>
+    <string name="sw_l_components_page_overview_no_notes">Nicio notă</string>
+    <string name="sw_l_components_page_overview_no_sessions">Nicio sesiune</string>
+    <string name="sw_l_components_page_overview_nothing_running">Nimic în execuție</string>
+    <string name="sw_l_components_page_overview_open_label">Deschide %1$s</string>
+    <string name="sw_l_components_page_overview_pages">Pagini</string>
+    <string name="sw_l_components_page_overview_tap_to_open_hold_and_drag">Apasă pentru a deschide · ține și trage pentru a muta</string>
+    <string name="sw_l_netcap_screen_not_capturing">Nu captează</string>
+    <string name="sw_l_netcap_ui_overview_capturing">Captează · %1$d cereri</string>
+    <string name="sw_l_netcap_ui_title">Interceptor de rețea</string>
+    <string name="sw_l_private_space_overview_locked">Blocat</string>
+    <string name="sw_l_private_space_overview_not_set_up">Ne configurat</string>
+    <string name="sw_l_private_space_overview_open">Deschis</string>
+    <string name="sw_l_private_space_title">Spațiu Privat</string>
+    <plurals name="sw_l_components_page_overview_count_sessions">
+        <item quantity="one">%1$d sesiune</item>
+        <item quantity="other">%1$d sesiuni</item>
+    </plurals>
+    <plurals name="sw_l_components_page_overview_count_tabs">
+        <item quantity="one">%1$d tab</item>
+        <item quantity="other">%1$d taburi</item>
+    </plurals>
+    <string name="sw_po_one_note">O notă</string>
+    <string name="sw_po_notes_count">%1$d note</string>
+
+    <string name="sw_po_running_count">%1$d în execuție</string>
+    <string name="sw_po_done">finalizat</string>
+    <string name="sw_po_failed">eșuat</string>
+    <string name="sw_po_stopped">oprit</string>
+    <string name="sw_po_running">în execuție</string>
 </resources>

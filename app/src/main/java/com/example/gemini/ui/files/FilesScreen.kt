@@ -65,6 +65,7 @@ import com.example.gemini.data.file.FsRoot
 import com.example.gemini.data.file.FsRoots
 import com.example.gemini.theme.ClaudeTerracotta
 import com.example.gemini.ui.components.FullScreenImageDialog
+import com.example.gemini.ui.components.SwitcherPageState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -94,6 +95,8 @@ fun FilesScreen(
     val listState = rememberLazyListState()
 
     var currentPath by rememberSaveable { mutableStateOf("~") }
+    // The page overview shows where the user left Files (same live signal as upstream).
+    LaunchedEffect(currentPath) { SwitcherPageState.filesPath.value = currentPath }
     var parentPath by rememberSaveable { mutableStateOf("") }
     var homePath by rememberSaveable { mutableStateOf("") }
     var items by remember { mutableStateOf<List<FsItemNode>>(emptyList()) }

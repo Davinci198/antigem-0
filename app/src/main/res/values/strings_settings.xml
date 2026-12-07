@@ -623,4 +623,32 @@
     <string name="settings_switcher_keep_above_input_desc">Keep the pill above the keyboard while typing</string>
     <string name="settings_switcher_lock_position">Lock position</string>
     <string name="settings_switcher_lock_position_desc">Dragging the pill moves nothing</string>
+
+    <!-- Floating App Switcher / page overview parity -->
+    <string name="sw_l_settings_switcher_overview_settings_a_second_pill_opens_the_overview">A second pill opens the overview, and the switcher pill keeps its icon panel.</string>
+    <string name="sw_l_settings_switcher_overview_settings_a_tap_on_the_pill_opens">A tap on the pill opens the overview, a double-tap goes back. The pill has no icon panel.</string>
+    <string name="sw_l_settings_switcher_overview_settings_dragging_the_floating_pills_moves_nothing">Dragging the floating pills moves nothing. The lock button in the open switcher turns this on and off too.</string>
+    <string name="sw_l_settings_switcher_overview_settings_every_page_as_a_card_with">Every page as a card, with how it looked when you left it and what it is doing now. Tap a card to open the page; hold and drag it to move it.</string>
+    <string name="sw_l_settings_switcher_overview_settings_every_page_at_once_no_scrolling">Every page at once, no scrolling</string>
+    <string name="sw_l_settings_switcher_overview_settings_fit_screen">Fit screen</string>
+    <string name="sw_l_settings_switcher_overview_settings_its_own_pill">Its own pill</string>
+    <string name="sw_l_settings_switcher_overview_settings_keep_above_the_input_box">Keep above the input box</string>
+    <string name="sw_l_settings_switcher_overview_settings_keep_above_the_input_box_hint">While typing in a chat, the pills move up above the input box. Off: they only stay above the keyboard and can sit over the input box.</string>
+    <string name="sw_l_settings_switcher_overview_settings_keep_scroll_position">Remember scroll position</string>
+    <string name="sw_l_settings_switcher_overview_settings_keep_scroll_position_hint">Opens where you left it. Off: it always opens at the top.</string>
+    <string name="sw_l_settings_switcher_overview_settings_large_cards">Large cards</string>
+    <string name="sw_l_settings_switcher_overview_settings_lock_the_pills_in_place">Lock the pills in place</string>
+    <string name="sw_l_settings_switcher_overview_settings_names_and_status_no_pictures">Names and status, no pictures</string>
+    <string name="sw_l_settings_switcher_overview_settings_open_it_with">Open It With</string>
+    <string name="sw_l_settings_switcher_overview_settings_overview_layout">Overview Layout</string>
+    <string name="sw_l_settings_switcher_overview_settings_overview_pill_size">Overview Pill Size</string>
+    <string name="sw_l_settings_switcher_overview_settings_page_overview">Page Overview</string>
+    <string name="sw_l_settings_switcher_overview_settings_switcher_pill_size">Switcher Pill Size</string>
+    <string name="sw_l_settings_switcher_overview_settings_the_overviews_own_pill_and_its">The overview\'s own pill and its icon</string>
+    <string name="sw_l_settings_switcher_overview_settings_the_pill_and_its_icon">The pill and its icon</string>
+    <string name="sw_l_settings_switcher_overview_settings_the_pill_and_its_open_icon">The pill and its open icon panel</string>
+    <string name="sw_l_settings_switcher_overview_settings_the_switcher_pill">The switcher pill</string>
+    <string name="sw_l_settings_switcher_overview_settings_two_big_cards_a_row_scrolls">Two big cards a row, scrolls</string>
+    <string name="sw_l_settings_switcher_overview_settings_two_finger_tap">Two-finger tap</string>
+    <string name="sw_l_settings_switcher_overview_settings_two_finger_tap_hint">Tap anywhere with two fingers to open or close the overview. Off while TalkBack is on.</string>
 </resources>
