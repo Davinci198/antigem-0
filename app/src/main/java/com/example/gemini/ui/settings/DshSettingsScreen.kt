@@ -1071,10 +1071,10 @@ private fun GroupRow(glyph: String, title: String, summary: String, onClick: () 
 @Composable
 private fun Chip(selected: Boolean, label: String, onClick: () -> Unit) {
     Surface(
+        onClick = onClick,
         color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
         shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.clickable(onClick = onClick)
     ) {
         Text(label, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
     }
