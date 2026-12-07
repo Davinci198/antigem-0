@@ -38,7 +38,7 @@ object DshMaintenance {
      * provider added in the page's Models UI is written into the web patch and must be selectable
      * from the native picker too. Later layers win for fields an earlier layer left unset.
      */
-    fun declaredProviders(context: Context): List<DshConfigParser.DeclaredProvider> {
+    internal fun declaredProviders(context: Context): List<DshConfigParser.DeclaredProvider> {
         val home = DshGuestPaths.DSH_HOME.trimStart('/')
         val patches = listOf("", "/profiles/web", "/profiles/sdk").map { suffix ->
             File(rootfs(context), home + suffix + "/cordis.patch.yml")
