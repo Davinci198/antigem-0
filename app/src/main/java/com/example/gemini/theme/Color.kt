@@ -81,6 +81,13 @@ object AppColors {
 
     /** A confirmed, healthy state. */
     val success: Color get() = QuotaGreen
+    /** An error or destructive state. */
+    val danger: Color get() = QuotaRed
+
+    /** Cards and panels. */
+    val card: Color get() = paletteOrNull()?.surface ?: DefaultDarkSurface
+
+    val info: Color get() = Color(0xFF2196F3)
     val codeBg: Color get() = Color(0xFF1E1E1E)
     val codeText: Color get() = Color(0xFFD4D4D4)
 }

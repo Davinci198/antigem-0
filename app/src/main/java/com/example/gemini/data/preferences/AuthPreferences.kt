@@ -83,6 +83,13 @@ class AuthPreferences(private val context: Context) {
         val FLOATING_SWITCHER_OVERVIEW_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("floating_switcher_overview_enabled")
         val FLOATING_SWITCHER_KEEP_ABOVE_INPUT = androidx.datastore.preferences.core.booleanPreferencesKey("floating_switcher_keep_above_input")
         val FLOATING_SWITCHER_LOCKED = androidx.datastore.preferences.core.booleanPreferencesKey("floating_switcher_locked")
+        val PAGE_OVERVIEW_MODE = stringPreferencesKey("page_overview_mode")
+        val PAGE_OVERVIEW_LAYOUT = stringPreferencesKey("page_overview_layout")
+        val PAGE_OVERVIEW_KEEP_SCROLL = androidx.datastore.preferences.core.booleanPreferencesKey("page_overview_keep_scroll")
+        val PAGE_OVERVIEW_TWO_FINGER_TAP = androidx.datastore.preferences.core.booleanPreferencesKey("page_overview_two_finger_tap")
+        val OVERVIEW_PILL_SCALE = androidx.datastore.preferences.core.floatPreferencesKey("overview_pill_scale")
+        val OVERVIEW_PILL_POS_X = androidx.datastore.preferences.core.floatPreferencesKey("overview_pill_pos_x")
+        val OVERVIEW_PILL_POS_Y = androidx.datastore.preferences.core.floatPreferencesKey("overview_pill_pos_y")
         val IS_FLOATING_DIAGNOSTICS_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_floating_diagnostics_enabled")
         val IS_NETWORK_INSPECTOR_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_network_inspector_enabled")
         val IS_FLOATING_NETWORK_INSPECTOR_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_floating_network_inspector_enabled")
@@ -94,6 +101,11 @@ class AuthPreferences(private val context: Context) {
         val HAS_SEEN_TERMINAL_LAUNCHER_ONBOARDING = androidx.datastore.preferences.core.booleanPreferencesKey("has_seen_terminal_launcher_onboarding")
         val TERMINAL_LAUNCHER_STYLE = stringPreferencesKey("terminal_launcher_style") // "ANTITERM" or "TERMUX"
         val IS_TERMINAL_LAUNCHER_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_terminal_launcher_enabled")
+
+        // Pets (floating mascot)
+        val IS_GEMMY_ENABLED = androidx.datastore.preferences.core.booleanPreferencesKey("is_gemmy_enabled")
+        val HAS_SEEN_GEMMY_INTRO = androidx.datastore.preferences.core.booleanPreferencesKey("has_seen_gemmy_intro")
+        val PET_SETTINGS_JSON = stringPreferencesKey("pet_settings_json")
 
         const val DEFAULT_BRIDGE_BINARY_PATH = "~/../usr/bin/agy_ide_bridge"
         const val DEFAULT_UBUNTU_BRIDGE_BINARY_PATH = "/antigem/bin/agy_ide_bridge"
@@ -722,9 +734,9 @@ class AuthPreferences(private val context: Context) {
     }
 
     val floatingSwitcherOrientation: Flow<String> = context.dataStore.data
-        .map { it[FLOATING_SWITCHER_ORIENTATION] ?: "HORIZONTAL" }
+        .map { it[FLOATING_SWITCHER_ORIENTATION] ?: "VERTICAL" }
 
-    fun getFloatingSwitcherOrientationSync(): String = syncPrefs.getString("floating_switcher_orientation", "HORIZONTAL") ?: "HORIZONTAL"
+    fun getFloatingSwitcherOrientationSync(): String = syncPrefs.getString("floating_switcher_orientation", "VERTICAL") ?: "VERTICAL"
 
     suspend fun saveFloatingSwitcherOrientation(orientation: String) {
         syncPrefs.edit().putString("floating_switcher_orientation", orientation).apply()
@@ -837,9 +849,9 @@ class AuthPreferences(private val context: Context) {
     }
 
     val floatingSwitcherKeepAboveInput: Flow<Boolean> = context.dataStore.data
-        .map { it[FLOATING_SWITCHER_KEEP_ABOVE_INPUT] ?: true }
+        .map { it[FLOATING_SWITCHER_KEEP_ABOVE_INPUT] ?: false }
 
-    fun getFloatingSwitcherKeepAboveInputSync(): Boolean = syncPrefs.getBoolean("floating_switcher_keep_above_input", true)
+    fun getFloatingSwitcherKeepAboveInputSync(): Boolean = syncPrefs.getBoolean("floating_switcher_keep_above_input", false)
 
     suspend fun saveFloatingSwitcherKeepAboveInput(enabled: Boolean) {
         syncPrefs.edit().putBoolean("floating_switcher_keep_above_input", enabled).apply()
@@ -854,6 +866,83 @@ class AuthPreferences(private val context: Context) {
     suspend fun saveFloatingSwitcherLocked(locked: Boolean) {
         syncPrefs.edit().putBoolean("floating_switcher_locked", locked).apply()
         context.dataStore.edit { it[FLOATING_SWITCHER_LOCKED] = locked }
+    }
+
+    /**
+     * Page overview mode: "SWITCHER" (a pill tap opens it), "OWN_PILL" (a second pill), "OFF".
+     * Older fork installs that turned the overview off keep that choice through the legacy boolean.
+     */
+    val pageOverviewMode: Flow<String> = context.dataStore.data.map {
+        it[PAGE_OVERVIEW_MODE] ?: if (it[FLOATING_SWITCHER_OVERVIEW_ENABLED] == false) "OFF" else "SWITCHER"
+    }
+
+    fun getPageOverviewModeSync(): String =
+        syncPrefs.getString("page_overview_mode", null)
+            ?: if (!syncPrefs.getBoolean("floating_switcher_overview_enabled", true)) "OFF" else "SWITCHER"
+
+    suspend fun savePageOverviewMode(mode: String) {
+        syncPrefs.edit().putString("page_overview_mode", mode)
+            .putBoolean("floating_switcher_overview_enabled", mode != "OFF").apply()
+        context.dataStore.edit { it[PAGE_OVERVIEW_MODE] = mode }
+    }
+
+    fun isPageOverviewInUseSync(): Boolean = getPageOverviewModeSync() != "OFF"
+
+    val pageOverviewLayout: Flow<String> = context.dataStore.data
+        .map { it[PAGE_OVERVIEW_LAYOUT] ?: "LARGE" }
+
+    fun getPageOverviewLayoutSync(): String = syncPrefs.getString("page_overview_layout", "LARGE") ?: "LARGE"
+
+    suspend fun savePageOverviewLayout(layout: String) {
+        syncPrefs.edit().putString("page_overview_layout", layout).apply()
+        context.dataStore.edit { it[PAGE_OVERVIEW_LAYOUT] = layout }
+    }
+
+    val pageOverviewKeepScroll: Flow<Boolean> = context.dataStore.data
+        .map { it[PAGE_OVERVIEW_KEEP_SCROLL] ?: true }
+
+    fun getPageOverviewKeepScrollSync(): Boolean = syncPrefs.getBoolean("page_overview_keep_scroll", true)
+
+    suspend fun savePageOverviewKeepScroll(keep: Boolean) {
+        syncPrefs.edit().putBoolean("page_overview_keep_scroll", keep).apply()
+        context.dataStore.edit { it[PAGE_OVERVIEW_KEEP_SCROLL] = keep }
+    }
+
+    val pageOverviewTwoFingerTap: Flow<Boolean> = context.dataStore.data
+        .map { it[PAGE_OVERVIEW_TWO_FINGER_TAP] ?: true }
+
+    fun getPageOverviewTwoFingerTapSync(): Boolean = syncPrefs.getBoolean("page_overview_two_finger_tap", true)
+
+    suspend fun savePageOverviewTwoFingerTap(on: Boolean) {
+        syncPrefs.edit().putBoolean("page_overview_two_finger_tap", on).apply()
+        context.dataStore.edit { it[PAGE_OVERVIEW_TWO_FINGER_TAP] = on }
+    }
+
+    val overviewPillScale: Flow<Float> = context.dataStore.data
+        .map { it[OVERVIEW_PILL_SCALE] ?: 1f }
+
+    fun getOverviewPillScaleSync(): Float = syncPrefs.getFloat("overview_pill_scale", 1f)
+
+    suspend fun saveOverviewPillScale(scale: Float) {
+        syncPrefs.edit().putFloat("overview_pill_scale", scale).apply()
+        context.dataStore.edit { it[OVERVIEW_PILL_SCALE] = scale }
+    }
+
+    val overviewPillPosX: Flow<Float> = context.dataStore.data
+        .map { it[OVERVIEW_PILL_POS_X] ?: 0.95f }
+
+    val overviewPillPosY: Flow<Float> = context.dataStore.data
+        .map { it[OVERVIEW_PILL_POS_Y] ?: 0.35f }
+
+    fun getOverviewPillPositionSync(): Pair<Float, Float> =
+        syncPrefs.getFloat("overview_pill_pos_x", 0.95f) to syncPrefs.getFloat("overview_pill_pos_y", 0.35f)
+
+    suspend fun saveOverviewPillPosition(x: Float, y: Float) {
+        syncPrefs.edit().putFloat("overview_pill_pos_x", x).putFloat("overview_pill_pos_y", y).apply()
+        context.dataStore.edit {
+            it[OVERVIEW_PILL_POS_X] = x
+            it[OVERVIEW_PILL_POS_Y] = y
+        }
     }
 
     val isFloatingDiagnosticsEnabled: Flow<Boolean> = context.dataStore.data
@@ -1014,6 +1103,29 @@ class AuthPreferences(private val context: Context) {
 
     suspend fun setHasSeenTerminalLauncherOnboarding(seen: Boolean) {
         context.dataStore.edit { it[HAS_SEEN_TERMINAL_LAUNCHER_ONBOARDING] = seen }
+    }
+
+    /** The floating pet (Gemmy and friends): on by default (Settings → Pets). */
+    val isGemmyEnabled: Flow<Boolean> = context.dataStore.data.map { it[IS_GEMMY_ENABLED] ?: true }
+
+    suspend fun setGemmyEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[IS_GEMMY_ENABLED] = enabled }
+    }
+
+    /** The one-time "Meet Gemmy" dialog was answered; Gemmy only appears after that.
+     *  Fork has no intro flow, so default to true (pet shows when enabled). */
+    val hasSeenGemmyIntro: Flow<Boolean> = context.dataStore.data.map { it[HAS_SEEN_GEMMY_INTRO] ?: true }
+
+    suspend fun setHasSeenGemmyIntro(seen: Boolean) {
+        context.dataStore.edit { it[HAS_SEEN_GEMMY_INTRO] = seen }
+    }
+
+    /** Settings → Pets as JSON (ui.components.pet.PetSettings); "" = all defaults. */
+    val petSettingsJson: Flow<String> = context.dataStore.data.map { it[PET_SETTINGS_JSON] ?: "" }
+
+    /** Changes the pet settings in one atomic edit: [transform] gets the saved JSON ("" when none) and returns the new one. */
+    suspend fun updatePetSettingsJson(transform: (String) -> String) {
+        context.dataStore.edit { it[PET_SETTINGS_JSON] = transform(it[PET_SETTINGS_JSON] ?: "") }
     }
 
     val terminalLauncherStyle: Flow<String> = context.dataStore.data.map {

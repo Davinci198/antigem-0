@@ -45,6 +45,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -137,7 +139,8 @@ fun ChatScreen(
     onNavigateToIde: () -> Unit = {},
     onNavigateToTerminal: () -> Unit = {},
     onNavigateToBrowser: () -> Unit = {},
-    onNavigateToDshWeb: () -> Unit = {}
+    onNavigateToDshWeb: () -> Unit = {},
+    onBottomAreaTopChanged: (Float?) -> Unit = {}
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -335,6 +338,7 @@ fun ChatScreen(
     var showRawPayloadDialog by remember { mutableStateOf<String?>(null) }
     var showChatTelemetryDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showThemePanel by remember { mutableStateOf(false) }
     // Settings opened on one section from outside (the DeepSeek Harness card in Accounts); cleared with the dialog
     var settingsSectionRequest by remember { mutableStateOf<com.example.gemini.ui.settings.SettingsSection?>(null) }
     // an error card's "Reconnect in Settings" (an OpenCode account the provider rejected)
@@ -1148,6 +1152,7 @@ fun ChatScreen(
                     showSettingsDialog = true
                     scope.launch { drawerState.close() }
                 },
+                onOpenThemes = { showThemePanel = !showThemePanel },
                 agyEnabled = com.example.gemini.domain.model.AgentKind.AGY in enabledAgents,
                 accountsButton = {
                     com.example.gemini.ui.agents.AccountsButton(
@@ -1504,10 +1509,16 @@ fun ChatScreen(
                     .navigationBarsPadding()
                     .windowInsetsPadding(WindowInsets.imeAnimationTarget)
             ) {
+                val inputDensity = LocalDensity.current
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        .onGloballyPositioned { coords ->
+                            // The messages box ends where the input area starts. Y only: hidden pages move sideways.
+                            val bottomY = coords.localToRoot(Offset(0f, coords.size.height.toFloat())).y
+                            onBottomAreaTopChanged(bottomY - with(inputDensity) { 50.dp.toPx() })
+                        }
                         .chatWallpaper()
                 ) {
                     val sysStatus = systemConnectionState.status
@@ -3401,6 +3412,16 @@ fun ChatScreen(
     if (showNetworkInspectorDialog) {
         com.example.gemini.ui.components.NetworkInspectorDialog(
             onDismiss = { showNetworkInspectorDialog = false }
+        )
+    }
+
+    // Floating theme picker: above the sidebar and the chat, touches outside it still reach them
+    if (showThemePanel) {
+        com.example.gemini.ui.settings.ThemeQuickPanel(
+            themeMode = themeMode,
+            onSetThemeMode = { viewModel.setThemeMode(it) },
+            onClose = { showThemePanel = false },
+            modifier = Modifier.align(Alignment.BottomCenter).zIndex(9999f)
         )
     }
     } // End of Box

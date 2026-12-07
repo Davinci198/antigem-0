@@ -113,6 +113,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     AGENTS(R.string.settings_section_agents_title, R.string.settings_section_agents_subtitle),
     AGENT_TOOLS(R.string.settings_section_agent_tools_title, R.string.settings_section_agent_tools_subtitle),
     DSH(R.string.settings_section_dsh_title, R.string.settings_section_dsh_subtitle),
+    DSH_PAGE(R.string.settings_section_dsh_title, R.string.settings_section_dsh_subtitle),
     GLOBAL_CONTEXT(R.string.settings_section_global_context_title, R.string.settings_section_global_context_subtitle),
     AGENT_MEMORY(R.string.settings_section_agent_memory_title, R.string.settings_section_agent_memory_subtitle),
     PROJECT_CHECKPOINTS(R.string.settings_section_project_checkpoints_title, R.string.settings_section_project_checkpoints_subtitle),
@@ -120,20 +121,26 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     GITHUB(R.string.settings_section_github_title, R.string.settings_section_github_subtitle),
     ANDROID_DEV(R.string.settings_section_android_dev_title, R.string.settings_section_android_dev_subtitle),
     DIAGNOSTICS(R.string.settings_section_diagnostics_title, R.string.settings_section_diagnostics_subtitle),
+    TROUBLESHOOT(R.string.settings_section_troubleshoot_title, R.string.settings_section_troubleshoot_subtitle),
     UTILITIES(R.string.settings_section_utilities_title, R.string.settings_section_utilities_subtitle),
     ADB_CONNECT(R.string.settings_section_adb_title, R.string.settings_section_adb_subtitle),
     ANDROID_AUTOMATION(R.string.settings_section_automation_title, R.string.settings_section_automation_subtitle),
     ORCH_TASKS(R.string.orch_section_title, R.string.orch_section_subtitle),
     SIMPLE_ORCH(R.string.orch_panel_title, R.string.orch_panel_subtitle),
     LANGUAGE(R.string.settings_section_language_title, R.string.settings_section_language_subtitle),
+    PETS(R.string.settings_section_pets_title, R.string.settings_section_pets_subtitle),
+    PET_EDIT(R.string.settings_section_pet_edit_title, R.string.settings_section_pet_edit_subtitle),
+    PET_STORE(R.string.settings_section_pet_store_title, R.string.settings_section_pet_store_subtitle),
     ABOUT(R.string.settings_section_about_title, R.string.settings_section_about_subtitle);
 
     /** Where Back goes from this section. */
     val parent: SettingsSection
         get() = when (this) {
             ADB_CONNECT, ANDROID_AUTOMATION, GLOBAL_CONTEXT, AGENT_MEMORY, AGENT_TOOLS, DSH, CHAT_NOTIFICATIONS, PROJECT_CHECKPOINTS -> AGENTS
+            DSH_PAGE -> DSH
             SLASH_LIST, ORCH_TASKS -> SLASH_COMMANDS
             HERMES_PLUGINS -> HERMES
+            PET_EDIT, PET_STORE -> PETS
             else -> MAIN
         }
 }
@@ -162,12 +169,14 @@ private val SECTION_SEARCH_KEYWORDS: Map<SettingsSection, String> = mapOf(
     SettingsSection.AGENTS to "agents claude opencode hermes agenti",
     SettingsSection.AGENT_TOOLS to "tools install agent unelte instalare",
     SettingsSection.DSH to "deepseek harness dsh",
+    SettingsSection.DSH_PAGE to "deepseek harness dsh",
     SettingsSection.GLOBAL_CONTEXT to "global context instructiuni",
     SettingsSection.AGENT_MEMORY to "memory remember memorie amintire",
     SettingsSection.CHAT_NOTIFICATIONS to "chat notifications notificari",
     SettingsSection.GITHUB to "github git repository depozit",
     SettingsSection.ANDROID_DEV to "android development adb dezvoltare",
     SettingsSection.DIAGNOSTICS to "diagnostics performance logs hud diagnostic performanta",
+    SettingsSection.TROUBLESHOOT to "troubleshoot diagnostic debug logs report probleme depanare",
     SettingsSection.UTILITIES to "utilities tools utilitare unelte",
     SettingsSection.ADB_CONNECT to "adb wireless debugging pair device dispozitiv",
     SettingsSection.ANDROID_AUTOMATION to "automation automatizare android",
@@ -350,7 +359,10 @@ fun SettingsDialog(
     val coroutineScope = rememberCoroutineScope()
     var currentSection by remember { mutableStateOf(initialSection ?: if (initialClaudePage != null && claude != null) SettingsSection.CLAUDE else if (initialOpenCodePage != null && openCode != null) SettingsSection.OPENCODE else SettingsSection.MAIN) }
     var claudePage by remember { mutableStateOf(initialClaudePage ?: com.example.gemini.ui.claude.ClaudeSettingsPage.ACCOUNT) }
+    var petEditId by remember { mutableStateOf("gemmy") }
+    val petsList = androidx.compose.foundation.lazy.rememberLazyListState()
     var openCodePage by remember { mutableStateOf(initialOpenCodePage ?: com.example.gemini.ui.opencode.OpenCodeSettingsPage.SERVER) }
+    var dshPage by remember { mutableStateOf(com.example.gemini.ui.dsh.DshSettingsPage.SERVER) }
     // a page asked for while the dialog is already open (an Install button, the model picker, "Providers & settings")
     LaunchedEffect(initialOpenCodePage) {
         if (initialOpenCodePage != null && openCode != null) {
@@ -686,6 +698,12 @@ fun SettingsDialog(
                         cardBorder = cardBorder
                     )
 
+                    SettingsSection.TROUBLESHOOT -> TroubleshootScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder,
+                        onNavigate = { currentSection = it }
+                    )
+
                     SettingsSection.AGENTS -> com.example.gemini.ui.agents.AgentsSettingsPage(
                         enabled = enabledAgents,
                         isApplying = isApplyingAgents,
@@ -697,7 +715,11 @@ fun SettingsDialog(
                         onOpenChatNotifications = { currentSection = SettingsSection.CHAT_NOTIFICATIONS }
                     )
                     SettingsSection.AGENT_TOOLS -> AgentsInstallScreen()
-                    SettingsSection.DSH -> DshSettingsScreen()
+                    SettingsSection.DSH -> DshSettingsScreen { page ->
+                        dshPage = page
+                        currentSection = SettingsSection.DSH_PAGE
+                    }
+                    SettingsSection.DSH_PAGE -> DshSettingsPageScreen(dshPage)
                     SettingsSection.GLOBAL_CONTEXT -> GlobalContextScreen()
                     SettingsSection.AGENT_MEMORY -> AgentMemoryScreen()
                     SettingsSection.PROJECT_CHECKPOINTS -> com.example.gemini.ui.checkpoint.ProjectCheckpointsScreen()
@@ -766,6 +788,22 @@ fun SettingsDialog(
                         cardBg = cardBg,
                         cardBorder = cardBorder
                     )
+                    SettingsSection.PETS -> PetsSettingsScreen(
+                        onEditPet = { petEditId = it.id; currentSection = SettingsSection.PET_EDIT },
+                        onEditPack = { petEditId = "pack:$it"; currentSection = SettingsSection.PET_EDIT },
+                        onCloseSettings = onDismiss,
+                        onOpenStore = { currentSection = SettingsSection.PET_STORE },
+                        listState = petsList
+                    )
+
+                    SettingsSection.PET_EDIT -> if (petEditId.startsWith("pack:")) {
+                        PackEditScreen(petEditId.removePrefix("pack:"), onGone = { currentSection = SettingsSection.PETS })
+                    } else {
+                        PetEditScreen(com.example.gemini.ui.components.pet.PetKind.of(petEditId))
+                    }
+
+                    SettingsSection.PET_STORE -> PetStoreScreen()
+
                     SettingsSection.ABOUT -> AboutSubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder
@@ -809,6 +847,8 @@ private fun MainSettingsMenu(
     // null: no search, the normal menu shows; a list: the sections matching the query
     val matchingSections = if (query.isEmpty()) null else SettingsSection.entries.filter { section ->
         section != SettingsSection.MAIN &&
+            // a DSH page is reached from the DSH list; it is not a section of its own in the results
+            section != SettingsSection.DSH_PAGE &&
             (section != SettingsSection.CLAUDE || claudeGroup != null) &&
             (section != SettingsSection.OPENCODE || openCodeGroup != null) &&
             section.matchesSettingsSearch(context, query)
@@ -1014,6 +1054,17 @@ private fun MainSettingsMenu(
         )
 
 
+        // Pets
+        SettingsCategoryCard(
+            icon = androidx.compose.material.icons.Icons.Outlined.Pets,
+            iconTint = com.example.gemini.theme.AppColors.accentPink,
+            title = stringResource(R.string.settings_section_pets_title),
+            subtitle = stringResource(R.string.settings_section_pets_subtitle),
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = { onNavigate(SettingsSection.PETS) }
+        )
+
         // Section 5: Terminal & Shell
         SettingsCategoryCard(
             icon = Icons.Outlined.Terminal,
@@ -1067,6 +1118,15 @@ private fun MainSettingsMenu(
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.DIAGNOSTICS) }
+        )
+        SettingsCategoryCard(
+            icon = Icons.Outlined.Build,
+            iconTint = Color(0xFFFF9800),
+            title = stringResource(SettingsSection.TROUBLESHOOT.titleRes),
+            subtitle = stringResource(SettingsSection.TROUBLESHOOT.subtitleRes),
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = { onNavigate(SettingsSection.TROUBLESHOOT) }
         )
 
         SettingsGroupHeader(stringResource(R.string.settings_utilities_title), Color(0xFF00ACC1), stringResource(R.string.settings_utilities_subtitle))
@@ -2050,123 +2110,9 @@ private fun AppearanceSubScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Size
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_switcher_scale_title),
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "${(floatingSwitcherScale * 100).roundToInt()}%",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = ClaudeTerracotta
-                        )
-                    }
-                    Slider(
-                        value = floatingSwitcherScale,
-                        onValueChange = { onSetFloatingSwitcherScale((it * 20).roundToInt() / 20f) },
-                        valueRange = 0.6f..1.6f,
-                        steps = 19,
-                        colors = SliderDefaults.colors(
-                            thumbColor = ClaudeTerracotta,
-                            activeTrackColor = ClaudeTerracotta
-                        )
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Page overview toggle
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                text = stringResource(R.string.settings_switcher_overview_enabled),
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(R.string.settings_switcher_overview_enabled_desc),
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                            )
-                        }
-                        Switch(
-                            checked = floatingSwitcherOverviewEnabled,
-                            onCheckedChange = onToggleFloatingSwitcherOverview,
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ClaudeTerracotta)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Keep above input toggle
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                text = stringResource(R.string.settings_switcher_keep_above_input),
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(R.string.settings_switcher_keep_above_input_desc),
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                            )
-                        }
-                        Switch(
-                            checked = floatingSwitcherKeepAboveInput,
-                            onCheckedChange = onToggleFloatingSwitcherKeepAboveInput,
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ClaudeTerracotta)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Lock position toggle
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                text = stringResource(R.string.settings_switcher_lock_position),
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(R.string.settings_switcher_lock_position_desc),
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                            )
-                        }
-                        Switch(
-                            checked = floatingSwitcherLocked,
-                            onCheckedChange = onToggleFloatingSwitcherLocked,
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ClaudeTerracotta)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
+                    // Overview mode, layout, scroll, gestures, sizes and lock come from the upstream-style
+                    // SwitcherOverviewSettings block; it reads the same prefs the floating pills use.
+                    SwitcherOverviewOptions(handleIcon = floatingSwitcherHandleIcon)
 
                     // Preview of the bar
                     Text(
@@ -2946,6 +2892,7 @@ private fun McpSubScreen(
                     localSpec(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
                 McpPreset(R.string.settings_preset_notes_name, R.string.settings_preset_notes_desc, Icons.Outlined.EditNote, Color(0xFFF59E0B), localSpec(bridge.NOTES_MCP_NAME, "/notes")),
                 McpPreset(R.string.settings_preset_themes_name, R.string.settings_preset_themes_desc, Icons.Outlined.Palette, Color(0xFF7C3AED), localSpec(bridge.THEME_MCP_NAME, "/theme")),
+                McpPreset(R.string.settings_preset_pets_name, R.string.settings_preset_pets_desc, Icons.Outlined.Pets, com.example.gemini.theme.AppColors.accentPink, localSpec(bridge.PET_MCP_NAME, "/pet")),
                 McpPreset(R.string.settings_preset_stitch_name, R.string.settings_preset_stitch_desc, Icons.Outlined.Palette, Color(0xFFEC4899),
                     com.example.gemini.domain.model.McpServerSpec(serverName = "stitch", serverUrl = "https://stitch.googleapis.com/mcp", headers = mapOf("X-Goog-Api-Key" to "")))
             )
