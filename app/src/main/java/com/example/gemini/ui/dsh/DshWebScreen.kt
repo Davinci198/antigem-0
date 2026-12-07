@@ -218,15 +218,13 @@ private object DshWebRetained {
                 Log.i(TAG, "pin verified: the page is showing the chat's conversation")
                 return@evaluateJavascript
             }
-            if (pinRetries >= 2) {
-                pinConfirmedFor = sessionId
-                Log.w(TAG, "the page stayed on its own session ($actual); not retrying this visit")
-                return@evaluateJavascript
-            }
-            pinRetries++
-            Log.i(TAG, "the GUI opened $actual instead of the chat's session; pinning again")
-            pinnedSession = null
-            openChatSession(sessionId, reloadSeeded = true)
+            // The harness GUI restores its own session on boot and ignores the key we write before it mounts.
+            // Re-pinning and reloading here only made the page flicker in a loop (the visible "auto-refresh"),
+            // so the mismatch is logged once and left alone: the session can be switched in the GUI. The
+            // pin is still attempted before the first load, so a freshly mounted page still opens the chat's
+            // conversation when the GUI honours the key.
+            pinConfirmedFor = sessionId
+            Log.w(TAG, "the page stayed on its own session ($actual); auto-refresh disabled for this visit")
         }
     }
 
