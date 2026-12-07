@@ -252,6 +252,9 @@ class OpenCodeChatBackend(
         }
     }
 
+    override fun checkpointKey(message: com.example.gemini.domain.model.ChatMessage): String? =
+        message.id.takeIf { message.role == com.example.gemini.domain.model.MessageRole.USER && it.isNotBlank() }
+
     override fun onAppForegrounded() {
         backendScope.launch {
             if (_state.value != OpenCodeState.READY) refreshStatus()
@@ -765,6 +768,7 @@ class OpenCodeChatBackend(
             val notes = mutableListOf<String>()
             for (a in atts) attachmentPart(a, files, notes)
             val promptText = (listOf(text) + notes).filter { it.isNotBlank() }.joinToString("\n\n")
+            com.example.gemini.data.checkpoint.ProjectCheckpoints.beforeTurn(com.example.gemini.domain.model.AgentKind.OPENCODE, conv.id, updated.workspaceUri, msgId, text)
             val r = client.post("/session/${conv.id}/prompt", buildJsonObject {
                 put("id", msgId)
                 put("text", promptText.ifBlank { "See the attached file." })

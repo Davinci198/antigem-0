@@ -92,7 +92,7 @@ class TrajectoryEngine {
      * Optimistically registers user prompt so UI feed never flickers or drops the user message
      * during the few milliseconds between sending and wire frame receipt.
      */
-    fun submitUserPrompt(text: String, attachments: List<ChatAttachment> = emptyList(), convId: String = "") {
+    fun submitUserPrompt(text: String, attachments: List<ChatAttachment> = emptyList(), convId: String = "", clientMessageId: String? = null) {
         if (convId.isNotBlank()) {
             conversationId = convId
         }
@@ -101,7 +101,8 @@ class TrajectoryEngine {
             stepIndex = activeTurnStartStep,
             text = text,
             attachments = attachments,
-            createdAt = System.currentTimeMillis()
+            createdAt = System.currentTimeMillis(),
+            clientMessageId = clientMessageId
         )
         _turns.value = getTurns()
     }
@@ -600,7 +601,8 @@ class TrajectoryEngine {
                             content = turn.text,
                             attachments = turn.attachments,
                             stepIndex = turn.stepIndex,
-                            createdAt = turn.createdAt ?: System.currentTimeMillis()
+                            createdAt = turn.createdAt ?: System.currentTimeMillis(),
+                            checkpointKey = turn.clientMessageId
                         )
                     )
                 }

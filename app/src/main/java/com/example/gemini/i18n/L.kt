@@ -26,6 +26,113 @@ object L {
         }
     }
 
+    object checkpoint {
+        object projectCheckpoints {
+            val theBridgeDidNotAnswer: String = "The bridge did not answer"
+            val beforeEveryMessageYouSendClaude: String = "Before every message you send (Claude Code, Codex, OpenCode or Antigravity), AntiGem saves a hidden copy of the project's files. Each message then gets a restore point: go back to before it, with a preview of every file that changes. Your own git history, branches, staging and stashes are never touched."
+            val checkpoints: String = "Checkpoints"
+            val noCheckpointsAreMadeTheDefault: String = "No checkpoints are made (the default)"
+            val projectsIChoose: String = "Projects I choose"
+            val aNewChatInAProject: String = "A new chat in a project asks once whether to keep checkpoints for it"
+            val allGitProjects: String = "All git projects"
+            val everyGitProjectGetsCheckpointsTurn: String = "Every git project gets checkpoints (turn single projects off below)"
+            val checkpointsWorkInGitProjectsOnly: String = "Checkpoints work in git projects only (a folder with git init done). Nested repositories inside a project are saved too."
+            val keep: String = "Keep"
+            val deleteCheckpointsOlderThan: String = "Delete checkpoints older than"
+            val atMostPerChat: String = "At most per chat"
+            val noLimit: String = "No limit"
+            val spacePerProject: String = "Space per project"
+            val skipFilesLargerThan: String = "Skip files larger than"
+            val oldCheckpointsAreRemovedAutomaticallyThe: String = "Old checkpoints are removed automatically (the oldest first when a project uses too much space). Deleting old ones never breaks newer ones: each checkpoint is complete on its own."
+            val turnCheckpointsOnAboveThenStart: String = "Turn checkpoints on above, then start a chat in a project."
+            val noProjectHasCheckpointsYetThey: String = "No project has checkpoints yet. They appear here after the first message in a project."
+            val goodToKnow: String = "Good to know"
+            val onlyFilesInsideTheProjectGo: String = "Only files inside the project go back. Packages the agent installed, files outside the project, servers it started or things it sent are not undone."
+            val filesYourGitignoreIgnoresAndNode: String = "Files your .gitignore ignores (and node_modules, .gradle, caches) are not saved and never changed by a restore."
+            val aRestoreFirstSavesTheFiles: String = "A restore first saves the files as they are, so “Undo restore” always works."
+            val goingBackInAChatEdit: String = "Going back in a chat (Edit) only changes the chat. Files go back only through a restore point."
+            val theCopiesLiveWithTheBridge: String = "The copies live with the bridge (~/.antigem_bridge/checkpoints), on the machine where the project is."
+            val deleteAllCheckpoints: String = "Delete all checkpoints?"
+            fun everyCheckpointOfNameIsDeleted(name: Any, formatBytes: Any): String = "Every checkpoint of {name} is deleted ({formatBytes} freed). The project's own files and git are not touched. New checkpoints start again with the next message when the project is still on.".replace("{name}", name.toString()).replace("{formatBytes}", formatBytes.toString())
+            val alsoForgetMyAnswerForThis: String = "Also forget my answer for this project"
+            fun allCheckpointsOfNameDeleted(name: Any): String = "All checkpoints of {name} deleted".replace("{name}", name.toString())
+            val deleteAll: String = "Delete all"
+            val somethingWentWrong: String = "Something went wrong"
+            val savingCheckpoints: String = "Saving checkpoints"
+            val folderNotFound: String = "Folder not found"
+            val checkpointsAreOff: String = "Checkpoints are off"
+            val notAGitRepository: String = "Not a git repository"
+            val offForThisProject: String = "Off for this project"
+            val runGitInitInThisFolder: String = "Run git init in this folder to start checkpoints."
+            val history: String = "History"
+            val cleanOld: String = "Clean old"
+            val cleanOldCheckpoints: String = "Clean old checkpoints"
+            fun deleteTheCheckpointsOfNameOlder(name: Any): String = "Delete the checkpoints of {name} older than:".replace("{name}", name.toString())
+            val newerCheckpointsStayAndKeepWorking: String = "Newer checkpoints stay and keep working."
+            val noCheckpointsLeft: String = "No checkpoints left."
+            val beforeARestore: String = "Before a restore"
+            val message: String = "Message"
+            val undoPoint: String = "undo point"
+            val sentWhileWorking: String = "sent while working"
+            fun keepCheckpointsForName(name: Any): String = "Keep checkpoints for {name}?".replace("{name}", name.toString())
+            val beforeEachMessageAntigemSavesA: String = "Before each message, AntiGem saves a hidden copy of this project's files. Every message then gets a restore point: go back to before it, with a preview of each file that changes. Your git history, branches and staging stay untouched."
+            val thisFolderIsNotAGit: String = "This folder is not a git repository. Checkpoints only work in git projects: they start once you run git init here."
+            val youCanChangeThisAnyTime: String = "You can change this any time in Settings → Project checkpoints."
+            val keepCheckpoints: String = "Keep checkpoints"
+            val notForThisProject: String = "Not for this project"
+            fun deletedCheckpointsFreed(count: Any, formatBytes: Any): String {
+                val template = if ((count as? Number)?.toInt() == 1) "Deleted {count} checkpoint · {formatBytes} freed" else "Deleted {count} checkpoints · {formatBytes} freed"
+                return template.replace("{count}", count.toString()).replace("{formatBytes}", formatBytes.toString())
+            }
+        }
+        object restore {
+            val chatAndFiles: String = "Chat and files"
+            val theChatGoesBackToBefore: String = "The chat goes back to before this message (its text returns to the input box) and the files go back too"
+            val filesOnly: String = "Files only"
+            val chatOnly: String = "Chat only"
+            val couldNotCompareTheFiles: String = "Could not compare the files"
+            val comparingTheProjectWithThisCheckpoint: String = "Comparing the project with this checkpoint…"
+            val restoring: String = "Restoring…"
+            val theAgentIsStillWorkingIn: String = "The agent is still working in this chat. Stop it first, then restore."
+            val whatGoesBack: String = "What goes back"
+            val restoreFailedNothingWasChanged: String = "Restore failed: nothing was changed"
+            val restoreChatFiles: String = "Restore chat & files"
+            val restoreFiles: String = "Restore files"
+            val restoreChat: String = "Restore chat"
+            val restoreUndoneTheFilesAreAs: String = "Restore undone: the files are as they were right before it."
+            val undoThatRestore: String = "Undo that restore"
+            val goBackToBeforeThisMessage: String = "Go back to before this message"
+            val restoreThisCheckpoint: String = "Restore this checkpoint"
+            val noFileChangesTheProjectsFiles: String = "No file changes: the project's files are already as they were at this point."
+            fun recreatedComeBack(recreated: Any): String = "{recreated} come back".replace("{recreated}", recreated.toString())
+            val tapAFileToSeeExactly: String = "Tap a file to see exactly what changes in it."
+            val comesBack: String = "comes back"
+            val binary: String = "binary"
+            val aBinaryFileItIsPut: String = "A binary file: it is put back as it was."
+            fun valueMoreLines(value: Any): String = "… {value} more lines".replace("{value}", value.toString())
+            fun valueChangedBack(value: Any): String = "{value} changed back".replace("{value}", value.toString())
+            fun valueBroughtBack(value: Any): String = "{value} brought back".replace("{value}", value.toString())
+            val filesRestored: String = "Files restored"
+            val filesRestoredWithProblems: String = "Files restored, with problems"
+            val nothingHadToChange: String = "Nothing had to change."
+            val theChatWentBackTooThe: String = "The chat went back too: the message is in the input box."
+            val couldNotUndo: String = "Could not undo"
+            val undoFiles: String = "Undo files"
+            val undoRestore: String = "Undo restore"
+            fun valueMinAgo(value: Any): String = "{value} min ago".replace("{value}", value.toString())
+            fun valueHAgo(value: Any): String = "{value} h ago".replace("{value}", value.toString())
+            fun otherChatsStillRunning(count: Any): String {
+                val template = if ((count as? Number)?.toInt() == 1) "{count} other chat is still running in this project and may change files again after the restore." else "{count} other chats are still running in this project and may change files again after the restore."
+                return template.replace("{count}", count.toString())
+            }
+            val onlyTheProjectFilesGoBack: String = "Only the project files go back; the chat stays as it is"
+            val undoBringsTheFilesBackThe: String = "Undo brings the files back; the chat part can't be undone."
+            fun filesStayAsTheyAreNow(count: Any): String = "Files stay as they are now ({count} would differ from this checkpoint).".replace("{count}", count.toString())
+            val filesStayAsTheyAreNow2: String = "Files stay as they are now."
+            fun countChanged(count: Any): String = "{count} changed".replace("{count}", count.toString())
+            fun countRemoved(count: Any): String = "{count} removed".replace("{count}", count.toString())
+        }
+    }
     object common {
         val allow: String = "Allow"
         val always: String = "Always"
@@ -39,8 +146,79 @@ object L {
         val never: String = "Never"
         val off: String = "Off"
         val on: String = "On"
+        val back: String = "Back"
+        val delete: String = "Delete"
+        val justNow: String = "just now"
+        val loading: String = "Loading…"
+        val projects: String = "Projects"
+        val tryAgain: String = "Try again"
     }
     object components {
+        object a11y {
+            val keyEscape: String = "Escape"
+            val keySlash: String = "Slash"
+            val keyDash: String = "Dash"
+            val keyHome: String = "Home"
+            val keyEnd: String = "End"
+            val keyUp: String = "Up arrow"
+            val keyDown: String = "Down arrow"
+            val keyLeft: String = "Left arrow"
+            val keyRight: String = "Right arrow"
+            val keyTab: String = "Tab"
+            val keyPageUp: String = "Page up"
+            val keyPageDown: String = "Page down"
+            val keyControl: String = "Control"
+            val keyAlt: String = "Alt"
+            val keyOff: String = "Off"
+            val keyActive: String = "Active for the next key"
+            val keyLocked: String = "Locked"
+            val keyShift: String = "Shift"
+            val keyEnter: String = "Enter"
+            val keyBackspace: String = "Backspace"
+            val keyDelete: String = "Delete"
+            val keyInsert: String = "Insert"
+            val keySpace: String = "Space"
+            val keySessionsMenu: String = "Sessions menu"
+            val keyKeyboard: String = "Keyboard"
+            val keyPaste: String = "Paste"
+            fun swipeUpForName(name: Any): String = "Swipe up: {name}".replace("{name}", name.toString())
+            val lockOrUnlock: String = "Lock or unlock"
+            val showPassword: String = "Show password"
+            val hidePassword: String = "Hide password"
+            val agentsStatus: String = "Show agents' status"
+            fun viewArtifacts(count: Any): String {
+                val template = if ((count as? Number)?.toInt() == 1) "View 1 artifact" else "View {count} artifacts"
+                return template.replace("{count}", count.toString())
+            }
+            val expanded: String = "Expanded"
+            val collapsed: String = "Collapsed"
+            fun agentStatusValue(value: Any): String = "Agent status: {value}".replace("{value}", value.toString())
+            fun removeName(name: Any): String = "Remove {name}".replace("{name}", name.toString())
+            val recording: String = "Recording"
+            val recordingPaused: String = "Recording paused"
+            fun quotaLeft(value: Any): String = "{value} left".replace("{value}", value.toString())
+            fun quotaLeftWeekly(value: Any): String = "{value} left this week".replace("{value}", value.toString())
+            val currentPage: String = "Current page"
+            val showMessageActions: String = "Show message actions"
+            val hideMessageActions: String = "Hide message actions"
+            val viewImage: String = "View image"
+            val image: String = "Image"
+            fun codeBlockLabel(language: Any, lines: Any): String = "{language} code, {lines}".replace("{language}", language.toString()).replace("{lines}", lines.toString())
+            fun tokenUsage(input: Any, output: Any): String = "{input} input tokens, {output} output tokens".replace("{input}", input.toString()).replace("{output}", output.toString())
+            val moveEarlier: String = "Move earlier"
+            val moveLater: String = "Move later"
+            val readTerminalOutput: String = "Read terminal output"
+            val openTerminalSessions: String = "Open terminal sessions"
+            val terminalOutput: String = "Terminal output"
+            val gitModified: String = "Modified"
+            val gitAdded: String = "Added"
+            val gitDeleted: String = "Deleted"
+            val gitRenamed: String = "Renamed"
+            val gitCopied: String = "Copied"
+            val gitTypeChanged: String = "Type changed"
+            val gitUntracked: String = "Untracked"
+            val gitConflict: String = "Conflict"
+        }
         object floatingMascot {
             val heyThere: String = "Hey there! 😊"
             val helloFriend: String = "Hello, friend! ✨"

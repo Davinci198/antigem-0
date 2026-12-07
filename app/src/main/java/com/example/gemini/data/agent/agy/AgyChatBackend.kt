@@ -1334,7 +1334,8 @@ class AgyChatBackend(
         updatedConv = updatedConv.copy(updatedAt = System.currentTimeMillis())
         _currentConversation.value = updatedConv
 
-        trajectoryEngine.submitUserPrompt(finalPrompt, currentAtts, conv.id)
+        val clientMessageId = java.util.UUID.randomUUID().toString()
+        trajectoryEngine.submitUserPrompt(finalPrompt, currentAtts, conv.id, clientMessageId)
         val updatedList = trajectoryEngine.toChatMessages(conv.id)
         _messages.value = updatedList
         com.example.gemini.ui.chat.ChatFeedCache.prewarm(updatedList)
@@ -1405,6 +1406,7 @@ class AgyChatBackend(
                 }
             }
 
+            com.example.gemini.data.checkpoint.ProjectCheckpoints.beforeTurn(com.example.gemini.domain.model.AgentKind.AGY, updatedConv.id, updatedConv.workspaceUri, clientMessageId, finalPrompt)
             executeStream(updatedConv, updatedList, mediaItems = mediaList)
         }
     }
