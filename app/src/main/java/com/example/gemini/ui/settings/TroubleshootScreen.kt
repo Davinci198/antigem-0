@@ -77,6 +77,7 @@ import com.example.gemini.data.debug.TroubleshootTexts
 import com.example.gemini.data.debug.Troubleshoot.Level
 import com.example.gemini.data.local.LocalServerManager
 import com.example.gemini.theme.AppColors
+import com.example.gemini.theme.CodeBlockBgDark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -195,9 +196,9 @@ internal fun TroubleshootScreen(cardBg: Color, cardBorder: BorderStroke, onNavig
 
 private fun levelColor(level: Level?): Color = when (level) {
     Level.OK -> AppColors.success
-    Level.INFO -> AppColors.info
+    Level.INFO -> Color(0xFF3B82F6)
     Level.WARN -> AppColors.warning
-    Level.BAD -> AppColors.danger
+    Level.BAD -> Color(0xFFDC2626)
     null -> Color.Gray
 }
 
@@ -250,7 +251,7 @@ private fun HeaderCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).clip(CircleShape).background(levelColor(worst).copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                    if (running) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = AppColors.info)
+                    if (running) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp, color = Color(0xFF3B82F6))
                     else Icon(levelIcon(worst ?: Level.INFO), null, tint = levelColor(worst), modifier = Modifier.size(24.dp))
                 }
                 Spacer(Modifier.width(12.dp))
@@ -282,7 +283,7 @@ private fun HeaderCard(
                 // Share only (no copy): the clipboard cuts long text without telling anyone; the file keeps all of it
                 Button(onClick = { result?.let(onShare) }, enabled = result != null && !running,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.info)) {
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3B82F6))) {
                     Icon(Icons.Outlined.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(T.share, fontSize = 13.sp)
                 }
             }
@@ -310,7 +311,7 @@ private fun FindingsCard(findings: List<Troubleshoot.Finding>, cardBg: Color, ca
                         if (f.fix.isNotBlank()) Text(T.whatToDo(f.fix), fontSize = 12.5.sp, color = levelColor(f.level).copy(alpha = 0.95f), lineHeight = 17.sp)
                         f.action?.let { a ->
                             TextButton(onClick = { onAction(f) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 0.dp)) {
-                                Text(actionLabel(a), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.info)
+                                Text(actionLabel(a), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF3B82F6))
                             }
                         }
                     }
@@ -383,11 +384,11 @@ private fun LinesBox(title: String, lines: List<String>) {
 @Composable
 private fun MonoBox(text: String, maxHeight: Int) {
     Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(AppColors.codeBg)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(CodeBlockBgDark)
             .heightIn(max = maxHeight.dp).verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())
             .padding(10.dp)
     ) {
-        SelectionContainer { Text(text, fontSize = 11.sp, lineHeight = 15.sp, fontFamily = FontFamily.Monospace, color = AppColors.codeText) }
+        SelectionContainer { Text(text, fontSize = 11.sp, lineHeight = 15.sp, fontFamily = FontFamily.Monospace, color = Color(0xFFE5E7EB)) }
     }
 }
 
@@ -407,7 +408,7 @@ private fun LogCard(log: Troubleshoot.Log, open: Boolean, cardBg: Color, cardBor
     TsCard(cardBg, cardBorder) {
         Column {
             Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.AutoMirrored.Outlined.Article, null, tint = AppColors.accentIndigo, modifier = Modifier.size(20.dp))
+                Icon(Icons.AutoMirrored.Outlined.Article, null, tint = Color(0xFF6366F1), modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(log.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = onSurface)
