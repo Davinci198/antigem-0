@@ -932,7 +932,7 @@ class DshChatBackend(
             // falls back to the shared workspace, which is where this app starts every new one.
             val workspace = dshGuestWorkspace(conversation)
             if (checkpointKey != null && !isCommandLine(prompt)) {
-                com.example.gemini.data.checkpoint.ProjectCheckpoints.beforeTurn(com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS, conversation.id, conversation.workspaceUri, checkpointKey, content)
+                com.example.gemini.data.checkpoint.ProjectCheckpoints.beforeTurn(com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS, conversation.id, conversation.workspaceUri, checkpointKey, prompt)
             }
             // Page-owned turn: when the page harness is up and shows this conversation, submit the prompt
             // through it. The turn then runs in the process that owns the session, so the open page shows

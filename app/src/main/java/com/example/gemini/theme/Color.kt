@@ -81,4 +81,6 @@ object AppColors {
 
     /** A confirmed, healthy state. */
     val success: Color get() = QuotaGreen
+    val codeBg: Color get() = Color(0xFF1E1E1E)
+    val codeText: Color get() = Color(0xFFD4D4D4)
 }

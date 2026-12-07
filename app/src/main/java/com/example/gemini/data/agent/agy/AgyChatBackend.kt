@@ -1406,9 +1406,7 @@ class AgyChatBackend(
                 }
             }
 
-            if (!updatedConv.isCloud) {
-                com.example.gemini.data.checkpoint.ProjectCheckpoints.beforeTurn(com.example.gemini.domain.model.AgentKind.AGY, updatedConv.id, updatedConv.workspaceUri, clientMessageId, finalPrompt)
-            }
+            com.example.gemini.data.checkpoint.ProjectCheckpoints.beforeTurn(com.example.gemini.domain.model.AgentKind.AGY, updatedConv.id, updatedConv.workspaceUri, clientMessageId, finalPrompt)
             executeStream(updatedConv, updatedList, mediaItems = mediaList)
         }
     }

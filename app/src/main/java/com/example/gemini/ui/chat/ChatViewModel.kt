@@ -1571,7 +1571,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
                 com.example.gemini.data.checkpoint.ProjectCheckpoints.settings,
                 com.example.gemini.data.checkpoint.ProjectCheckpoints.changes
             ) { conv, msgs, settings, changes ->
-                if (conv == null || conv.isCloud || settings?.isOn != true) null
+                if (conv == null || settings?.isOn != true) null
                 else {
                     val backend = backendOf(conv.agent)
                     Triple(conv.workspaceUri, msgs.mapNotNullTo(LinkedHashSet()) { m -> m.takeIf { it.role == MessageRole.USER }?.let { backend.checkpointKey(it) } }, changes)

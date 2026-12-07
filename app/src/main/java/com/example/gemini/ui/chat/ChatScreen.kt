@@ -587,7 +587,7 @@ fun ChatScreen(
     val newChatEmpty = messages.isEmpty()
     LaunchedEffect(newChatProjectPath, newChatEmpty, checkpointSettings?.mode, currentConv?.isCloud) {
         val path = newChatProjectPath ?: return@LaunchedEffect
-        if (!newChatEmpty || currentConv?.isCloud == true) return@LaunchedEffect
+        if (!newChatEmpty) return@LaunchedEffect
         if (checkpointSettings?.mode != com.example.gemini.data.checkpoint.CheckpointSettings.MODE_SELECTED) return@LaunchedEffect
         if (path in askedTrackProjects) return@LaunchedEffect
         kotlinx.coroutines.delay(400) // the project picker closes first
