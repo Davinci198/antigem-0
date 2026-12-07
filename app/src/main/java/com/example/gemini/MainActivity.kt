@@ -185,6 +185,9 @@ class MainActivity : ComponentActivity() {
         com.example.gemini.data.remote.AndroidLocalBridgeServer.instance.start(this)
         // Home-screen widgets: persist a small chat snapshot and refresh widgets on change.
         com.example.gemini.data.homescreen.ChatWidgetSnapshot.start(this, chatViewModel)
+
+        // the pet over other apps (Settings → Pets → Outside AntiGem)
+        com.example.gemini.ui.components.pet.PetFloating.attach(this, chatViewModel)
         handleIncomingFileIntent(intent)
         // Home links arrive as explicit ACTION_OPEN intents; on a cold start only (rotation must not replay).
         if (savedInstanceState == null) routeHomeLink(intent)
@@ -531,6 +534,14 @@ class MainActivity : ComponentActivity() {
                                         }
                                     )
                                 }
+
+                                // The floating pet (Gemmy and friends). Shown after its one-time intro was answered
+                                // and while on in Settings → Pets.
+                                com.example.gemini.ui.components.PetOverlay(
+                                    prefs = chatViewModel.authPreferences,
+                                    agentWorking = chatViewModel.isCurrentChatActivelyRunning,
+                                    onOpenSettings = {}
+                                )
 
                                 // Persistent Terminal Screen (Retains terminal tmux sessions & state)
                                 Box(

@@ -127,6 +127,9 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     ORCH_TASKS(R.string.orch_section_title, R.string.orch_section_subtitle),
     SIMPLE_ORCH(R.string.orch_panel_title, R.string.orch_panel_subtitle),
     LANGUAGE(R.string.settings_section_language_title, R.string.settings_section_language_subtitle),
+    PETS(R.string.settings_section_pets_title, R.string.settings_section_pets_subtitle),
+    PET_EDIT(R.string.settings_section_pet_edit_title, R.string.settings_section_pet_edit_subtitle),
+    PET_STORE(R.string.settings_section_pet_store_title, R.string.settings_section_pet_store_subtitle),
     ABOUT(R.string.settings_section_about_title, R.string.settings_section_about_subtitle);
 
     /** Where Back goes from this section. */
@@ -136,6 +139,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
             DSH_PAGE -> DSH
             SLASH_LIST, ORCH_TASKS -> SLASH_COMMANDS
             HERMES_PLUGINS -> HERMES
+            PET_EDIT, PET_STORE -> PETS
             else -> MAIN
         }
 }
@@ -354,6 +358,8 @@ fun SettingsDialog(
     val coroutineScope = rememberCoroutineScope()
     var currentSection by remember { mutableStateOf(initialSection ?: if (initialClaudePage != null && claude != null) SettingsSection.CLAUDE else if (initialOpenCodePage != null && openCode != null) SettingsSection.OPENCODE else SettingsSection.MAIN) }
     var claudePage by remember { mutableStateOf(initialClaudePage ?: com.example.gemini.ui.claude.ClaudeSettingsPage.ACCOUNT) }
+    var petEditId by remember { mutableStateOf("gemmy") }
+    val petsList = androidx.compose.foundation.lazy.rememberLazyListState()
     var openCodePage by remember { mutableStateOf(initialOpenCodePage ?: com.example.gemini.ui.opencode.OpenCodeSettingsPage.SERVER) }
     var dshPage by remember { mutableStateOf(com.example.gemini.ui.dsh.DshSettingsPage.SERVER) }
     // a page asked for while the dialog is already open (an Install button, the model picker, "Providers & settings")
@@ -780,6 +786,22 @@ fun SettingsDialog(
                         cardBg = cardBg,
                         cardBorder = cardBorder
                     )
+                    SettingsSection.PETS -> PetsSettingsScreen(
+                        onEditPet = { petEditId = it.id; currentSection = SettingsSection.PET_EDIT },
+                        onEditPack = { petEditId = "pack:$it"; currentSection = SettingsSection.PET_EDIT },
+                        onCloseSettings = onDismiss,
+                        onOpenStore = { currentSection = SettingsSection.PET_STORE },
+                        listState = petsList
+                    )
+
+                    SettingsSection.PET_EDIT -> if (petEditId.startsWith("pack:")) {
+                        PackEditScreen(petEditId.removePrefix("pack:"), onGone = { currentSection = SettingsSection.PETS })
+                    } else {
+                        PetEditScreen(com.example.gemini.ui.components.pet.PetKind.of(petEditId))
+                    }
+
+                    SettingsSection.PET_STORE -> PetStoreScreen()
+
                     SettingsSection.ABOUT -> AboutSubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder
@@ -1029,6 +1051,17 @@ private fun MainSettingsMenu(
             onClick = { onNavigate(SettingsSection.APPEARANCE) }
         )
 
+
+        // Pets
+        SettingsCategoryCard(
+            icon = androidx.compose.material.icons.Icons.Outlined.Pets,
+            iconTint = com.example.gemini.theme.AppColors.accentPink,
+            title = stringResource(R.string.settings_section_pets_title),
+            subtitle = stringResource(R.string.settings_section_pets_subtitle),
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = { onNavigate(SettingsSection.PETS) }
+        )
 
         // Section 5: Terminal & Shell
         SettingsCategoryCard(
@@ -2857,6 +2890,7 @@ private fun McpSubScreen(
                     localSpec(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
                 McpPreset(R.string.settings_preset_notes_name, R.string.settings_preset_notes_desc, Icons.Outlined.EditNote, Color(0xFFF59E0B), localSpec(bridge.NOTES_MCP_NAME, "/notes")),
                 McpPreset(R.string.settings_preset_themes_name, R.string.settings_preset_themes_desc, Icons.Outlined.Palette, Color(0xFF7C3AED), localSpec(bridge.THEME_MCP_NAME, "/theme")),
+                McpPreset(R.string.settings_preset_pets_name, R.string.settings_preset_pets_desc, Icons.Outlined.Pets, com.example.gemini.theme.AppColors.accentPink, localSpec(bridge.PET_MCP_NAME, "/pet")),
                 McpPreset(R.string.settings_preset_stitch_name, R.string.settings_preset_stitch_desc, Icons.Outlined.Palette, Color(0xFFEC4899),
                     com.example.gemini.domain.model.McpServerSpec(serverName = "stitch", serverUrl = "https://stitch.googleapis.com/mcp", headers = mapOf("X-Goog-Api-Key" to "")))
             )
