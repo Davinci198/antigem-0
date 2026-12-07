@@ -195,4 +195,10 @@
     </plurals>
     <string name="sw_po_one_note">1 note</string>
     <string name="sw_po_notes_count">%1$d notes</string>
+
+    <string name="sw_po_running_count">%1$d running</string>
+    <string name="sw_po_done">done</string>
+    <string name="sw_po_failed">failed</string>
+    <string name="sw_po_stopped">stopped</string>
+    <string name="sw_po_running">running</string>
 </resources>

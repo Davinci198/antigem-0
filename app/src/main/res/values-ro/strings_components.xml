@@ -195,4 +195,10 @@
     </plurals>
     <string name="sw_po_one_note">O notă</string>
     <string name="sw_po_notes_count">%1$d note</string>
+
+    <string name="sw_po_running_count">%1$d în execuție</string>
+    <string name="sw_po_done">finalizat</string>
+    <string name="sw_po_failed">eșuat</string>
+    <string name="sw_po_stopped">oprit</string>
+    <string name="sw_po_running">în execuție</string>
 </resources>

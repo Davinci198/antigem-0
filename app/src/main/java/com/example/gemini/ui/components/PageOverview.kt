@@ -1020,11 +1020,34 @@ private fun pageStatus(
             }
         )
     }
-    // The fork's Files screen keeps its folder in composable state (not a shared pref), so no live path
-    // is available here; the page is still listed and opens normally.
-    "files" -> PageStatus(SwitcherStrings.common_files())
-    // The fork's Run screen keeps its command/output in local state (no RunManager to read here).
-    "run" -> PageStatus(SwitcherStrings.components_pageOverview_nothingRunning())
+    "files" -> {
+        val path by SwitcherPageState.filesPath.collectAsState()
+        val trimmed = path?.trimEnd('/')
+        PageStatus(
+            when {
+                trimmed == null || trimmed == "~" -> SwitcherStrings.common_home()
+                trimmed.isEmpty() -> "/"
+                else -> trimmed.substringAfterLast('/')
+            }
+        )
+    }
+    "run" -> {
+        val runs by SwitcherPageState.runs.collectAsState()
+        val running = runs.count { it.status == SwitcherPageState.RunStatus.RUNNING }
+        val last = runs.maxByOrNull { it.startedAt }
+        when {
+            running > 0 -> PageStatus(SwitcherStrings.page_overview_running_count(running), live = true)
+            last != null -> PageStatus(
+                last.name + " · " + when (last.status) {
+                    SwitcherPageState.RunStatus.SUCCEEDED -> SwitcherStrings.page_overview_done()
+                    SwitcherPageState.RunStatus.FAILED -> SwitcherStrings.page_overview_failed()
+                    SwitcherPageState.RunStatus.STOPPED -> SwitcherStrings.page_overview_stopped()
+                    SwitcherPageState.RunStatus.RUNNING -> SwitcherStrings.page_overview_running()
+                }
+            )
+            else -> PageStatus(SwitcherStrings.components_pageOverview_nothingRunning())
+        }
+    }
     "private" -> {
         // read before the page was ever opened: whether a space exists comes from its file
         val ctx = androidx.compose.ui.platform.LocalContext.current

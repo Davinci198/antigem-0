@@ -79,4 +79,9 @@ object SwitcherStrings {
     @Composable fun settings_switcherOverviewSettings_twoFingerTapHint() = stringResource(R.string.sw_l_settings_switcher_overview_settings_two_finger_tap_hint)
     @Composable fun page_overview_oneNote() = stringResource(R.string.sw_po_one_note)
     @Composable fun page_overview_notes(count: Int) = stringResource(R.string.sw_po_notes_count, count)
+    @Composable fun page_overview_running_count(count: Int) = stringResource(R.string.sw_po_running_count, count)
+    @Composable fun page_overview_done() = stringResource(R.string.sw_po_done)
+    @Composable fun page_overview_failed() = stringResource(R.string.sw_po_failed)
+    @Composable fun page_overview_stopped() = stringResource(R.string.sw_po_stopped)
+    @Composable fun page_overview_running() = stringResource(R.string.sw_po_running)
 }
