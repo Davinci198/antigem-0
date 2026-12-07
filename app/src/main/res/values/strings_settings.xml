@@ -428,6 +428,8 @@
     <string name="settings_section_commands_title">Commands &amp; Permissions</string>
     <string name="settings_section_diagnostics_subtitle">Live network connections, active streams &amp; thread HUD</string>
     <string name="settings_section_diagnostics_title">Diagnostics &amp; Performance</string>
+    <string name="settings_section_troubleshoot_subtitle">Connection checks, logs and a shareable diagnostic report</string>
+    <string name="settings_section_troubleshoot_title">Troubleshoot</string>
     <string name="settings_section_dsh_subtitle">Model route, sandbox, plugin and container</string>
     <string name="settings_section_dsh_title">DeepSeek Harness</string>
     <string name="settings_section_github_subtitle">Sign in with the GitHub CLI, your repositories and git credentials</string>

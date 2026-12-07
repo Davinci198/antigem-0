@@ -119,6 +119,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     GITHUB(R.string.settings_section_github_title, R.string.settings_section_github_subtitle),
     ANDROID_DEV(R.string.settings_section_android_dev_title, R.string.settings_section_android_dev_subtitle),
     DIAGNOSTICS(R.string.settings_section_diagnostics_title, R.string.settings_section_diagnostics_subtitle),
+    TROUBLESHOOT(R.string.settings_section_troubleshoot_title, R.string.settings_section_troubleshoot_subtitle),
     UTILITIES(R.string.settings_section_utilities_title, R.string.settings_section_utilities_subtitle),
     ADB_CONNECT(R.string.settings_section_adb_title, R.string.settings_section_adb_subtitle),
     ANDROID_AUTOMATION(R.string.settings_section_automation_title, R.string.settings_section_automation_subtitle),
@@ -167,6 +168,7 @@ private val SECTION_SEARCH_KEYWORDS: Map<SettingsSection, String> = mapOf(
     SettingsSection.GITHUB to "github git repository depozit",
     SettingsSection.ANDROID_DEV to "android development adb dezvoltare",
     SettingsSection.DIAGNOSTICS to "diagnostics performance logs hud diagnostic performanta",
+    SettingsSection.TROUBLESHOOT to "troubleshoot diagnostic debug logs report probleme depanare",
     SettingsSection.UTILITIES to "utilities tools utilitare unelte",
     SettingsSection.ADB_CONNECT to "adb wireless debugging pair device dispozitiv",
     SettingsSection.ANDROID_AUTOMATION to "automation automatizare android",
@@ -685,6 +687,12 @@ fun SettingsDialog(
                         cardBorder = cardBorder
                     )
 
+                    SettingsSection.TROUBLESHOOT -> TroubleshootScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder,
+                        onNavigate = { currentSection = it }
+                    )
+
                     SettingsSection.AGENTS -> com.example.gemini.ui.agents.AgentsSettingsPage(
                         enabled = enabledAgents,
                         isApplying = isApplyingAgents,
@@ -1065,6 +1073,15 @@ private fun MainSettingsMenu(
             cardBg = cardBg,
             cardBorder = cardBorder,
             onClick = { onNavigate(SettingsSection.DIAGNOSTICS) }
+        )
+        SettingsCategoryCard(
+            icon = Icons.Outlined.Build,
+            iconTint = Color(0xFFFF9800),
+            title = stringResource(SettingsSection.TROUBLESHOOT.titleRes),
+            subtitle = stringResource(SettingsSection.TROUBLESHOOT.subtitleRes),
+            cardBg = cardBg,
+            cardBorder = cardBorder,
+            onClick = { onNavigate(SettingsSection.TROUBLESHOOT) }
         )
 
         SettingsGroupHeader(stringResource(R.string.settings_utilities_title), Color(0xFF00ACC1), stringResource(R.string.settings_utilities_subtitle))
