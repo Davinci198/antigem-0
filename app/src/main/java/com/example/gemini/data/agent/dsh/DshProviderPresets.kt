@@ -65,6 +65,15 @@ internal object DshProviderPresets {
 
     fun envFor(id: String): String? = find(id)?.env
 
+    /**
+     * The variable DSH actually reads for this route. Several ids do not map to their own uppercased
+     * name (`deepseek-official` reads `DEEPSEEK_API_KEY`, `google` reads `GEMINI_API_KEY`,
+     * `huggingface` reads `HF_TOKEN`), so the derived fallback used by the chat and the web harness
+     * must be the last resort, not the first.
+     */
+    fun keyEnvFor(id: String): String =
+        envFor(id) ?: id.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY"
+
     fun labelFor(id: String): String = find(id)?.name ?: id
 
     /** What `DshProfilePatch.ensureProviders` needs to declare this preset in the SDK profile. */

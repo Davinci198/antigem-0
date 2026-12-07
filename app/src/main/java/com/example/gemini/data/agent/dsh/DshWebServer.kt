@@ -392,6 +392,22 @@ object DshWebServer {
             File(rootfs, DshGuestPaths.SHARED_WORKSPACE.trimStart('/'))
                 .let { if (!it.isDirectory) it.mkdirs() }
         }
+        val prefs = DshPreferences(context)
+        val environment = linkedMapOf(
+            "NARB_DISABLE_NATIVE_CACHE" to "1",
+            "DSH_HOME" to DshGuestPaths.DSH_HOME,
+        )
+        environment.putAll(DshGuestEnvironment.of(context, prefs.fullAccessNow()))
+        // The page boots the `web` profile, which declares the selected route's apiKeyEnv. Without the
+        // variable in *this* process the Models page reports "Env var not detected" even though the
+        // key was saved natively — the chat host injects it, the web host did not. Only inject a real
+        // key: a blank placeholder here would shadow a key the user typed into DSH's own store.
+        val route = prefs.route.value
+        if (route.apiKey.isNotBlank() && route.provider.isNotBlank()) {
+            val keyEnv = route.custom?.let { it.name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY" }
+                ?: DshProviderPresets.keyEnvFor(route.provider)
+            environment[keyEnv] = route.apiKey
+        }
         val process = LocalEnvironmentManager.startGuestProcess(
             context = context,
             guestArgv = listOf(
@@ -400,10 +416,7 @@ object DshWebServer {
                 "exec ${DshGuestPaths.DSH_BIN} web --no-open --port $port",
             ),
             guestCwd = DshGuestPaths.SHARED_WORKSPACE,
-            environment = mapOf(
-                "NARB_DISABLE_NATIVE_CACHE" to "1",
-                "DSH_HOME" to DshGuestPaths.DSH_HOME,
-            ) + DshGuestEnvironment.of(context, DshPreferences(context).fullAccessNow()),
+            environment = environment,
         )
         log("[dsh-web] dsh web spawned on port ${if (port == 0) "auto" else port}; waiting for its URL...")
         return DshWebServerInstance(process, CoroutineScope(SupervisorJob() + Dispatchers.IO))

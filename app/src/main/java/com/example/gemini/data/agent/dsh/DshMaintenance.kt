@@ -79,12 +79,39 @@ object DshMaintenance {
             enabledServers = DshGuestEnvironment.enabledServers(context),
             settings = prefs.localSettings(),
         )
-        return try {
+        var report = try {
             if (after != before) file.writeText(after)
             "Patch declared '${route.provider}' (${preset?.apiKeyEnv ?: "custom key"})."
         } catch (e: Exception) {
             "Could not write the patch: ${e.message.orEmpty()}"
         }
+
+        // The DSH web page boots the `web` profile, not `sdk`. Without this the provider chosen here is
+        // invisible to the page's Models list — the user adds it natively and the page "sees nothing".
+        // ensureProviders only adds rows that are missing, so a provider the page itself wrote is left alone.
+        val webPatch = File(
+            rootfs(context),
+            DshGuestPaths.DSH_HOME.trimStart('/') + "/profiles/web/cordis.patch.yml",
+        )
+        if (webPatch.isFile) {
+            val declared = DshConfigParser.DeclaredProvider(
+                id = route.provider,
+                apiKeyEnv = preset?.apiKeyEnv ?: prefs.keyEnvFor(route),
+                api = preset?.api,
+                baseUrl = preset?.baseUrl,
+                models = listOfNotNull(route.model.takeIf { it.isNotBlank() }),
+            )
+            val beforeWeb = webPatch.readText()
+            val afterWeb = DshProfilePatch.ensureProviders(beforeWeb, listOf(declared))
+            if (afterWeb != beforeWeb) {
+                webPatch.writeText(if (afterWeb.endsWith("\n")) afterWeb else afterWeb + "\n")
+                report += " Web profile updated."
+            }
+            // A harness already running read the old patch and the old key env. The page consumes this
+            // on its next visit (or at boot if it is starting now), so the new route is actually visible.
+            DshSessionOwner.pageHarnessRestartPending = true
+        }
+        return report
     }
 
     /**
