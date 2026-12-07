@@ -428,7 +428,7 @@
     <string name="settings_section_commands_title">Comenzi și permisiuni</string>
     <string name="settings_section_diagnostics_subtitle">Conexiuni de rețea live, fluxuri active și HUD de threaduri</string>
     <string name="settings_section_diagnostics_title">Diagnostice și performanță</string>
-    <string name="settings_section_dsh_subtitle">Ruta modelului, sandbox, plugin și container</string>
+    <string name="settings_section_dsh_subtitle">Install, providers and keys, MCP servers, plugins, browser access</string>
     <string name="settings_section_dsh_title">DeepSeek Harness</string>
     <string name="settings_section_github_subtitle">Autentificare cu GitHub CLI, repository-urile și credențialele git</string>
     <string name="settings_section_github_title">GitHub</string>
