@@ -183,10 +183,10 @@ private fun DshMainPage(prefs: DshPreferences, onOpen: (DshPage) -> Unit) {
 private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val statuses = remember { AgentProvisioner.statuses(context) }
     val busy by AgentProvisioner.busy.collectAsState()
+    val statuses = remember(busy) { AgentProvisioner.statuses(context) }
     val installed = statuses.firstOrNull { it.label == "dsh" }?.installed == true
-    val installedVersion = remember { AgentProvisioner.installedDshVersion(context) }
+    val installedVersion = remember(busy) { AgentProvisioner.installedDshVersion(context) }
     var target by remember { mutableStateOf(AgentProvisioner.DSH_VERSION) }
     val logs = remember { mutableStateListOf<String>() }
     val logState = rememberLazyListState()
@@ -239,7 +239,7 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
                     enabled = busy == null && target.isNotBlank(),
                     onClick = {
                         logs.clear()
-                        AgentProvisioner.installDshVersion(context, target) { line -> logs.add(line) }
+                        AgentProvisioner.installDshVersion(context, target) { line -> scope.launch(Dispatchers.Main) { logs.add(line) } }
                     }
                 ) { Text(stringResource(R.string.dsh_settings_version_action)) }
                 if (!installed) {
@@ -247,7 +247,7 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
                         enabled = busy == null,
                         onClick = {
                             logs.clear()
-                            AgentProvisioner.installAgent(context, "dsh") { line -> logs.add(line) }
+                            AgentProvisioner.installAgent(context, "dsh") { line -> scope.launch(Dispatchers.Main) { logs.add(line) } }
                         }
                     ) { Text(stringResource(R.string.dsh_settings_install)) }
                 }
@@ -306,7 +306,7 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
                         enabled = installed && !webRunning && !webStarting,
                         onClick = {
                             scope.launch(Dispatchers.IO) {
-                                val started = DshWebServer.start(context) { line -> logs.add(line) }
+                                val started = DshWebServer.start(context) { line -> scope.launch(Dispatchers.Main) { logs.add(line) } }
                                 if (started == null) logs.add("[dsh-web] pornirea a eșuat; vezi logcat-ul")
                                 withContext(Dispatchers.Main) { serverTick++ }
                             }
@@ -323,7 +323,7 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
                         scope.launch(Dispatchers.IO) {
                             val dsh = AgentProvisioner.statuses(context).firstOrNull { it.label == "dsh" }
                             if (dsh?.installed != true) {
-                                AgentProvisioner.installDshNow(context) { line -> logs.add(line) }
+                                AgentProvisioner.installDshNow(context) { line -> scope.launch(Dispatchers.Main) { logs.add(line) } }
                             } else if (DshWebServer.repairPatchFile(LocalEnvironmentManager.getUbuntuRootDir(context))) {
                                 logs.add("[dsh-web] patchul gol a fost rescris ca []")
                             } else {
@@ -379,7 +379,7 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     removeConfirm = false
-                    AgentProvisioner.removeDsh(context) { line -> logs.add(line) }
+                    AgentProvisioner.removeDsh(context) { line -> scope.launch(Dispatchers.Main) { logs.add(line) } }
                     serverTick++
                 }) { Text(stringResource(R.string.dsh_remove_confirm)) }
             },
@@ -1069,12 +1069,13 @@ private fun GroupRow(glyph: String, title: String, summary: String, onClick: () 
 }
 
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun Chip(selected: Boolean, label: String, onClick: () -> Unit) {
     Surface(
+        onClick = onClick,
         color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
         shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.clickable(onClick = onClick)
     ) {
         Text(label, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
     }

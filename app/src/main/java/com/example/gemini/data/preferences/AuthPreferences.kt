@@ -827,9 +827,9 @@ class AuthPreferences(private val context: Context) {
     }
 
     val floatingSwitcherOverviewEnabled: Flow<Boolean> = context.dataStore.data
-        .map { it[FLOATING_SWITCHER_OVERVIEW_ENABLED] ?: false }
+        .map { it[FLOATING_SWITCHER_OVERVIEW_ENABLED] ?: true }
 
-    fun getFloatingSwitcherOverviewEnabledSync(): Boolean = syncPrefs.getBoolean("floating_switcher_overview_enabled", false)
+    fun getFloatingSwitcherOverviewEnabledSync(): Boolean = syncPrefs.getBoolean("floating_switcher_overview_enabled", true)
 
     suspend fun saveFloatingSwitcherOverviewEnabled(enabled: Boolean) {
         syncPrefs.edit().putBoolean("floating_switcher_overview_enabled", enabled).apply()
