@@ -143,4 +143,56 @@
     <string name="comp_switcher_hint_tap">Tap to open · hold and drag to move</string>
     <string name="comp_switcher_card_hint">Open</string>
     <string name="comp_switcher_overview_close">Close overview</string>
+
+    <!-- Floating App Switcher / page overview parity -->
+    <string name="sw_l_common_back">Back</string>
+    <string name="sw_l_common_browser">Browser</string>
+    <string name="sw_l_common_chat">Chat</string>
+    <string name="sw_l_common_files">Files</string>
+    <string name="sw_l_common_home">Home</string>
+    <string name="sw_l_common_list">List</string>
+    <string name="sw_l_common_new_tab">New tab</string>
+    <string name="sw_l_common_notes">Notes</string>
+    <string name="sw_l_common_run">Run</string>
+    <string name="sw_l_common_teams">Teams</string>
+    <string name="sw_l_common_terminal">Terminal</string>
+    <string name="sw_l_common_working">Working…</string>
+    <string name="sw_l_components_a11y_current_page">Current page</string>
+    <string name="sw_l_components_a11y_move_earlier">Move earlier</string>
+    <string name="sw_l_components_a11y_move_later">Move later</string>
+    <string name="sw_l_components_floating_switcher_widget_collapse_switcher">Collapse Switcher</string>
+    <string name="sw_l_components_floating_switcher_widget_expand_switcher">Expand Switcher</string>
+    <string name="sw_l_components_floating_switcher_widget_lock_the_pills_position">Lock the pill\'s position</string>
+    <string name="sw_l_components_floating_switcher_widget_open_page_overview">Open page overview</string>
+    <string name="sw_l_components_floating_switcher_widget_pill_position_locked">Pill position locked</string>
+    <string name="sw_l_components_floating_switcher_widget_toggle_switcher_orientation">Toggle switcher orientation</string>
+    <string name="sw_l_components_floating_switcher_widget_unlock_the_pills_position">Unlock the pill\'s position</string>
+    <string name="sw_l_components_page_overview_close_page_overview">Close page overview</string>
+    <string name="sw_l_components_page_overview_fit_screen">Fit screen</string>
+    <string name="sw_l_components_page_overview_large_cards">Large cards</string>
+    <string name="sw_l_components_page_overview_new_chat">New chat</string>
+    <string name="sw_l_components_page_overview_no_file_open">No file open</string>
+    <string name="sw_l_components_page_overview_no_notes">No notes</string>
+    <string name="sw_l_components_page_overview_no_sessions">No sessions</string>
+    <string name="sw_l_components_page_overview_nothing_running">Nothing running</string>
+    <string name="sw_l_components_page_overview_open_label">Open %1$s</string>
+    <string name="sw_l_components_page_overview_pages">Pages</string>
+    <string name="sw_l_components_page_overview_tap_to_open_hold_and_drag">Tap to open · hold and drag to move</string>
+    <string name="sw_l_netcap_screen_not_capturing">Not capturing</string>
+    <string name="sw_l_netcap_ui_overview_capturing">Capturing · %1$d requests</string>
+    <string name="sw_l_netcap_ui_title">Network Interceptor</string>
+    <string name="sw_l_private_space_overview_locked">Locked</string>
+    <string name="sw_l_private_space_overview_not_set_up">Not set up</string>
+    <string name="sw_l_private_space_overview_open">Open</string>
+    <string name="sw_l_private_space_title">Private Space</string>
+    <plurals name="sw_l_components_page_overview_count_sessions">
+        <item quantity="one">%1$d sesiune</item>
+        <item quantity="other">%1$d sesiuni</item>
+    </plurals>
+    <plurals name="sw_l_components_page_overview_count_tabs">
+        <item quantity="one">%1$d tab</item>
+        <item quantity="other">%1$d taburi</item>
+    </plurals>
+    <string name="sw_po_one_note">1 note</string>
+    <string name="sw_po_notes_count">%1$d notes</string>
 </resources>

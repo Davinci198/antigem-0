@@ -621,4 +621,32 @@
     <string name="settings_switcher_keep_above_input_desc">Păstrează pilula deasupra tastaturii în timpul tastării</string>
     <string name="settings_switcher_lock_position">Blochează poziția</string>
     <string name="settings_switcher_lock_position_desc">Tragerea pilulei nu mută nimic</string>
+
+    <!-- Floating App Switcher / page overview parity -->
+    <string name="sw_l_settings_switcher_overview_settings_a_second_pill_opens_the_overview">O a doua pilulă deschide prezentarea, iar comutatorul își păstrează panoul cu pictograme.</string>
+    <string name="sw_l_settings_switcher_overview_settings_a_tap_on_the_pill_opens">O apăsare pe pilulă deschide prezentarea, o dublă apăsare revine înapoi. Pilula nu are panou cu pictograme.</string>
+    <string name="sw_l_settings_switcher_overview_settings_dragging_the_floating_pills_moves_nothing">Tragerea pilulelor nu mișcă nimic. Butonul de blocare din comutatorul deschis activează/dezactivează și el.</string>
+    <string name="sw_l_settings_switcher_overview_settings_every_page_as_a_card_with">Fiecare pagină ca un card, cu aspectul avut când ai plecat și cu ce face acum. Apasă un card pentru a deschide pagina; ține și trage pentru a o muta.</string>
+    <string name="sw_l_settings_switcher_overview_settings_every_page_at_once_no_scrolling">Toate paginile odată, fără derulare</string>
+    <string name="sw_l_settings_switcher_overview_settings_fit_screen">Tot ecranul</string>
+    <string name="sw_l_settings_switcher_overview_settings_its_own_pill">Propria pilulă</string>
+    <string name="sw_l_settings_switcher_overview_settings_keep_above_the_input_box">Menține deasupra casetei de introducere</string>
+    <string name="sw_l_settings_switcher_overview_settings_keep_above_the_input_box_hint">În timpul tastării în chat, pilulele se ridică deasupra casetei de introducere. Oprit: rămân doar deasupra tastaturii și pot acoperi caseta.</string>
+    <string name="sw_l_settings_switcher_overview_settings_keep_scroll_position">Reține poziția de derulare</string>
+    <string name="sw_l_settings_switcher_overview_settings_keep_scroll_position_hint">Se deschide acolo unde ai lăsat-o. Oprit: se deschide întotdeauna sus.</string>
+    <string name="sw_l_settings_switcher_overview_settings_large_cards">Carduri mari</string>
+    <string name="sw_l_settings_switcher_overview_settings_lock_the_pills_in_place">Blochează pilulele pe poziție</string>
+    <string name="sw_l_settings_switcher_overview_settings_names_and_status_no_pictures">Nume și stare, fără imagini</string>
+    <string name="sw_l_settings_switcher_overview_settings_open_it_with">Deschide cu</string>
+    <string name="sw_l_settings_switcher_overview_settings_overview_layout">Aspectul prezentării</string>
+    <string name="sw_l_settings_switcher_overview_settings_overview_pill_size">Dimensiunea pilulei de prezentare</string>
+    <string name="sw_l_settings_switcher_overview_settings_page_overview">Prezentarea paginilor</string>
+    <string name="sw_l_settings_switcher_overview_settings_switcher_pill_size">Dimensiunea pilulei comutatorului</string>
+    <string name="sw_l_settings_switcher_overview_settings_the_overviews_own_pill_and_its">Pilula proprie a prezentării și pictograma ei</string>
+    <string name="sw_l_settings_switcher_overview_settings_the_pill_and_its_icon">Pilula și pictograma ei</string>
+    <string name="sw_l_settings_switcher_overview_settings_the_pill_and_its_open_icon">Pilula și panoul ei deschis</string>
+    <string name="sw_l_settings_switcher_overview_settings_the_switcher_pill">Pilula comutatorului</string>
+    <string name="sw_l_settings_switcher_overview_settings_two_big_cards_a_row_scrolls">Două carduri mari pe rând, cu derulare</string>
+    <string name="sw_l_settings_switcher_overview_settings_two_finger_tap">Atingere cu două degete</string>
+    <string name="sw_l_settings_switcher_overview_settings_two_finger_tap_hint">Atinge oriunde cu două degete pentru a deschide sau închide prezentarea. Oprit când TalkBack este activ.</string>
 </resources>
