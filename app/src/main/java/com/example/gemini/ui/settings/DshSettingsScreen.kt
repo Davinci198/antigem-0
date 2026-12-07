@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.example.gemini.R
+import com.example.gemini.data.agent.dsh.DshConfigParser
 import com.example.gemini.data.agent.dsh.DshCustomRoute
 import com.example.gemini.data.agent.dsh.DshDiskSessions
 import com.example.gemini.data.agent.dsh.DshGuestPaths
@@ -437,6 +438,10 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
     }
     var report by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf<String?>(null) }
+    var dshDeclared by remember { mutableStateOf(emptyList<DshConfigParser.DeclaredProvider>()) }
+    LaunchedEffect(Unit) {
+        dshDeclared = withContext(Dispatchers.IO) { DshMaintenance.declaredProviders(context) }
+    }
     var reasoningEffort by remember(route) { mutableStateOf(prefs.reasoningEffort.value) }
     var globalMaxTokens by remember(route) { mutableStateOf(prefs.globalMaxTokens.value.toString()) }
     var modelTitles by remember(route) { mutableStateOf(prefs.modelTitles.value) }
@@ -449,7 +454,7 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
             Text("Preseturi provider (24)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 "Numele și variabilele de cheie sunt identice cu tabelul din bridge-ul upstream; " +
-                    "salvarea declară ruta în patchul profilului sdk, nu prin /api/dsh/config (lipsă aici).",
+                    "salvarea declară ruta în patchurile sdk și web, nu prin /api/dsh/config (lipsă aici).",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -467,9 +472,44 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
                     }
                 }
             }
+            val declaredExtras = dshDeclared.filter { DshProviderPresets.find(it.id) == null }
+            if (declaredExtras.isNotEmpty()) {
+                Text("Declarați în DSH (din pagina web)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Providerii adăugati în pagina DSH sunt scriși în profilul web; îi putem alege și aici. " +
+                        "Cheia rămâne în stocul DSH dacă nu scrii una în câmpul de mai jos.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                declaredExtras.forEach { item ->
+                    Chip(
+                        selected = provider == item.id,
+                        label = item.id,
+                        onClick = {
+                            provider = item.id
+                            model = item.models.firstOrNull().orEmpty()
+                            apiKey = ""
+                            baseUrl = item.baseUrl.orEmpty()
+                            item.api?.let { apiType = it }
+                            report = "${item.id}: selectat din patchul DSH (${item.apiKeyEnv.orEmpty()}). " +
+                                "Apasă Salvează pentru a-l declara în ambele profiluri."
+                        },
+                    )
+                }
+                val selectedDeclared = declaredExtras.firstOrNull { it.id == provider }
+                if (selectedDeclared != null && selectedDeclared.models.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        selectedDeclared.models.forEach { name ->
+                            Chip(selected = model == name, label = name, onClick = { model = name })
+                        }
+                    }
+                }
+            }
+            val currentKeyEnv = DshProviderPresets.envFor(provider)
+                ?: dshDeclared.firstOrNull { it.id == provider }?.apiKeyEnv
+                ?: DshProviderPresets.keyEnvFor(provider)
             Text(
-                "Provider / model curent: ${DshProviderPresets.labelFor(provider)} · $model" +
-                    if (DshProviderPresets.envFor(provider) != null) " · key ${DshProviderPresets.envFor(provider)}" else "",
+                "Provider / model curent: ${DshProviderPresets.labelFor(provider)} · $model · key $currentKeyEnv",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.tertiary,
             )

@@ -200,10 +200,11 @@ class ProotDshHost(
         // the stored value and every turn would fail as unauthorised.
         val custom = request.route.custom
         if (custom != null || request.route.apiKey.isNotBlank()) {
-            // keyEnvFor maps both a route provider id and a custom route name to its env var;
-            // there is no separate preset table to consult here.
+            // A custom route reads `<name>_API_KEY`; a preset reads the variable from the 24-row
+            // picker table (deepseek-official -> DEEPSEEK_API_KEY, not DEEPSEEK_OFFICIAL_API_KEY).
+            // Deriving it from the id here shadowed the real key for seven of those presets.
             val keyEnv = custom?.let { keyEnvFor(it.name) }
-                ?: keyEnvFor(request.route.provider)
+                ?: presetKeyEnv(request.route.provider)
             environment[keyEnv] = request.route.apiKey.ifBlank { KEYLESS_PLACEHOLDER }
         }
 

@@ -295,13 +295,14 @@ internal object DshProfilePatch {
         val insertAt = providersInsertIndex(lines)
         if (insertAt == null) {
             val block = buildEntry(missing)
-            val body = existing.trimEnd()
-            return if (body.isBlank() || body.trim() == "[]") {
-                block
-            } else {
-                // An existing entry list stays an entry list: append one entry.
-                body + "\n" + block
-            }
+            // A fresh profile patch is a comment header followed by a bare `[]`. Keeping that
+            // placeholder above the new entry makes the harness refuse the file at boot with
+            // "end of the stream or a document separator is expected". Drop it, but keep the
+            // user's comments — same rule replaceMcpRows and ensurePreset already follow.
+            val kept = existing.lines().filterNot { it.trim() == "[]" }.toMutableList()
+            while (kept.isNotEmpty() && kept.last().isBlank()) kept.removeAt(kept.lastIndex)
+            val body = kept.joinToString("\n").trimEnd()
+            return if (body.isBlank()) block else body + "\n" + block
         }
 
         val indent = " ".repeat(insertAt.indent + 2)

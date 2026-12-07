@@ -227,7 +227,7 @@ class DshPreferences(context: Context) {
     /** The provider name a custom route is declared under, so the session env can carry its key. */
     fun keyEnvFor(route: DshModelRoute): String =
         route.custom?.let { it.name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY" }
-            ?: "DEEPSEEK_API_KEY"
+            ?: DshProviderPresets.keyEnvFor(route.provider)
 
     /** `low=low;high=high` -> the map the harness expects; malformed pairs are dropped. */
     private fun parseEfforts(raw: String?): Map<String, String> {
