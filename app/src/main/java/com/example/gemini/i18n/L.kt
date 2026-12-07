@@ -33,6 +33,8 @@ object L {
         val close: String = "Close"
         val copied: String = "Copied"
         val done: String = "Done"
+        val hide: String = "Hide"
+        val settings: String = "Settings"
         val name: String = "Name"
         val never: String = "Never"
         val off: String = "Off"
