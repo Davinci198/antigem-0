@@ -1,5 +1,7 @@
 package com.example.gemini.data.agent.dsh
 
+import java.io.File
+
 /**
  * The provider half of a DSH profile patch.
  *
@@ -214,6 +216,26 @@ internal object DshProfilePatch {
         // real rows are about to be written.
         val head = kept.filterNot { it.trim() == "[]" }.joinToString("\n").trimEnd()
         return listOf(head, rows.trimEnd()).filter { it.isNotBlank() }.joinToString("\n\n") + "\n"
+    }
+
+    /**
+     * Writes [rows] into [file] — a profile's own cordis.patch.yml — and returns whether the file changed.
+     *
+     * Called from two places: the chat session, when it rewrites the profile it owns, and the web server,
+     * *before* the harness boots. The second call is the one that matters on a fresh install: the page's file
+     * starts as a comment header and an empty `[]`, nothing has run the chat path yet, and rows appended under
+     * that placeholder make the harness die at boot with "end of the stream or a document separator is expected".
+     *
+     * Blank [rows] (a bridge that is not listening) leaves the file alone rather than stripping the page's own
+     * tools down to nothing, and a file that does not exist yet is left to whoever creates the profile.
+     */
+    fun applyRows(file: File, rows: String): Boolean {
+        if (!file.isFile || rows.isBlank()) return false
+        val raw = runCatching { file.readText() }.getOrNull() ?: return false
+        val next = replaceMcpRows(raw, rows)
+        val padded = if (next.endsWith("\n")) next else next + "\n"
+        if (padded == raw) return false
+        return runCatching { file.writeText(padded) }.isSuccess
     }
 
     fun ensurePreset(

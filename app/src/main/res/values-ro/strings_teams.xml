@@ -50,4 +50,45 @@
     <string name="teams_team_purpose">Scop</string>
     <string name="teams_team_create">Creează echipa</string>
     <string name="teams_orch_open_board">Deschide în board</string>
+
+    <!-- Articolele meniu -->
+    <string name="teams_menu_routines">Routine</string>
+    <string name="teams_menu_import">Importă o echipă</string>
+    <string name="teams_menu_export">Exportă toți</string>
+    <string name="teams_menu_settings">Setări</string>
+    <string name="teams_menu_pause">Pauză pentru toți</string>
+    <string name="teams_menu_resume">Resumează pe toți</string>
+
+    <!-- Banner notificare roșu -->
+    <string name="teams_needs_you_banner">Are nevoie de tine · Echipe: Adaugă uneltele Teams în DeepSeek … Deschide</string>
+    <string name="teams_needs_you_open">Deschide</string>
+
+    <!-- Etichete file -->
+    <string name="teams_tab_people">Oameni</string>
+    <string name="teams_tab_chats">Chaturi</string>
+    <string name="teams_tab_tasks">Sarcini</string>
+    <string name="teams_tab_activity">Activitate</string>
+
+    <!-- Link chat echipă -->
+    <string name="teams_team_chat_link">Chatul echipei</string>
+
+    <!-- Stare goală activitate -->
+    <string name="teams_activity_empty">Fluxul de activitate — vinîn în 2.0.8</string>
+
+    <!-- Buton multiplu -->
+    <string name="teams_new_add_member">Adaugă membru</string>
+    <string name="teams_new_new_team">Echipă nouă</string>
+    <string name="teams_new_new_task">Sarcină nouă</string>
+
+    <!-- Acțiuni reale din meniul „mai multe" -->
+    <string name="teams_import_title">Importă echipe</string>
+    <string name="teams_import_done">Importate %1$d echipe și %2$d membri</string>
+    <string name="teams_export_title">Exportă echipe</string>
+    <string name="teams_export_done">Export salvat</string>
+    <string name="teams_settings_title">Setări echipe</string>
+    <string name="teams_settings_pause">Pauză pentru toți</string>
+    <string name="teams_settings_unwired">Celelalte setări sunt stocate, dar nu sunt aplicate în această versiune.</string>
+    <string name="teams_routines_title">Rutine</string>
+    <string name="teams_routines_note">Programările sunt stocate, dar această versiune nu are încă un runner.</string>
+    <string name="teams_routines_empty">Nicio rutină salvată.</string>
 </resources>

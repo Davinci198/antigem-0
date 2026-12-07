@@ -7,7 +7,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -118,6 +120,41 @@ object DshWebServer {
     /** Serialises spawning only; never held by a caller that just reads state. */
     private val spawnLock = Any()
 
+    /**
+     * Idle stop is measured from the last time this app opened/reused the harness: the guest serves
+     * HTTP on its own port, so the app cannot see individual page requests. The label says so. 0 = never.
+     */
+    private val idleScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val idleTimeoutMs = java.util.concurrent.atomic.AtomicLong(
+        DshPreferences.DEFAULT_IDLE_STOP_MINUTES * 60_000L,
+    )
+    private val lastUseMs = java.util.concurrent.atomic.AtomicLong(0L)
+    private var idleJob: Job? = null
+
+    /** Applies the saved setting immediately, without waiting for the next boot. */
+    fun setIdleTimeoutMinutes(minutes: Int) {
+        idleTimeoutMs.set(if (minutes <= 0) 0L else minutes.coerceAtMost(24 * 60) * 60_000L)
+        scheduleIdleStop()
+    }
+
+    /** Called whenever a caller actually opens the harness page. */
+    fun touch() {
+        lastUseMs.set(System.currentTimeMillis())
+        scheduleIdleStop()
+    }
+
+    private fun scheduleIdleStop() {
+        idleJob?.cancel()
+        val timeout = idleTimeoutMs.get()
+        if (timeout <= 0) return
+        idleJob = idleScope.launch {
+            delay(timeout)
+            if (isRunning() && System.currentTimeMillis() - lastUseMs.get() >= timeout) {
+                stopNow("idle for ${timeout / 60_000} min")
+            }
+        }
+    }
+
     @Volatile
     private var current: DshWebServerInstance? = null
 
@@ -148,12 +185,20 @@ object DshWebServer {
      * Call it off the main thread: a cold boot waits here for the URL (tens of seconds).
      */
     fun start(context: Context, log: (String) -> Unit = {}): DshWebServerInstance? {
+        // A fresh process starts with the saved choice; the settings page applies it live as well.
+        idleTimeoutMs.set(
+            DshPreferences(context).idleStopMinutesNow().let { if (it <= 0) 0L else it * 60_000L },
+        )
         current?.takeIf { it.isAlive }?.let {
             log("[dsh-web] reusing the running web profile")
+            touch()
             return it
         }
         synchronized(spawnLock) {
-            current?.takeIf { it.isAlive }?.let { return it }
+            current?.takeIf { it.isAlive }?.let {
+                touch()
+                return it
+            }
             // Read the epoch INSIDE the lock. Read before it, a stop that happened while this caller was
             // waiting for a background restart (which stops and starts the profile) looked like "my boot
             // was stopped", and the caller killed the fresh harness it had just waited for: two boots and
@@ -169,6 +214,7 @@ object DshWebServer {
                     return null
                 }
                 current = started
+                touch()
                 return started
             } finally {
                 starting = false
@@ -287,6 +333,30 @@ object DshWebServer {
         if (repairPatchFile(LocalEnvironmentManager.getUbuntuRootDir(context))) {
             log("[dsh-web] rewrote an empty cordis.patch.yml as [] before booting")
         }
+        // The chat session rewrites this profile's MCP rows too (ProotDshHost), but that path has not run on a
+        // fresh install: the file the harness UI left behind is a comment header plus an empty `[]`, and rows
+        // appended under that placeholder are not YAML. The harness then refuses to boot with "end of the stream
+        // or a document separator is expected" — a failure that only shows up here, right before the spawn.
+        val webPatchRewritten = runCatching {
+            val home = File(
+                LocalEnvironmentManager.getUbuntuRootDir(context),
+                DshGuestPaths.DSH_HOME.removePrefix("/"),
+            )
+            val env = DshGuestEnvironment.of(context, DshPreferences(context).fullAccessNow())
+            DshProfilePatch.applyRows(
+                File(home, "profiles/web/cordis.patch.yml"),
+                DshProfilePatch.mcpClients(
+                    port = env["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
+                    deviceId = env["ANTIGEM_DEVICE_ID"],
+                    bridgeKey = env["ANTIGEM_BRIDGE_TOKEN"],
+                    enabledServers = DshGuestEnvironment.enabledServers(context),
+                ),
+            )
+        }.getOrElse { error ->
+            Log.w(TAG, "web profile patch rewrite failed: ${error.message}")
+            false
+        }
+        if (webPatchRewritten) log("[dsh-web] rewrote profiles/web/cordis.patch.yml before booting")
         return try {
             killStrayWebProfiles(context, log)
             // The fixed port is preferred (a stable origin keeps the GUI on the same conversation), but a

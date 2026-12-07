@@ -368,36 +368,31 @@ class ProotDshHost(
         // keeps calling a bridge port and token from whenever the profile was installed — every MCP
         // tool (terminal included) fails there with whatever error the model paraphrases as a missing
         // "sandbox backend".
+        // A bridge that is not listening answers no rows: [DshProfilePatch.applyRows] leaves the file
+        // alone rather than stripping the page's tools down to nothing.
         val webPatch = File(home, "profiles/web/cordis.patch.yml")
         if (webPatch.isFile) {
-            val webRaw = webPatch.readText()
-            // A bridge that is not listening answers no rows: leave the existing ones alone rather
-            // than stripping the page's tools down to nothing.
             val rows = DshProfilePatch.mcpClients(
                 port = bridgeEnv["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
                 deviceId = bridgeEnv["ANTIGEM_DEVICE_ID"],
                 bridgeKey = bridgeEnv["ANTIGEM_BRIDGE_TOKEN"],
                 enabledServers = DshGuestEnvironment.enabledServers(context),
             )
-            if (rows.isNotBlank()) {
-                val webNext = DshProfilePatch.replaceMcpRows(webRaw, rows)
-                if (webNext != webRaw) {
-                    webPatch.writeText(if (webNext.endsWith("\n")) webNext else webNext + "\n")
-                    // A harness that already started read the old rows at boot — including one still
-                    // booting, whose config was parsed long before it announced a URL. Only a profile that
-                    // has not started yet will read this file, and that one needs no restart.
-                    val live = DshWebServer.isRunning()
-                    val booting = DshWebServer.isStarting()
-                    DshSessionOwner.pageHarnessRestartPending = live || booting
-                    Log.i(TAG, "web MCP rows changed (running=$live, starting=$booting): page restart pending=${live || booting}")
-                    // Deferring is only worth it while the page is on screen, where the boot would be watched.
-                    // The rows change right after the user leaves (the leave refreshes the profile), so the
-                    // restart is applied here instead: the ~60 s boot then overlaps with the chat, and coming
-                    // back to the page does not mean watching "Starting DeepSeek Harness...".
-                    if (DshSessionOwner.pageHarnessRestartPending && !DshSessionOwner.pageVisible) {
-                        Log.i(TAG, "the page is not on screen; restarting the harness now, out of sight")
-                        DshSessionOwner.applyPendingRestartNow()
-                    }
+            if (DshProfilePatch.applyRows(webPatch, rows)) {
+                // A harness that already started read the old rows at boot — including one still
+                // booting, whose config was parsed long before it announced a URL. Only a profile that
+                // has not started yet will read this file, and that one needs no restart.
+                val live = DshWebServer.isRunning()
+                val booting = DshWebServer.isStarting()
+                DshSessionOwner.pageHarnessRestartPending = live || booting
+                Log.i(TAG, "web MCP rows changed (running=$live, starting=$booting): page restart pending=${live || booting}")
+                // Deferring is only worth it while the page is on screen, where the boot would be watched.
+                // The rows change right after the user leaves (the leave refreshes the profile), so the
+                // restart is applied here instead: the ~60 s boot then overlaps with the chat, and coming
+                // back to the page does not mean watching "Starting DeepSeek Harness...".
+                if (DshSessionOwner.pageHarnessRestartPending && !DshSessionOwner.pageVisible) {
+                    Log.i(TAG, "the page is not on screen; restarting the harness now, out of sight")
+                    DshSessionOwner.applyPendingRestartNow()
                 }
             }
         }

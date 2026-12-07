@@ -1,6 +1,8 @@
 package com.example.gemini.ui.orch
 
 import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,27 +26,38 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Divider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,17 +77,22 @@ import com.example.gemini.R
 import com.example.gemini.data.orch.OrchEnv
 import com.example.gemini.data.orch.OrchResult
 import com.example.gemini.data.orch.OrchTaskRow
+import com.example.gemini.data.teams.ChatKind
 import com.example.gemini.data.teams.ChatLine
 import com.example.gemini.data.teams.Member
+import com.example.gemini.data.teams.ModelChoice
+import com.example.gemini.data.teams.Routine
 import com.example.gemini.data.teams.TaskStatus
 import com.example.gemini.data.teams.TeamTask
 import com.example.gemini.domain.model.AgentKind
+import com.example.gemini.data.teams.TeamsAdminActions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The five task views of the strip; each one is a predicate over [TeamTask]. */
 enum class TaskFilter(val label: Int) {
     OPEN(R.string.teams_tasks_filter_open),
-
     /** Tasks the user asked for (the requester is "user"), not tasks owned by a member. */
     MINE(R.string.teams_tasks_filter_mine),
     NEEDS_YOU(R.string.teams_status_needs_you),
@@ -92,7 +111,7 @@ enum class TaskFilter(val label: Int) {
 /**
  * Match a Teams task to the orch board row that runs it: the stored [TeamTask.orchTaskId] first,
  * then the first line of the row's goal against the task title (old rows without the id).
- */
+*/
 fun joinOrch(tasks: List<TeamTask>, rows: List<OrchTaskRow>): Map<String, OrchTaskRow> {
     if (tasks.isEmpty() || rows.isEmpty()) return emptyMap()
     val byId = rows.associateBy { it.id }
@@ -114,7 +133,14 @@ fun joinOrch(tasks: List<TeamTask>, rows: List<OrchTaskRow>): Map<String, OrchTa
 fun OrchTeamsHost(
     env: OrchEnv?,
     onResult: (OrchUiResult) -> Unit,
-    onOpenBoard: (String) -> Unit
+    onOpenBoard: (String) -> Unit,
+    // New callbacks with no-op defaults so nothing breaks
+    onPause: (Boolean) -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onRoutines: () -> Unit = {},
+    onImport: () -> Unit = {},
+    onExport: () -> Unit = {},
+    onBack: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -123,6 +149,65 @@ fun OrchTeamsHost(
     LaunchedEffect(store) { store.refresh() }
     val dispatchFailed = stringResource(R.string.teams_dispatch_failed)
     val memberRemoved = stringResource(R.string.teams_member_removed)
+    var settingsOpen by remember { mutableStateOf(false) }
+    var routinesOpen by remember { mutableStateOf(false) }
+    var routines by remember { mutableStateOf<List<Routine>>(emptyList()) }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("The file could not be read")
+                TeamsAdminActions.import(context, json)
+            }.onSuccess { imported ->
+                store.refresh()
+                onResult(
+                    OrchUiResult(
+                        true,
+                        context.getString(R.string.teams_import_title),
+                        context.getString(R.string.teams_import_done, imported.teams, imported.members),
+                    )
+                )
+            }.onFailure { error ->
+                onResult(
+                    OrchUiResult(
+                        false,
+                        context.getString(R.string.teams_import_title),
+                        error.message ?: error.javaClass.simpleName,
+                    )
+                )
+            }
+        }
+    }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val json = TeamsAdminActions.export(context)
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
+                    ?: error("The file could not be written")
+            }.onSuccess {
+                onResult(
+                    OrchUiResult(
+                        true,
+                        context.getString(R.string.teams_export_title),
+                        context.getString(R.string.teams_export_done),
+                    )
+                )
+            }.onFailure { error ->
+                onResult(
+                    OrchUiResult(
+                        false,
+                        context.getString(R.string.teams_export_title),
+                        error.message ?: error.javaClass.simpleName,
+                    )
+                )
+            }
+        }
+    }
 
     OrchTeamsTab(
         state = state,
@@ -150,13 +235,113 @@ fun OrchTeamsHost(
                 }
             }
         },
-        onOpenBoard = onOpenBoard
+        onOpenBoard = onOpenBoard,
+        onPause = { value ->
+            scope.launch(Dispatchers.IO) {
+                TeamsAdminActions.setPaused(context, value)
+                store.refresh()
+            }
+            onPause(value)
+        },
+        onOpenSettings = {
+            settingsOpen = true
+            onOpenSettings()
+        },
+        onRoutines = {
+            scope.launch(Dispatchers.IO) {
+                val found = TeamsAdminActions.routines(context)
+                withContext(Dispatchers.Main) {
+                    routines = found
+                    routinesOpen = true
+                }
+            }
+            onRoutines()
+        },
+        onImport = {
+            importLauncher.launch(arrayOf("application/json"))
+            onImport()
+        },
+        onExport = {
+            exportLauncher.launch("teams-export.json")
+            onExport()
+        },
+        onBack = onBack,
+        onEnsureTeam = {
+            state.teams.firstOrNull()?.let { team -> store.selectTeam(team.id) }
+        }
     )
+
+    if (settingsOpen) {
+        AlertDialog(
+            onDismissRequest = { settingsOpen = false },
+            title = { Text(stringResource(R.string.teams_settings_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.teams_settings_pause),
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = state.paused,
+                            onCheckedChange = { value ->
+                                scope.launch(Dispatchers.IO) {
+                                    TeamsAdminActions.setPaused(context, value)
+                                    store.refresh()
+                                }
+                            },
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.teams_settings_unwired),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { settingsOpen = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        )
+    }
+
+    if (routinesOpen) {
+        AlertDialog(
+            onDismissRequest = { routinesOpen = false },
+            title = { Text(stringResource(R.string.teams_routines_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        stringResource(R.string.teams_routines_note),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (routines.isEmpty()) {
+                        Text(
+                            stringResource(R.string.teams_routines_empty),
+                            fontSize = 12.sp,
+                        )
+                    } else {
+                        routines.take(20).forEach { routine ->
+                            Text("${routine.title} · ${routine.schedule}", fontSize = 12.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { routinesOpen = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        )
+    }
 }
 
 /**
- * The Teams pane: header, team chips, member rail, needs row, the team chat with its composer and
- * the task strip. It only draws [state] and calls the callbacks; it reads no file and holds no team.
+ * The Teams pane: header, red notice banner, four tabs, and floating + New button.
  */
 @Composable
 fun OrchTeamsTab(
@@ -168,12 +353,23 @@ fun OrchTeamsTab(
     onCreateTeam: (name: String, purpose: String) -> Boolean,
     onSend: (String) -> Unit,
     onDispatch: suspend (TeamTask) -> Unit,
-    onOpenBoard: (String) -> Unit
+    onOpenBoard: (String) -> Unit,
+    // New callbacks
+    onPause: (Boolean) -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onRoutines: () -> Unit = {},
+    onImport: () -> Unit = {},
+    onExport: () -> Unit = {},
+    onBack: () -> Unit = {},
+    onEnsureTeam: () -> Unit = {}
 ) {
     var addMemberOpen by remember { mutableStateOf(false) }
     var newTeamOpen by remember { mutableStateOf(false) }
+    var newTaskOpen by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(TaskFilter.OPEN) }
     var expandedTaskId by remember { mutableStateOf<String?>(null) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableIntStateOf(0) } // 0=People, 1=Chats, 2=Tasks, 3=Activity
 
     if (state.loading && state.teams.isEmpty() && state.members.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -183,40 +379,161 @@ fun OrchTeamsTab(
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Header(state, onRefresh = onRefresh, onAddMember = { addMemberOpen = true })
-        state.error?.let { message ->
-            Text(
-                message,
-                fontSize = 10.5.sp,
-                color = MaterialTheme.colorScheme.error,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 4.dp)
+        // Header with back arrow, title, trailing 3-dot menu
+        Header(
+            state = state,
+            onRefresh = onRefresh,
+            onBack = onBack,
+            onAddMember = { addMemberOpen = true },
+            onMenuExpand = { menuExpanded = true }
+        )
+
+        // Red notice banner when needsYou > 0
+        if (state.needsYou > 0) {
+            NeedsYouBanner(
+                needsYou = state.needsYou,
+                onOpen = {
+                    // Open DeepSeek Harness settings page
+                    onOpenSettings()
+                }
             )
         }
-        if (state.teams.size > 1) TeamChips(state, onSelectTeam = onSelectTeam)
-        if (state.team == null) {
-            EmptyTeam(onCreate = { newTeamOpen = true })
-            return@Column
+
+        if (state.teams.size > 1) {
+            LazyRow(
+                Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                items(state.teams, key = { it.id }) { team ->
+                    FilterChip(
+                        selected = team.id == state.selectedTeamId,
+                        onClick = { onSelectTeam(team.id) },
+                        label = { Text(team.name, fontSize = 10.sp) }
+                    )
+                }
+            }
         }
-        MemberRail(state, onToggleOwner = onToggleOwner, onAddMember = { addMemberOpen = true })
-        if (state.needsYou + state.inReview > 0) {
-            NeedsRow(state.needsYou, state.inReview, onClick = { filter = TaskFilter.NEEDS_YOU })
+
+        // Four tabs
+        TabRow(
+            selectedTabIndex = selectedTab,
+            containerColor = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Tab(
+                selected = selectedTab == 0,
+                onClick = { selectedTab = 0 },
+                text = { Text(stringResource(R.string.teams_tab_people)) },
+            )
+            Tab(
+                selected = selectedTab == 1,
+                onClick = { selectedTab = 1 },
+                text = { Text(stringResource(R.string.teams_tab_chats)) },
+            )
+            Tab(
+                selected = selectedTab == 2,
+                onClick = { selectedTab = 2 },
+                text = { Text(stringResource(R.string.teams_tab_tasks)) },
+            )
+            Tab(
+                selected = selectedTab == 3,
+                onClick = { selectedTab = 3 },
+                text = { Text(stringResource(R.string.teams_tab_activity)) },
+            )
         }
-        ChatCard(state, onSend = onSend, modifier = Modifier.weight(1f).fillMaxWidth())
-        Spacer(Modifier.height(6.dp))
-        TaskStrip(
-            state = state,
-            filter = filter,
-            onFilter = { filter = it },
-            expandedTaskId = expandedTaskId,
-            onToggleTask = { id -> expandedTaskId = if (expandedTaskId == id) null else id },
-            onDispatch = onDispatch,
-            onOpenBoard = onOpenBoard
-        )
-        Spacer(Modifier.height(8.dp))
+
+        // Tab content
+        when (selectedTab) {
+            0 -> PeopleTab(
+                state = state,
+                onToggleOwner = onToggleOwner,
+                onAddMember = { addMemberOpen = true },
+                onOpenChat = { selectedTab = 1 },
+                onCreate = { newTeamOpen = true }
+            )
+            1 -> ChatsTab(state = state, onSend = onSend, onEnsureTeam = onEnsureTeam)
+            2 -> TasksTab(
+                state = state,
+                filter = filter,
+                onFilter = { filter = it },
+                expandedTaskId = expandedTaskId,
+                onToggleTask = { id -> expandedTaskId = if (expandedTaskId == id) null else id },
+                onDispatch = onDispatch,
+                onOpenBoard = onOpenBoard
+            )
+            3 -> ActivityTab()
+        }
     }
 
+    // Header menu
+    DropdownMenu(
+        expanded = menuExpanded,
+        onDismissRequest = { menuExpanded = false }
+    ) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.teams_menu_routines)) },
+            onClick = { onRoutines(); menuExpanded = false }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.teams_menu_import)) },
+            onClick = { onImport(); menuExpanded = false }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.teams_menu_export)) },
+            onClick = { onExport(); menuExpanded = false }
+        )
+        Divider()
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.teams_menu_settings)) },
+            onClick = { onOpenSettings(); menuExpanded = false }
+        )
+        DropdownMenuItem(
+            text = {
+                Text(
+                    if (state.paused) stringResource(R.string.teams_menu_resume)
+                    else stringResource(R.string.teams_menu_pause)
+                )
+            },
+            onClick = { onPause(!state.paused); menuExpanded = false }
+        )
+    }
+
+    // Floating + New button
+    Box(
+        Modifier.fillMaxSize(),
+        contentAlignment = Alignment.BottomEnd
+    ) {
+        var newMenuExpanded by remember { mutableStateOf(false) }
+        FloatingActionButton(
+            onClick = { newMenuExpanded = true },
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.teams_member_add))
+        }
+        DropdownMenu(
+            expanded = newMenuExpanded,
+            onDismissRequest = { newMenuExpanded = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.teams_new_add_member)) },
+                onClick = {
+                    addMemberOpen = true
+                    newMenuExpanded = false
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.teams_new_new_team)) },
+                onClick = { newTeamOpen = true; newMenuExpanded = false }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.teams_new_new_task)) },
+                onClick = { /* New task not implemented yet */ newMenuExpanded = false }
+            )
+        }
+    }
+
+    // Dialogs
     if (addMemberOpen) {
         AddMemberDialog(
             members = state.members,
@@ -235,11 +552,21 @@ fun OrchTeamsTab(
 // ---------------------------------------------------------------------- sections
 
 @Composable
-private fun Header(state: OrchTeamsState.UiState, onRefresh: () -> Unit, onAddMember: () -> Unit) {
+private fun Header(
+    state: OrchTeamsState.UiState,
+    onRefresh: () -> Unit,
+    onBack: () -> Unit,
+    onAddMember: () -> Unit,
+    onMenuExpand: () -> Unit
+) {
     Row(
         Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Back arrow (placeholder - no navigation yet)
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.size(18.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 stringResource(R.string.teams_tab_title),
@@ -266,166 +593,208 @@ private fun Header(state: OrchTeamsState.UiState, onRefresh: () -> Unit, onAddMe
             }
         }
         IconButton(onClick = onRefresh) {
-            Icon(Icons.Default.Refresh, stringResource(R.string.orch_refresh), Modifier.size(18.dp))
+            Icon(Icons.Filled.Refresh, stringResource(R.string.orch_refresh), Modifier.size(18.dp))
         }
-        IconButton(onClick = onAddMember, enabled = state.team != null) {
-            Icon(Icons.Default.Add, stringResource(R.string.teams_member_add), Modifier.size(18.dp))
+        IconButton(onClick = onAddMember) {
+            Icon(Icons.Filled.Add, stringResource(R.string.teams_member_add), Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        IconButton(onClick = onMenuExpand) {
+            Icon(Icons.Filled.MoreVert, "Menu", Modifier.size(18.dp))
         }
     }
 }
 
 @Composable
-private fun TeamChips(state: OrchTeamsState.UiState, onSelectTeam: (String) -> Unit) {
-    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(state.teams, key = { it.id }) { team ->
-            FilterChip(
-                selected = team.id == state.selectedTeamId,
-                onClick = { onSelectTeam(team.id) },
-                label = { Text(team.name, fontSize = 10.5.sp, maxLines = 1) }
+private fun NeedsYouBanner(needsYou: Int, onOpen: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.errorContainer)
+            .clickable(onClick = onOpen)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Text(
+            stringResource(R.string.teams_needs_you_banner),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onErrorContainer
+        )
+    }
+}
+
+@Composable
+private fun PeopleTab(
+    state: OrchTeamsState.UiState,
+    onToggleOwner: (String) -> Unit,
+    onAddMember: () -> Unit,
+    onOpenChat: () -> Unit,
+    onCreate: () -> Unit
+) {
+    if (state.team == null) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            Text(
+                stringResource(R.string.teams_no_team),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(onClick = onCreate) { Text(stringResource(R.string.teams_new_new_team)) }
+        }
+        return
+    }
+
+    val team = state.team!!
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        // Team title and purpose
+        Text(
+            team.name,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (team.purpose.isNotBlank()) {
+            Text(
+                team.purpose,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
             )
         }
+        // Team chat link
+        TextButton(
+            onClick = onOpenChat,
+            modifier = Modifier.padding(top = 8.dp)
+        ) {
+            Text(
+                stringResource(R.string.teams_team_chat_link),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 14.sp
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Team members
+        Text(
+            stringResource(R.string.teams_members_title),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            state.teamMembers.forEach { member ->
+                TeamMemberRow(member = member, onToggle = { onToggleOwner(member.id) })
+            }
+        }
     }
 }
 
 @Composable
-private fun MemberRail(state: OrchTeamsState.UiState, onToggleOwner: (String) -> Unit, onAddMember: () -> Unit) {
-    LazyRow(
-        Modifier.fillMaxWidth().height(62.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+private fun TeamMemberRow(member: Member, onToggle: (String) -> Unit) {
+    val roleText = buildString {
+        append(member.name)
+        append(" · ")
+        append(member.role.ifBlank { "Member" })
+    }
+    val secondaryText = buildString {
+        append(member.role.ifBlank { "Member" })
+        append(" · ")
+        append("DeepSeek Harness")
+    }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = { onToggle(member.id) })
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        items(state.teamMembers, key = { it.id }) { member ->
-            MemberFace(
-                member = member,
-                selected = state.ownerFilter == member.id,
-                lead = state.team?.lead == member.id,
-                tasks = state.tasks,
-                onClick = { onToggleOwner(member.id) }
+        // Round colored avatar
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(faceColor(member.id)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                initials(member.name),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
             )
         }
-        item {
-            Box(
-                Modifier.size(36.dp).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                    .clickable(onClick = onAddMember),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Add, stringResource(R.string.teams_member_add), Modifier.size(16.dp))
-            }
+
+        Spacer(Modifier.width(12.dp))
+
+        Column(Modifier.weight(1f)) {
+            Text(
+                roleText,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                secondaryText,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
 @Composable
-private fun MemberFace(member: Member, selected: Boolean, lead: Boolean, tasks: List<TeamTask>, onClick: () -> Unit) {
-    val dot = when {
-        tasks.any { it.owner == member.id && it.status == TaskStatus.NEEDS_YOU } -> MaterialTheme.colorScheme.error
-        member.paused -> Color(0xFFF9A825)
-        tasks.any { it.owner == member.id && it.status == TaskStatus.DOING } -> Color(0xFF2E7D32)
-        else -> Color.Transparent
-    }
-    Column(
-        Modifier.width(52.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(Modifier.size(32.dp)) {
-            Box(
-                Modifier.fillMaxSize().clip(CircleShape).background(faceColor(member.id)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(initials(member.name), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            }
-            if (dot != Color.Transparent) {
-                Box(
-                    Modifier.align(Alignment.BottomEnd).size(9.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(1.5.dp).clip(CircleShape).background(dot)
-                )
-            }
-            if (selected) {
-                Box(Modifier.fillMaxSize().border(2.dp, MaterialTheme.colorScheme.primary, CircleShape))
-            }
+private fun ChatsTab(
+    state: OrchTeamsState.UiState,
+    onSend: (String) -> Unit,
+    onEnsureTeam: () -> Unit
+) {
+    if (state.teams.isEmpty()) {
+        Column(
+            Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                stringResource(R.string.teams_no_team),
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        Spacer(Modifier.height(2.dp))
-        Text(
-            member.name + if (lead) " ★" else "",
-            fontSize = 10.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        return
     }
-}
 
-@Composable
-private fun NeedsRow(needsYou: Int, inReview: Int, onClick: () -> Unit) {
-    Box(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.08f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp)
-    ) {
-        Text(
-            stringResource(R.string.teams_needs_row, needsYou, inReview),
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.error,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+    LaunchedEffect(state.team?.id) {
+        if (state.team == null && state.teams.isNotEmpty()) onEnsureTeam()
     }
-}
-
-@Composable
-private fun ChatCard(state: OrchTeamsState.UiState, onSend: (String) -> Unit, modifier: Modifier = Modifier) {
     val listState = rememberLazyListState()
     var draft by remember { mutableStateOf("") }
-    val title = state.chat?.title?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.teams_team_chat, state.team?.name.orEmpty())
+
     LaunchedEffect(state.lines.size, state.chat?.id) {
         if (state.lines.isNotEmpty()) listState.scrollToItem(state.lines.lastIndex)
     }
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-    ) {
-        Column(Modifier.padding(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    title,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                if (state.unread > 0) {
-                    Box(
-                        Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary)
-                            .padding(horizontal = 6.dp, vertical = 1.dp)
-                    ) {
-                        Text("${state.unread}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onPrimary)
-                    }
-                }
-            }
-            Spacer(Modifier.height(6.dp))
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight()) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (state.lines.isEmpty()) {
                     item {
                         Text(
                             stringResource(R.string.teams_chat_empty),
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 24.dp)
                         )
                     }
                 }
                 items(state.lines, key = { it.seq }) { line -> ChatLineRow(state, line) }
             }
+
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.Bottom) {
                 OutlinedTextField(
                     value = draft,
@@ -444,53 +813,7 @@ private fun ChatCard(state: OrchTeamsState.UiState, onSend: (String) -> Unit, mo
 }
 
 @Composable
-private fun ChatLineRow(state: OrchTeamsState.UiState, line: ChatLine) {
-    val isUser = line.speaker == "user"
-    val name = if (isUser) {
-        stringResource(R.string.teams_chat_you)
-    } else {
-        state.members.firstOrNull { it.id == line.speaker }?.name ?: line.speaker.take(8)
-    }
-    val num = line.taskRef?.let { ref -> state.tasks.firstOrNull { it.id == ref }?.num }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start) {
-        Column(
-            Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(10.dp))
-                .background(
-                    if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                    else MaterialTheme.colorScheme.surface
-                )
-                .padding(horizontal = 8.dp, vertical = 6.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    name,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(DateFormat.format("HH:mm", line.createdAt).toString(), fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(line.text, fontSize = 12.sp, lineHeight = 16.sp)
-            line.digest?.takeIf { it.isNotBlank() }?.let {
-                Text(it, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            line.taskRef?.let { ref ->
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "#${num ?: ref.take(6)}",
-                    fontSize = 9.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TaskStrip(
+private fun TasksTab(
     state: OrchTeamsState.UiState,
     filter: TaskFilter,
     onFilter: (TaskFilter) -> Unit,
@@ -505,6 +828,7 @@ private fun TaskStrip(
             (state.ownerFilter == null || task.owner == state.ownerFilter) &&
             filter.matches(task)
     }
+
     Column(Modifier.fillMaxWidth()) {
         Text(
             stringResource(R.string.teams_tasks_title),
@@ -543,6 +867,21 @@ private fun TaskStrip(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ActivityTab() {
+    Box(
+        Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            stringResource(R.string.teams_activity_empty),
+            fontSize = 14.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
     }
 }
 
@@ -641,14 +980,48 @@ private fun TaskRow(
 }
 
 @Composable
-private fun EmptyTeam(onCreate: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        Text(
-            stringResource(R.string.teams_no_team),
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        TextButton(onClick = onCreate) { Text(stringResource(R.string.teams_team_create)) }
+private fun ChatLineRow(state: OrchTeamsState.UiState, line: ChatLine) {
+    val isUser = line.speaker == "user"
+    val name = if (isUser) {
+        stringResource(R.string.teams_chat_you)
+    } else {
+        state.members.firstOrNull { it.id == line.speaker }?.name ?: line.speaker.take(8)
+    }
+    val num = line.taskRef?.let { ref -> state.tasks.firstOrNull { it.id == ref }?.num }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start) {
+        Column(
+            Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(10.dp))
+                .background(
+                    if (isUser) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    else MaterialTheme.colorScheme.surface
+                )
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    name,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(DateFormat.format("HH:mm", line.createdAt).toString(), fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(line.text, fontSize = 12.sp, lineHeight = 16.sp)
+            line.digest?.takeIf { it.isNotBlank() }?.let {
+                Text(it, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            line.taskRef?.let { ref ->
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "#${num ?: ref.take(6)}",
+                    fontSize = 9.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
     }
 }
 
