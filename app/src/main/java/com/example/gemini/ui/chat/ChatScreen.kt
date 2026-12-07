@@ -1487,6 +1487,7 @@ fun ChatScreen(
                     .navigationBarsPadding()
                     .windowInsetsPadding(WindowInsets.imeAnimationTarget)
             ) {
+                val inputDensity = LocalDensity.current
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -1494,7 +1495,7 @@ fun ChatScreen(
                         .onGloballyPositioned { coords ->
                             // The messages box ends where the input area starts. Y only: hidden pages move sideways.
                             val bottomY = coords.localToRoot(Offset(0f, coords.size.height.toFloat())).y
-                            onBottomAreaTopChanged(bottomY - with(LocalDensity.current) { 50.dp.toPx() })
+                            onBottomAreaTopChanged(bottomY - with(inputDensity) { 50.dp.toPx() })
                         }
                         .chatWallpaper()
                 ) {

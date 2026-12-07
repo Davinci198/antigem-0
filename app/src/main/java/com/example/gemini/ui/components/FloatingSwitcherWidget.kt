@@ -566,6 +566,9 @@ fun FloatingSwitcherWidget(
                         // the chat's jump-to-top/bottom button; the "arrow" choice brings the first switcher's back).
                         // Touch is handled by the widget's gesture handler above (tap / double-tap / drag).
                         // 44dp = same footprint as the expanded panel's arrow cell, so the pill doesn't shift on toggle.
+                        // Semantics lambdas are not composable: resolve their strings here, at composable scope.
+                        val pillLabel = if (tapOpensOverview) SwitcherStrings.components_floatingSwitcherWidget_openPageOverview() else SwitcherStrings.components_floatingSwitcherWidget_expandSwitcher()
+                        val backLabel = SwitcherStrings.common_back()
                         Row(
                             modifier = Modifier
                                 .a11yMinTouchTarget(talkBackOn, a11yTarget)
@@ -575,13 +578,13 @@ fun FloatingSwitcherWidget(
                                 // as an image, and the action on a nameless node around it)
                                 .semantics(mergeDescendants = true) {
                                     role = Role.Button
-                                    onClick(label = if (tapOpensOverview) SwitcherStrings.components_floatingSwitcherWidget_openPageOverview() else SwitcherStrings.components_floatingSwitcherWidget_expandSwitcher()) {
+                                    onClick(label = pillLabel) {
                                         if (tapOpensOverview) onOpenOverview() else expand()
                                         true
                                     }
                                     // the pill's double-tap "go back" is touch only (TalkBack's double-tap presses it)
                                     customActions = listOf(
-                                        CustomAccessibilityAction(SwitcherStrings.common_back()) { onNavigateBack(); true }
+                                        CustomAccessibilityAction(backLabel) { onNavigateBack(); true }
                                     )
                                 }
                                 .padding(12.dp),

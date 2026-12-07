@@ -244,8 +244,7 @@ class PageChangeState(initial: AppViewMode, private val onLeave: (AppViewMode) -
     private val state = mutableStateOf(initial)
 
     init {
-        // the pages shown before a crash, for the crash report
-        com.example.gemini.crash.CrashBreadcrumbs.add("page ${initial.name}")
+        // The fork's crash reporter has no breadcrumb API; upstream's breadcrumb calls are omitted here.
     }
 
     override var value: AppViewMode
@@ -253,7 +252,6 @@ class PageChangeState(initial: AppViewMode, private val onLeave: (AppViewMode) -
         set(newValue) {
             val old = state.value
             if (newValue != old) {
-                com.example.gemini.crash.CrashBreadcrumbs.add("page ${old.name} -> ${newValue.name}")
                 onLeave(old)
             }
             state.value = newValue
@@ -288,9 +286,9 @@ private val OverviewLayouts: List<Triple<String, String, ImageVector>> @Composab
     Triple("LIST", SwitcherStrings.common_list(), Icons.AutoMirrored.Outlined.ViewList)
 )
 
-@Composable
+/** Plain validation of the saved layout id (no strings needed, so it can be called from `remember`). */
 private fun knownOverviewLayout(layout: String): String =
-    OverviewLayouts.firstOrNull { it.first == layout }?.first ?: OverviewLayouts.first().first
+    listOf("LARGE", "FIT", "LIST").firstOrNull { it == layout } ?: "LARGE"
 
 /**
  * Full-screen overview of the pages: a tile per page (the switcher's pages, in its order) with the page's last
@@ -332,7 +330,8 @@ fun PageOverview(
         LaunchedEffect(Unit) {
             view.context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(view.windowToken, 0)
         }
-        val pagesById = remember(items) { items.mapNotNull { overviewPage(it) }.associateBy { it.id } }
+        // `overviewPage` is @Composable (its labels come from resources), so build this in composable scope.
+        val pagesById = items.mapNotNull { overviewPage(it) }.associateBy { it.id }
         val reorder = remember { OverviewReorder(pagesById.keys.toList()) }
         LaunchedEffect(pagesById) { reorder.sync(pagesById.keys.toList()) }
         val haptic = LocalHapticFeedback.current
@@ -567,40 +566,45 @@ private class OverviewReorder(initial: List<String>) {
 
 /** A tile that can be held and dragged to a new place (see [OverviewReorder]). */
 @Composable
-private fun Modifier.reorderTile(id: String, reorder: OverviewReorder): Modifier = this
-    .zIndex(if (reorder.draggedId == id) 1f else 0f)
-    // before the lift below: the tile's own place, not where it is dragged to
-    .onGloballyPositioned { reorder.placed(id, it) }
-    // hold-and-drag is touch only: TalkBack gets "Move earlier" / "Move later" in its actions menu
-    .semantics {
-        val i = reorder.order.indexOf(id)
-        customActions = buildList {
-            if (i > 0) add(CustomAccessibilityAction(SwitcherStrings.components_a11y_moveEarlier()) { reorder.step(id, -1) })
-            if (i >= 0 && i < reorder.order.lastIndex) add(CustomAccessibilityAction(SwitcherStrings.components_a11y_moveLater()) { reorder.step(id, 1) })
+private fun Modifier.reorderTile(id: String, reorder: OverviewReorder): Modifier {
+    // Semantics lambdas are not composable: resolve their labels here, at composable scope.
+    val moveEarlier = SwitcherStrings.components_a11y_moveEarlier()
+    val moveLater = SwitcherStrings.components_a11y_moveLater()
+    return this
+        .zIndex(if (reorder.draggedId == id) 1f else 0f)
+        // before the lift below: the tile's own place, not where it is dragged to
+        .onGloballyPositioned { reorder.placed(id, it) }
+        // hold-and-drag is touch only: TalkBack gets "Move earlier" / "Move later" in its actions menu
+        .semantics {
+            val i = reorder.order.indexOf(id)
+            customActions = buildList {
+                if (i > 0) add(CustomAccessibilityAction(moveEarlier) { reorder.step(id, -1) })
+                if (i >= 0 && i < reorder.order.lastIndex) add(CustomAccessibilityAction(moveLater) { reorder.step(id, 1) })
+            }
         }
-    }
-    .pointerInput(id, reorder) {
-        detectDragGesturesAfterLongPress(
-            onDragStart = { at -> reorder.start(id, at) },
-            onDrag = { change, _ ->
-                change.consume()
-                reorder.move(id, change.position)
-            },
-            onDragEnd = { reorder.end() },
-            onDragCancel = { reorder.end() }
-        )
-    }
-    .graphicsLayer {
-        if (reorder.draggedId == id) {
-            val lift = reorder.liftOffset(id)
-            translationX = lift.x
-            translationY = lift.y
-            scaleX = 1.05f
-            scaleY = 1.05f
-            shadowElevation = 12.dp.toPx()
-            shape = RoundedCornerShape(12.dp)
+        .pointerInput(id, reorder) {
+            detectDragGesturesAfterLongPress(
+                onDragStart = { at -> reorder.start(id, at) },
+                onDrag = { change, _ ->
+                    change.consume()
+                    reorder.move(id, change.position)
+                },
+                onDragEnd = { reorder.end() },
+                onDragCancel = { reorder.end() }
+            )
         }
-    }
+        .graphicsLayer {
+            if (reorder.draggedId == id) {
+                val lift = reorder.liftOffset(id)
+                translationX = lift.x
+                translationY = lift.y
+                scaleX = 1.05f
+                scaleY = 1.05f
+                shadowElevation = 12.dp.toPx()
+                shape = RoundedCornerShape(12.dp)
+            }
+        }
+}
 
 /** While a tile is dragged near the top or bottom edge of a scrolling overview, scroll it (faster nearer the edge). */
 @Composable
@@ -703,19 +707,23 @@ private fun PageCard(
     modifier: Modifier = Modifier
 ) {
     val shot = PageSnapshots.shots[page.mode]
+    // Semantics/click labels are resolved here: those modifier lambdas are not composable.
+    val currentPageLabel = SwitcherStrings.components_a11y_currentPage()
+    val closeOverviewLabel = SwitcherStrings.components_pageOverview_closePageOverview()
+    val openPageLabel = SwitcherStrings.components_pageOverview_openLabel(page.label)
     val shape = RoundedCornerShape(14.dp)
     Surface(
         shape = shape,
-        color = AppColors.card,
+        color = MaterialTheme.colorScheme.surface,
         border = if (isCurrent) BorderStroke(2.dp, ClaudeTerracotta)
         else BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             // TalkBack: "Current page" on the page shown now (a tap on it just closes the overview)
-            .semantics { if (isCurrent) stateDescription = SwitcherStrings.components_a11y_currentPage() }
+            .semantics { if (isCurrent) stateDescription = currentPageLabel }
             .clickable(
-                onClickLabel = if (isCurrent) SwitcherStrings.components_pageOverview_closePageOverview() else SwitcherStrings.components_pageOverview_openLabel(page.label),
+                onClickLabel = if (isCurrent) closeOverviewLabel else openPageLabel,
                 onClick = onClick
             )
     ) {
@@ -826,18 +834,21 @@ private fun FitPageCard(
     modifier: Modifier
 ) {
     val shot = PageSnapshots.shots[page.mode]
+    val currentPageLabel = SwitcherStrings.components_a11y_currentPage()
+    val closeOverviewLabel = SwitcherStrings.components_pageOverview_closePageOverview()
+    val openPageLabel = SwitcherStrings.components_pageOverview_openLabel(page.label)
     val shape = RoundedCornerShape(12.dp)
     Surface(
         shape = shape,
-        color = AppColors.card,
+        color = MaterialTheme.colorScheme.surface,
         border = if (isCurrent) BorderStroke(2.dp, ClaudeTerracotta)
         else BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
         modifier = modifier
             .clip(shape)
             // TalkBack: "Current page" on the page shown now (a tap on it just closes the overview)
-            .semantics { if (isCurrent) stateDescription = SwitcherStrings.components_a11y_currentPage() }
+            .semantics { if (isCurrent) stateDescription = currentPageLabel }
             .clickable(
-                onClickLabel = if (isCurrent) SwitcherStrings.components_pageOverview_closePageOverview() else SwitcherStrings.components_pageOverview_openLabel(page.label),
+                onClickLabel = if (isCurrent) closeOverviewLabel else openPageLabel,
                 onClick = onClick
             )
     ) {
@@ -901,19 +912,22 @@ private fun PageRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val currentPageLabel = SwitcherStrings.components_a11y_currentPage()
+    val closeOverviewLabel = SwitcherStrings.components_pageOverview_closePageOverview()
+    val openPageLabel = SwitcherStrings.components_pageOverview_openLabel(page.label)
     val shape = RoundedCornerShape(12.dp)
     Surface(
         shape = shape,
-        color = AppColors.card,
+        color = MaterialTheme.colorScheme.surface,
         border = if (isCurrent) BorderStroke(2.dp, ClaudeTerracotta)
         else BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             // TalkBack: "Current page" on the page shown now (a tap on it just closes the overview)
-            .semantics { if (isCurrent) stateDescription = SwitcherStrings.components_a11y_currentPage() }
+            .semantics { if (isCurrent) stateDescription = currentPageLabel }
             .clickable(
-                onClickLabel = if (isCurrent) SwitcherStrings.components_pageOverview_closePageOverview() else SwitcherStrings.components_pageOverview_openLabel(page.label),
+                onClickLabel = if (isCurrent) closeOverviewLabel else openPageLabel,
                 onClick = onClick
             )
     ) {

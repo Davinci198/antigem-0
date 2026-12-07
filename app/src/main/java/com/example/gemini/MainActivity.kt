@@ -291,13 +291,7 @@ class MainActivity : ComponentActivity() {
                 showPageOverview = false
             }
 
-            // Any page change closes the page overview; a two-finger tap toggles it like a pill tap.
-            LaunchedEffect(currentViewMode) { showPageOverview = false }
-            SideEffect { twoFingerTapEnabled = pageOverviewInUse }
-            LaunchedEffect(pageOverviewInUse) {
-                if (!pageOverviewInUse) com.example.gemini.ui.components.PageSnapshots.shots.clear()
-            }
-
+            // Page-overview lifecycle effects are placed below, after the mode prefs are read.
             val isFloatingSwitcherEnabled by chatViewModel.isFloatingSwitcherEnabled.collectAsState()
             val floatingSwitcherOrientation by chatViewModel.floatingSwitcherOrientation.collectAsState()
             val floatingSwitcherItems by chatViewModel.floatingSwitcherItems.collectAsState()
@@ -328,6 +322,12 @@ class MainActivity : ComponentActivity() {
             val switcherTapOpensOverview = pageOverviewMode == "SWITCHER"
             val overviewPillEnabled = pageOverviewMode == "OWN_PILL"
             val pageOverviewInUse = switcherTapOpensOverview || overviewPillEnabled
+            // Any page change closes the page overview; a two-finger tap toggles it like a pill tap.
+            LaunchedEffect(currentViewMode) { showPageOverview = false }
+            SideEffect { twoFingerTapEnabled = pageOverviewInUse }
+            LaunchedEffect(pageOverviewInUse) {
+                if (!pageOverviewInUse) com.example.gemini.ui.components.PageSnapshots.shots.clear()
+            }
             // Where the chat's bottom input area starts (root px), read only inside the switcher.
             val chatBottomAreaTop = remember { mutableStateOf<Float?>(null) }
             val isFloatingDiagnosticsEnabled by chatViewModel.isFloatingDiagnosticsEnabled.collectAsState()
