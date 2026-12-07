@@ -218,4 +218,12 @@
     <string name="agent_service_stop">Stop</string>
     <string name="widget_chats_description">Recent chats. Tap to open a chat or start a new one.</string>
     <string name="widget_actions_description">Quick actions: new chat, files, run, teams.</string>
+    <string name="settings_section_pets_title">Pets</string>
+    <string name="settings_section_pets_subtitle">Your floating buddy: pick one, its look, how it behaves and how much battery it may use</string>
+    <string name="settings_section_pet_edit_title">Customize pet</string>
+    <string name="settings_section_pet_edit_subtitle">Try its moves, pick its colors and name</string>
+    <string name="settings_section_pet_store_title">Pet Store</string>
+    <string name="settings_section_pet_store_subtitle">More pets, made by the community</string>
+    <string name="settings_preset_pets_name">Pets</string>
+    <string name="settings_preset_pets_desc">Make, change and choose the floating pet</string>
 </resources>

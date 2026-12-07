@@ -67,6 +67,11 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory {
                 com.example.gemini.ui.chat.ChatViewModelHolder.get(this), chatId, text
             )
         }
+        // picture pets (pet packs): the list loads in the background; power state for their still frames
+        com.example.gemini.ui.components.pet.pack.PetPacks.init(this)
+        com.example.gemini.ui.components.pet.pack.PetStore.init(this)
+        com.example.gemini.ui.components.pet.pack.PackPower.start(this)
+
         // The palette the user picked, read by every screen.
         com.example.gemini.theme.ThemePrefs.init(this)
         com.example.gemini.theme.ChatWallpaper.init(this)
