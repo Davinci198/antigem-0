@@ -1,14 +1,13 @@
 {
-  "version_code": 178,
-  "version_name": "1.4.33",
+  "version_code": 179,
+  "version_name": "1.4.34",
   "min_supported_version_code": 1,
   "changelog": [
-    "Panoul plutitor devine o pagina completa Pages, cu grila 2/3 coloane si lista, plus tragere lunga pentru reordonare.",
-    "Ecranul Teams se deschide direct din comutator: header cu meniu, taburi People/Chats/Tasks/Activity, rânduri de membri cu avataruri si buton + New.",
-    "Pauza pentru toti este acum o oprire reala: dispatch-ul refuza munca cat e setata.",
-    "Import / Export de echipe prin SAF, ca bundle JSON versionat (merge, fara suprascrierea setarilor locale).",
-    "DSH: profilul web se rescrie inainte de boot, deci harness-ul pornește și pe o instalare curată (fără YAMLException).",
-    "Pagina de instalare DSH: log live, stare finală, Start/Stop/Check-repair, oprire la inactivitate, dezinstalare."
+    "Pagina DSH nu se mai reincarca singura cand harness-ul isi restaureaza alta sesiune.",
+    "Starea de instalare DSH se actualizeaza dupa instalare/dezinstalare (nu mai ramane neinstalat).",
+    "Logurile de instalare apar live in interfata.",
+    "Panoul plutitor deschide direct grila Pages full-screen (implicit).",
+    "Preseturile de provider din setarile native se selecteaza prin tap."
   ],
   "is_critical": false
 }
