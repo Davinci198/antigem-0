@@ -585,7 +585,7 @@ fun ChatScreen(
     val askedTrackProjects = remember { mutableSetOf<String>() }
     val newChatProjectPath = com.example.gemini.data.checkpoint.ProjectCheckpoints.pathOf(currentConv?.workspaceUri)
     val newChatEmpty = messages.isEmpty()
-    LaunchedEffect(newChatProjectPath, newChatEmpty, checkpointSettings?.mode, currentConv?.isCloud) {
+    LaunchedEffect(newChatProjectPath, newChatEmpty, checkpointSettings?.mode) {
         val path = newChatProjectPath ?: return@LaunchedEffect
         if (!newChatEmpty) return@LaunchedEffect
         if (checkpointSettings?.mode != com.example.gemini.data.checkpoint.CheckpointSettings.MODE_SELECTED) return@LaunchedEffect
