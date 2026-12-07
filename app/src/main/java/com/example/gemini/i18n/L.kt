@@ -27,7 +27,14 @@ object L {
     }
 
     object common {
+        val allow: String = "Allow"
+        val always: String = "Always"
+        val cancel: String = "Cancel"
         val close: String = "Close"
+        val copied: String = "Copied"
+        val done: String = "Done"
+        val name: String = "Name"
+        val never: String = "Never"
         val off: String = "Off"
         val on: String = "On"
     }
@@ -131,7 +138,7 @@ object L {
             val livelySub: String = "Stays animated for 15 s after each touch or trick · 30 fps while floating"
             val alwaysSub: String = "Never goes still: it keeps bobbing and breathing the whole time"
             val customSub: String = "Your own mix of the values below"
-            fun alwaysWarning(fps: String): String = "Always animated: the pet is drawn up to {fps} times a second for as long as the app is open. This uses some battery all the time.".replace("{fps}", fps)
+            fun alwaysWarning(fps: Int): String = "Always animated: the pet is drawn up to {fps} times a second for as long as the app is open. This uses some battery all the time.".replace("{fps}", fps.toString())
             val goStill: String = "Goes still after"
             val idleFps: String = "Frame rate while floating"
             val moveFps: String = "Frame rate while moving"

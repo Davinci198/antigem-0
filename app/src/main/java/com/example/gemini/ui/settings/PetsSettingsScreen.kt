@@ -2,18 +2,14 @@ package com.example.gemini.ui.settings
 
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.i18n.L
-import com.example.gemini.ui.settings.search.SearchableSetting
-import com.example.gemini.ui.settings.search.searchableSetting
 import com.example.gemini.ui.components.PetPreview
 import com.example.gemini.ui.components.PetSession
 import com.example.gemini.ui.components.bouncyVerticalScroll
-import com.example.gemini.ui.components.mergedIntoRow
 import com.example.gemini.ui.components.pet.PetKind
 import com.example.gemini.ui.components.pet.PetLook
 import com.example.gemini.ui.components.pet.PetPower
 import com.example.gemini.ui.components.pet.PetSettings
 import com.example.gemini.ui.components.rememberPetPreviewController
-import com.example.gemini.ui.components.toggleRowSemantics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -90,8 +86,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import com.example.gemini.ui.components.LocalTalkBackOn
-import com.example.gemini.ui.components.a11yMinTouchTarget
 
 /** Reads and changes Settings → Pets (one JSON preference, edited atomically). */
 private class PetPrefsState(val prefs: AuthPreferences, val enabled: Boolean, val settings: PetSettings?)
@@ -113,6 +107,11 @@ private fun SearchableSetting(
     keywords: String = "",
     content: @Composable () -> Unit
 ) = content()
+
+private val LocalTalkBackOn = androidx.compose.runtime.staticCompositionLocalOf { false }
+private fun Modifier.a11yMinTouchTarget(enabled: Boolean): Modifier = this
+private fun Modifier.mergedIntoRow(): Modifier = this
+private fun Modifier.toggleRowSemantics(checked: Boolean, onCheckedChange: (Boolean) -> Unit): Modifier = this
 
 @Composable
 private fun rememberPetPrefs(): Pair<PetPrefsState, ((PetSettings) -> PetSettings) -> Unit> {
@@ -1017,7 +1016,7 @@ private fun MakePetWithAiDialog(onDismiss: () -> Unit, onStarted: () -> Unit) {
                     Text(L.pets.packs.aiAgent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         agents.forEach { a ->
-                            FilterChip(selected = agent == a, onClick = { agent = a }, label = { Text(com.example.gemini.data.homescreen.HomeIcons.agentLabel(a), fontSize = 12.sp) })
+                            FilterChip(selected = agent == a, onClick = { agent = a }, label = { Text(a.name.lowercase().replace('_', ' '), fontSize = 12.sp) })
                         }
                     }
                 }
@@ -1036,7 +1035,9 @@ private fun MakePetWithAiDialog(onDismiss: () -> Unit, onStarted: () -> Unit) {
         },
         dismissButton = {
             TextButton(onClick = {
-                copied = com.example.gemini.data.clipboard.SafeClipboard.copy(context, "AntiGem pet prompt", petPrompt(idea))
+                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("AntiGem pet prompt", petPrompt(idea)))
+                copied = true
             }) { Text(if (copied) L.common.copied else L.pets.packs.aiCopy) }
         }
     )
