@@ -1,5 +1,9 @@
 package com.example.gemini.ui.dsh
 
+import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -18,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Hub
@@ -63,6 +68,8 @@ import androidx.compose.ui.unit.sp
 import com.example.gemini.data.agent.dsh.DshApprovals
 import com.example.gemini.data.agent.dsh.DshWebLink
 import com.example.gemini.theme.AppColors
+import com.example.gemini.ui.browser.BrowserSessionManager
+import com.example.gemini.ui.chat.ChatViewModelHolder
 import com.example.gemini.ui.claude.ClaudeCard
 import com.example.gemini.ui.claude.PickerOption
 import com.example.gemini.ui.components.AppToastHelper
@@ -564,15 +571,38 @@ private fun DshBrowserLinkDialog(ctl: DshSettingsController, onDismiss: () -> Un
                     enabled = !busy,
                     colors = ButtonDefaults.buttonColors(containerColor = DshAccent, contentColor = Color.White)
                 ) { Text(DshL.dsh.chatUi.restartNow) }
-                l != null && l.success && l.url.isNotBlank() -> Button(
-                    onClick = {
+                l != null && l.success && l.url.isNotBlank() -> Column(horizontalAlignment = Alignment.End) {
+                    Button(
+                        onClick = {
+                            BrowserSessionManager.instance.openUrl(l.url, newTab = true)
+                            (context.applicationContext as? Application)?.let { app ->
+                                ChatViewModelHolder.get(app).requestViewMode("BROWSER")
+                            }
+                            onDismiss()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = DshAccent, contentColor = Color.White)
+                    ) {
+                        Icon(Icons.Outlined.Language, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(DshL.dsh.chatUi.inTheAppsBrowser)
+                    }
+                    TextButton(onClick = {
                         runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(l.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
                         onDismiss()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = DshAccent, contentColor = Color.White)
-                ) { Text(DshL.dsh.chatUi.inYourBrowser) }
+                    }) { Text(DshL.dsh.chatUi.inYourBrowser) }
+                    TextButton(onClick = {
+                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
+                            ?.setPrimaryClip(ClipData.newPlainText("DeepSeek Harness", l.url))
+                        AppToastHelper.showToast(DshL.dsh.chatUi.linkCopied, ChatToastType.SUCCESS)
+                        onDismiss()
+                    }) {
+                        Icon(Icons.Outlined.ContentCopy, null, Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(DshL.dsh.chatUi.copyTheLink)
+                    }
+                }
                 else -> TextButton(onClick = { scope.launch { load() } }, enabled = !loading) { Text(DshL.dsh.chatUi.tryAgain) }
             }
         },

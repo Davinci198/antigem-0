@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -44,36 +43,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.gemini.data.agent.dsh.DshPluginsAnswer
-import com.example.gemini.data.agent.opencode.a
-import com.example.gemini.data.agent.opencode.bool
-import com.example.gemini.data.agent.opencode.long
-import com.example.gemini.data.agent.opencode.o
-import com.example.gemini.data.agent.opencode.obj
-import com.example.gemini.data.agent.opencode.str
-import com.example.gemini.theme.QuotaAmber
-import com.example.gemini.theme.QuotaRed
-import com.example.gemini.ui.claude.ClaudeCard
-import com.example.gemini.ui.components.AppToastHelper
-import com.example.gemini.ui.components.ChatToastType
-import com.example.gemini.ui.components.DshAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -82,11 +67,40 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+
+import com.example.gemini.data.agent.dsh.DshPluginsAnswer
+import com.example.gemini.data.agent.opencode.a
+import com.example.gemini.data.agent.opencode.bool
+import com.example.gemini.data.agent.opencode.long
+import com.example.gemini.data.agent.opencode.o
+import com.example.gemini.data.agent.opencode.obj
+import com.example.gemini.data.agent.opencode.str
+import com.example.gemini.data.agent.dsh.DshSettings
+import com.example.gemini.theme.QuotaAmber
+import com.example.gemini.theme.QuotaGreen
+import com.example.gemini.theme.QuotaRed
+import com.example.gemini.ui.claude.ClaudeCard
+import com.example.gemini.ui.components.AppToastHelper
+import com.example.gemini.ui.components.ChatToastType
+import com.example.gemini.ui.components.DshAccent
+
+// Settings → DeepSeek Harness → Plugins. dsh's own plugin manager (pnpm installs into AntiGem's dsh profile, bundle and
+// plugin switches) through the bridge's /api/dsh/plugins routes. There is no hot reload: a change applies when dsh
+// restarts, which the bridge does on dsh's next idle use (or at once with "Restart now"). Result shapes: dsh's
+// @deepseek-ai/dsh-plugin-manager types (BundleInfo, PluginInfo, ChangeResult, PluginSpecInspection, PluginVersionList,
+// PluginUpdateResult, PluginInstallCancellation, install-state / install-log / update-state progress).
 
 private fun dpToast(msg: String, ok: Boolean = true) =
     AppToastHelper.showToast(msg, if (ok) ChatToastType.SUCCESS else ChatToastType.ERROR)
 
+/** The most log lines kept for a running install or update (older ones drop off). */
+private const val DP_MAX_LOG_LINES = 200
 private const val DP_MAX_LINE_CHARS = 400
 private const val DP_INSTALL = "install"
 private const val DP_UPDATE = "update"
@@ -157,6 +171,28 @@ private data class DpVersion(
 /** The newer versions of [bundle], or why there are none ([refused]). */
 private data class DpVersionPick(val bundle: DpBundle, val installed: String?, val versions: List<DpVersion>, val omitted: Int, val refused: String?)
 
+/** An install or update with its live log (`settings.pluginEvents` items under [requestId]). */
+private data class DpJob(
+    val requestId: String,
+    val kind: String,
+    /** What is installed / updated, as shown. */
+    val target: String,
+    /** The spec (install) or package name (update). */
+    val spec: String,
+    val status: String = "",
+    val running: Boolean = true,
+    val cancelling: Boolean = false,
+    val lines: List<String> = emptyList(),
+    /** pnpm runs already seen (their command line is logged once). */
+    val runs: Set<String> = emptySet(),
+    /** After it ended: false for a failure (a cancel is not one). */
+    val ok: Boolean = false,
+    val result: String? = null,
+    val note: String? = null,
+    /** A failed install: packages whose install scripts wait for approval. */
+    val pendingBuilds: List<String> = emptyList()
+)
+
 /** A plugin manager change's outcome (dsh's ChangeResult). */
 private class DpOutcome(
     val application: String?,
@@ -186,7 +222,7 @@ private fun JsonElement?.dpLocalized(lang: String): String? {
     return text?.trim()?.takeIf { it.isNotEmpty() }
 }
 
-private fun dpUiLanguage(): String = Locale.getDefault().language.lowercase()
+private fun dpUiLanguage(): String = java.util.Locale.getDefault().language.lowercase()
 
 private fun dpParseList(answer: DshPluginsAnswer, lang: String): DpList {
     // AntiGem's own bundles (managed) and dsh's other app surfaces (unsupported) are not the user's to switch
@@ -243,7 +279,8 @@ private val DP_OFFICIAL_BARE = Regex("^@deepseek-ai/[a-z0-9._-]+$")
 
 /**
  * What the user typed, as dsh's spec parser takes it (`owner/repo` → `github:owner/repo`). dsh's own packages are
- * released together: one named without a version gets the installed dsh's ([dshVersion]).
+ * released together: one named without a version gets the installed dsh's ([dshVersion]), since npm's newest is
+ * often made for a newer dsh (its install then fails "made for another version").
  */
 private fun dpNormalizeSpec(raw: String, dshVersion: String = ""): String {
     val s = raw.trim()
@@ -254,6 +291,9 @@ private fun dpNormalizeSpec(raw: String, dshVersion: String = ""): String {
         else -> s
     }
 }
+
+private fun dpLines(text: String): List<String> =
+    text.replace(DP_ANSI, "").split('\n', '\r').mapNotNull { line -> line.trimEnd().takeIf { it.isNotBlank() }?.take(DP_MAX_LINE_CHARS) }
 
 private fun dpOutcome(result: JsonElement?): DpOutcome {
     val o = result.obj()
@@ -301,37 +341,158 @@ private fun dpPackageFailure(kind: String?): String? = when (kind) {
     else -> null
 }
 
-private fun dpVersionPick(b: DpBundle, result: JsonElement): DpVersionPick {
-    val o = result.obj()
-    val refused = o.str("errorCode")?.let { dpErrorText(it) } ?: o.str("refused")
-    val versions = o.a("versions").orEmpty().mapNotNull { v ->
-        val vo = v.obj() ?: return@mapNotNull null
-        val version = vo.str("version") ?: return@mapNotNull null
-        DpVersion(
-            version = version,
-            tags = vo.a("tags").dpStrings(),
-            prerelease = vo.bool("prerelease") == true,
-            deprecated = vo.str("deprecated"),
-            bundle = vo.bool("bundle") == true,
-            incompatible = vo.bool("incompatible") == true,
-            published = vo.str("published")
-        )
-    }
-    return DpVersionPick(b, o.str("installed"), versions, o.long("omitted")?.toInt() ?: 0, refused)
+private fun dpProblemText(problem: String?): String = when (problem) {
+    "invalid-spec" -> DshL.dsh.plugins.notAPackageNameRepositoryOr
+    "already-installed" -> DshL.dsh.plugins.alreadyInstalled
+    "not-found" -> DshL.dsh.plugins.notFound
+    "not-a-package" -> DshL.dsh.plugins.notAPackage
+    "not-a-bundle" -> DshL.dsh.plugins.notADeepseekHarnessPluginBundle
+    "network" -> DshL.dsh.plugins.theRegistryCouldNotBeReached
+    else -> DshL.dsh.plugins.cantBeInstalled
 }
 
-// ---- page
+private fun dpKindText(kind: String?): String? = when (kind) {
+    "registry" -> "npm package"
+    "git" -> DshL.dsh.plugins.gitRepository
+    "tarball" -> DshL.dsh.plugins.packageArchive
+    "path" -> DshL.dsh.plugins.folderOnTheServer
+    else -> null
+}
+
+private fun dpAvailabilityText(b: DpBundle): String? = when {
+    b.installed && b.missing -> DshL.dsh.plugins.itsFilesAreMissing
+    b.availability == "installation" -> DshL.common.builtIn
+    b.availability == "profile" -> DshL.common.installed
+    b.missing -> DshL.common.notInstalled
+    else -> null
+}
+
+private fun dpInstallFailed(why: String?): String = if (why.isNullOrBlank()) DshL.dsh.plugins.installFailed else DshL.dsh.plugins.installFailedWhy(why)
+
+private fun dpUpdateFailed(why: String?): String = if (why.isNullOrBlank()) DshL.dsh.plugins.updateFailed else DshL.dsh.plugins.updateFailedWhy(why)
+
+private fun dpInspectView(spec: String, result: JsonElement): DpInspect {
+    val o = result.obj()
+    if (o.str("status") == "refused") {
+        return DpInspect(spec, false, dpProblemText(o.str("problem")), listOfNotNull(o.str("reason")?.take(400)))
+    }
+    val name = o.str("name")
+    val version = o.str("version")
+    val title = if (name != null && version != null) "$name $version" else name ?: spec
+    val bundle = o.bool("bundle")
+    val lines = listOfNotNull(
+        o.str("description")?.takeIf { it.isNotBlank() },
+        dpKindText(o.str("kind")),
+        when (bundle) {
+            true -> DshL.dsh.plugins.aDeepseekHarnessPluginBundle
+            false -> DshL.dsh.plugins.notAPluginBundleDeepseekHarness
+            null -> DshL.dsh.plugins.whetherItIsAPluginBundle
+        },
+        o.str("host")?.let { host -> DshL.dsh.plugins.downloadedFromHost(host) }
+    )
+    return DpInspect(spec, bundle != false, title, lines)
+}
+
+private fun dpVersionPick(b: DpBundle, result: JsonElement): DpVersionPick {
+    val o = result.obj()
+    if (o.str("status") != "listed") {
+        val why = when (o.str("problem")) {
+            "not-updatable" -> DshL.dsh.plugins.thisPluginCantBeUpdatedFrom
+            "not-found" -> DshL.dsh.plugins.notFoundOnTheRegistry
+            "network" -> DshL.dsh.plugins.theRegistryCouldNotBeReached
+            else -> DshL.dsh.plugins.couldNotListTheVersions
+        }
+        val reason = o.str("reason")?.trim()
+        return DpVersionPick(b, null, emptyList(), 0, if (reason.isNullOrEmpty()) why else "$why: $reason")
+    }
+    val versions = o.a("versions").orEmpty().mapNotNull { e ->
+        val v = e.obj() ?: return@mapNotNull null
+        val version = v.str("version") ?: return@mapNotNull null
+        DpVersion(
+            version = version,
+            tags = v.a("tags").dpStrings(),
+            prerelease = v.bool("prerelease") == true,
+            deprecated = v.str("deprecated")?.takeIf { it.isNotBlank() },
+            bundle = v.bool("bundle") != false,
+            incompatible = v["incompatible"] is JsonObject,
+            published = v.str("publishedAt")?.take(10)
+        )
+    }.distinctBy { it.version }
+    return DpVersionPick(b, o.str("installed"), versions, o.long("omitted")?.toInt() ?: 0, null)
+}
+
+private fun dpInstallPhase(ev: JsonObject): String? = when (ev.str("phase")) {
+    "installing" -> {
+        val attempt = ev.o("attempt")
+        val registry = attempt.str("registry")
+        val index = attempt.long("index") ?: 0L
+        val total = attempt.long("total") ?: 0L
+        when {
+            registry == null -> DshL.common.installing
+            total > 1 -> DshL.dsh.plugins.installingFromRegistryTryIndexOf(registry, index, total)
+            else -> DshL.dsh.plugins.installingFromRegistry(registry)
+        }
+    }
+    "cancelling" -> DshL.dsh.plugins.cancelling
+    "applying" -> DshL.dsh.plugins.applying
+    else -> null
+}
+
+private fun dpUpdateStep(step: String?): String? = when (step) {
+    "checking" -> DshL.dsh.plugins.checkingTheNewVersion
+    "removing" -> DshL.dsh.plugins.removingTheInstalledVersion
+    "installing" -> DshL.dsh.plugins.installingTheNewVersion
+    "restoring" -> DshL.dsh.plugins.puttingTheInstalledVersionBack
+    else -> null
+}
+
+/** One live progress item (`{type:"plugin", event, requestId, phase?, step?, jobId?, argv?, output?, exitCode?}`). */
+private fun DpJob.withEvent(ev: JsonObject): DpJob {
+    val add = ArrayList<String>()
+    var newStatus = status
+    var newRuns = runs
+    when (ev.str("event")) {
+        "install-state" -> dpInstallPhase(ev)?.let { text ->
+            newStatus = text
+            add += "• $text"
+        }
+        "update-state" -> dpUpdateStep(ev.str("step"))?.let { text ->
+            newStatus = text
+            add += "• $text"
+        }
+        "install-log" -> {
+            val run = ev.str("jobId")
+            if (run != null && run !in newRuns) {
+                newRuns = newRuns + run
+                val command = ev.a("argv").dpStrings().joinToString(" ")
+                if (command.isNotEmpty()) add += "\$ $command"
+            }
+            ev.str("output")?.let { add += dpLines(it) }
+            ev.long("exitCode")?.let { code -> add += DshL.dsh.plugins.exitCodeCode(code) }
+        }
+    }
+    if (add.isEmpty() && newStatus == status) return this
+    val all = (lines + add).let { if (it.size > DP_MAX_LOG_LINES) it.takeLast(DP_MAX_LOG_LINES) else it }
+    return copy(status = newStatus, lines = all, runs = newRuns)
+}
+
+private fun DpJob.finished(ok: Boolean, result: String, pendingBuilds: List<String> = emptyList(), outputTail: String? = null, note: String? = null): DpJob {
+    // no live lines (the event stream missed them): pnpm's own output tail from the answer
+    val extra = if (lines.isEmpty() && outputTail != null) dpLines(outputTail).takeLast(40) else emptyList()
+    return copy(running = false, cancelling = false, ok = ok, result = result, note = note, pendingBuilds = pendingBuilds, lines = lines + extra)
+}
 
 /**
- * Settings → DeepSeek Harness → Plugins. dsh's own plugin manager through the bridge's /api/dsh/plugins routes.
- * There is no hot reload: a change applies when dsh restarts, which the bridge does on dsh's next idle use (or at once
- * with "Restart now").
+ * Settings → DeepSeek Harness → Plugins: dsh's bundles (shipped ones to switch on, installed plugins, official ones to
+ * download) with their plugin rows, install by npm name / GitHub repo / URL with the live pnpm log, update, remove.
+ * Changes apply when dsh restarts (by itself once no reply runs, or now with "Restart now").
  */
 @Composable
 fun DshPluginsPage(ctl: DshSettingsController) {
     val client = ctl.client
     val settings = ctl.settings
-    val dshVersion = ""
+    // dsh's own packages are installed in the version of the dsh that runs them
+    val dshVersion = ctl.status.collectAsState().value?.version.orEmpty()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
@@ -341,6 +502,9 @@ fun DshPluginsPage(ctl: DshSettingsController) {
     var loading by remember { mutableStateOf(false) }
     // the list call starts (or restarts) dsh when needed: ~15 s
     var slow by remember { mutableStateOf(false) }
+    // the bridge answered with the list it read last (dsh is starting): the live list replaces it once dsh runs
+    var cachedShown by remember { mutableStateOf(false) }
+    val loadGen = remember { AtomicInteger() }
     val ops = remember { mutableStateMapOf<String, String>() } // bundle name / "p:" + entry id → running action
     var expanded by remember { mutableStateOf(emptySet<String>()) }
     var showUnlisted by remember { mutableStateOf(false) }
@@ -353,8 +517,10 @@ fun DshPluginsPage(ctl: DshSettingsController) {
     var spec by remember { mutableStateOf("") }
     var inspecting by remember { mutableStateOf(false) }
     var inspect by remember { mutableStateOf<DpInspect?>(null) }
-    var installing by remember { mutableStateOf(false) }
-    var installResult by remember { mutableStateOf<String?>(null) }
+    var job by remember { mutableStateOf<DpJob?>(null) }
+    // the list only re-runs when a job card comes or goes, not on every log line
+    val hasJob by remember { derivedStateOf { job != null } }
+    val jobRunning by remember { derivedStateOf { job?.running == true } }
 
     var toRemove by remember { mutableStateOf<DpBundle?>(null) }
     var versionPick by remember { mutableStateOf<DpVersionPick?>(null) }
@@ -362,16 +528,22 @@ fun DshPluginsPage(ctl: DshSettingsController) {
     LaunchedEffect(settingsPending) { if (settingsPending) pending = true }
 
     suspend fun reload() {
+        val gen = loadGen.incrementAndGet()
         loading = true
-        slow = false
-        val timer = scope.launch { delay(2_500); slow = true }
         val lang = dpUiLanguage()
+        val timer = scope.launch {
+            delay(2_500)
+            if (loadGen.get() == gen) slow = true
+        }
         val r = withContext(Dispatchers.Default) {
             client.plugins().mapCatching { ans -> Triple(ans.restartPending, dpParseList(ans, lang), ans.cached) }
         }
         timer.cancel()
-        r.onSuccess { (restart, list, _) ->
+        if (loadGen.get() != gen) return
+        r.onSuccess { (restart, list, cached) ->
             data = list
+            cachedShown = cached
+            // the bridge's answer is what dsh runs right now (an idle dsh was just restarted with the changes)
             pending = restart
             error = null
         }.onFailure { error = it.message ?: DshL.dsh.plugins.couldNotListThePlugins }
@@ -419,56 +591,94 @@ fun DshPluginsPage(ctl: DshSettingsController) {
 
     fun removeBundle(b: DpBundle) = change(b.name, "remove", { client.removePlugin(b.name) }) { DshL.dsh.plugins.removedTitle(b.title) }
 
-    fun install(installSpec: String) {
-        if (installing || installSpec.isBlank()) return
-        installing = true
-        installResult = null
+    fun install(installSpec: String, label: String, approved: List<String> = emptyList()) {
+        if (job?.running == true || installSpec.isBlank()) return
+        val id = "agm-${UUID.randomUUID()}"
+        job = DpJob(id, DP_INSTALL, label, installSpec, status = DshL.common.installing)
+        scope.launch { listState.animateScrollToItem(0) }
         scope.launch {
-            val r = withContext(Dispatchers.Default) { client.installPlugin(installSpec, "agm-${System.currentTimeMillis()}") }
+            val r = withContext(Dispatchers.Default) { client.installPlugin(installSpec, id, approved) }
+            val cur = job?.takeIf { it.requestId == id }
             r.onSuccess { ans ->
                 val out = dpOutcome(ans.result)
                 if (ans.restartPending || out.restart) pending = true
+                val name = if (label != installSpec) label else out.bundle ?: label
                 val text = when {
                     out.cancelled -> DshL.dsh.plugins.installCancelled
-                    out.ok -> DshL.dsh.plugins.installedName(out.bundle ?: installSpec)
+                    out.ok -> DshL.dsh.plugins.installedName(name)
                     else -> dpInstallFailed(out.message)
                 }
-                installResult = text
+                if (cur != null) job = cur.finished(out.ok || out.cancelled, text, if (out.ok) emptyList() else out.pendingBuilds, out.outputTail)
                 if (out.ok) {
                     dpToast(text)
-                    spec = ""
-                    inspect = null
+                    if (dpNormalizeSpec(spec, dshVersion) == installSpec) {
+                        spec = ""
+                        inspect = null
+                    }
                 } else if (!out.cancelled) dpToast(text, ok = false)
-            }.onFailure {
-                val text = dpInstallFailed(it.message)
-                installResult = text
+            }.onFailure { e ->
+                val text = dpInstallFailed(e.message)
+                if (cur != null) job = cur.finished(false, text)
                 dpToast(text, ok = false)
             }
-            installing = false
             reload()
         }
     }
 
     fun updateBundle(b: DpBundle, version: String) {
-        if (ops.containsKey(b.name)) return
+        if (job?.running == true) return
+        val id = "agm-${UUID.randomUUID()}"
+        job = DpJob(id, DP_UPDATE, b.title, b.name, status = DshL.common.updating)
         ops[b.name] = "update"
+        scope.launch { listState.animateScrollToItem(0) }
         scope.launch {
-            withContext(Dispatchers.Default) { client.updatePlugin(b.name, version, "agm-${System.currentTimeMillis()}") }
-                .onSuccess { ans ->
-                    val o = ans.result.obj()
-                    val out = dpOutcome(o?.get("result") ?: ans.result)
-                    if (ans.restartPending || out.restart) pending = true
-                    val to = o.str("to") ?: version
-                    val text = when {
-                        out.cancelled -> DshL.dsh.plugins.updateCancelled
-                        out.ok -> DshL.dsh.plugins.updatedTitleToTo(b.title, to)
-                        else -> dpUpdateFailed(out.message)
-                    }
-                    if (!out.cancelled) dpToast(text, ok = out.ok)
+            val r = withContext(Dispatchers.Default) { client.updatePlugin(b.name, version, id) }
+            val cur = job?.takeIf { it.requestId == id }
+            r.onSuccess { ans ->
+                // {from, to, step, result: ChangeResult, restore?: ChangeResult}
+                val o = ans.result.obj()
+                val out = dpOutcome(o?.get("result") ?: ans.result)
+                val restore = o?.get("restore")?.let { dpOutcome(it) }
+                if (ans.restartPending || out.restart) pending = true
+                val to = o.str("to") ?: version
+                val text = when {
+                    out.cancelled -> DshL.dsh.plugins.updateCancelled
+                    out.ok -> DshL.dsh.plugins.updatedTitleToTo(b.title, to)
+                    else -> dpUpdateFailed(out.message)
                 }
-                .onFailure { dpToast(dpUpdateFailed(it.message), ok = false) }
+                val note = when {
+                    restore == null -> null
+                    restore.ok -> DshL.dsh.plugins.theInstalledVersionWasPutBack
+                    else -> DshL.dsh.plugins.puttingTheInstalledVersionBackFailed
+                }
+                if (cur != null) job = cur.finished(out.ok || out.cancelled, text, outputTail = out.outputTail, note = note)
+                if (!out.cancelled) dpToast(text, ok = out.ok)
+            }.onFailure { e ->
+                val text = dpUpdateFailed(e.message)
+                if (cur != null) job = cur.finished(false, text)
+                dpToast(text, ok = false)
+            }
             ops.remove(b.name)
             reload()
+        }
+    }
+
+    fun cancelJob() {
+        val j = job ?: return
+        if (!j.running || j.cancelling) return
+        job = j.copy(cancelling = true)
+        scope.launch {
+            withContext(Dispatchers.Default) { client.cancelPluginInstall(j.requestId) }
+                .onSuccess { ans ->
+                    // cancelled: the install call itself answers "cancelled" once its files are restored
+                    when (ans.result.obj().str("status")) {
+                        "too-late" -> dpToast(DshL.dsh.plugins.tooLateToCancelItIs, ok = false)
+                        "not-running" -> dpToast(DshL.dsh.plugins.nothingToCancelRightNow, ok = false)
+                        else -> {}
+                    }
+                }
+                .onFailure { dpToast(it.message ?: DshL.common.failed, ok = false) }
+            job?.takeIf { it.requestId == j.requestId && it.running }?.let { job = it.copy(cancelling = false) }
         }
     }
 
@@ -504,6 +714,24 @@ fun DshPluginsPage(ctl: DshSettingsController) {
     }
 
     LaunchedEffect(Unit) { reload() }
+    // the saved list is on screen while dsh starts: read the live one once it runs
+    val dshRunning = ctl.status.collectAsState().value?.running == true
+    LaunchedEffect(dshRunning, cachedShown) { if (dshRunning && cachedShown) reload() }
+    LaunchedEffect(cachedShown) {
+        while (cachedShown) {
+            delay(4_000)
+            ctl.refreshStatus()
+        }
+    }
+
+    // live install / update progress (never replayed: collected for as long as the page is open)
+    LaunchedEffect(Unit) {
+        settings.pluginEvents.collect { ev ->
+            val j = job ?: return@collect
+            val id = ev.str("requestId") ?: ev.str("request_id")
+            if (j.running && id == j.requestId) job = j.withEvent(ev)
+        }
+    }
 
     val d = data
     LazyColumn(
@@ -512,13 +740,16 @@ fun DshPluginsPage(ctl: DshSettingsController) {
     ) {
         item(key = "head") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(DshL.dsh.plugins.pluginsAddToolsServicesAndPanels, fontSize = 12.sp, color = muted, modifier = Modifier.weight(1f))
+                Text(
+                    DshL.dsh.plugins.pluginsAddToolsServicesAndPanels,
+                    fontSize = 12.sp, color = muted, modifier = Modifier.weight(1f)
+                )
                 IconButton(onClick = { scope.launch { reload() } }, enabled = !loading) {
                     Icon(Icons.Outlined.Refresh, DshL.common.refresh)
                 }
             }
         }
-        if (loading) item(key = "loading") { DpLoading(hasData = d != null, slow = slow) }
+        if (loading || cachedShown) item(key = "loading") { DpLoading(hasData = d != null, slow = slow || cachedShown) }
         error?.let { e ->
             item(key = "error") {
                 Column {
@@ -531,6 +762,16 @@ fun DshPluginsPage(ctl: DshSettingsController) {
             }
         }
         if (pending) item(key = "restart") { DpRestartBanner(restarting) { confirmRestart = true } }
+        if (hasJob) item(key = "job") {
+            job?.let { j ->
+                DpJobCard(
+                    j,
+                    onCancel = { cancelJob() },
+                    onClose = { job = null },
+                    onApprove = { install(j.spec, j.target, j.pendingBuilds) }
+                )
+            }
+        }
         item(key = "install") {
             val normalized = dpNormalizeSpec(spec, dshVersion)
             DpInstallCard(
@@ -542,10 +783,9 @@ fun DshPluginsPage(ctl: DshSettingsController) {
                 },
                 inspecting = inspecting,
                 inspect = inspect?.takeIf { it.spec == normalized },
-                busy = installing,
-                result = installResult,
+                busy = jobRunning,
                 onCheck = { inspectSpec() },
-                onInstall = { install(normalized) }
+                onInstall = { install(normalized, normalized) }
             )
         }
         if (d != null) {
@@ -563,13 +803,13 @@ fun DshPluginsPage(ctl: DshSettingsController) {
                     plugins = d.plugins,
                     ops = ops,
                     open = b.name in expanded,
-                    busy = installing,
+                    busy = jobRunning,
                     onOpen = { expanded = if (b.name in expanded) expanded - b.name else expanded + b.name },
                     onToggle = { on -> toggleBundle(b, on) },
                     onTogglePlugin = { row, entryId, on -> togglePlugin(row, entryId, on) },
                     onUpdate = { openVersions(b) },
                     onRemove = { toRemove = b },
-                    onInstall = { b.installSpec?.let { s -> install(s) } }
+                    onInstall = { b.installSpec?.let { s -> install(s, b.title) } }
                 )
             }
 
@@ -579,8 +819,8 @@ fun DshPluginsPage(ctl: DshSettingsController) {
             if (shipped.isNotEmpty()) {
                 item(key = "h_shipped") {
                     SearchableSetting(
-                        com.example.gemini.ui.settings.SettingsSection.DSH, DshL.dsh.plugins.shippedWithDeepseekHarness,
-                        hint = DshL.dsh.plugins.switchedOnABundleLoadsWhen, keywords = "bundled builtin plugins", page = "PLUGINS"
+                        com.example.gemini.ui.settings.SettingsSection.DSH, DshL.dsh.plugins.shippedWithDeepseekHarness, hint = DshL.dsh.plugins.switchedOnABundleLoadsWhen,
+                        keywords = "bundled builtin plugins", page = "PLUGINS"
                     ) {
                         DpSection(DshL.dsh.plugins.shippedWithDeepseekHarness, DshL.dsh.plugins.switchedOnABundleLoadsWhen)
                     }
@@ -589,10 +829,7 @@ fun DshPluginsPage(ctl: DshSettingsController) {
             }
             if (offered.isNotEmpty()) {
                 item(key = "h_offered") {
-                    SearchableSetting(
-                        com.example.gemini.ui.settings.SettingsSection.DSH, DshL.dsh.plugins.officialPluginsToDownload,
-                        keywords = "download install", page = "PLUGINS"
-                    ) {
+                    SearchableSetting(com.example.gemini.ui.settings.SettingsSection.DSH, DshL.dsh.plugins.officialPluginsToDownload, keywords = "download install", page = "PLUGINS") {
                         DpSection(DshL.dsh.plugins.officialPluginsToDownload)
                     }
                 }
@@ -603,7 +840,11 @@ fun DshPluginsPage(ctl: DshSettingsController) {
                     Text(if (showUnlisted) DshL.dsh.plugins.showFewer else DshL.dsh.plugins.showUnlistedMore(unlisted), color = DshAccent)
                 }
             }
-            item(key = "foot") { DpHint(DshL.dsh.plugins.pluginsAreNpmPackagesInstalledWith) }
+            item(key = "foot") {
+                DpHint(
+                    DshL.dsh.plugins.pluginsAreNpmPackagesInstalledWith
+                )
+            }
         }
     }
 
@@ -633,9 +874,17 @@ fun DshPluginsPage(ctl: DshSettingsController) {
         AlertDialog(
             onDismissRequest = { toRemove = null },
             title = { Text("Remove ${b.title}?", fontWeight = FontWeight.Bold) },
-            text = { Text(DshL.dsh.plugins.itIsUninstalledFromDeepseekHarness, fontSize = 13.5.sp) },
+            text = {
+                Text(
+                    DshL.dsh.plugins.itIsUninstalledFromDeepseekHarness,
+                    fontSize = 13.5.sp
+                )
+            },
             confirmButton = {
-                TextButton(onClick = { toRemove = null; removeBundle(b) }) { Text(DshL.common.remove, color = QuotaRed) }
+                TextButton(onClick = {
+                    toRemove = null
+                    removeBundle(b)
+                }) { Text(DshL.common.remove, color = QuotaRed) }
             },
             dismissButton = { TextButton(onClick = { toRemove = null }) { Text(DshL.common.cancel) } }
         )
@@ -648,36 +897,6 @@ fun DshPluginsPage(ctl: DshSettingsController) {
         }
     }
 }
-
-private fun dpInstallFailed(why: String?): String =
-    if (why.isNullOrBlank()) DshL.dsh.plugins.installFailed else DshL.dsh.plugins.installFailedWhy(why)
-
-private fun dpUpdateFailed(why: String?): String =
-    if (why.isNullOrBlank()) DshL.dsh.plugins.updateFailed else DshL.dsh.plugins.updateFailedWhy(why)
-
-private fun dpInspectView(spec: String, result: JsonElement): DpInspect {
-    val o = result.obj()
-    val ok = o?.str("status") != "not-found"
-    val title = o?.o("meta")?.get("title").dpLocalized(dpUiLanguage())
-        ?: o?.str("bundle")
-        ?: spec
-    val lines = listOfNotNull(
-        o?.str("version")?.let { "v$it" },
-        o?.str("description")?.takeIf { it.isNotBlank() },
-        o?.str("status")?.takeIf { it != "ok" }
-    )
-    return DpInspect(spec, ok, title, lines)
-}
-
-private fun dpAvailabilityText(b: DpBundle): String? = when {
-    b.installed && b.missing -> DshL.dsh.plugins.itsFilesAreMissing
-    b.availability == "installation" -> DshL.common.builtIn
-    b.availability == "profile" -> DshL.common.installed
-    b.missing -> DshL.common.notInstalled
-    else -> null
-}
-
-// ---- small pieces
 
 @Composable
 private fun DpHint(text: String, maxLines: Int = Int.MAX_VALUE) {
@@ -756,6 +975,66 @@ private fun DpRestartBanner(restarting: Boolean, onRestart: () -> Unit) {
 }
 
 @Composable
+private fun DpLogBox(lines: List<String>, follow: Boolean) {
+    val text = remember(lines) { lines.joinToString("\n") }
+    val scroll = rememberScrollState()
+    LaunchedEffect(scroll, follow) {
+        // keep the newest line in view while it runs (a finished log opens at its end)
+        snapshotFlow { scroll.maxValue }.collect { max ->
+            if (max < Int.MAX_VALUE && (follow || scroll.value == 0)) runCatching { scroll.scrollTo(max) }
+        }
+    }
+    Box(
+        Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(max = 220.dp).clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)).verticalScroll(scroll).padding(8.dp)
+    ) {
+        Text(
+            text, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, lineHeight = 14.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)
+        )
+    }
+}
+
+@Composable
+private fun DpJobCard(j: DpJob, onCancel: () -> Unit, onClose: () -> Unit, onApprove: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    ClaudeCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (j.running) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = DshAccent)
+                Spacer(Modifier.width(10.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(j.target, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (j.running) j.status.ifBlank { DshL.common.working } else j.result.orEmpty(),
+                    fontSize = 12.sp,
+                    color = if (!j.running && !j.ok) MaterialTheme.colorScheme.error else muted
+                )
+                j.note?.let { DpHint(it) }
+            }
+            if (j.running) TextButton(onClick = onCancel, enabled = !j.cancelling) { Text(DshL.common.cancel) }
+            else TextButton(onClick = onClose) { Text(DshL.common.close) }
+        }
+        if (j.lines.isNotEmpty()) DpLogBox(j.lines, follow = j.running)
+        else if (j.running) DpHint(DshL.dsh.plugins.waitingForTheFirstOutput)
+        if (!j.running && j.kind == DP_INSTALL && j.pendingBuilds.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(DshL.dsh.plugins.itWantsToRunTheInstall, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                j.pendingBuilds.joinToString("\n"), fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+            DpHint(DshL.dsh.plugins.installScriptsRunOnTheServer)
+            Button(
+                onClick = onApprove, modifier = Modifier.padding(top = 6.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = DshAccent)
+            ) { Text(DshL.dsh.plugins.allowAndInstall, fontSize = 12.sp) }
+        }
+    }
+}
+
+@Composable
 private fun DpInstallCard(
     spec: String,
     normalized: String,
@@ -763,14 +1042,13 @@ private fun DpInstallCard(
     inspecting: Boolean,
     inspect: DpInspect?,
     busy: Boolean,
-    result: String?,
     onCheck: () -> Unit,
     onInstall: () -> Unit
 ) {
     val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
     ClaudeCard(Modifier.searchableSetting(
-        com.example.gemini.ui.settings.SettingsSection.DSH, DshL.dsh.plugins.installAPlugin,
-        hint = DshL.dsh.plugins.anNpmPackageNameAGithub, keywords = "npm github package add", page = "PLUGINS"
+        com.example.gemini.ui.settings.SettingsSection.DSH, DshL.dsh.plugins.installAPlugin, hint = DshL.dsh.plugins.anNpmPackageNameAGithub,
+        keywords = "npm github package add", page = "PLUGINS"
     )) {
         Text(DshL.dsh.plugins.installAPlugin, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         DpHint(DshL.dsh.plugins.anNpmPackageNameAGithub)
@@ -807,7 +1085,6 @@ private fun DpInstallCard(
                 v.lines.forEach { line -> Text(line, fontSize = 11.5.sp, color = muted) }
             }
         }
-        result?.let { Text(it, fontSize = 12.sp, color = muted, modifier = Modifier.padding(top = 8.dp)) }
     }
 }
 
@@ -850,6 +1127,7 @@ private fun DpBundleCard(
                     // with a load error (e.g. not for this device) it can only be switched off
                     enabled = b.enabled || b.errorCode == null,
                     colors = SwitchDefaults.colors(checkedTrackColor = DshAccent),
+                    // TalkBack: which one this turns on or off
                     modifier = Modifier.semantics { contentDescription = b.title }
                 )
                 b.readOnlyReason != null -> Switch(checked = b.enabled, onCheckedChange = null, enabled = false)
@@ -907,6 +1185,7 @@ private fun DpBundleCard(
                             onCheckedChange = { on -> onTogglePlugin(r, id, on) },
                             enabled = entry.readOnlyReason == null,
                             colors = SwitchDefaults.colors(checkedTrackColor = DshAccent),
+                            // TalkBack: which one this turns on or off
                             modifier = Modifier.semantics { contentDescription = r.title }
                         )
                     }
@@ -932,9 +1211,7 @@ private fun DpVersionDialog(pick: DpVersionPick, onDismiss: () -> Unit, onUpdate
                 pick.installed?.let { installed -> DpHint(DshL.dsh.plugins.installedInstalled(installed)) }
                 pick.versions.forEach { v ->
                     Row(
-                        Modifier.fillMaxWidth()
-                            .selectable(selected = chosen == v.version, enabled = v.usable, role = Role.RadioButton) { chosen = v.version }
-                            .padding(vertical = 2.dp),
+                        Modifier.fillMaxWidth().selectable(selected = chosen == v.version, enabled = v.usable, role = Role.RadioButton) { chosen = v.version }.padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
