@@ -32,6 +32,36 @@ object DshMaintenance {
     fun pluginDir(context: Context): File =
         File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/profiles/sdk/node_modules/@local/dsh-antigem")
 
+    /**
+     * The providers DSH itself has declared, from every patch layer: the home patch, the profile
+     * the web page edits and the profile the chat boots. This is the web -> native direction: a
+     * provider added in the page's Models UI is written into the web patch and must be selectable
+     * from the native picker too. Later layers win for fields an earlier layer left unset.
+     */
+    fun declaredProviders(context: Context): List<DshConfigParser.DeclaredProvider> {
+        val home = DshGuestPaths.DSH_HOME.trimStart('/')
+        val patches = listOf("", "/profiles/web", "/profiles/sdk").map { suffix ->
+            File(rootfs(context), home + suffix + "/cordis.patch.yml")
+        }
+        val out = linkedMapOf<String, DshConfigParser.DeclaredProvider>()
+        patches.filter { it.isFile }.forEach { file ->
+            runCatching {
+                DshConfigParser.llmProviders(file.readText())
+            }.onSuccess { declared ->
+                declared.forEach { provider ->
+                    val previous = out[provider.id]
+                    out[provider.id] = provider.copy(
+                        apiKeyEnv = provider.apiKeyEnv ?: previous?.apiKeyEnv,
+                        api = provider.api ?: previous?.api,
+                        baseUrl = provider.baseUrl ?: previous?.baseUrl,
+                        models = provider.models.ifEmpty { previous?.models.orEmpty() },
+                    )
+                }
+            }
+        }
+        return out.values.toList()
+    }
+
     /** Rewrites the `antigem-mcp-*` rows from what the app can see right now. Returns what it did, for the screen. */
     fun rewriteRows(context: Context): String {
         val file = sdkPatchFile(context)
@@ -66,10 +96,17 @@ object DshMaintenance {
         val preset = DshProviderPresets.declared(route.provider)
         val env = DshGuestEnvironment.of(context, prefs.fullAccessNow())
         val before = DshProfilePatch.normalizePatch(file.readText())
+        // A provider the user added in the DSH page may declare an unusual key variable. Once it is
+        // selected natively, keep that variable instead of inventing one from its id — otherwise the
+        // rewrite would point at a key that does not exist in either the patch or DSH's store.
+        val declared = declaredProviders(context).firstOrNull { it.id == route.provider }
+        val keyEnv = declared?.apiKeyEnv?.takeIf { it.isNotBlank() }
+            ?: if (route.custom != null) prefs.keyEnvFor(route)
+            else preset?.apiKeyEnv ?: prefs.keyEnvFor(route)
         val after = DshProfilePatch.rewriteFor(
             existing = before,
             provider = route.provider,
-            apiKeyEnv = preset?.apiKeyEnv ?: prefs.keyEnvFor(route),
+            apiKeyEnv = keyEnv,
             model = route.model,
             api = preset?.api,
             baseUrl = preset?.baseUrl,
@@ -81,7 +118,7 @@ object DshMaintenance {
         )
         var report = try {
             if (after != before) file.writeText(after)
-            "Patch declared '${route.provider}' (${preset?.apiKeyEnv ?: "custom key"})."
+            "Patch declared '${route.provider}' ($keyEnv)."
         } catch (e: Exception) {
             "Could not write the patch: ${e.message.orEmpty()}"
         }
@@ -94,15 +131,15 @@ object DshMaintenance {
             DshGuestPaths.DSH_HOME.trimStart('/') + "/profiles/web/cordis.patch.yml",
         )
         if (webPatch.isFile) {
-            val declared = DshConfigParser.DeclaredProvider(
+            val webDeclared = DshConfigParser.DeclaredProvider(
                 id = route.provider,
-                apiKeyEnv = preset?.apiKeyEnv ?: prefs.keyEnvFor(route),
-                api = preset?.api,
-                baseUrl = preset?.baseUrl,
+                apiKeyEnv = keyEnv,
+                api = route.custom?.api ?: preset?.api ?: declared?.api,
+                baseUrl = route.custom?.baseUrl ?: preset?.baseUrl ?: declared?.baseUrl,
                 models = listOfNotNull(route.model.takeIf { it.isNotBlank() }),
             )
             val beforeWeb = webPatch.readText()
-            val afterWeb = DshProfilePatch.ensureProviders(beforeWeb, listOf(declared))
+            val afterWeb = DshProfilePatch.ensureProviders(beforeWeb, listOf(webDeclared))
             if (afterWeb != beforeWeb) {
                 webPatch.writeText(if (afterWeb.endsWith("\n")) afterWeb else afterWeb + "\n")
                 report += " Web profile updated."
