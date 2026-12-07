@@ -14,7 +14,9 @@ sealed interface ChatTurn {
         val text: String,
         val attachments: List<ChatAttachment> = emptyList(),
         /** When the prompt was sent (the step's created_at); null when unknown. */
-        val createdAt: Long? = null
+        val createdAt: Long? = null,
+        /** The id a project checkpoint of this user message was saved under, when known. */
+        val clientMessageId: String? = null
     ) : ChatTurn {
         override val key: String get() = "user_turn_$stepIndex"
     }

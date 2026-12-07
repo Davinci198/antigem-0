@@ -362,6 +362,8 @@ fun UserMessageBubble(
     onEdit: (ChatMessage) -> Unit = {},
     onRetry: (ChatMessage) -> Unit = {},
     onViewRawPayload: ((String) -> Unit)? = null,
+    checkpoint: com.example.gemini.data.checkpoint.CheckpointSummary? = null,
+    onRestoreCheckpoint: ((ChatMessage) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -497,6 +499,31 @@ fun UserMessageBubble(
                         }
                     }
                 }
+            }
+        }
+
+        // a project checkpoint was saved right before this message: one tap to go back to it
+        if (checkpoint != null && onRestoreCheckpoint != null) {
+            Row(
+                modifier = Modifier
+                    .padding(top = 5.dp, end = 2.dp)
+                    .clip(RoundedCornerShape(50))
+                    .clickable(role = Role.Button) { onRestoreCheckpoint(message) }
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.History,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    modifier = Modifier.size(12.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Restore point",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                )
             }
         }
 

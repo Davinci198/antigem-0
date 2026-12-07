@@ -950,12 +950,14 @@ class HermesChatBackend(
         streamingMsgId = null
         turnStartedAt = System.currentTimeMillis()
 
+        val checkpointKey = java.util.UUID.randomUUID().toString()
         // append the user bubble immediately
         appendMessage(
             ChatMessage(
                 conversationId = conv.id,
                 role = MessageRole.USER,
-                content = text
+                content = text,
+                checkpointKey = checkpointKey
             )
         )
 
@@ -979,6 +981,7 @@ class HermesChatBackend(
         runCatching { withTimeout(WS_OPEN_TIMEOUT_MS) { wsOpened.await() } }
         _startupStatus.value = null
 
+        com.example.gemini.data.checkpoint.ProjectCheckpoints.beforeTurn(com.example.gemini.domain.model.AgentKind.HERMES, conv.id, conv.workspaceUri, checkpointKey, text)
         // send the message payload to the running session
         runCatching {
             postBridge(

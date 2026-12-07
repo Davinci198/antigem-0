@@ -218,4 +218,6 @@
     <string name="agent_service_stop">Stop</string>
     <string name="widget_chats_description">Recent chats. Tap to open a chat or start a new one.</string>
     <string name="widget_actions_description">Quick actions: new chat, files, run, teams.</string>
+    <string name="settings_section_project_checkpoints_title">Project checkpoints</string>
+    <string name="settings_section_project_checkpoints_subtitle">Go back to before any chat</string>
 </resources>

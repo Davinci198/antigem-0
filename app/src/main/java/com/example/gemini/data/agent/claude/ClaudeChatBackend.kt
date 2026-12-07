@@ -330,11 +330,19 @@ class ClaudeChatBackend(
                 }
             }
             emitNow()
+            if (com.example.gemini.data.checkpoint.ProjectCheckpoints.mayCheckpoint(conv.workspaceUri)) {
+                kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
+                    com.example.gemini.data.checkpoint.ProjectCheckpoints.beforeTurn(com.example.gemini.domain.model.AgentKind.CLAUDE, conv.id, conv.workspaceUri, uuid, displayText)
+                }
+            }
             val frame = ClaudeJson.encodeToString(ClaudeUserMessage(uuid = uuid, message = ClaudeOutgoingMessage(buildBlocks(conv.id, text, atts))))
             ensureConnected(conv.id)
             send(frame)
         }
     }
+
+    override fun checkpointKey(message: com.example.gemini.domain.model.ChatMessage): String? =
+        message.id.takeIf { it.startsWith("user_") }?.removePrefix("user_")
 
     override fun stopStreaming() {
         backendScope.launch(worker) {

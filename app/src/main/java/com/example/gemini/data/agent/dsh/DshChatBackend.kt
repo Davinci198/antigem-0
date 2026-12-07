@@ -701,11 +701,13 @@ class DshChatBackend(
             }
         }
 
+        val checkpointKey = if (content.trimStart().startsWith("/")) null else "agm_" + java.util.UUID.randomUUID().toString()
         val userMessage = ChatMessage(
             conversationId = conversation.id,
             role = MessageRole.USER,
             content = content,
             attachments = attachments,
+            checkpointKey = checkpointKey
         )
         val assistant = ChatMessage(
             conversationId = conversation.id,
@@ -722,7 +724,7 @@ class DshChatBackend(
         }
 
         activeTurn = backendScope.launch {
-            runTurn(conversation, promptText, assistant.id, images)
+            runTurn(conversation, promptText, assistant.id, images, checkpointKey)
         }
     }
 
@@ -888,6 +890,7 @@ class DshChatBackend(
         prompt: String,
         assistantId: String,
         images: List<DshAttachments.Stored> = emptyList(),
+        checkpointKey: String? = null,
     ) {
         val turnStartedAt = System.currentTimeMillis()
         val route = resolvedRoute(prefs.route.value)
@@ -928,6 +931,9 @@ class DshChatBackend(
             // an imported chat only resumes under the directory it was created in. A chat with none
             // falls back to the shared workspace, which is where this app starts every new one.
             val workspace = dshGuestWorkspace(conversation)
+            if (checkpointKey != null && !isCommandLine(prompt)) {
+                com.example.gemini.data.checkpoint.ProjectCheckpoints.beforeTurn(com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS, conversation.id, conversation.workspaceUri, checkpointKey, content)
+            }
             // Page-owned turn: when the page harness is up and shows this conversation, submit the prompt
             // through it. The turn then runs in the process that owns the session, so the open page shows
             // it live and nothing has to restart. Falls back to the SDK only when the harness did not

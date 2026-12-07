@@ -86,7 +86,9 @@ data class ChatMessage(
     val attachments: List<ChatAttachment> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     /** The model that wrote this reply, as the agent reports it (null when unknown). */
-    val modelId: String? = null
+    val modelId: String? = null,
+    /** A user message: the id its project checkpoint was saved under, when the agent's transcript knows it. */
+    val checkpointKey: String? = null
 )
 
 @Serializable
