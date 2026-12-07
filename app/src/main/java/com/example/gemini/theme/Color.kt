@@ -67,9 +67,6 @@ object AppColors {
     /** Needs attention, is not an error. */
     val warning: Color get() = QuotaAmber
 
-    val info: Color get() = Color(0xFF2196F3)
-    val danger: Color get() = Color(0xFFE53935)
-
     /** The second accent, after the agent's own. */
     val accentAlt: Color get() = GeminiPurple
 

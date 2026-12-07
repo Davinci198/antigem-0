@@ -218,6 +218,7 @@ object L {
             val gitTypeChanged: String = "Type changed"
             val gitUntracked: String = "Untracked"
             val gitConflict: String = "Conflict"
+        }
         object floatingMascot {
             val heyThere: String = "Hey there! 😊"
             val helloFriend: String = "Hello, friend! ✨"
