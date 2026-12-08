@@ -16,6 +16,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 import java.util.zip.CRC32
 import kotlin.math.max
@@ -40,18 +41,7 @@ internal object PackSource {
                 if (comma < 0 || !s.substring(0, comma).contains("base64")) throw PackError("source", "a data: URI must be base64")
                 Base64.decode(s.substring(comma + 1), Base64.DEFAULT).also { if (it.size > max) throw PackError("source", "too big") }
             }
-            s.startsWith("http://") || s.startsWith("https://") -> {
-                val c = URL(s).openConnection() as HttpURLConnection
-                c.connectTimeout = 15000
-                c.readTimeout = 30000
-                c.instanceFollowRedirects = true
-                try {
-                    if (c.responseCode !in 200..299) throw PackError("source", "HTTP ${c.responseCode} for $s")
-                    c.inputStream.use { PackImport.readCapped(it, max, s) }
-                } finally {
-                    c.disconnect()
-                }
-            }
+            s.startsWith("http://") || s.startsWith("https://") -> fetch(s, max)
             s.startsWith("/") || s.startsWith("file://") -> {
                 val f = File(s.removePrefix("file://"))
                 if (!f.isFile) throw PackError("source", "no file at $s")
@@ -75,6 +65,89 @@ internal object PackSource {
         val t = File(context.cacheDir, "pet-src-${System.nanoTime()}$suffix")
         withContext(Dispatchers.IO) { t.writeBytes(b) }
         return t to true
+    }
+
+    private const val MAX_REDIRECTS = 5
+
+    /**
+     * Fetches an http(s) source, refusing anything that would make the phone talk to itself.
+     *
+     * The link comes from a model (`pet_create`, `pet_update`, `pet_import`) or from an imported spec, so it
+     * is untrusted: taken as is, it could point at localhost, the router's admin page, another host on the
+     * LAN or a cloud metadata endpoint, and turn a pet import into a probe of the user's network. Every hop
+     * is checked by the same rules — redirects are followed by hand instead of by the connection — and a
+     * redirect to a file: or data: URI is refused as well.
+     *
+     * A name that resolves to several addresses is refused unless all of them are public: one private answer
+     * is enough to reach the LAN, and the check would otherwise depend on which answer the resolver returns
+     * first.
+     */
+    private fun fetch(src: String, max: Long): ByteArray {
+        var target = src
+        var hops = 0
+        while (true) {
+            val url = runCatching { URL(target) }.getOrElse { throw PackError("source", "not a link: $target") }
+            val scheme = url.protocol.lowercase()
+            if (scheme != "http" && scheme != "https") {
+                throw PackError("source", "only http(s) links can be fetched (got $scheme://)")
+            }
+            val host = url.host.orEmpty()
+            if (host.isBlank()) throw PackError("source", "the link has no host: $target")
+            val addresses = runCatching { InetAddress.getAllByName(host) }
+                .getOrElse { throw PackError("source", "cannot resolve $host") }
+            if (addresses.isEmpty()) throw PackError("source", "cannot resolve $host")
+            if (addresses.any { !isPublicAddress(it) }) {
+                throw PackError("source", "$host is a local or private address; a pack can only fetch public links")
+            }
+            val c = url.openConnection() as HttpURLConnection
+            c.connectTimeout = 15000
+            c.readTimeout = 30000
+            c.instanceFollowRedirects = false
+            try {
+                val code = c.responseCode
+                if (code in 300..399) {
+                    val next = c.getHeaderField("Location")
+                        ?: throw PackError("source", "HTTP $code with no Location for $target")
+                    hops++
+                    if (hops > MAX_REDIRECTS) throw PackError("source", "too many redirects for $src")
+                    target = URL(url, next).toString()
+                    continue
+                }
+                if (code !in 200..299) throw PackError("source", "HTTP $code for $target")
+                return c.inputStream.use { PackImport.readCapped(it, max, target) }
+            } finally {
+                c.disconnect()
+            }
+        }
+    }
+
+    /** Public internet only: nothing loopback, link-local, private, CGNAT, multicast or IPv6 unique-local. */
+    private fun isPublicAddress(a: InetAddress): Boolean {
+        val bytes = a.address
+        // ::ffff:192.168.1.1 is the same address as 192.168.1.1, so judge the IPv4 form.
+        if (bytes.size == 16 && (0..9).all { bytes[it] == 0.toByte() } &&
+            bytes[10] == 0xff.toByte() && bytes[11] == 0xff.toByte()
+        ) {
+            return isPublicAddress(InetAddress.getByAddress(bytes.copyOfRange(12, 16)))
+        }
+        if (a.isAnyLocalAddress || a.isLoopbackAddress || a.isLinkLocalAddress ||
+            a.isSiteLocalAddress || a.isMulticastAddress
+        ) {
+            return false
+        }
+        return when (bytes.size) {
+            4 -> {
+                val b0 = bytes[0].toInt() and 0xff
+                val b1 = bytes[1].toInt() and 0xff
+                // 0.0.0.0/8 as a destination, 224/4 multicast and above, 100.64/10 carrier NAT.
+                !(b0 == 0 || b0 >= 224 || (b0 == 100 && b1 in 64..127))
+            }
+            16 -> {
+                // fc00::/7 (unique local) is no longer covered by isSiteLocalAddress.
+                (bytes[0].toInt() and 0xfe) != 0xfc
+            }
+            else -> false
+        }
     }
 }
 
