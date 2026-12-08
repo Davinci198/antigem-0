@@ -181,6 +181,11 @@ class ProotDshHost(
 
     override suspend fun open(request: DshSessionRequest): DshSession = withContext(Dispatchers.IO) {
         writeHomeConfig(request)
+        // A profile with no base/app bundle composes nothing: the harness reports its MCP rows "waiting for service:
+        // tools", never answers `initialize`, and exits 0. One switch in Settings could do that, so it is repaired
+        // before every spawn (the page's own profile is a separate list and was never affected).
+        runCatching { DshPlugins.ensureBootable(context) }
+            .onFailure { Log.w("DshHost", "could not check the sdk profile bundles: ${it.message}") }
         // The plugin's own files, so the harness lists it instead of only carrying its rows. Idempotent: a matching
         // version marker makes this a file check.
         runCatching { DshPluginInstaller.install(context) }

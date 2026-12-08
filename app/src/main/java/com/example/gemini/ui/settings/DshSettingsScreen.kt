@@ -858,13 +858,21 @@ private fun DshPluginsPage(prefs: DshPreferences, onBack: () -> Unit) {
         Card {
             bundles.forEach { bundle ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        bundle.name.removePrefix("@deepseek-ai/"),
-                        fontSize = 13.sp,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(bundle.name.removePrefix("@deepseek-ai/"), fontSize = 13.sp)
+                        // Two of these are the composition itself, not a plugin: switching one off leaves a profile
+                        // that boots nothing (no agent, no tools, no SDK app), which reads as "the chat is dead".
+                        if (bundle.required) {
+                            Text(
+                                "obligatoriu — fără el profilul nu compune nimic",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     Switch(
                         checked = bundle.enabled,
+                        enabled = !bundle.required,
                         onCheckedChange = { on ->
                             report = DshPlugins.setEnabled(context, bundle.name, on)
                             bundles = DshPlugins.bundles(context)

@@ -1,6 +1,7 @@
 package com.example.gemini.data.agent.dsh
 
 import android.content.Context
+import android.util.Log
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -22,9 +23,18 @@ import java.io.File
 object DshPlugins {
 
     private const val DISABLED_FILE = "antigem-disabled-bundles.json"
+    private const val TAG = "DshPlugins"
+
+    /**
+     * The bundles a profile cannot boot without: the base composition (agent, tools, model routes) and the app
+     * surface that answers the SDK frames on stdin. Switching either off leaves a profile that composes nothing -
+     * the harness prints "waiting for service: tools", never answers `initialize`, and exits 0, which looks exactly
+     * like a dead chat while the web profile (a different `bundles` list) keeps working.
+     */
+    private val REQUIRED_BUNDLES = setOf("@deepseek-ai/dsh-base", "@deepseek-ai/dsh-sdk-app")
     private val json = Json { prettyPrint = true }
 
-    data class Bundle(val name: String, val enabled: Boolean)
+    data class Bundle(val name: String, val enabled: Boolean, val required: Boolean = false)
 
     fun profileDir(context: Context): File =
         File(DshMaintenance.rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/profiles/sdk")
@@ -37,7 +47,7 @@ object DshPlugins {
     fun bundles(context: Context): List<Bundle> {
         val enabled = readBundles(packageFile(context))
         val disabled = readDisabled(context)
-        return (enabled + disabled).distinct().map { Bundle(it, it in enabled) }
+        return (enabled + disabled).distinct().map { Bundle(it, it in enabled, it in REQUIRED_BUNDLES) }
     }
 
     /**
@@ -45,6 +55,10 @@ object DshPlugins {
      * the next time the harness boots.
      */
     fun setEnabled(context: Context, name: String, enabled: Boolean): String {
+        if (!enabled && name in REQUIRED_BUNDLES) {
+            return "$name is required: without it the sdk profile composes nothing and the chat never answers. " +
+                "Only an optional bundle (a plugin such as free-pi) can be switched off."
+        }
         val file = packageFile(context)
         if (!file.isFile) return "No sdk profile yet - open a DSH chat once, then try again."
         val current = readBundles(file).toMutableList()
@@ -64,6 +78,32 @@ object DshPlugins {
             val state = if (enabled) "on" else "off"
             "$name is now $state; it applies the next time the harness starts."
         }.getOrElse { "Could not update the profile: ${it.message}" }
+    }
+
+    /**
+     * Restores a required bundle that is missing from `dsh.profile.bundles`, and returns whether it had to.
+     *
+     * Called before a chat boots: the guard that keeps one switch in Settings from making the chat silently dead.
+     * The names are removed from the disabled list too, so the page cannot put it back into that state.
+     */
+    fun ensureBootable(context: Context): Boolean {
+        val file = packageFile(context)
+        if (!file.isFile) return false
+        val current = readBundles(file)
+        val missing = REQUIRED_BUNDLES.filter { it !in current }
+        if (missing.isEmpty()) return false
+        val disabled = readDisabled(context).toMutableSet()
+        val wrote = runCatching {
+            writeBundles(file, current + missing)
+            disabled -= missing.toSet()
+            writeDisabled(context, disabled)
+        }.isSuccess
+        if (wrote) {
+            Log.w(TAG, "the sdk profile was missing ${missing.joinToString()}; restored it (nothing composes without it)")
+        } else {
+            Log.w(TAG, "could not restore ${missing.joinToString()} in the sdk profile")
+        }
+        return wrote
     }
 
     private fun readBundles(file: File): List<String> {
