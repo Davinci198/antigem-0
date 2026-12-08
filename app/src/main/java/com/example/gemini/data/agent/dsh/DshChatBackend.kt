@@ -619,6 +619,9 @@ class DshChatBackend(
             ?: models.first().id
         _selectedModelId.value = fallback
         prefs.setRoute(prefs.route.value.copy(provider = providerOf(fallback), model = modelOf(fallback)))
+        // The kept process booted with the route that was saved then, and the profile patch on disk still lists
+        // that model: the next turn has to boot again so the patch and the process agree with the new route.
+        dropWarm()
         Log.i(TAG, "route $current is not configured in DSH; using $fallback")
     }
 
