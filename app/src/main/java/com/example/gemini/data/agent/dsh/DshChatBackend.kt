@@ -1841,7 +1841,12 @@ class DshChatBackend(
                             warm = WarmSession(conversation.id, route, workspace, session, ready = true)
                             Log.i(TAG, "prewarm: sdk process ready in ${System.currentTimeMillis() - started}ms")
                         } else {
-                            Log.w(TAG, "prewarm: no answer to initialize, closing the process")
+                            // The harness prints its reason on stderr; without this line a dead session says only
+                            // "no answer" and the cause (a bad patch, a blocked MCP client) stays invisible.
+                            val tail = runCatching { session.diagnostics().takeLast(8).joinToString(" · ") }
+                                .getOrDefault("")
+                            Log.w(TAG, "prewarm: no answer to initialize, closing the process" +
+                                if (tail.isBlank()) "" else " (stderr: ${tail.take(600)})")
                             runCatching { session.close() }
                         }
                     }.onFailure { Log.w(TAG, "prewarm handshake failed: ${it.message}") }

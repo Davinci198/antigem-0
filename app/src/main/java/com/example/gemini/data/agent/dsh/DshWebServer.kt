@@ -333,6 +333,34 @@ object DshWebServer {
         if (repairPatchFile(LocalEnvironmentManager.getUbuntuRootDir(context))) {
             log("[dsh-web] rewrote an empty cordis.patch.yml as [] before booting")
         }
+        // The chat path heals the home layer in `DshHost.open`, but this page can be the first thing opened after an
+        // update. A home patch an older build wrote would still override the provider the harness UI edits, and the
+        // Models page would refuse every save with "overridden by a home patch or command-line overlay". Heal it
+        // here too, before the harness reads the file.
+        runCatching {
+            val home = File(
+                LocalEnvironmentManager.getUbuntuRootDir(context),
+                DshGuestPaths.DSH_HOME.removePrefix("/"),
+            )
+            val homePatch = File(home, "cordis.patch.yml")
+            val current = if (homePatch.isFile) homePatch.readText() else ""
+            DshProfilePatch.healedHomePatch(current)?.let { healed ->
+                homePatch.parentFile?.mkdirs()
+                homePatch.writeText(healed + "\n")
+                log("[dsh-web] healed the home patch before booting")
+            }
+            // DSH imports the home settings.yaml into the profile that boots, so a leftover `llm-pi-ai` block there
+            // is the same override by another name. Only a file that still carries that block is dropped; the chat
+            // path writes a fresh one with just `agent-default-model` when it needs it.
+            val settings = File(home, "settings.yaml")
+            if (settings.isFile) {
+                val text = settings.readText()
+                if (text.contains("llm-pi-ai:") && text.contains("providers:")) {
+                    settings.delete()
+                    log("[dsh-web] dropped a stale llm-pi-ai block from settings.yaml")
+                }
+            }
+        }.onFailure { Log.w(TAG, "home patch heal failed: ${it.message}") }
         // The chat session rewrites this profile's MCP rows too (ProotDshHost), but that path has not run on a
         // fresh install: the file the harness UI left behind is a comment header plus an empty `[]`, and rows
         // appended under that placeholder are not YAML. The harness then refuses to boot with "end of the stream

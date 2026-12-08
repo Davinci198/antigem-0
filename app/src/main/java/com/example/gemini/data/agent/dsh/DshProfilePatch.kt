@@ -190,7 +190,10 @@ internal object DshProfilePatch {
                 // Dies with the process; the device id above is accepted only so older rows keep working.
                 if (key.isNotBlank()) appendLine("          X-Bridge-Token: '$key'")
                 appendLine("        toolCallTimeoutMs: ${server.toolCallTimeoutMs}")
-                appendLine("        startupTimeoutMs: 15000")
+                // Short on purpose: the harness answers `initialize` only after the MCP clients are up, and eight
+                // localhost servers with a 15 s budget each can hold the handshake past the 60 s prewarm window
+                // (the chat then spins forever). These rows point at 127.0.0.1, so a slower answer is a dead one.
+                appendLine("        startupTimeoutMs: 4000")
                 // One server failing to start must not take the session down with it.
                 appendLine("        failOnStartupError: false")
             }
@@ -227,7 +230,7 @@ internal object DshProfilePatch {
                 server.headers.forEach { (k, v) -> appendLine("          ${yamlQuote(k)}: ${yamlQuote(v)}") }
             }
         }
-        appendLine("        startupTimeoutMs: 15000")
+        appendLine("        startupTimeoutMs: 4000")
         appendLine("        failOnStartupError: false")
     }.trimEnd('\n')
 
