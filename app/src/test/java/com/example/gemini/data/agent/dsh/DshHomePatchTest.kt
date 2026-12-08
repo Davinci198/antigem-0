@@ -141,4 +141,35 @@ class DshHomePatchTest {
 
         assertEquals("[]", DshProfilePatch.healedHomePatch(legacy))
     }
+
+    @Test
+    fun `a marker above a user entry never deletes that entry`() {
+        // A stray marker must not make the next entry ours: that would eat a user's provider.
+        val text = "# antigem:app-owned\n" + userBlock
+
+        assertNull("nothing of ours under the marker", DshProfilePatch.removeOwnedHomeBlock(text))
+        assertNull("the file is not rewritten either", DshProfilePatch.healedHomePatch(text))
+    }
+
+    @Test
+    fun `two app-owned blocks are both removed in one pass`() {
+        val text = userBlock + ownedBlock + ownedBlock
+
+        val stripped = DshProfilePatch.removeOwnedHomeBlock(text)!!
+
+        assertFalse("no provider survives", stripped.contains("llm-pi-ai"))
+        assertFalse("no marker survives", stripped.contains(DshProfilePatch.OWNED_HOME_MARKER))
+        assertTrue("the user entry stays", stripped.contains("- id: my-own-patch"))
+        assertNull("and a second pass finds nothing", DshProfilePatch.removeOwnedHomeBlock(stripped))
+    }
+
+    @Test
+    fun `a CRLF file keeps its line endings`() {
+        val text = (ownedBlock + userBlock).replace("\n", "\r\n")
+
+        val stripped = DshProfilePatch.removeOwnedHomeBlock(text)!!
+
+        assertFalse(stripped.contains("llm-pi-ai"))
+        assertTrue("CRLF is preserved", stripped.contains("\r\n"))
+    }
 }

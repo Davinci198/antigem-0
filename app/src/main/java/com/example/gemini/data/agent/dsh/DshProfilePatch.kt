@@ -394,47 +394,22 @@ internal object DshProfilePatch {
      * Returns null when the text carries no marker, so the caller can tell "nothing of ours here" from
      * "ours removed, the rest is empty" (the latter must still become a top-level `[]` for DSH to boot).
      */
-    fun removeOwnedHomeBlock(text: String): String? {
-        if (!text.contains(OWNED_HOME_MARKER)) return null
-        val kept = ArrayList<String>(text.lines().size)
-        var markerAt = -1
-        var insideOwned = false
-        var removed = false
-        text.lines().forEach { line ->
-            val startsEntry = line.startsWith("- ") || line.trimEnd() == "-"
-            if (startsEntry) {
-                if (insideOwned) {
-                    // The next top-level entry closes our block; it is not ours, so it is kept below.
-                    insideOwned = false
-                } else if (markerAt >= 0) {
-                    while (kept.size > markerAt) kept.removeAt(kept.lastIndex)
-                    markerAt = -1
-                    insideOwned = true
-                    removed = true
-                    return@forEach
-                }
-            }
-            if (insideOwned) return@forEach
-            if (line.trim() == OWNED_HOME_MARKER && markerAt < 0) markerAt = kept.size
-            kept.add(line)
-        }
-        // A marker with no entry under it (or a trailing one) is dropped too.
-        if (markerAt >= 0) {
-            while (kept.size > markerAt) kept.removeAt(kept.lastIndex)
-            removed = true
-        }
-        return if (removed) kept.joinToString("\n") else null
-    }
+    fun removeOwnedHomeBlock(text: String): String? =
+        if (text.contains(OWNED_HOME_MARKER)) stripOwnedEntries(text, requireMarker = true) else null
 
     /**
-     * Best-effort ownership test for a home patch an older build wrote before the marker existed: the
-     * whole file must look like the app's own custom-route entry (`- id: llm-pi-ai` with `apiKeyEnv:` +
-     * `baseURL:` and no entry `name:`). Any `name:` key means DSH or the user wrote it — every block
-     * DSH itself authors carries one — so the file is left alone. Blank files, and files with no
-     * entries at all, count as ours: the boot path normalises those to a top-level `[]`.
+     * Best-effort removal for a home patch an older build wrote before the marker existed: a top-level
+     * `- id: llm-pi-ai` entry that carries `apiKeyEnv:` + `baseURL:` and no `name:` key is ours.
+     * Any `name:` key means DSH or the user wrote it — every block DSH itself authors carries one — so
+     * that entry is left alone. Only the matching entry is removed; every other line is kept.
      */
+    fun removeLegacyOwnedHomeBlock(text: String): String? = stripOwnedEntries(text, requireMarker = false)
+
+    /** Blank files, and files that hold only a legacy app-owned entry, still count as ours. */
     fun isLegacyAppOwnedHomePatch(text: String): Boolean {
         if (text.isBlank()) return true
+        // Comments only, or a bare placeholder: DSH refuses a file without a top-level array, so the
+        // boot path normalises it to `[]`. A file with entries is judged entry by entry below.
         if (!text.contains("- id:")) return true
         if (text.contains("name:")) return false
         return text.contains("- id: llm-pi-ai") &&
@@ -443,15 +418,89 @@ internal object DshProfilePatch {
     }
 
     /**
+     * Removes the entries the app owns, one at a time, keeping every other line byte for byte.
+     *
+     * With [requireMarker] an entry is ours only when the marker sits above it (blank lines allowed),
+     * and the entry itself must be the `llm-pi-ai` one. A marker followed by anything else is left
+     * untouched: deleting the next entry on a stray marker is exactly how the previous implementation
+     * could eat a user's provider. Removing one entry never consumes the marker of the next, so two
+     * app-owned blocks are both cleaned in one pass.
+     */
+    private fun stripOwnedEntries(text: String, requireMarker: Boolean): String? {
+        // Split on "\n" only: a CRLF file keeps its "\r" at the end of each line, so joining restores it.
+        val lines = text.split("\n").toMutableList()
+        var removed = false
+        var i = 0
+        while (i < lines.size) {
+            if (requireMarker) {
+                if (lines[i].trimEnd() != OWNED_HOME_MARKER) {
+                    i++
+                    continue
+                }
+                val start = nextEntryStart(lines, i + 1)
+                if (start < 0) {
+                    // A trailing marker with nothing under it is ours, and nothing else is at risk.
+                    lines.removeAt(i)
+                    removed = true
+                    continue
+                }
+                if (!isOwnedEntryHeader(lines[start])) {
+                    // A stray marker above a user entry: leave both alone.
+                    i++
+                    continue
+                }
+                val end = entryEnd(lines, start)
+                for (k in end - 1 downTo start) lines.removeAt(k)
+                lines.removeAt(i)
+                removed = true
+            } else {
+                if (!startsEntry(lines[i]) || !isLegacyOwnedEntry(lines, i)) {
+                    i++
+                    continue
+                }
+                val end = entryEnd(lines, i)
+                for (k in end - 1 downTo i) lines.removeAt(k)
+                removed = true
+            }
+        }
+        return if (removed) lines.joinToString("\n") else null
+    }
+
+    private fun startsEntry(line: String): Boolean = line.startsWith("- ") || line.trimEnd() == "-"
+
+    private fun nextEntryStart(lines: List<String>, from: Int): Int {
+        for (k in from until lines.size) if (startsEntry(lines[k])) return k
+        return -1
+    }
+
+    /** The entry stops at the next top-level entry — or at the next marker, which belongs to its own block. */
+    private fun entryEnd(lines: List<String>, start: Int): Int {
+        for (k in start + 1 until lines.size) {
+            if (startsEntry(lines[k]) || lines[k].trimEnd() == OWNED_HOME_MARKER) return k
+        }
+        return lines.size
+    }
+
+    private fun isOwnedEntryHeader(line: String): Boolean =
+        line.trim().removePrefix("- ").trim() == "id: llm-pi-ai"
+
+    private fun isLegacyOwnedEntry(lines: List<String>, start: Int): Boolean {
+        if (!isOwnedEntryHeader(lines[start])) return false
+        val block = lines.subList(start, entryEnd(lines, start)).joinToString("\n")
+        if (block.contains("name:")) return false
+        return block.contains("apiKeyEnv:") && block.contains("baseURL:")
+    }
+
+    /**
      * The home patch [text] should be rewritten to, or null when it needs no change.
      *
-     * Removes the app-owned block only; every other line is kept. When nothing but a comment header is
+     * Removes the app-owned entry only; every other line is kept. When nothing but a comment header is
      * left, the result is `[]`: a file with comments and no entries parses as null, and DSH refuses to
      * boot without a top-level array.
      */
     fun healedHomePatch(text: String): String? {
-        val stripped = removeOwnedHomeBlock(text)
-        if (stripped == null && !isLegacyAppOwnedHomePatch(text)) return null
+        val stripped = removeOwnedHomeBlock(text) ?: removeLegacyOwnedHomeBlock(text)
+        if (stripped == null && !text.isBlank()) return null
         val rest = (stripped ?: "").trim()
         val hasEntries = rest.lines().any { it.isNotBlank() && !it.trimStart().startsWith("#") }
         val next = if (hasEntries) rest else "[]"
