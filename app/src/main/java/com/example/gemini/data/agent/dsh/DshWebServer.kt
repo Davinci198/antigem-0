@@ -250,6 +250,15 @@ object DshWebServer {
     fun isRunning(): Boolean = current?.isAlive == true
 
     /**
+     * The live web profile, or null when none is up.
+     *
+     * The screen keeps the instance it attached to, but a harness can be replaced behind it (a background
+     * restart after a profile change, or a restart after it died). Without this the retained page kept the
+     * launch token of the dead process and the new one answered 401 — "nu mai ajung în web".
+     */
+    fun instance(): DshWebServerInstance? = current?.takeIf { it.isAlive }
+
+    /**
      * Stops the web profile and boots a fresh one, out of sight.
      *
      * A running harness keeps the profile it read at boot, so a change written after that boot (MCP rows, a

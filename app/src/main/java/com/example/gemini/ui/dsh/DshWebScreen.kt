@@ -299,10 +299,14 @@ private object DshWebRetained {
     /** Brings a detached page back to the harness, or reloads it onto the same URL. */
     fun reloadPageSession() {
         val page = webView ?: return
-        val base = liveUrl
+        // The URL the harness advertises right now, not the one this page remembers: a harness replaced
+        // while the page was parked has a new launch token, and the old URL only answers 401
+        // ("authentication required"). liveUrl knows nothing newer than what this WebView last loaded.
+        val base = DshWebServer.url() ?: liveUrl
         if (detached && base != null) {
             detached = false
             restoredAt = System.currentTimeMillis()
+            liveUrl = base
             // The current URL, not a remembered one: after a harness restart the old port and token are
             // dead, and the token is what authorises the tab.
             Log.i(TAG, "page restore: ${base.substringBefore('?')}")
@@ -388,6 +392,19 @@ fun DshWebScreen(
 
     LaunchedEffect(isVisible) {
         DshSessionOwner.pageVisible = isVisible
+    }
+    // The harness can be replaced while this screen is hidden: a background restart after a profile change,
+    // or a restart once the guest process died. The retained instance would then keep the previous launch
+    // token, and the new harness answers that URL with 401 — which presented as "the web page stopped
+    // opening after a couple of turns". Adopt whatever is live before the page is shown again.
+    LaunchedEffect(isVisible) {
+        if (!isVisible) return@LaunchedEffect
+        val live = DshWebServer.instance() ?: return@LaunchedEffect
+        if (live !== instance) {
+            Log.i(TAG, "the page harness was replaced while away; adopting the live one")
+            instance = live
+            DshWebRetained.instance = live
+        }
     }
     DisposableEffect(Unit) {
         onDispose { DshSessionOwner.pageVisible = false }
@@ -771,7 +788,16 @@ fun DshWebScreen(
                                 url = currentUrl,
                                 key = "$currentUrl#$authReloads#$rendererReloads",
                                 onAuthPage = {
-                                    if (authReloads < MAX_AUTH_RELOADS) {
+                                    val live = DshWebServer.instance()
+                                    if (live != null && live !== instance) {
+                                        // The harness was replaced under this page. Its launch token is the only
+                                        // thing that authorises the tab, so adopt the live one instead of reloading
+                                        // the dead URL until the budget runs out.
+                                        Log.w(TAG, "the page is unauthorised; adopting the harness that replaced it")
+                                        instance = live
+                                        DshWebRetained.instance = live
+                                        authReloads = 0
+                                    } else if (authReloads < MAX_AUTH_RELOADS) {
                                         Log.w(TAG, "the page is the harness 401 page; reloading with the current token")
                                         authReloads++
                                     } else {
