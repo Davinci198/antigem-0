@@ -276,27 +276,16 @@ class ProotDshHost(
             // A leftover file would be imported over the profile patch on the next boot.
             if (settings.exists()) settings.delete()
         } else {
+            // Home layer must never carry an `llm-pi-ai` block: DSH imports settings.yaml into the
+            // profile that boots (including `web`), which overrides the provider the harness UI edits.
+            // Only the route's default model is kept here; the provider itself is declared in the
+            // sdk/web profile patches (see below). A marker-free file written by an older build is
+            // migrated away by dropping the block on this write.
             settings.writeText(
                 buildString {
                     appendLine("agent-default-model:")
                     appendLine("  provider: ${route.provider}")
                     appendLine("  model: ${yamlQuote(route.model)}")
-                    appendLine("llm-pi-ai:")
-                    appendLine("  providers:")
-                    appendLine("    ${custom.name}:")
-                    appendLine("      apiKeyEnv: ${keyEnvFor(custom.name)}")
-                    appendLine("      api: ${custom.api}")
-                    appendLine("      baseURL: ${yamlQuote(custom.baseUrl)}")
-                    appendLine("      models:")
-                    appendLine("        - id: ${yamlQuote(route.model)}")
-                    if (custom.contextWindow > 0) appendLine("          contextWindow: ${custom.contextWindow}")
-                    if (custom.maxTokens > 0) appendLine("          maxTokens: ${custom.maxTokens}")
-                    if (custom.reasoningEfforts.isNotEmpty()) {
-                        appendLine("          reasoningEfforts:")
-                        custom.reasoningEfforts.forEach { (level, wire) ->
-                            appendLine("            $level: ${yamlQuote(wire)}")
-                        }
-                    }
                 },
             )
         }
@@ -312,13 +301,15 @@ class ProotDshHost(
         // UI only ever edits `web`.
         val homePatch = File(home, "cordis.patch.yml")
         val homeCurrent = if (homePatch.isFile) homePatch.readText() else ""
-        val homeNext = custom?.let { customEntry(route, it) } ?: "[]"
-        // This file is the app's: the harness never writes here. Anything that is not a patch the app itself put
-        // there is left alone.
+        // Home layer must stay free of any `llm-pi-ai` entry: it applies to every profile (including `web`, the one
+        // the harness UI edits) and replaces the provider the page wrote. An empty top-level array is what DSH expects.
+        val homeNext = "[]"
+        // Only touch blocks the app itself wrote (older builds wrote a marker-free `- id: llm-pi-ai` entry with
+        // apiKeyEnv + baseURL and no `name:`). Unrelated user content is left byte-for-byte alone.
         val appOwned = homeCurrent.isBlank() ||
             !homeCurrent.contains("- id:") ||
-            DshConfigParser.llmProviders(homeCurrent).isNotEmpty()
-        if (!homePatch.isFile || (appOwned && homeCurrent.trim() != homeNext.trim())) {
+            isAppOwnedHomePatch(homeCurrent)
+        if (appOwned && homeCurrent.trim() != homeNext.trim()) {
             homePatch.writeText(homeNext + "\n")
         }
 
@@ -338,9 +329,14 @@ class ProotDshHost(
         val bridgeEnv = DshGuestEnvironment.of(context, prefs.fullAccessNow())
         val elsewhere = declaredProvider(home, route.provider)
         val known = DshConfigParser.preset(route.provider)
-        val api = elsewhere?.api ?: if (known == null) DshConfigParser.DEFAULT_API else null
-        val baseUrl = elsewhere?.baseUrl ?: known?.baseUrl
-        val envVar = elsewhere?.apiKeyEnv ?: presetKeyEnv(route.provider)
+        // Seed the sdk entry directly from the custom route (do not depend on a home patch we just cleared, or on a
+        // web profile that may not have the provider yet): api, baseURL, model, maxTokens and contextWindow all come
+        // from route.custom. A preset route keeps DSH's own adapter/endpoint.
+        val api = if (custom != null) custom.api else (elsewhere?.api ?: if (known == null) DshConfigParser.DEFAULT_API else null)
+        val baseUrl = if (custom != null) custom.baseUrl else (elsewhere?.baseUrl ?: known?.baseUrl)
+        val envVar = if (custom != null) (elsewhere?.apiKeyEnv ?: keyEnvFor(custom.name)) else (elsewhere?.apiKeyEnv ?: presetKeyEnv(route.provider))
+        val sdkMaxTokens = if (custom != null && custom.maxTokens > 0) custom.maxTokens else DshProfilePatch.DEFAULT_MAX_TOKENS
+        val sdkContextWindow = if (custom != null) custom.contextWindow else 0
         // One route at a time in the profile the chat boots, so the file is rewritten rather than appended to: an entry
         // an older build left behind (a key variable and no api) would otherwise keep failing every turn.
         val next = if (route.provider.isBlank()) {
@@ -351,6 +347,8 @@ class ProotDshHost(
                 provider = route.provider,
                 apiKeyEnv = envVar,
                 model = route.model,
+                maxTokens = sdkMaxTokens,
+                contextWindow = sdkContextWindow,
                 api = api,
                 baseUrl = baseUrl,
                 mcpPort = bridgeEnv["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
@@ -373,6 +371,21 @@ class ProotDshHost(
         // alone rather than stripping the page's tools down to nothing.
         val webPatch = File(home, "profiles/web/cordis.patch.yml")
         if (webPatch.isFile) {
+            // Declare the route's provider in the web profile too (additive, preserves the page's rows), so the
+            // harness UI and the chat agree. A preset route relies on DSH's own adapter/endpoint; a custom one
+            // carries api/baseURL/model from route.custom.
+            runCatching {
+                val webDeclared = DshConfigParser.DeclaredProvider(
+                    id = route.provider,
+                    apiKeyEnv = envVar,
+                    api = api,
+                    baseUrl = baseUrl,
+                    models = listOfNotNull(route.model.takeIf { it.isNotBlank() }),
+                )
+                val beforeWeb = webPatch.readText()
+                val afterWeb = DshProfilePatch.ensureProviders(beforeWeb, listOf(webDeclared))
+                if (afterWeb != beforeWeb) webPatch.writeText(if (afterWeb.endsWith("\\n")) afterWeb else afterWeb + "\\n")
+            }
             val rows = DshProfilePatch.mcpClients(
                 port = bridgeEnv["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
                 deviceId = bridgeEnv["ANTIGEM_DEVICE_ID"],
@@ -397,6 +410,15 @@ class ProotDshHost(
                 }
             }
         }
+    }
+
+    /** True when [text] is a home patch the app itself wrote for a custom route: a marker-free
+     *  `- id: llm-pi-ai` entry carrying apiKeyEnv + baseURL and no entry `name:`. User-authored or
+     *  DSH-authored blocks (which carry `name:`) are left alone. */
+    private fun isAppOwnedHomePatch(text: String): Boolean {
+        if (!text.contains("- id: llm-pi-ai")) return false
+        if (text.contains("name:")) return false
+        return text.contains("apiKeyEnv:") && text.contains("baseURL:")
     }
 
     /** Home-patch entry for a custom OpenAI-compatible endpoint; a preset route needs none (see above). */

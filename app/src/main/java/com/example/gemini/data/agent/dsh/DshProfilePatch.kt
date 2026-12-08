@@ -32,6 +32,7 @@ internal object DshProfilePatch {
         apiKeyEnv: String,
         model: String? = null,
         maxTokens: Int = DEFAULT_MAX_TOKENS,
+        contextWindow: Int = 0,
         api: String? = null,
         baseUrl: String? = null,
     ): String =
@@ -49,6 +50,7 @@ internal object DshProfilePatch {
             if (!model.isNullOrBlank()) {
                 appendLine("        models:")
                 appendLine("          - id: ${yamlQuote(model)}")
+                if (contextWindow > 0) appendLine("            contextWindow: $contextWindow")
                 appendLine("            maxTokens: $maxTokens")
             }
         }.trimEnd('\n')
@@ -117,6 +119,7 @@ internal object DshProfilePatch {
         apiKeyEnv: String,
         model: String?,
         maxTokens: Int = DEFAULT_MAX_TOKENS,
+        contextWindow: Int = 0,
         api: String? = null,
         baseUrl: String? = null,
         mcpPort: Int? = null,
@@ -126,7 +129,7 @@ internal object DshProfilePatch {
         settings: LocalSettings? = null,
     ): String {
         val header = existing.lines().filter { it.trimStart().startsWith("#") }.joinToString("\n")
-        val entry = presetEntry(provider, apiKeyEnv, model, maxTokens, api, baseUrl)
+        val entry = presetEntry(provider, apiKeyEnv, model, maxTokens, contextWindow, api, baseUrl)
         val mcp = mcpClients(mcpPort, deviceId, bridgeKey, enabledServers)
         val local = settings?.let { settingsEntry(it) }.orEmpty()
         return listOf(header, entry, mcp, local).filter { it.isNotBlank() }.joinToString("\n") + "\n"
