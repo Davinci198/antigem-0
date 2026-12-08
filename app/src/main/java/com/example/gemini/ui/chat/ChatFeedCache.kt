@@ -8,7 +8,12 @@ import com.example.gemini.ui.components.MarkdownBlock
 import com.example.gemini.ui.components.parseMarkdownBlocks
 import com.example.gemini.ui.components.CodeBlockCache
 import com.example.gemini.ui.components.MarkdownTextCache
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+
+/** Parsed feed items kept per message version: long chats used to grow this without limit
+ * (a streaming reply mints a new key per content hash), so it is capped LRU-style. */
+const val MAX_CACHED_FEEDS = 128
 
 @Immutable
 sealed class ChatFeedItem(val key: String, val contentType: String) {
@@ -32,7 +37,20 @@ sealed class ChatFeedItem(val key: String, val contentType: String) {
 }
 
 object ChatFeedCache {
-    val cache = ConcurrentHashMap<String, List<ChatFeedItem>>()
+    /**
+     * Access-ordered, bounded to [MAX_CACHED_FEEDS] entries: the least recently parsed message
+     * version is dropped first. A plain ConcurrentHashMap here grew with every distinct message
+     * version for the whole life of the process (streaming alone mints a new key per chunk hash),
+     * which is one of the ways a long chat slowly eats RAM and gets slower to scroll.
+     * The synchronized wrapper keeps the LinkedHashMap's access-order bookkeeping thread-safe;
+     * a lost race only re-parses a message, it never corrupts the feed.
+     */
+    val cache: MutableMap<String, List<ChatFeedItem>> = Collections.synchronizedMap(
+        object : LinkedHashMap<String, List<ChatFeedItem>>(MAX_CACHED_FEEDS, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<ChatFeedItem>>?): Boolean =
+                size > MAX_CACHED_FEEDS
+        }
+    )
 
     fun getOrParse(msg: ChatMessage): List<ChatFeedItem> {
         val cacheKey = "${msg.id}_${msg.content.hashCode()}_${msg.toolCalls.hashCode()}_${msg.thoughtText?.hashCode() ?: 0}_${msg.tokenUsage?.hashCode() ?: 0}"
