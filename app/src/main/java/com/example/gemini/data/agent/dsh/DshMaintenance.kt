@@ -92,7 +92,7 @@ object DshMaintenance {
      *
      * Returns what it did, for the screen.
      */
-    fun rewriteRows(context: Context, port: Int? = AndroidLocalBridgeServer.instance.boundPort.takeIf { it > 0 }): String {
+    fun rewriteRows(context: Context, port: Int? = liveBridgePort()): String {
         if (port == null || port <= 0) return "The bridge is not listening, so the rows were left alone."
         val prefs = DshPreferences(context)
         val env = DshGuestEnvironment.of(context, prefs.fullAccessNow())

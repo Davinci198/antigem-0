@@ -247,13 +247,17 @@ fun DshMcpPage(ctl: DshSettingsController, onOpenRea: () -> Unit = {}, onOpenRea
     fun afterChange(forName: String) {
         busy = forName
         scope.launch(Dispatchers.IO) {
-            val message = if (livePort == null) {
+            // Probe again: the bridge can go away while the page is open, and a captured port would then
+            // be written into both profiles as a dead URL.
+            val port = DshMaintenance.liveBridgePort()
+            val message = if (port == null) {
                 "Saved. The rows are written when the bridge is listening."
             } else {
-                DshMaintenance.rewriteRows(context, livePort)
+                DshMaintenance.rewriteRows(context, port)
             }
             withContext(Dispatchers.Main) {
-                if (livePort != null) localRestart = true
+                livePort = port
+                if (port != null) localRestart = true
                 report = message
                 busy = null
             }
@@ -264,14 +268,16 @@ fun DshMcpPage(ctl: DshSettingsController, onOpenRea: () -> Unit = {}, onOpenRea
     fun setCustom(list: List<DshMcpServer>, forName: String, done: (String?) -> Unit = {}) {
         scope.launch(Dispatchers.IO) {
             prefs.setCustomMcpServers(list)
-            val message = if (livePort == null) {
+            val port = DshMaintenance.liveBridgePort()
+            val message = if (port == null) {
                 "Saved. The rows are written when the bridge is listening."
             } else {
-                DshMaintenance.rewriteRows(context, livePort)
+                DshMaintenance.rewriteRows(context, port)
             }
             withContext(Dispatchers.Main) {
                 custom = list
-                if (livePort != null) localRestart = true
+                livePort = port
+                if (port != null) localRestart = true
                 report = message
                 done(null)
             }
