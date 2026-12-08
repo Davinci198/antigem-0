@@ -527,7 +527,11 @@ class DshWebServerInstance internal constructor(
                         val line = reader.readLine() ?: break
                         if (line.isBlank()) continue
                         if (line.contains("EADDRINUSE") || line.contains("startup failed")) failed = true
-                        Log.i(DshWebServer.TAG, "dsh web: $line")
+                        // Debug, not info: the harness prints a line per loader entry at boot, and the flood
+                        // made logd's chatty filter drop this app's later lines (the installer's and the
+                        // page's), which is exactly what a boot being diagnosed needs. `-s DshWebServer:V`
+                        // still shows them.
+                        Log.d(DshWebServer.TAG, "dsh web: $line")
                         DshWebServer.extractAdvertisedUrl(line)?.let { urlState.value = it }
                     }
                 }
