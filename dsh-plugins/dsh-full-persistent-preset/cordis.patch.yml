@@ -19,12 +19,10 @@
               maxBytes: 65536
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
-          - id: tool-bash
-            name: '@deepseek-ai/dsh-tool-bash'
-            disabled: !!js process.platform === 'win32'
-          - id: tool-pwsh
-            name: '@deepseek-ai/dsh-tool-pwsh'
-            disabled: !!js process.platform !== 'win32'
+          # No `tool-bash` / `tool-pwsh` here: the persistent group below registers the same tool names
+          # (`bash`, `pwsh`) and the loader keeps one registry per scope, so listing both failed the whole
+          # preset with `tool "bash" is already registered in this scope`. The shipped `minimal` preset has
+          # exactly this shell setup and no plain bash tool, which is the shape this one must have too.
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
             config:

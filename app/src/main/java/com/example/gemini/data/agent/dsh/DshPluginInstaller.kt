@@ -139,6 +139,11 @@ object DshPluginInstaller {
 object DshPluginVersion {
     const val VERSION = "1.1.0"
 
-    /** `@local/dsh-full-persistent-preset`, the agent preset copied from the original app. */
-    const val PRESET_VERSION = "1.0.0"
+    /**
+     * `@local/dsh-full-persistent-preset`, the agent preset copied from the original app.
+     *
+     * 1.1.0 drops the plain `tool-bash`/`tool-pwsh` rows: the persistent group registers the same tool names in
+     * the same scope, and 0.2.2-rc.5 refuses the whole preset with `tool "bash" is already registered`.
+     */
+    const val PRESET_VERSION = "1.1.0"
 }
