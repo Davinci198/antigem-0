@@ -66,6 +66,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gemini.data.agent.dsh.DshApprovals
+import com.example.gemini.data.agent.dsh.DshGuestEnvironment
+import com.example.gemini.data.agent.dsh.DshPreferences
 import com.example.gemini.data.agent.dsh.DshWebLink
 import com.example.gemini.data.agent.dsh.DshWebServer
 import com.example.gemini.data.local.AgentProvisioner
@@ -123,6 +125,13 @@ fun DshSettingsGroup(
     val status by ctl.status.collectAsState()
     val config by ctl.settings.config.collectAsState()
     val approvals by ctl.approvals.collectAsState()
+    // The MCP row counts the store the page itself writes: /api/dsh/config is not served by this
+    // fork's bridge, so reading the count from it showed nothing however many servers were on.
+    val context = LocalContext.current
+    val mcpOn = remember {
+        val prefs = DshPreferences(context)
+        DshGuestEnvironment.enabledServers(context).size + prefs.customMcpServers().count { !it.disabled }
+    }
     LaunchedEffect(Unit) {
         ctl.refreshStatus()
         ctl.settings.load()
@@ -160,7 +169,7 @@ fun DshSettingsGroup(
                 )
             ),
             listOf(
-                row(DshSettingsPage.MCP, Icons.Outlined.Hub, c?.mcp?.count { !it.disabled }?.takeIf { it > 0 }?.let { "$it on" }),
+                row(DshSettingsPage.MCP, Icons.Outlined.Hub, mcpOn.takeIf { it > 0 }?.let { "$it on" }),
                 row(DshSettingsPage.PLUGINS, Icons.Outlined.Extension),
                 row(DshSettingsPage.SKILLS, Icons.Outlined.Psychology),
                 row(DshSettingsPage.BROWSER, Icons.Outlined.Language, if ((c?.web ?: local?.web) == true) DshL.dsh.settings.on else DshL.common.off),
