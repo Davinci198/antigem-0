@@ -335,8 +335,15 @@ class ProotDshHost(
         val api = if (custom != null) custom.api else (elsewhere?.api ?: if (known == null) DshConfigParser.DEFAULT_API else null)
         val baseUrl = if (custom != null) custom.baseUrl else (elsewhere?.baseUrl ?: known?.baseUrl)
         val envVar = if (custom != null) (elsewhere?.apiKeyEnv ?: keyEnvFor(custom.name)) else (elsewhere?.apiKeyEnv ?: presetKeyEnv(route.provider))
-        val sdkMaxTokens = if (custom != null && custom.maxTokens > 0) custom.maxTokens else DshProfilePatch.DEFAULT_MAX_TOKENS
-        val sdkContextWindow = if (custom != null) custom.contextWindow else 0
+        val sdkMaxTokens = when {
+            custom != null && custom.maxTokens > 0 -> custom.maxTokens
+            else -> DshProviderPresets.suggestionFor(route.provider, route.model)?.maxTokens ?: DshProfilePatch.DEFAULT_MAX_TOKENS
+        }
+        val sdkContextWindow = if (custom != null) {
+            custom.contextWindow
+        } else {
+            DshProviderPresets.suggestionFor(route.provider, route.model)?.contextWindow ?: 0
+        }
         // One route at a time in the profile the chat boots, so the file is rewritten rather than appended to: an entry
         // an older build left behind (a key variable and no api) would otherwise keep failing every turn.
         val next = if (route.provider.isBlank()) {
@@ -356,6 +363,7 @@ class ProotDshHost(
                 bridgeKey = bridgeEnv["ANTIGEM_BRIDGE_TOKEN"],
                 // A server that is switched off would only add a client that fails at every boot.
                 enabledServers = DshGuestEnvironment.enabledServers(context),
+                customMcp = prefs.customMcpServers(),
                 // Local mirror of the bridge-config fields; survives the next rewrite of this file.
                 settings = prefs.localSettings(),
             )
@@ -370,44 +378,59 @@ class ProotDshHost(
         // A bridge that is not listening answers no rows: [DshProfilePatch.applyRows] leaves the file
         // alone rather than stripping the page's tools down to nothing.
         val webPatch = File(home, "profiles/web/cordis.patch.yml")
-        if (webPatch.isFile) {
-            // Declare the route's provider in the web profile too (additive, preserves the page's rows), so the
-            // harness UI and the chat agree. A preset route relies on DSH's own adapter/endpoint; a custom one
-            // carries api/baseURL/model from route.custom.
-            runCatching {
-                val webDeclared = DshConfigParser.DeclaredProvider(
-                    id = route.provider,
-                    apiKeyEnv = envVar,
-                    api = api,
-                    baseUrl = baseUrl,
-                    models = listOfNotNull(route.model.takeIf { it.isNotBlank() }),
-                )
-                val beforeWeb = webPatch.readText()
-                val afterWeb = DshProfilePatch.ensureProviders(beforeWeb, listOf(webDeclared))
-                if (afterWeb != beforeWeb) webPatch.writeText(if (afterWeb.endsWith("\\n")) afterWeb else afterWeb + "\\n")
+        // Declare the route's provider in the web profile too (additive, preserves the page's rows), so the
+        // harness UI and the chat agree. A preset route relies on DSH's own adapter/endpoint; a custom one
+        // carries api/baseURL/model from route.custom.
+        runCatching {
+            // A `models:` list replaces the provider's whole catalog in `llm-pi-ai`, and this is the profile
+            // the harness page lists. Only a route the installed catalog cannot describe gets one.
+            val webModels = if (custom != null || DshProviderPresets.needsModelDeclaration(route.provider)) {
+                listOfNotNull(route.model.takeIf { it.isNotBlank() })
+            } else {
+                emptyList()
             }
-            val rows = DshProfilePatch.mcpClients(
-                port = bridgeEnv["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
-                deviceId = bridgeEnv["ANTIGEM_DEVICE_ID"],
-                bridgeKey = bridgeEnv["ANTIGEM_BRIDGE_TOKEN"],
-                enabledServers = DshGuestEnvironment.enabledServers(context),
+            val webDeclared = DshConfigParser.DeclaredProvider(
+                id = route.provider,
+                apiKeyEnv = envVar,
+                api = api,
+                baseUrl = baseUrl,
+                models = webModels,
             )
-            if (DshProfilePatch.applyRows(webPatch, rows)) {
-                // A harness that already started read the old rows at boot — including one still
-                // booting, whose config was parsed long before it announced a URL. Only a profile that
-                // has not started yet will read this file, and that one needs no restart.
-                val live = DshWebServer.isRunning()
-                val booting = DshWebServer.isStarting()
-                DshSessionOwner.pageHarnessRestartPending = live || booting
-                Log.i(TAG, "web MCP rows changed (running=$live, starting=$booting): page restart pending=${live || booting}")
-                // Deferring is only worth it while the page is on screen, where the boot would be watched.
-                // The rows change right after the user leaves (the leave refreshes the profile), so the
-                // restart is applied here instead: the ~60 s boot then overlaps with the chat, and coming
-                // back to the page does not mean watching "Starting DeepSeek Harness...".
-                if (DshSessionOwner.pageHarnessRestartPending && !DshSessionOwner.pageVisible) {
-                    Log.i(TAG, "the page is not on screen; restarting the harness now, out of sight")
-                    DshSessionOwner.applyPendingRestartNow()
-                }
+            val beforeWeb = if (webPatch.isFile) webPatch.readText() else ""
+            val afterWeb = DshProfilePatch.ensureProviders(
+                beforeWeb,
+                listOf(webDeclared),
+                DshProviderPresets.budgetsFor(route.provider, webModels),
+            )
+            if (afterWeb != beforeWeb) {
+                webPatch.parentFile?.mkdirs()
+                webPatch.writeText(if (afterWeb.endsWith("\n")) afterWeb else afterWeb + "\n")
+            }
+        }
+        // The rows go in even when the profile patch is still missing: on a fresh install the harness page
+        // has not created it yet, and refusing to write left every new web profile without MCP rows.
+        val rows = DshProfilePatch.mcpClients(
+            port = bridgeEnv["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
+            deviceId = bridgeEnv["ANTIGEM_DEVICE_ID"],
+            bridgeKey = env["ANTIGEM_BRIDGE_TOKEN"],
+            enabledServers = DshGuestEnvironment.enabledServers(context),
+            custom = prefs.customMcpServers(),
+        )
+        if (DshProfilePatch.applyRows(webPatch, rows)) {
+            // A harness that already started read the old rows at boot - including one still
+            // booting, whose config was parsed long before it announced a URL. Only a profile that
+            // has not started yet will read this file, and that one needs no restart.
+            val live = DshWebServer.isRunning()
+            val booting = DshWebServer.isStarting()
+            DshSessionOwner.pageHarnessRestartPending = live || booting
+            Log.i(TAG, "web MCP rows changed (running=$live, starting=$booting): page restart pending=${live || booting}")
+            // Deferring is only worth it while the page is on screen, where the boot would be watched.
+            // The rows change right after the user leaves (the leave refreshes the profile), so the
+            // restart is applied here instead: the ~60 s boot then overlaps with the chat, and coming
+            // back to the page does not mean watching "Starting DeepSeek Harness...".
+            if (DshSessionOwner.pageHarnessRestartPending && !DshSessionOwner.pageVisible) {
+                Log.i(TAG, "the page is not on screen; restarting the harness now, out of sight")
+                DshSessionOwner.applyPendingRestartNow()
             }
         }
     }

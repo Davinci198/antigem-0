@@ -171,6 +171,27 @@ class DshPreferences(context: Context) {
         prefs.edit().putStringSet(KEY_DISABLED_SERVERS, next).apply()
     }
 
+    /**
+     * Servers the user added by hand, written into both profile patches next to the bridge's own ones.
+     *
+     * Kept here rather than in the patch file so the settings page can edit and remove them: the patch is
+     * regenerated on every rewrite, and anything only it knew would be lost on the next boot.
+     */
+    fun customMcpServers(): List<DshMcpServer> = runCatching {
+        val raw = prefs.getString(KEY_CUSTOM_MCP, null).orEmpty()
+        if (raw.isBlank()) return emptyList()
+        val array = DshJson.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonArray ?: return emptyList()
+        array.map { DshJson.decodeFromJsonElement(DshMcpServer.serializer(), it) }
+            .filter { it.name.isNotBlank() }
+    }.getOrDefault(emptyList())
+
+    fun setCustomMcpServers(servers: List<DshMcpServer>) {
+        val body = kotlinx.serialization.json.JsonArray(
+            servers.map { DshJson.encodeToJsonElement(DshMcpServer.serializer(), it) },
+        )
+        prefs.edit().putString(KEY_CUSTOM_MCP, body.toString()).apply()
+    }
+
     private fun readIdleStopMinutes(): Int =
         prefs.getInt(KEY_IDLE_STOP_MINUTES, DEFAULT_IDLE_STOP_MINUTES).coerceIn(0, 24 * 60)
 
@@ -245,6 +266,7 @@ class DshPreferences(context: Context) {
         private const val KEY_FULL_ACCESS = "full_access"
         private const val KEY_IDLE_STOP_MINUTES = "idle_stop_minutes"
         private const val KEY_DISABLED_SERVERS = "disabled_servers"
+        private const val KEY_CUSTOM_MCP = "custom_mcp_servers"
         private const val KEY_PROVIDER = "provider"
         private const val KEY_MODEL = "model"
         private const val KEY_API_KEY = "api_key"

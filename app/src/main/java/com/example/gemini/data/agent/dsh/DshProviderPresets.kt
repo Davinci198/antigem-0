@@ -23,6 +23,22 @@ internal data class DshProviderPreset(
     val baseUrl: String? = null,
     val defaultModel: String? = null,
     val api: String = DshConfigParser.DEFAULT_API,
+    /**
+     * Models the app offers next to a provider without waiting for a network round-trip.
+     *
+     * A *suggestion*, never a declaration: writing these into the patch as `models:` would replace the
+     * provider's whole catalog in `llm-pi-ai` (a configured list wins over the installed one), hiding
+     * every other model of that provider. The picker adds them to the live list; the patch only ever
+     * names the one model actually in use.
+     */
+    val suggested: List<DshSuggestedModel> = emptyList(),
+)
+
+/** A model id with the numbers the harness would otherwise guess wrongly. */
+internal data class DshSuggestedModel(
+    val id: String,
+    val contextWindow: Int = 0,
+    val maxTokens: Int = DshProfilePatch.DEFAULT_MAX_TOKENS,
 )
 
 internal object DshProviderPresets {
@@ -46,7 +62,15 @@ internal object DshProviderPresets {
         DshProviderPreset("together", "Together AI", "TOGETHER_API_KEY"),
         DshProviderPreset("fireworks", "Fireworks", "FIREWORKS_API_KEY", "https://api.fireworks.ai/inference/v1"),
         DshProviderPreset("cerebras", "Cerebras", "CEREBRAS_API_KEY"),
-        DshProviderPreset("nvidia", "NVIDIA", "NVIDIA_API_KEY"),
+        DshProviderPreset(
+            "nvidia", "NVIDIA", "NVIDIA_API_KEY",
+            suggested = listOf(
+                // Both ids are live on https://integrate.api.nvidia.com/v1/models; `step-5-preview` is also
+                // in the installed pi-ai catalogue, `minimax-m3.1-flash` is not, so it needs the budget.
+                DshSuggestedModel("stepfun-ai/step-5-preview", contextWindow = 1_048_576, maxTokens = 8_192),
+                DshSuggestedModel("minimaxai/minimax-m3.1-flash", contextWindow = 262_144, maxTokens = 8_192),
+            ),
+        ),
         DshProviderPreset("huggingface", "Hugging Face", "HF_TOKEN"),
         DshProviderPreset("baseten", "Baseten", "BASETEN_API_KEY", "https://api.baseten.co/v1"),
         DshProviderPreset("vercel-ai-gateway", "Vercel AI Gateway", "AI_GATEWAY_API_KEY", "https://ai-gateway.vercel.sh/v1"),
@@ -76,6 +100,27 @@ internal object DshProviderPresets {
 
     fun labelFor(id: String): String = find(id)?.name ?: id
 
+    /** The models this provider advertises without a network call (see [DshProviderPreset.suggested]). */
+    fun suggestionsFor(id: String): List<DshSuggestedModel> = find(id)?.suggested.orEmpty()
+
+    /** The budget the app knows for [model] on [provider], or null when it is not one of the curated ids. */
+    fun suggestionFor(provider: String, model: String): DshSuggestedModel? =
+        suggestionsFor(provider).firstOrNull { it.id == model }
+
+    /**
+     * True when a patch has to name the model itself: the installed catalogue does not describe this
+     * provider, so `llm-pi-ai` cannot resolve the id without a `models:` entry.
+     *
+     * For a provider the catalogue does describe (nvidia, openrouter, …) a `models:` list would *replace*
+     * its catalogue — exactly what must not be written into the profile the harness UI shows.
+     */
+    fun needsModelDeclaration(id: String): Boolean = id !in HARNESS_CATALOG
+
+    /** The budget map `DshProfilePatch.ensureProviders` expects, keyed by the model ids it declares. */
+    fun budgetsFor(provider: String, models: List<String>): Map<String, DshProfilePatch.ModelBudget> =
+        models.mapNotNull { model -> suggestionFor(provider, model) }
+            .associate { it.id to DshProfilePatch.ModelBudget(it.contextWindow, it.maxTokens) }
+
     /** What `DshProfilePatch.ensureProviders` needs to declare this preset in the SDK profile. */
     fun declared(id: String): DshConfigParser.DeclaredProvider? {
         val preset = find(id) ?: return null
@@ -85,6 +130,7 @@ internal object DshProviderPresets {
             apiKeyEnv = preset.env,
             api = if (known) null else preset.api,
             baseUrl = if (known) null else preset.baseUrl,
+            // Only the provider's own default model: the suggestions stay out of the patch (see above).
             models = listOfNotNull(preset.defaultModel),
         )
     }

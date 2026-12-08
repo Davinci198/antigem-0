@@ -343,6 +343,7 @@ object DshWebServer {
                 DshGuestPaths.DSH_HOME.removePrefix("/"),
             )
             val env = DshGuestEnvironment.of(context, DshPreferences(context).fullAccessNow())
+            val prefs = DshPreferences(context)
             DshProfilePatch.applyRows(
                 File(home, "profiles/web/cordis.patch.yml"),
                 DshProfilePatch.mcpClients(
@@ -350,6 +351,7 @@ object DshWebServer {
                     deviceId = env["ANTIGEM_DEVICE_ID"],
                     bridgeKey = env["ANTIGEM_BRIDGE_TOKEN"],
                     enabledServers = DshGuestEnvironment.enabledServers(context),
+                    custom = prefs.customMcpServers(),
                 ),
             )
         }.getOrElse { error ->
