@@ -372,9 +372,17 @@ fun DshWebScreen(
         DshSessionOwner.registerPageRelease { DshWebRetained.releasePageSession() }
         // A delete from the page stops the harness to free the folders; it must come straight back.
         DshSessionOwner.registerPageRestart { restartRequested++ }
+        // Leaving the page applies a profile change while nothing is watching: a restart asked for from here
+        // used to reach no one, so the harness kept the old MCP rows or provider until the next visit. The same
+        // restart this screen already performs for the refresh action is the right answer.
+        DshSessionOwner.registerApplyPendingRestart { restartRequested++ }
         onDispose {
-            DshSessionOwner.registerPageRelease {}
+            // The release registration stays: [DshWebRetained] keeps the page (and its socket) alive across
+            // screens, so a chat turn started after this screen is gone still needs the page to let go of the
+            // session. The action is a no-op once the page has been dropped, and parking an off-screen page is
+            // exactly what is wanted.
             DshSessionOwner.registerPageRestart {}
+            DshSessionOwner.registerApplyPendingRestart {}
         }
     }
 
@@ -403,6 +411,13 @@ fun DshWebScreen(
         // Opening the page is a decision to run the harness, whatever the last stop said.
         com.example.gemini.data.local.ContainerHold.release()
         startFailed = false
+        // A pending restart only means something for a harness that is already up: it read the old profile and
+        // nobody can hand it the new one. A boot starting now reads every file it needs, so a flag left over
+        // from an earlier change would kill it a second after it publishes its URL - one wasted boot per visit
+        // and a new origin, which is what the port churn looked like.
+        if (!com.example.gemini.data.agent.dsh.DshWebServer.isRunning()) {
+            com.example.gemini.data.agent.dsh.DshSessionOwner.pageHarnessRestartPending = false
+        }
         // NonCancellable: leaving the screen while the harness boots used to cancel this
         // effect, drop the started instance, and leave a live harness nobody was attached to;
         // the page then never loaded until the next visit.

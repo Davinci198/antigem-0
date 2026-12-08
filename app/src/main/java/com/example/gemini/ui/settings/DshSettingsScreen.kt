@@ -691,9 +691,20 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
                                 ?: custom?.let { it.name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY" },
                         ),
                     )
+                    val dropped = ignoredEfforts(efforts)
                     scope.launch(Dispatchers.IO) {
                         val result = DshMaintenance.applyRoutePatch(context)
-                        withContext(Dispatchers.Main) { report = "Rută salvată. $result" }
+                        withContext(Dispatchers.Main) {
+                            report = "Rută salvată. $result" + if (dropped.isEmpty()) {
+                                ""
+                            } else {
+                                // The harness validates this map on boot and rejects the whole profile over one
+                                // unknown key, so a silently dropped pair used to look like "the model has no
+                                // thinking levels" instead of "that level does not exist".
+                                " Ignorate (llm-pi-ai nu are nivelul): ${dropped.joinToString(", ")}." +
+                                    " Nivelurile valide: ${DSH_THINKING_LEVELS.joinToString(", ")}."
+                            }
+                        }
                     }
                 }) { Text(stringResource(R.string.dsh_settings_save_route)) }
                 FilledTonalButton(
@@ -1262,8 +1273,20 @@ private fun parseEnvPairs(raw: String): Map<String, String> = raw.split(';', ','
     }.toMap()
 
 /** `low=low; high=high` -> the map DSH validates; unknown levels and empty wire values are dropped. */
+/** The seven levels `llm-pi-ai` validates a profile against (its THINKING_LEVELS, in escalation order). */
+private val DSH_THINKING_LEVELS = listOf("off", "minimal", "low", "medium", "high", "xhigh", "max")
+
+/** Pairs `parseEfforts` had to drop: a level the harness does not know, or a pair with nothing on one side. */
+private fun ignoredEfforts(raw: String): List<String> = raw.split(';', ',')
+    .map { it.trim() }
+    .filter { it.isNotEmpty() }
+    .filter { pair ->
+        val level = pair.substringBefore('=', "").trim().lowercase()
+        level !in DSH_THINKING_LEVELS || pair.substringAfter('=', "").trim().isEmpty()
+    }
+
 private fun parseEfforts(raw: String): Map<String, String> {
-    val allowed = setOf("minimal", "low", "medium", "high", "xhigh", "max")
+    val allowed = DSH_THINKING_LEVELS.toSet()
     return raw.split(';', ',')
         .mapNotNull { pair ->
             val level = pair.substringBefore('=', "").trim().lowercase()

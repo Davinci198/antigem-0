@@ -961,6 +961,22 @@ class DshChatBackend(
                     Log.i(TAG, "turn: command line, keeping it on the SDK path")
                     return@run
                 }
+                // Whose turn is this? The surface the user typed in owns it. A turn submitted here belongs to
+                // the chat, so the page is parked (its connection closes, which releases the session the harness
+                // hands to one writer at a time) and the turn runs on the SDK path, which is the one measured to
+                // answer. The other direction - asking the page to run the turn and reading the answer off disk -
+                // looked tidier and was tried on device: the page admitted the prompt at 14:45:40 and the
+                // transcript never grew, so three minutes later the user's message failed and the page showed no
+                // answer either. The page is only asked to run a turn while it is the visible surface.
+                if (!DshSessionOwner.pageVisible) {
+                    Log.i(TAG, "turn: the page holds this session but is off screen; parking it for the SDK path")
+                    DshSessionOwner.releasePage()
+                    // The release is a page load: the harness drops the session when the old page's socket
+                    // closes. Opening the SDK session in the same breath is refused as a second writer, so give
+                    // the close a moment to land instead of racing it.
+                    delay(PAGE_RELEASE_MS)
+                    return@run
+                }
                 when (val web = runWebTurn(conversation, prompt, pageUrl, assistantId)) {
                     is WebTurn.Answered -> {
                         appendText(assistantId, web.text)
@@ -2130,6 +2146,13 @@ class DshChatBackend(
          * "check the page" message instead of duplicating the prompt when this expires.
          */
         const val WEB_TURN_TIMEOUT_MS = 180_000L
+
+        /**
+         * How long the chat waits after parking the page before it opens the session itself. The park is a page
+         * load (`about:blank`); the harness releases the session when the old page's client socket closes, and a
+         * turn opened in the same instant is refused as a second writer.
+         */
+        const val PAGE_RELEASE_MS = 700L
 
         /** Session ids the user deleted, so the container import stops offering them again. */
         const val FORGOTTEN_FILE = "deleted-sessions.txt"

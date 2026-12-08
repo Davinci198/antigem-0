@@ -118,8 +118,10 @@ object DshMaintenance {
         listOf(sdkPatchFile(context), webPatchFile(context)).forEach { file ->
             if (DshProfilePatch.applyRows(file, rows)) changed = true
         }
-        // A harness that is already up read the old rows; it picks the new ones up on its next restart.
-        if (changed) DshSessionOwner.pageHarnessRestartPending = true
+        // A harness that is already up read the old rows; it picks the new ones up on its next restart. Nothing
+        // running means the next boot reads the file anyway, and setting the flag would only make that boot
+        // restart itself a second after its URL appeared.
+        if (changed) DshSessionOwner.pageHarnessRestartPending = DshWebServer.isRunning() || DshWebServer.isStarting()
         val count = rows.lines().count { it.trimStart().startsWith("- id: antigem-mcp-") }
         return "Rewrote $count row(s) in the sdk and web profiles for port $port."
     }
@@ -212,7 +214,7 @@ object DshMaintenance {
             }
             // A harness already running read the old patch and the old key env. The page consumes this
             // on its next visit (or at boot if it is starting now), so the new route is actually visible.
-            DshSessionOwner.pageHarnessRestartPending = true
+            DshSessionOwner.pageHarnessRestartPending = DshWebServer.isRunning() || DshWebServer.isStarting()
         }
         return report
     }

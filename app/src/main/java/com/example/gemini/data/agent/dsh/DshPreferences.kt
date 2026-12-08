@@ -250,13 +250,20 @@ class DshPreferences(context: Context) {
         route.custom?.let { it.name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY" }
             ?: DshProviderPresets.keyEnvFor(route.provider)
 
-    /** `low=low;high=high` -> the map the harness expects; malformed pairs are dropped. */
+    /**
+     * `low=low;high=high` -> the map the harness expects; malformed pairs and levels it does not know are dropped.
+     *
+     * The keys are not free text: `llm-pi-ai` validates the map against its own THINKING_LEVELS and refuses the
+     * whole profile when one key is outside it, which shows up as a harness that will not boot rather than as a
+     * bad setting. Keeping the same seven names here means a stored value can never be the cause.
+     */
     private fun parseEfforts(raw: String?): Map<String, String> {
         if (raw.isNullOrBlank()) return emptyMap()
+        val allowed = setOf("off", "minimal", "low", "medium", "high", "xhigh", "max")
         return raw.split(';').mapNotNull { pair ->
-            val level = pair.substringBefore('=', "").trim()
+            val level = pair.substringBefore('=', "").trim().lowercase()
             val wire = pair.substringAfter('=', "").trim()
-            if (level.isBlank() || wire.isBlank()) null else level to wire
+            if (level !in allowed || wire.isBlank()) null else level to wire
         }.toMap()
     }
 

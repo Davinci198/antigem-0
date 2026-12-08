@@ -249,6 +249,23 @@ object DshWebServer {
     /** True while a web profile is alive, so the screen can show its state. Safe from the main thread. */
     fun isRunning(): Boolean = current?.isAlive == true
 
+    /**
+     * Stops the web profile and boots a fresh one, out of sight.
+     *
+     * A running harness keeps the profile it read at boot, so a change written after that boot (MCP rows, a
+     * declared provider) is invisible to it until it restarts. Doing that here, while the page is away, means
+     * the boot overlaps with the chat instead of making the user watch "Starting DeepSeek Harness..." on the
+     * way back. Fire and forget: the caller is writing files, not waiting for a boot.
+     */
+    fun restartInBackground(context: Context, reason: String) {
+        val app = context.applicationContext
+        stopNow(reason)
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { start(app) { line -> Log.d(TAG, line) } }
+                .onFailure { Log.w(TAG, "background web restart failed: ${it.message}") }
+        }
+    }
+
     /** The advertised URL of the running profile (token included), or null when none is up. */
     fun url(): String? = current?.url?.value
 

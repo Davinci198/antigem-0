@@ -415,7 +415,13 @@ class ProotDshHost(
                 Log.i(TAG, "web provider declaration changed: page restart pending")
                 if (!DshSessionOwner.pageVisible) {
                     Log.i(TAG, "the page is not on screen; restarting the harness now, out of sight")
-                    DshSessionOwner.applyPendingRestartNow()
+                    // Nothing registers `applyPendingRestartNow` on this path (the page screen owns it), so the
+                    // call was a no-op: the harness kept the old provider until the user happened to open the page.
+                    DshSessionOwner.pageHarnessRestartPending = false
+                    DshWebServer.restartInBackground(
+                        context,
+                        "the web provider declaration changed while the page was away",
+                    )
                 }
             }
         }
@@ -442,7 +448,8 @@ class ProotDshHost(
             // back to the page does not mean watching "Starting DeepSeek Harness...".
             if (DshSessionOwner.pageHarnessRestartPending && !DshSessionOwner.pageVisible) {
                 Log.i(TAG, "the page is not on screen; restarting the harness now, out of sight")
-                DshSessionOwner.applyPendingRestartNow()
+                DshSessionOwner.pageHarnessRestartPending = false
+                DshWebServer.restartInBackground(context, "the web MCP rows changed while the page was away")
             }
         }
     }
