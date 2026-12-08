@@ -36,7 +36,7 @@ import com.example.gemini.i18n.L
 val DshJson = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true; isLenient = true; coerceInputValues = true }
 
 /** DeepSeek Harness is turned off on the bridge (`--no-dsh`), or the bridge has no dsh support yet. */
-class DshUnavailableException(message: String, val disabled: Boolean = false, val outdated: Boolean = false) : Exception(message)
+class DshUnavailableException(message: String, val disabled: Boolean = false, val outdated: Boolean = false, val unsupported: Boolean = false) : Exception(message)
 
 /** An error dsh answered (a JSON-RPC error), or the bridge could not reach dsh at all ([unavailable], [notInstalled]). */
 class DshRpcException(message: String, val code: Int? = null, val unavailable: Boolean = false, val notInstalled: Boolean = false) : Exception(message)
@@ -405,6 +405,9 @@ class DshBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.in
             val text = resp.body?.string().orEmpty()
             val isJson = text.trimStart().let { it.startsWith("{") || it.startsWith("[") }
             if (resp.code == 404 && !isJson) throw DshUnavailableException("This server has no DeepSeek Harness support yet. Update and restart the server.", outdated = true)
+            if (resp.code == 503 && (text.contains("\"unsupported\":true") || text.contains("\"success\":false"))) {
+                throw DshUnavailableException("This bridge build runs DeepSeek Harness sessions in the app, not here.", unsupported = true)
+            }
             if (resp.code == 503 && text.contains("\"disabled\":true")) {
                 throw DshUnavailableException("The server was started with DeepSeek Harness turned off. Restart it to use it.", disabled = true)
             }

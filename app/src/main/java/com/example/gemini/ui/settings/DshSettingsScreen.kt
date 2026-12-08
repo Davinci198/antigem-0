@@ -84,7 +84,7 @@ private enum class DshPage { MAIN, INSTALL, ROUTE, MCP, PLUGINS, SKILLS, SESSION
 fun DshSettingsScreen(onOpen: (com.example.gemini.ui.dsh.DshSettingsPage) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val ctl = remember { com.example.gemini.ui.dsh.DshSettingsController(scope) }
+    val ctl = remember { com.example.gemini.ui.dsh.DshSettingsController(scope, context = context) }
     // The fork's bridge does not serve the /api/dsh settings routes: the rows still show what the app knows itself.
     val prefs = remember { DshPreferences(context) }
     val web by prefs.web.collectAsState()
@@ -110,8 +110,9 @@ fun DshSettingsScreen(onOpen: (com.example.gemini.ui.dsh.DshSettingsPage) -> Uni
 /** One DSH page; the dialog's Back goes to the DSH list. The fork's own pages stay one tap away. */
 @Composable
 fun DshSettingsPageScreen(page: com.example.gemini.ui.dsh.DshSettingsPage) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val ctl = remember { com.example.gemini.ui.dsh.DshSettingsController(scope) }
+    val ctl = remember { com.example.gemini.ui.dsh.DshSettingsController(scope, context = context) }
     var legacy by remember { mutableStateOf(false) }
     LaunchedEffect(ctl) {
         ctl.toasts.collect { com.example.gemini.ui.components.AppToastHelper.showToast(it) }

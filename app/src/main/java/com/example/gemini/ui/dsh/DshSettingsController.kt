@@ -8,7 +8,10 @@ import com.example.gemini.data.agent.dsh.DshCliJob
 import com.example.gemini.data.agent.dsh.DshModel
 import com.example.gemini.data.agent.dsh.DshSettings
 import com.example.gemini.data.agent.dsh.DshStatus
+import android.content.Context
 import com.example.gemini.data.agent.dsh.DshUnavailableException
+import com.example.gemini.data.agent.dsh.DshWebServer
+import com.example.gemini.data.local.AgentProvisioner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -26,6 +29,8 @@ enum class DshState(val label: String) {
     CHECKING("Checking…"),
     READY("Ready"),
     NOT_INSTALLED("Not installed"),
+    LOCAL_ONLY("Installed locally"),
+    UNKNOWN("Unknown"),
     DISABLED("Turned off on the server"),
     OUTDATED("Server update needed"),
     OFFLINE("Server offline"),
@@ -43,6 +48,7 @@ enum class DshState(val label: String) {
 class DshSettingsController(
     private val scope: CoroutineScope,
     val client: DshBridgeClient = DshBridgeClient(),
+    private val context: Context? = null,
 ) {
     val settings = DshSettings(scope, client)
 
@@ -83,20 +89,32 @@ class DshSettingsController(
             result = client.status()
         }
         if (result.isSuccess) BridgeStartup.markReached()
+        val localVersion = context?.let { AgentProvisioner.installedDshVersion(it) }
         result
             .onSuccess { st ->
                 _status.value = st
                 settings.setRestartPending(st.restart_pending)
-                _state.value = if (!st.installed) DshState.NOT_INSTALLED else DshState.READY
+                if (!st.installed && !localVersion.isNullOrBlank()) {
+                    // The bridge reports "not installed" (or unsupported), but the app's own install truth says otherwise.
+                    _status.value = st.copy(installed = true, version = localVersion)
+                    _state.value = DshState.LOCAL_ONLY
+                } else {
+                    _state.value = if (!st.installed) DshState.NOT_INSTALLED else DshState.READY
+                }
             }
             .onFailure { e ->
-                _state.value = when {
-                    e is DshUnavailableException && e.disabled -> DshState.DISABLED
-                    e is DshUnavailableException && e.outdated -> DshState.OUTDATED
-                    e is java.io.IOException -> DshState.OFFLINE
-                    else -> DshState.ERROR
+                if (e is DshUnavailableException && e.unsupported && !localVersion.isNullOrBlank()) {
+                    _status.value = DshStatus(installed = true, version = localVersion, running = DshWebServer.isRunning())
+                    _state.value = DshState.LOCAL_ONLY
+                } else {
+                    _state.value = when {
+                        e is DshUnavailableException && e.disabled -> DshState.DISABLED
+                        e is DshUnavailableException && e.outdated -> DshState.OUTDATED
+                        e is java.io.IOException -> DshState.OFFLINE
+                        else -> DshState.ERROR
+                    }
+                    _status.value = DshStatus(error = e.message)
                 }
-                _status.value = DshStatus(error = e.message)
             }
     }
 
