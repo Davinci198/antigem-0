@@ -102,6 +102,16 @@ private object DshWebRetained {
     /** URL plus reload counter: a changed counter means the token has to be re-read. */
     private var webKey: String? = null
 
+    /**
+     * The Activity the retained page was built with, held weakly.
+     *
+     * A WebView built with the application context cannot show the native popups the page needs: a `<select>`
+     * gets focus and no list appears (the harness' provider picker was unusable), and an alert or file picker
+     * silently does nothing. The page is still retained across screens; when Android recreates the Activity the
+     * old view is dropped instead of being reattached to a dead context.
+     */
+    private var hostActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
+
     /** The retained page, so the screen can pause it while it is out of sight. */
     fun page(): WebView? = webView
 
@@ -133,8 +143,10 @@ private object DshWebRetained {
         onAuthPage: () -> Unit,
         onRendererGone: () -> Unit = {},
     ): WebView {
+        val activity = context.findActivity()
         val existing = webView
-        if (existing != null && webKey == key) {
+        val sameHost = activity == null || hostActivity?.get() === activity
+        if (existing != null && webKey == key && sameHost) {
             Log.i(TAG, "reusing the loaded page (no reload)")
             (existing.parent as? ViewGroup)?.removeView(existing)
             return existing
@@ -146,9 +158,18 @@ private object DshWebRetained {
         pinConfirmedFor = null
         pinRetries = 0
         liveUrl = url
-        return buildDshWebView(context, url, onAuthPage, onRendererGone).also {
+        // Build on the Activity itself, not on the themed wrapper Compose hands us: a <select> popup (the
+        // Models page's provider picker) is an Android window owned by the WebView, and it needs that
+        // Activity's token. Without it the tap focuses the field and no list ever appears.
+        val host = activity ?: context
+        Log.i(
+            TAG,
+            "harness page context: ${host.javaClass.name} (activity resolved=${activity != null})",
+        )
+        return buildDshWebView(host, url, onAuthPage, onRendererGone).also {
             webView = it
             webKey = key
+            hostActivity = activity?.let { host -> java.lang.ref.WeakReference(host) }
         }
     }
 
@@ -157,6 +178,7 @@ private object DshWebRetained {
         webView?.let { runCatching { (it.parent as? ViewGroup)?.removeView(it) }; runCatching { it.destroy() } }
         webView = null
         webKey = null
+        hostActivity = null
         pinnedSession = null
         pinConfirmedFor = null
         pinRetries = 0
@@ -726,9 +748,11 @@ fun DshWebScreen(
                     AndroidView(
                         factory = { ctx ->
                             DshWebRetained.attach(
-                                // The retained page outlives the Activity on purpose; an Activity context
-                                // here would keep it alive for the life of the process.
-                                context = ctx.applicationContext,
+                                // Activity context, not applicationContext: a WebView built with the app
+                                // context cannot show native popups, and the harness' provider picker is a
+                                // <select> that only focused when tapped. The page is still retained across
+                                // screens; attach() drops it if Android recreates the Activity.
+                                context = ctx,
                                 url = currentUrl,
                                 key = "$currentUrl#$authReloads#$rendererReloads",
                                 onAuthPage = {
@@ -1050,4 +1074,11 @@ private fun buildDshWebView(
     }
     web.loadUrl(url)
     return web
+}
+
+/** The Activity behind a (possibly themed) composition context, when there is one. */
+private tailrec fun Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

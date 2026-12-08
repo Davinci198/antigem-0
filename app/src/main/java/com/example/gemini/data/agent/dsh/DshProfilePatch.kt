@@ -32,8 +32,11 @@ internal object DshProfilePatch {
         apiKeyEnv: String,
         model: String? = null,
         maxTokens: Int = DEFAULT_MAX_TOKENS,
+        contextWindow: Int = 0,
         api: String? = null,
         baseUrl: String? = null,
+        /** Selectable thinking levels mapped to their wire spellings, emitted under the declared model. */
+        reasoningEfforts: Map<String, String> = emptyMap(),
     ): String =
         buildString {
             appendLine("- id: $ENTRY_ID")
@@ -49,7 +52,9 @@ internal object DshProfilePatch {
             if (!model.isNullOrBlank()) {
                 appendLine("        models:")
                 appendLine("          - id: ${yamlQuote(model)}")
+                if (contextWindow > 0) appendLine("            contextWindow: $contextWindow")
                 appendLine("            maxTokens: $maxTokens")
+                appendReasoningEfforts(reasoningEfforts, "            ")
             }
         }.trimEnd('\n')
 
@@ -117,17 +122,29 @@ internal object DshProfilePatch {
         apiKeyEnv: String,
         model: String?,
         maxTokens: Int = DEFAULT_MAX_TOKENS,
+        contextWindow: Int = 0,
         api: String? = null,
         baseUrl: String? = null,
         mcpPort: Int? = null,
         deviceId: String? = null,
         bridgeKey: String? = null,
         enabledServers: Set<String>? = null,
+        customMcp: List<DshMcpServer> = emptyList(),
         settings: LocalSettings? = null,
+        reasoningEfforts: Map<String, String> = emptyMap(),
     ): String {
         val header = existing.lines().filter { it.trimStart().startsWith("#") }.joinToString("\n")
-        val entry = presetEntry(provider, apiKeyEnv, model, maxTokens, api, baseUrl)
-        val mcp = mcpClients(mcpPort, deviceId, bridgeKey, enabledServers)
+        val entry = presetEntry(
+            provider = provider,
+            apiKeyEnv = apiKeyEnv,
+            model = model,
+            maxTokens = maxTokens,
+            contextWindow = contextWindow,
+            api = api,
+            baseUrl = baseUrl,
+            reasoningEfforts = reasoningEfforts,
+        )
+        val mcp = mcpClients(mcpPort, deviceId, bridgeKey, enabledServers, customMcp)
         val local = settings?.let { settingsEntry(it) }.orEmpty()
         return listOf(header, entry, mcp, local).filter { it.isNotBlank() }.joinToString("\n") + "\n"
     }
@@ -145,41 +162,101 @@ internal object DshProfilePatch {
         deviceId: String?,
         bridgeKey: String? = null,
         enabledServers: Set<String>? = null,
+        custom: List<DshMcpServer> = emptyList(),
     ): String {
+        // Every built-in row points at the bridge port. Without one there is nothing valid to write: a row
+        // with a guessed port makes the harness retry a dead URL at every boot. The caller passes the port
+        // only when the bridge is actually listening (DshMaintenance.liveBridgePort).
         if (port == null || port <= 0) return ""
         val id = deviceId.orEmpty()
         val key = bridgeKey.orEmpty()
-        // The plugin's own tools first: when something else fails, this is the one row that can still answer.
-        val servers = listOf(
-            Triple("antigem", "/antigem", 60_000),
-            Triple("browser", "/browser", 120_000),
-            Triple("terminal", "/terminal", 120_000),
-            Triple("google_flow", "/google_flow", 180_000),
-            Triple("custom_plugin_developer", "/extension_developer", 120_000),
-            Triple("android_automation", "/android", 180_000),
-            Triple("notes", "/notes", 120_000),
-            Triple("theme", "/theme", 120_000),
-        ).filter { enabledServers == null || it.first in enabledServers }
+        val servers = LOCAL_MCP_SERVERS.filter { enabledServers == null || it.name in enabledServers }
+        val builtInNames = LOCAL_MCP_SERVERS.map { it.name }.toSet()
+        val extra = custom.filter { !it.disabled && MCP_SERVER_NAME.matches(it.name) && it.name !in builtInNames }
+        // An `- insert:` with no rows under it is read as {insert: null} and DSH warns about it on every
+        // composition, so an empty list returns no block at all instead of a bare header.
+        if (servers.isEmpty() && extra.isEmpty()) return ""
         return buildString {
             appendLine("- insert:")
-            servers.forEach { (name, path, timeout) ->
-                appendLine("    - id: antigem-mcp-${name.replace('_', '-')}")
+            servers.forEach { server ->
+                appendLine("    - id: antigem-mcp-${server.name.replace('_', '-')}")
                 appendLine("      name: '@deepseek-ai/dsh-mcp-client'")
                 appendLine("      config:")
-                appendLine("        serverName: $name")
+                appendLine("        serverName: ${server.name}")
                 appendLine("        transport: streamable-http")
-                appendLine("        url: 'http://127.0.0.1:$port$path'")
+                appendLine("        url: 'http://127.0.0.1:$port${server.path}'")
                 appendLine("        headers:")
                 appendLine("          X-Device-Id: '$id'")
                 // Dies with the process; the device id above is accepted only so older rows keep working.
                 if (key.isNotBlank()) appendLine("          X-Bridge-Token: '$key'")
-                appendLine("        toolCallTimeoutMs: $timeout")
-                appendLine("        startupTimeoutMs: 15000")
+                appendLine("        toolCallTimeoutMs: ${server.toolCallTimeoutMs}")
+                // Short on purpose: the harness answers `initialize` only after the MCP clients are up, and eight
+                // localhost servers with a 15 s budget each can hold the handshake past the 60 s prewarm window
+                // (the chat then spins forever). These rows point at 127.0.0.1, so a slower answer is a dead one.
+                appendLine("        startupTimeoutMs: 4000")
                 // One server failing to start must not take the session down with it.
                 appendLine("        failOnStartupError: false")
             }
+            extra.forEach { appendLine(customClientRow(it)) }
         }.trimEnd('\n')
     }
+
+    /**
+     * One user-added server as a patch row, in the shape `dsh-mcp-client` parses.
+     *
+     * Both transports it understands are covered: `streamable-http` (url + headers) and `stdio`
+     * (command, args, env, cwd). Every value goes through [yamlQuote], so a URL carrying `?`/`&` or a
+     * header value carrying `:` cannot break the file the harness boots from.
+     */
+    private fun customClientRow(server: DshMcpServer): String = buildString {
+        appendLine("    - id: antigem-mcp-${server.name}")
+        appendLine("      name: '@deepseek-ai/dsh-mcp-client'")
+        appendLine("      config:")
+        appendLine("        serverName: ${server.name}")
+        if (server.transport == "stdio") {
+            appendLine("        transport: stdio")
+            appendLine("        command: ${yamlQuote(server.command)}")
+            appendLine("        args: [${server.args.filter { it.isNotBlank() }.joinToString(", ") { yamlQuote(it) }}]")
+            appendLine("        env: ${if (server.env.isEmpty()) "{}" else ""}")
+            if (server.env.isNotEmpty()) {
+                server.env.forEach { (k, v) -> appendLine("          ${yamlQuote(k)}: ${yamlQuote(v)}") }
+            }
+            if (server.cwd.isNotBlank()) appendLine("        cwd: ${yamlQuote(server.cwd)}")
+        } else {
+            appendLine("        transport: streamable-http")
+            appendLine("        url: ${yamlQuote(server.url)}")
+            appendLine("        headers: ${if (server.headers.isEmpty()) "{}" else ""}")
+            if (server.headers.isNotEmpty()) {
+                server.headers.forEach { (k, v) -> appendLine("          ${yamlQuote(k)}: ${yamlQuote(v)}") }
+            }
+        }
+        appendLine("        startupTimeoutMs: 4000")
+        appendLine("        failOnStartupError: false")
+    }.trimEnd('\n')
+
+    /**
+     * The bridge-served servers this build mounts, in the order the harness should start them.
+     *
+     * One table for the writer and the settings page, so the switches on screen name the same servers
+     * the patch declares. The plugin's own tools come first: when something else fails, that row can
+     * still answer.
+     */
+    val LOCAL_MCP_SERVERS: List<LocalMcpServer> = listOf(
+        LocalMcpServer("antigem", "/antigem", 60_000),
+        LocalMcpServer("browser", "/browser", 120_000),
+        LocalMcpServer("terminal", "/terminal", 120_000),
+        LocalMcpServer("google_flow", "/google_flow", 180_000),
+        LocalMcpServer("custom_plugin_developer", "/extension_developer", 120_000),
+        LocalMcpServer("android_automation", "/android", 180_000),
+        LocalMcpServer("notes", "/notes", 120_000),
+        LocalMcpServer("theme", "/theme", 120_000),
+    )
+
+    /** One server the app can mount itself: its name (`mcp__<name>__<tool>`), its bridge path and its tool budget. */
+    data class LocalMcpServer(val name: String, val path: String, val toolCallTimeoutMs: Int)
+
+    /** The bridge's server-name rule (`pkg/dsh/config.go` mcpNameRe). */
+    private val MCP_SERVER_NAME = Regex("^[A-Za-z0-9_-]{1,32}$")
 
     /**
      * The same table in a patch that is already written: every `antigem-mcp-*` row is dropped and [rows] takes its place.
@@ -207,15 +284,40 @@ internal object DshProfilePatch {
             kept += line
             i++
         }
-        // An `- insert:` with nothing under it is what is left after the rows were cut; it is not valid on its own.
-        while (kept.isNotEmpty() && kept.last().isBlank()) kept.removeAt(kept.size - 1)
-        if (kept.isNotEmpty() && kept.last().trim() == "- insert:") kept.removeAt(kept.size - 1)
+        // An `- insert:` with nothing under it is what is left after the rows were cut; the loader parses it as
+        // {insert: null} and warns "id is required for non-insert patches" on every composition. Not just the
+        // trailing one: a settings entry written below the rows puts the empty block in the middle.
+        val cleaned = dropEmptyInserts(kept)
         // The file the page writes is a comment header plus an empty `[]` until something is added. Appending the
         // rows under that placeholder makes `[]` followed by a block item, which is not YAML at all - the harness
         // then dies with "end of the stream or a document separator is expected". Drop the placeholder whenever
         // real rows are about to be written.
-        val head = kept.filterNot { it.trim() == "[]" }.joinToString("\n").trimEnd()
+        val head = cleaned.filterNot { it.trim() == "[]" }.joinToString("\n").trimEnd()
         return listOf(head, rows.trimEnd()).filter { it.isNotBlank() }.joinToString("\n\n") + "\n"
+    }
+
+    /** Every `- insert:` left without a row beneath it is dropped, wherever it sits in the file. */
+    private fun dropEmptyInserts(lines: List<String>): List<String> {
+        val out = mutableListOf<String>()
+        var i = 0
+        while (i < lines.size) {
+            val line = lines[i]
+            if (line.trim() == "- insert:") {
+                val indent = line.takeWhile { it == ' ' }.length
+                var j = i + 1
+                var hasChild = false
+                while (j < lines.size) {
+                    val next = lines[j]
+                    if (next.isBlank()) { j++; continue }
+                    hasChild = next.takeWhile { it == ' ' }.length > indent
+                    break
+                }
+                if (!hasChild) { i++; continue }
+            }
+            out += line
+            i++
+        }
+        return out
     }
 
     /**
@@ -226,15 +328,38 @@ internal object DshProfilePatch {
      * starts as a comment header and an empty `[]`, nothing has run the chat path yet, and rows appended under
      * that placeholder make the harness die at boot with "end of the stream or a document separator is expected".
      *
+     * A missing file is created (with its folders): on a fresh install neither `profiles/sdk` nor
+     * `profiles/web` has a patch file yet, so refusing to write left the app's MCP servers out of both
+     * profiles until something else created the file. The rows alone are a valid top-level YAML array.
+     *
      * Blank [rows] (a bridge that is not listening) leaves the file alone rather than stripping the page's own
-     * tools down to nothing, and a file that does not exist yet is left to whoever creates the profile.
+     * tools down to nothing.
      */
     fun applyRows(file: File, rows: String): Boolean {
-        if (!file.isFile || rows.isBlank()) return false
-        val raw = runCatching { file.readText() }.getOrNull() ?: return false
+        if (rows.isBlank()) return false
+        val raw = if (file.isFile) runCatching { file.readText() }.getOrNull() ?: return false else ""
         val next = replaceMcpRows(raw, rows)
         val padded = if (next.endsWith("\n")) next else next + "\n"
         if (padded == raw) return false
+        file.parentFile?.mkdirs()
+        return runCatching { file.writeText(padded) }.isSuccess
+    }
+
+    /**
+     * Removes the app's MCP rows from [file], and any `- insert:` left without a row.
+     *
+     * Turning every server off used to leave the old rows in place (`applyRows` refuses an empty list on purpose,
+     * so a stopped bridge never strips the page's tools), and the next session still booted eight MCP clients that
+     * could not answer — which held the harness handshake past its budget. An explicit "all off" is a decision, so
+     * the rows go.
+     */
+    fun removeRows(file: File): Boolean {
+        val raw = if (file.isFile) runCatching { file.readText() }.getOrNull() ?: return false else ""
+        val next = replaceMcpRows(raw, "")
+        // A file left with no entries must still be a top-level array, or the harness refuses to boot it.
+        val padded = if (next.trim().isEmpty()) "[]\n" else if (next.endsWith("\n")) next else next + "\n"
+        if (padded == raw) return false
+        file.parentFile?.mkdirs()
         return runCatching { file.writeText(padded) }.isSuccess
     }
 
@@ -250,7 +375,14 @@ internal object DshProfilePatch {
         if (provider.isBlank()) return existing
         val declared = DshConfigParser.llmProviders(existing).map { it.id }.toSet()
         if (provider in declared) return existing
-        val entry = presetEntry(provider, apiKeyEnv, model, maxTokens, api, baseUrl)
+        val entry = presetEntry(
+            provider = provider,
+            apiKeyEnv = apiKeyEnv,
+            model = model,
+            maxTokens = maxTokens,
+            api = api,
+            baseUrl = baseUrl,
+        )
         val cleaned = normalizePatch(existing)
         // The file DSH writes carries a comment header and an empty `[]` until something is added; appending below
         // that `[]` would produce a file with a flow array and a block item, which is not YAML at all.
@@ -273,11 +405,169 @@ internal object DshProfilePatch {
         return existing.lines().filterNot { it.trim() == "[]" }.joinToString("\n")
     }
 
+    /** The comment line the app writes above a home-patch block it owns, and the only proof of ownership it accepts. */
+    const val OWNED_HOME_MARKER = "# antigem:app-owned"
+
+    /**
+     * [text] with every app-owned home block removed — the marker line and the `- id: llm-pi-ai` entry
+     * under it — and every other line kept byte for byte.
+     *
+     * Returns null when the text carries no marker, so the caller can tell "nothing of ours here" from
+     * "ours removed, the rest is empty" (the latter must still become a top-level `[]` for DSH to boot).
+     */
+    fun removeOwnedHomeBlock(text: String): String? =
+        if (text.contains(OWNED_HOME_MARKER)) stripOwnedEntries(text, requireMarker = true) else null
+
+    /**
+     * Best-effort removal for a home patch an older build wrote before the marker existed: a top-level
+     * `- id: llm-pi-ai` entry that carries `apiKeyEnv:` + `baseURL:` and no `name:` key is ours.
+     * Any `name:` key means DSH or the user wrote it — every block DSH itself authors carries one — so
+     * that entry is left alone. Only the matching entry is removed; every other line is kept.
+     */
+    fun removeLegacyOwnedHomeBlock(text: String): String? = stripOwnedEntries(text, requireMarker = false)
+
+    /**
+     * Blank files and files with no top-level entry (comments only, a bare placeholder) still count as
+     * ours: DSH refuses a file without a top-level array, so the boot path normalises them to `[]`.
+     * With entries, only a file the app itself could have written is ours — the marker-less shape from
+     * before the marker existed.
+     */
+    fun isLegacyAppOwnedHomePatch(text: String): Boolean {
+        if (text.isBlank()) return true
+        if (!hasTopLevelEntry(text)) return true
+        return removeLegacyOwnedHomeBlock(text) != null
+    }
+
+    /** A real top-level list item — a comment that merely mentions `- id:` is not one. */
+    private fun hasTopLevelEntry(text: String): Boolean = text.split("\n").any { line ->
+        !line.trimStart().startsWith("#") && startsEntry(line)
+    }
+
+    /**
+     * Removes the entries the app owns, one at a time, keeping every other line byte for byte.
+     *
+     * With [requireMarker] an entry is ours only when the marker sits above it (blank lines allowed),
+     * and the entry itself must be the `llm-pi-ai` one. A marker followed by anything else is left
+     * untouched: deleting the next entry on a stray marker is exactly how the previous implementation
+     * could eat a user's provider. Removing one entry never consumes the marker of the next, so two
+     * app-owned blocks are both cleaned in one pass.
+     */
+    private fun stripOwnedEntries(text: String, requireMarker: Boolean): String? {
+        // Split on "\n" only: a CRLF file keeps its "\r" at the end of each line, so joining restores it.
+        val lines = text.split("\n").toMutableList()
+        var removed = false
+        var i = 0
+        while (i < lines.size) {
+            if (requireMarker) {
+                if (lines[i].trimEnd() != OWNED_HOME_MARKER) {
+                    i++
+                    continue
+                }
+                val start = nextEntryStart(lines, i + 1)
+                if (start < 0) {
+                    // A trailing marker with nothing under it is ours, and nothing else is at risk.
+                    lines.removeAt(i)
+                    removed = true
+                    continue
+                }
+                if (!isOwnedEntryHeader(lines[start])) {
+                    // A stray marker above a user entry: leave both alone.
+                    i++
+                    continue
+                }
+                val end = entryEnd(lines, start)
+                for (k in end - 1 downTo start) lines.removeAt(k)
+                lines.removeAt(i)
+                removed = true
+            } else {
+                if (!startsEntry(lines[i]) || !isLegacyOwnedEntry(lines, i)) {
+                    i++
+                    continue
+                }
+                val end = entryEnd(lines, i)
+                for (k in end - 1 downTo i) lines.removeAt(k)
+                removed = true
+            }
+        }
+        return if (removed) lines.joinToString("\n") else null
+    }
+
+    private fun startsEntry(line: String): Boolean = line.startsWith("- ") || line.trimEnd() == "-"
+
+    private fun nextEntryStart(lines: List<String>, from: Int): Int {
+        for (k in from until lines.size) if (startsEntry(lines[k])) return k
+        return -1
+    }
+
+    /** The entry stops at the next top-level entry — or at the next marker, which belongs to its own block. */
+    private fun entryEnd(lines: List<String>, start: Int): Int {
+        for (k in start + 1 until lines.size) {
+            if (startsEntry(lines[k]) || lines[k].trimEnd() == OWNED_HOME_MARKER) return k
+        }
+        return lines.size
+    }
+
+    private fun isOwnedEntryHeader(line: String): Boolean =
+        line.trim().removePrefix("- ").trim() == "id: llm-pi-ai"
+
+    private fun isLegacyOwnedEntry(lines: List<String>, start: Int): Boolean {
+        if (!isOwnedEntryHeader(lines[start])) return false
+        val block = lines.subList(start, entryEnd(lines, start)).joinToString("\n")
+        if (block.contains("name:")) return false
+        return block.contains("apiKeyEnv:") && block.contains("baseURL:")
+    }
+
+    /**
+     * The home patch [text] should be rewritten to, or null when it needs no change.
+     *
+     * Removes the app-owned entry only; every other line is kept. When nothing but a comment header is
+     * left, the result is `[]`: a file with comments and no entries parses as null, and DSH refuses to
+     * boot without a top-level array.
+     */
+    fun healedHomePatch(text: String): String? {
+        val stripped = removeOwnedHomeBlock(text) ?: removeLegacyOwnedHomeBlock(text)
+        // A comment-only file (no entries, no `[]`) makes DSH abort at boot, so it still needs the
+        // normalisation even though there is no block of ours to strip.
+        if (stripped == null && !isLegacyAppOwnedHomePatch(text)) return null
+        val rest = (stripped ?: "").trim()
+        val hasEntries = rest.lines().any { it.isNotBlank() && !it.trimStart().startsWith("#") }
+        val next = if (hasEntries) rest else "[]"
+        return if (text.trim() == next) null else next
+    }
+
     private fun yamlQuote(value: String): String =
         if (value.matches(Regex("[A-Za-z0-9_./:@-]+"))) value else "'${value.replace("'", "''")}'"
 
+    /** Always single-quoted: a wire spelling such as `true`, `off` or `no` would otherwise parse as a boolean. */
+    private fun yamlString(value: String): String = "'${value.replace("'", "''")}'"
+
+    /**
+     * The per-level thinking map, written under the model entry `llm-pi-ai` reads (`models[].reasoningEfforts`).
+     * The schema accepts it there and it is what a custom route's model needs: dropping it silently discarded
+     * every configured level once the provider moved out of `settings.yaml`.
+     */
+    private fun StringBuilder.appendReasoningEfforts(efforts: Map<String, String>, indent: String) {
+        if (efforts.isEmpty()) return
+        appendLine("${indent}reasoningEfforts:")
+        efforts.forEach { (level, wire) ->
+            appendLine("$indent  ${yamlString(level)}: ${yamlString(wire)}")
+        }
+    }
+
+    /**
+     * The completion budget a patch can carry for one model.
+     *
+     * `llm-pi-ai` falls back to the provider default for a model its installed catalogue does not describe
+     * (`minimaxai/minimax-m3.1-flash` reserves the whole 262144-token window), so the app writes the numbers
+     * it knows instead of leaving the harness to guess.
+     */
+    data class ModelBudget(val contextWindow: Int, val maxTokens: Int)
+
     /**
      * [existing] with every provider in [providers] that it does not declare yet.
+     *
+     * [budgets] is keyed by model id and only adds `contextWindow`/`maxTokens` to the models the new
+     * declaration lists; a model without an entry is written exactly as before.
      *
      * Returns [existing] untouched when there is nothing to add, so the caller can
      * skip the write (and the install can stay idempotent).
@@ -285,6 +575,7 @@ internal object DshProfilePatch {
     fun ensureProviders(
         existing: String,
         providers: List<DshConfigParser.DeclaredProvider>,
+        budgets: Map<String, ModelBudget> = emptyMap(),
     ): String {
         if (providers.isEmpty()) return existing
         val declared = DshConfigParser.llmProviders(existing).map { it.id }.toSet()
@@ -294,7 +585,7 @@ internal object DshProfilePatch {
         val lines = existing.lines().toMutableList()
         val insertAt = providersInsertIndex(lines)
         if (insertAt == null) {
-            val block = buildEntry(missing)
+            val block = buildEntry(missing, budgets)
             // A fresh profile patch is a comment header followed by a bare `[]`. Keeping that
             // placeholder above the new entry makes the harness refuse the file at boot with
             // "end of the stream or a document separator is expected". Drop it, but keep the
@@ -325,7 +616,13 @@ internal object DshProfilePatch {
                 if (provider.models.isNotEmpty()) {
                     append(indent).append("  models:")
                     append("\n")
-                    provider.models.forEach { append(indent).append("    - id: ").append(it).append("\n") }
+                    provider.models.forEach { model ->
+                        append(indent).append("    - id: ").append(model).append("\n")
+                        budgets[model]?.let { budget ->
+                            if (budget.contextWindow > 0) append(indent).append("      contextWindow: ").append(budget.contextWindow).append("\n")
+                            append(indent).append("      maxTokens: ").append(budget.maxTokens).append("\n")
+                        }
+                    }
                 }
             }.trimEnd('\n')
         }
@@ -361,7 +658,10 @@ internal object DshProfilePatch {
         return null
     }
 
-    private fun buildEntry(providers: List<DshConfigParser.DeclaredProvider>): String = buildString {
+    private fun buildEntry(
+        providers: List<DshConfigParser.DeclaredProvider>,
+        budgets: Map<String, ModelBudget> = emptyMap(),
+    ): String = buildString {
         appendLine("- id: $ENTRY_ID")
         appendLine("  name: \"$ENTRY_NAME\"")
         appendLine("  config:")
@@ -375,7 +675,13 @@ internal object DshProfilePatch {
             if (!provider.baseUrl.isNullOrBlank()) appendLine("        baseURL: \"${provider.baseUrl}\"")
             if (provider.models.isNotEmpty()) {
                 appendLine("        models:")
-                provider.models.forEach { appendLine("          - id: $it") }
+                provider.models.forEach { model ->
+                    appendLine("          - id: $model")
+                    budgets[model]?.let { budget ->
+                        if (budget.contextWindow > 0) appendLine("            contextWindow: ${budget.contextWindow}")
+                        appendLine("            maxTokens: ${budget.maxTokens}")
+                    }
+                }
             }
         }
     }

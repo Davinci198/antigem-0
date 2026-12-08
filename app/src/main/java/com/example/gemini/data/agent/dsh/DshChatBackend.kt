@@ -470,10 +470,12 @@ class DshChatBackend(
      */
     private fun guestEnvironment(route: DshModelRoute = prefs.route.value): Map<String, String> {
         val base = DshGuestEnvironment.of(application, prefs.fullAccessNow())
-        val custom = route.custom ?: return base
         if (route.apiKey.isBlank()) return base
         // DSH reads a provider's key from the environment variable its patch declares; the app holds
-        // the key, so it is passed per session and never written into the profile file.
+        // the key, so it is passed per session and never written into the profile file. A preset route keeps
+        // its own variable (`NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, ...), and the key typed next to it in the
+        // native provider page has to travel too — restricting this to custom endpoints made a preset with a
+        // key look configured in the app and answer 401 in the session.
         return base + (prefs.keyEnvFor(route) to route.apiKey)
     }
 
@@ -1841,7 +1843,12 @@ class DshChatBackend(
                             warm = WarmSession(conversation.id, route, workspace, session, ready = true)
                             Log.i(TAG, "prewarm: sdk process ready in ${System.currentTimeMillis() - started}ms")
                         } else {
-                            Log.w(TAG, "prewarm: no answer to initialize, closing the process")
+                            // The harness prints its reason on stderr; without this line a dead session says only
+                            // "no answer" and the cause (a bad patch, a blocked MCP client) stays invisible.
+                            val tail = runCatching { session.diagnostics().takeLast(8).joinToString(" · ") }
+                                .getOrDefault("")
+                            Log.w(TAG, "prewarm: no answer to initialize, closing the process" +
+                                if (tail.isBlank()) "" else " (stderr: ${tail.take(600)})")
                             runCatching { session.close() }
                         }
                     }.onFailure { Log.w(TAG, "prewarm handshake failed: ${it.message}") }
@@ -2097,15 +2104,19 @@ class DshChatBackend(
          * over 30 s when the page's own harness is booting next to it — the old 30 s budget expired exactly when the
          * turn stopped waiting for the prewarm, so the turn opened a third process and the user waited 56 s for an
          * answer. A budget that is smaller than the real boot is worse than no prewarm at all.
+         *
+         * On an emulator the same cold boot has been seen past 60 s (the harness answers `initialize` only after its
+         * plugin tree and MCP clients are up), so the budget is sized for the slow case: a fast boot returns at once
+         * and costs nothing, while a short budget turns "slow" into "never" and the chat spins forever.
          */
-        const val PREWARM_READY_MS = 60_000L
+        const val PREWARM_READY_MS = 180_000L
 
         /**
          * How long a turn waits for a prewarm that is already booting. Deliberately longer than [PREWARM_READY_MS]:
          * the turn has to outlast the prewarm, or it gives up on a boot that was about to succeed and pays for a
          * second one beside it.
          */
-        const val PREWARM_JOIN_MS = 65_000L
+        const val PREWARM_JOIN_MS = 190_000L
 
         /**
          * How long a turn waits for a booting page harness to publish its URL. Long enough to cover a cold

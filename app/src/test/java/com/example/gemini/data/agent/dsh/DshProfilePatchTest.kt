@@ -58,8 +58,79 @@ class DshProfilePatchTest {
     }
 
     @Test
-    fun `apply rows does nothing when the file is missing`() {
-        assertFalse(DshProfilePatch.applyRows(File(tempPatch().parentFile, "absent.yml"), "- id: x\n"))
+    fun `apply rows creates the profile patch a fresh install does not have`() {
+        // Neither profile has a patch file before the harness page has booted; refusing to write meant a
+        // fresh web profile mounted none of the app's servers.
+        val file = File(tempPatch().parentFile, "profiles/web/cordis.patch.yml")
+
+        assertTrue(DshProfilePatch.applyRows(file, "- id: antigem-mcp-antigem\n  config:\n    command: bridge\n"))
+
+        assertTrue(file.isFile)
+        val text = file.readText()
+        assertFalse("a created file is a top-level array, not a placeholder", text.contains("[]"))
+        assertTrue(text.trimStart().startsWith("- id: antigem-mcp-antigem"))
+    }
+
+    @Test
+    fun `an insert left without rows in the middle of the file is dropped`() {
+        // What the harness loader read as {insert: null} and warned about: replaceMcpRows cut the rows and
+        // left the header behind, with the settings entry written below it.
+        val existing = """
+            - insert:
+                - id: antigem-mcp-old
+                  config:
+                    command: old
+            - id: antigem-local-settings
+              config:
+                max_tokens: 32768
+        """.trimIndent() + "\n"
+        val rows = """
+            - insert:
+                - id: antigem-mcp-browser
+                  config:
+                    command: bridge
+        """.trimIndent()
+
+        val out = DshProfilePatch.replaceMcpRows(existing, rows)
+
+        assertEquals(1, out.lines().count { it.trim() == "- insert:" })
+        assertFalse(out.contains("antigem-mcp-old"))
+        assertTrue(out.contains("antigem-local-settings"))
+        assertTrue(out.contains("antigem-mcp-browser"))
+    }
+
+    @Test
+    fun `a page with every server off generates no insert block at all`() {
+        // An empty enabled set used to leave a bare `- insert:` line, which the loader rejects.
+        assertEquals("", DshProfilePatch.mcpClients(port = 8767, deviceId = "abc", enabledServers = emptySet()))
+    }
+
+    @Test
+    fun `a user server is written with both transports and quoted values`() {
+        val http = DshMcpServer(
+            name = "remote",
+            transport = "streamable-http",
+            url = "https://example.test/mcp?x=1&y=2",
+            headers = mapOf("X-Key" to "a:b"),
+        )
+        val stdio = DshMcpServer(
+            name = "local_one",
+            transport = "stdio",
+            command = "/usr/bin/node",
+            args = listOf("server.js", "--flag", "a b"),
+        )
+
+        val rows = DshProfilePatch.mcpClients(port = 8767, deviceId = "abc", custom = listOf(http, stdio))
+
+        assertTrue(rows.contains("serverName: remote"))
+        assertTrue("a URL with a query is quoted", rows.contains("url: 'https://example.test/mcp?x=1&y=2'"))
+        assertTrue(rows.contains("X-Key: a:b"))
+        assertTrue(rows.contains("serverName: local_one"))
+        assertTrue(rows.contains("transport: stdio"))
+        assertTrue(rows.contains("args: [server.js, --flag, 'a b']"))
+        // Both rows live under the same insert block: the built-in servers are still there.
+        assertEquals(1, rows.lines().count { it.trim() == "- insert:" })
+        assertTrue(rows.contains("serverName: browser"))
     }
 
     @Test
@@ -279,6 +350,29 @@ class DshProfilePatchTest {
     }
 
     @Test
+    fun `a declared model carries the context window and budget the app knows`() {
+        // minimaxai/minimax-m3.1-flash is not in the installed pi-ai catalog: without these numbers the
+        // harness reserves its whole 262144-token window for the completion.
+        val declared = DshConfigParser.DeclaredProvider(
+            id = "nvidia",
+            apiKeyEnv = "NVIDIA_API_KEY",
+            api = null,
+            baseUrl = null,
+            models = listOf("minimaxai/minimax-m3.1-flash"),
+        )
+        val merged = DshProfilePatch.ensureProviders(
+            "- id: agent-default-model\n  config:\n    provider: nvidia\n    model: x\n",
+            listOf(declared),
+            mapOf("minimaxai/minimax-m3.1-flash" to DshProfilePatch.ModelBudget(262_144, 8192)),
+        )
+
+        assertTrue(merged.contains("contextWindow: 262144"))
+        assertTrue(merged.contains("maxTokens: 8192"))
+        // The id is declared once, under its own provider, next to the catalog the file already had.
+        assertEquals(listOf("nvidia"), DshConfigParser.llmProviders(merged).map { it.id })
+    }
+
+    @Test
     fun `the app's MCP servers ride along with the route`() {
         val patch = DshProfilePatch.rewriteFor(
             existing = "",
@@ -296,5 +390,53 @@ class DshProfilePatchTest {
         // Without a bridge there are no rows at all: a session started outside the app must still boot.
         val bare = DshProfilePatch.rewriteFor("", "nvidia", "NVIDIA_API_KEY", "x")
         assertTrue(!bare.contains("dsh-mcp-client"))
+    }
+
+    @Test
+    fun `mirroring the web declaration keeps the curated model budgets`() {
+        // AgentProvisioner.mirrorProviderConfig copies the web providers into sdk. minimax-m3.1-flash is
+        // not in the installed pi-ai catalog, so the mirrored entry must carry the numbers or llm-pi-ai
+        // reserves its whole 262144-token window for the completion.
+        val providers = listOf(
+            DshConfigParser.DeclaredProvider(
+                id = "nvidia",
+                apiKeyEnv = "NVIDIA_API_KEY",
+                api = null,
+                baseUrl = null,
+                models = listOf("minimaxai/minimax-m3.1-flash"),
+            ),
+        )
+        val budgets = providers.flatMap { p -> DshProviderPresets.budgetsFor(p.id, p.models).entries }
+            .associate { it.key to it.value }
+
+        val merged = DshProfilePatch.ensureProviders(
+            "- id: agent-default-model\n  config:\n    provider: nvidia\n    model: x\n",
+            providers,
+            budgets,
+        )
+
+        assertTrue(merged.contains("contextWindow: 262144"))
+        assertTrue(merged.contains("maxTokens: 8192"))
+    }
+
+    @Test
+    fun `a custom model keeps its reasoning efforts in the sdk entry`() {
+        // The old settings.yaml writer emitted reasoningEfforts under the provider's model. The schema
+        // accepts the same field in the profile patch, so the declaration must carry it there.
+        val patch = DshProfilePatch.rewriteFor(
+            existing = "",
+            provider = "myproxy",
+            apiKeyEnv = "MYPROXY_API_KEY",
+            model = "acme-1",
+            api = "openai-completions",
+            baseUrl = "http://127.0.0.1:9000/v1",
+            reasoningEfforts = mapOf("off" to "off", "high" to "high"),
+        )
+
+        assertTrue(patch.contains("reasoningEfforts:"))
+        // Always quoted: an unquoted `off`/`true` wire value would parse as a boolean.
+        assertTrue(patch.contains("'off': 'off'"))
+        assertTrue(patch.contains("'high': 'high'"))
+        assertEquals(1, patch.lines().count { it.trim() == "reasoningEfforts:" })
     }
 }

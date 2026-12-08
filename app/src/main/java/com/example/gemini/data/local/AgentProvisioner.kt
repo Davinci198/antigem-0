@@ -7,6 +7,7 @@ import com.example.gemini.data.agent.dsh.DshCompatPatch
 import com.example.gemini.data.agent.dsh.DshConfigParser
 import com.example.gemini.data.agent.dsh.DshPlugins
 import com.example.gemini.data.agent.dsh.DshProfilePatch
+import com.example.gemini.data.agent.dsh.DshProviderPresets
 import com.example.gemini.data.agent.dsh.DshGuestPaths
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -656,7 +657,12 @@ object AgentProvisioner {
         if (providers.isNullOrEmpty()) return
         val existing = runCatching { if (target.isFile) target.readText() else "" }
             .getOrDefault("")
-        val merged = DshProfilePatch.ensureProviders(existing, providers)
+        // The web patch carries no budgets of its own — `llm-pi-ai` resolves them from the installed catalog —
+        // but a curated id the catalog does not describe (minimaxai/minimax-m3.1-flash) would then reserve its
+        // whole window for the completion on the sdk profile. The app knows the numbers, so it writes them.
+        val budgets = providers.flatMap { p -> DshProviderPresets.budgetsFor(p.id, p.models).entries }
+            .associate { it.key to it.value }
+        val merged = DshProfilePatch.ensureProviders(existing, providers, budgets)
         if (merged == existing) {
             log("[dsh] sdk profile already declares ${providers.joinToString { it.id }}")
             return

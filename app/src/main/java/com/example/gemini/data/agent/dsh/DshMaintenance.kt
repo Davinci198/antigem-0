@@ -29,6 +29,26 @@ object DshMaintenance {
     fun sdkPatchFile(context: Context): File =
         File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/profiles/sdk/cordis.patch.yml")
 
+    /** The profile the harness web page boots. Its providers belong to the page; only our MCP rows are written. */
+    fun webPatchFile(context: Context): File =
+        File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/profiles/web/cordis.patch.yml")
+
+    /**
+     * The port the bridge is listening on right now, or null when it is not running.
+     *
+     * [AndroidLocalBridgeServer.boundPort] starts at the default before anything binds, so the number
+     * alone proves nothing: a row written from it would point at a port nobody serves. Call this off the
+     * main thread — it opens a TCP connection.
+     */
+    fun liveBridgePort(): Int? {
+        val port = AndroidLocalBridgeServer.instance.boundPort
+        if (port <= 0) return null
+        return runCatching {
+            java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", port), 400) }
+            port
+        }.getOrNull()
+    }
+
     fun pluginDir(context: Context): File =
         File(rootfs(context), DshGuestPaths.DSH_HOME.trimStart('/') + "/profiles/sdk/node_modules/@local/dsh-antigem")
 
@@ -62,24 +82,46 @@ object DshMaintenance {
         return out.values.toList()
     }
 
-    /** Rewrites the `antigem-mcp-*` rows from what the app can see right now. Returns what it did, for the screen. */
-    fun rewriteRows(context: Context): String {
-        val file = sdkPatchFile(context)
-        if (!file.isFile) return "No sdk profile yet — open a DSH chat once, then try again."
+    /**
+     * Rewrites the `antigem-mcp-*` rows in both profile patches from what the app can see right now.
+     *
+     * [port] is the port the bridge is actually listening on ([liveBridgePort], or the caller's probe).
+     * Null means "not running": nothing is written, because a row pointing at a guessed port is worse
+     * than no row. A missing patch file is created — on a fresh install neither profile has one yet, and
+     * refusing to write was why a new web profile booted with no MCP rows at all.
+     *
+     * Returns what it did, for the screen.
+     */
+    fun rewriteRows(context: Context, port: Int? = liveBridgePort()): String {
+        if (port == null || port <= 0) return "The bridge is not listening, so the rows were left alone."
         val prefs = DshPreferences(context)
         val env = DshGuestEnvironment.of(context, prefs.fullAccessNow())
         val rows = DshProfilePatch.mcpClients(
-            port = AndroidLocalBridgeServer.instance.boundPort.takeIf { it > 0 },
+            port = port,
             deviceId = env["ANTIGEM_DEVICE_ID"],
             bridgeKey = env["ANTIGEM_BRIDGE_TOKEN"],
             enabledServers = DshGuestEnvironment.enabledServers(context),
+            custom = prefs.customMcpServers(),
         )
-        if (rows.isBlank()) return "The bridge is not listening, so the rows were left alone."
-        val before = file.readText()
-        val after = DshProfilePatch.replaceMcpRows(before, rows)
-        if (after != before) file.writeText(after)
-        val count = after.lines().count { it.trimStart().startsWith("- id: antigem-mcp-") }
-        return "Rewrote $count row(s) for port ${AndroidLocalBridgeServer.instance.boundPort}."
+        // Every server is off: this is a decision, not a stopped bridge, so the old rows are removed instead of
+        // left behind. A session that kept them booted eight MCP clients that could not answer, and the harness
+        // handshake timed out before the chat could start.
+        if (rows.isBlank()) {
+            var removed = false
+            listOf(sdkPatchFile(context), webPatchFile(context)).forEach { file ->
+                if (DshProfilePatch.removeRows(file)) removed = true
+            }
+            if (removed) DshSessionOwner.pageHarnessRestartPending = true
+            return "Every server is off: removed the app's MCP rows from both profiles."
+        }
+        var changed = false
+        listOf(sdkPatchFile(context), webPatchFile(context)).forEach { file ->
+            if (DshProfilePatch.applyRows(file, rows)) changed = true
+        }
+        // A harness that is already up read the old rows; it picks the new ones up on its next restart.
+        if (changed) DshSessionOwner.pageHarnessRestartPending = true
+        val count = rows.lines().count { it.trimStart().startsWith("- id: antigem-mcp-") }
+        return "Rewrote $count row(s) in the sdk and web profiles for port $port."
     }
 
     /**
@@ -89,13 +131,15 @@ object DshMaintenance {
      */
     fun applyRoutePatch(context: Context): String {
         val file = sdkPatchFile(context)
-        if (!file.isFile) return "No sdk profile yet — open a DSH chat once, then try again."
         val prefs = DshPreferences(context)
         val route = prefs.route.value
         if (route.provider.isBlank()) return "No provider selected; the patch was left alone."
         val preset = DshProviderPresets.declared(route.provider)
         val env = DshGuestEnvironment.of(context, prefs.fullAccessNow())
-        val before = DshProfilePatch.normalizePatch(file.readText())
+        // The sdk profile is created by the first chat. A user who picks a provider before ever chatting has no
+        // file to write, and refusing meant "add a provider" silently depended on opening a chat first. Creating it
+        // here is the same file the chat path writes, so the first session already reads it.
+        val before = if (file.isFile) DshProfilePatch.normalizePatch(file.readText()) else ""
         // A provider the user added in the DSH page may declare an unusual key variable. Once it is
         // selected natively, keep that variable instead of inventing one from its id — otherwise the
         // rewrite would point at a key that does not exist in either the patch or DSH's store.
@@ -103,21 +147,35 @@ object DshMaintenance {
         val keyEnv = declared?.apiKeyEnv?.takeIf { it.isNotBlank() }
             ?: if (route.custom != null) prefs.keyEnvFor(route)
             else preset?.apiKeyEnv ?: prefs.keyEnvFor(route)
+        // A curated id (the two NVIDIA ones) knows its own context window and completion budget; without
+        // them `llm-pi-ai` reserves the whole window for the completion.
+        val suggested = DshProviderPresets.suggestionFor(route.provider, route.model)
         val after = DshProfilePatch.rewriteFor(
             existing = before,
             provider = route.provider,
             apiKeyEnv = keyEnv,
             model = route.model,
-            api = preset?.api,
-            baseUrl = preset?.baseUrl,
-            mcpPort = AndroidLocalBridgeServer.instance.boundPort.takeIf { it > 0 },
+            maxTokens = route.custom?.maxTokens?.takeIf { it > 0 } ?: suggested?.maxTokens ?: DshProfilePatch.DEFAULT_MAX_TOKENS,
+            contextWindow = route.custom?.contextWindow ?: suggested?.contextWindow ?: 0,
+            // A custom endpoint carries its wire protocol and base URL; a preset takes DSH's own.
+            api = route.custom?.api ?: preset?.api,
+            baseUrl = route.custom?.baseUrl ?: preset?.baseUrl,
+            // Probing rather than trusting the configured default: the bridge may not have bound yet, and a
+            // row pointing at a dead port makes the harness retry it at every boot.
+            mcpPort = liveBridgePort(),
             deviceId = env["ANTIGEM_DEVICE_ID"],
             bridgeKey = env["ANTIGEM_BRIDGE_TOKEN"],
             enabledServers = DshGuestEnvironment.enabledServers(context),
+            customMcp = prefs.customMcpServers(),
             settings = prefs.localSettings(),
+            // The per-level thinking map belongs to the model entry the plugin parses.
+            reasoningEfforts = route.custom?.reasoningEfforts.orEmpty(),
         )
         var report = try {
-            if (after != before) file.writeText(after)
+            if (after != before) {
+                file.parentFile?.mkdirs()
+                file.writeText(after)
+            }
             "Patch declared '${route.provider}' ($keyEnv)."
         } catch (e: Exception) {
             "Could not write the patch: ${e.message.orEmpty()}"
@@ -126,20 +184,28 @@ object DshMaintenance {
         // The DSH web page boots the `web` profile, not `sdk`. Without this the provider chosen here is
         // invisible to the page's Models list — the user adds it natively and the page "sees nothing".
         // ensureProviders only adds rows that are missing, so a provider the page itself wrote is left alone.
-        val webPatch = File(
-            rootfs(context),
-            DshGuestPaths.DSH_HOME.trimStart('/') + "/profiles/web/cordis.patch.yml",
-        )
+        val webPatch = webPatchFile(context)
         if (webPatch.isFile) {
+            // A `models:` list replaces the provider's whole catalog in `llm-pi-ai`. The web profile is the
+            // one the harness page lists, so only a route its catalog cannot describe gets a model here.
+            val webModels = if (DshProviderPresets.needsModelDeclaration(route.provider)) {
+                listOfNotNull(route.model.takeIf { it.isNotBlank() })
+            } else {
+                emptyList()
+            }
             val webDeclared = DshConfigParser.DeclaredProvider(
                 id = route.provider,
                 apiKeyEnv = keyEnv,
                 api = route.custom?.api ?: preset?.api ?: declared?.api,
                 baseUrl = route.custom?.baseUrl ?: preset?.baseUrl ?: declared?.baseUrl,
-                models = listOfNotNull(route.model.takeIf { it.isNotBlank() }),
+                models = webModels,
             )
             val beforeWeb = webPatch.readText()
-            val afterWeb = DshProfilePatch.ensureProviders(beforeWeb, listOf(webDeclared))
+            val afterWeb = DshProfilePatch.ensureProviders(
+                beforeWeb,
+                listOf(webDeclared),
+                DshProviderPresets.budgetsFor(route.provider, webModels),
+            )
             if (afterWeb != beforeWeb) {
                 webPatch.writeText(if (afterWeb.endsWith("\n")) afterWeb else afterWeb + "\n")
                 report += " Web profile updated."

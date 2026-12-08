@@ -66,7 +66,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.gemini.data.agent.dsh.DshApprovals
+import com.example.gemini.data.agent.dsh.DshGuestEnvironment
+import com.example.gemini.data.agent.dsh.DshPreferences
 import com.example.gemini.data.agent.dsh.DshWebLink
+import com.example.gemini.data.agent.dsh.DshWebServer
+import com.example.gemini.data.local.AgentProvisioner
 import com.example.gemini.theme.AppColors
 import com.example.gemini.ui.browser.BrowserSessionManager
 import com.example.gemini.ui.chat.ChatViewModelHolder
@@ -121,6 +125,13 @@ fun DshSettingsGroup(
     val status by ctl.status.collectAsState()
     val config by ctl.settings.config.collectAsState()
     val approvals by ctl.approvals.collectAsState()
+    // The MCP row counts the store the page itself writes: /api/dsh/config is not served by this
+    // fork's bridge, so reading the count from it showed nothing however many servers were on.
+    val context = LocalContext.current
+    val mcpOn = remember {
+        val prefs = DshPreferences(context)
+        DshGuestEnvironment.enabledServers(context).size + prefs.customMcpServers().count { !it.disabled }
+    }
     LaunchedEffect(Unit) {
         ctl.refreshStatus()
         ctl.settings.load()
@@ -158,7 +169,7 @@ fun DshSettingsGroup(
                 )
             ),
             listOf(
-                row(DshSettingsPage.MCP, Icons.Outlined.Hub, c?.mcp?.count { !it.disabled }?.takeIf { it > 0 }?.let { "$it on" }),
+                row(DshSettingsPage.MCP, Icons.Outlined.Hub, mcpOn.takeIf { it > 0 }?.let { "$it on" }),
                 row(DshSettingsPage.PLUGINS, Icons.Outlined.Extension),
                 row(DshSettingsPage.SKILLS, Icons.Outlined.Psychology),
                 row(DshSettingsPage.BROWSER, Icons.Outlined.Language, if ((c?.web ?: local?.web) == true) DshL.dsh.settings.on else DshL.common.off),
@@ -198,6 +209,8 @@ private fun gb(bytes: Long): String = if (bytes <= 0) "?" else String.format(jav
 /** Install / update / remove, the running process, its log. */
 @Composable
 private fun DshServerPage(ctl: DshSettingsController, onOpenLegacy: () -> Unit = {}) {
+    val context = LocalContext.current
+    val localVersion = remember { AgentProvisioner.installedDshVersion(context) }
     val scope = rememberCoroutineScope()
     val state by ctl.state.collectAsState()
     val status by ctl.status.collectAsState()
@@ -243,11 +256,11 @@ private fun DshServerPage(ctl: DshSettingsController, onOpenLegacy: () -> Unit =
                     Text(DshL.dsh.settings.deepseekHarness, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(
                         when {
-                            st?.installed == true -> listOfNotNull(
-                                st.version.ifBlank { null }?.let { "dsh $it" },
+                            st?.installed == true || !localVersion.isNullOrBlank() -> listOfNotNull(
+                                (st?.version?.takeIf { it.isNotBlank() } ?: localVersion)?.let { "dsh $it" },
                                 when {
-                                    st.starting -> DshL.dsh.settings.stateStarting
-                                    st.running -> DshL.dsh.settings.stateRunning
+                                    st?.starting == true -> DshL.dsh.settings.stateStarting
+                                    st?.running == true || DshWebServer.isRunning() -> DshL.dsh.settings.stateRunning
                                     else -> DshL.dsh.settings.startsWhenNeeded
                                 }
                             ).joinToString(" · ")
@@ -271,7 +284,7 @@ private fun DshServerPage(ctl: DshSettingsController, onOpenLegacy: () -> Unit =
                     fontSize = 12.5.sp, color = AppColors.warning
                 )
             }
-            if (st != null && !st.installed) {
+            if (st != null && !st.installed && localVersion.isNullOrBlank()) {
                 Spacer(Modifier.height(8.dp))
                 val pinned = st.pinned_version.ifBlank { "?" }
                 val size = gb(st.install_size_bytes.takeIf { it > 0 } ?: 700_000_000L)
@@ -284,7 +297,7 @@ private fun DshServerPage(ctl: DshSettingsController, onOpenLegacy: () -> Unit =
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val customBin = st?.custom_bin?.isNotBlank() == true
-                if (st != null && !st.installed && !customBin) {
+                if (st != null && !st.installed && localVersion.isNullOrBlank() && !customBin) {
                     Button(
                         onClick = { confirmInstall = true },
                         enabled = !jobRunning,

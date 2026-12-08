@@ -60,7 +60,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.gemini.data.agent.dsh.DshGuestEnvironment
+import com.example.gemini.data.agent.dsh.DshMaintenance
 import com.example.gemini.data.agent.dsh.DshMcpServer
+import com.example.gemini.data.agent.dsh.DshPreferences
+import com.example.gemini.data.agent.dsh.DshProfilePatch
 import com.example.gemini.theme.AppColors
 import com.example.gemini.theme.ClaudeTerracotta
 import com.example.gemini.theme.GeminiBlue
@@ -96,13 +100,31 @@ private data class DshMcpDraft(
     val isNew: Boolean = true
 )
 
-/** A quick preset: [draft] opens the server dialog; null opens the plugin picker. */
+/**
+ * A quick preset: [serverId] switches on one of the servers the app mounts itself, [draft] opens the
+ * server dialog prefilled, [pickPlugin] opens the installed-plugin picker. A preset with none of the
+ * three needs upstream's config endpoint, which this bridge does not serve: it is shown as unavailable
+ * rather than pretending a tile added something.
+ */
 private class DshMcpPreset(
     val name: String,
     val subtitle: String,
     val icon: ImageVector,
     val accent: Color,
-    val draft: DshMcpDraft?
+    val serverId: String? = null,
+    val draft: DshMcpDraft? = null,
+    val pickPlugin: Boolean = false,
+)
+
+/** One row of the list: a bridge server the profile patch declares, or a server the user added. */
+private data class DshMcpEntry(
+    val name: String,
+    val detail: String,
+    val kind: String,
+    val enabled: Boolean,
+    /** False when the server cannot answer on this device right now (e.g. accessibility not granted). */
+    val available: Boolean = true,
+    val custom: DshMcpServer? = null,
 )
 
 private fun dshHeaderLines(map: Map<String, String>) = map.entries.joinToString("\n") { "${it.key}: ${it.value}" }
@@ -178,101 +200,149 @@ private fun validateDshMcp(list: List<DshMcpServer>): String? {
 }
 
 /**
- * Settings → DeepSeek Harness → MCP servers: quick presets, the servers dsh mounts into every chat (on / off, edit,
- * remove), and adding a remote or local server. The bridge keeps the list (`/api/dsh/config`, saved whole); dsh reads
- * it when it starts, so a change applies once dsh restarts (by itself, on its next idle use).
+ * Settings → DeepSeek Harness → MCP servers: the servers the app mounts into every dsh chat (on / off,
+ * edit, remove) plus adding a remote or local one.
+ *
+ * Everything here is the app's own store, not the bridge's config endpoint (`/api/dsh/config`), which this
+ * fork does not implement: the switches are [DshPreferences.disabledServers], the user's extra servers are
+ * kept in the same preferences, and both are written as `antigem-mcp-*` rows into
+ * `profiles/sdk/cordis.patch.yml` and `profiles/web/cordis.patch.yml` by [DshMaintenance.rewriteRows].
+ * That works with no bridge request at all; only the URL of a bridge-served row depends on the port the
+ * bridge is actually listening on, so the page asks for a live port and never writes a guessed one.
  */
 @Composable
 fun DshMcpPage(ctl: DshSettingsController, onOpenRea: () -> Unit = {}, onOpenReaGroups: () -> Unit = {}) {
-    val settings = ctl.settings
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val config by settings.config.collectAsState()
-    val loadError by settings.error.collectAsState()
-    val restartPending by settings.restartPending.collectAsState()
-    val servers = config?.mcp.orEmpty()
-    // never save before the list is known: a save replaces the whole list
-    val loaded = config != null
-    var loading by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf<String?>(null) } // the server a save runs for
+    val prefs = remember { DshPreferences(context) }
+    val scope = rememberCoroutineScope()
+    val bridgeRestart by ctl.settings.restartPending.collectAsState()
+
+    var disabled by remember { mutableStateOf(prefs.disabledServers()) }
+    var custom by remember { mutableStateOf(prefs.customMcpServers()) }
+    var enabledNow by remember { mutableStateOf(emptySet<String>()) }
+    var livePort by remember { mutableStateOf<Int?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    var report by remember { mutableStateOf<String?>(null) }
+    var localRestart by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf<DshMcpDraft?>(null) }
     var choosePlugin by remember { mutableStateOf(false) }
-    var toRemove by remember { mutableStateOf<DshMcpServer?>(null) }
+    var toRemove by remember { mutableStateOf<DshMcpEntry?>(null) }
 
     suspend fun reload() {
         loading = true
-        withContext(Dispatchers.IO) { settings.load() }
+        withContext(Dispatchers.IO) {
+            disabled = prefs.disabledServers()
+            custom = prefs.customMcpServers()
+            // What the writer would actually emit: a server the accessibility service does not allow is not
+            // "on", even when the user never turned it off.
+            enabledNow = runCatching { DshGuestEnvironment.enabledServers(context) }.getOrDefault(emptySet())
+            livePort = DshMaintenance.liveBridgePort()
+        }
         loading = false
     }
     LaunchedEffect(Unit) { reload() }
 
-    /** Saves the whole [list]; [done] (main thread) gets the error, or null when saved. */
-    fun saveList(list: List<DshMcpServer>, forName: String, done: (String?) -> Unit) {
-        val invalid = validateDshMcp(list)
-        if (invalid != null) {
-            done(invalid)
-            return
-        }
+    /** Writes both profile patches from the current preferences; no network, no bridge config endpoint. */
+    fun afterChange(forName: String) {
         busy = forName
-        // saveMcp turns the list into JSON before handing it on: keep that off the main thread
-        scope.launch(Dispatchers.Default) {
-            settings.saveMcp(list) { err ->
+        scope.launch(Dispatchers.IO) {
+            // Probe again: the bridge can go away while the page is open, and a captured port would then
+            // be written into both profiles as a dead URL.
+            val port = DshMaintenance.liveBridgePort()
+            val message = if (port == null) {
+                "Saved. The rows are written when the bridge is listening."
+            } else {
+                DshMaintenance.rewriteRows(context, port)
+            }
+            withContext(Dispatchers.Main) {
+                livePort = port
+                if (port != null) localRestart = true
+                report = message
                 busy = null
-                done(err)
             }
         }
     }
 
-    /** Adds [server], or puts it in the place of the server named [replaces]. */
-    fun putServer(server: DshMcpServer, replaces: String?, done: (String?) -> Unit) {
-        val current = settings.config.value?.mcp
-        if (current == null) {
-            done(settings.error.value ?: DshL.dsh.mcp.theSettingsAreNotLoadedYet)
-            return
+    /** Saves the whole custom list (replacing [replaces] when set) and rewrites the rows. */
+    fun setCustom(list: List<DshMcpServer>, forName: String, done: (String?) -> Unit = {}) {
+        scope.launch(Dispatchers.IO) {
+            prefs.setCustomMcpServers(list)
+            val port = DshMaintenance.liveBridgePort()
+            val message = if (port == null) {
+                "Saved. The rows are written when the bridge is listening."
+            } else {
+                DshMaintenance.rewriteRows(context, port)
+            }
+            withContext(Dispatchers.Main) {
+                custom = list
+                livePort = port
+                if (port != null) localRestart = true
+                report = message
+                done(null)
+            }
         }
-        val list = if (replaces != null && current.any { it.name == replaces }) current.map { if (it.name == replaces) server else it }
-        else current + server
-        saveList(list, server.name, done)
     }
 
-    fun setEnabled(srv: DshMcpServer, on: Boolean) {
-        val current = settings.config.value?.mcp ?: return
-        saveList(current.map { if (it.name == srv.name) it.copy(disabled = !on) else it }, srv.name) { err ->
-            if (err == null) AppToastHelper.showToast(if (on) DshL.dsh.mcp.nameTurnedOn(srv.name) else DshL.dsh.mcp.nameTurnedOff(srv.name), ChatToastType.SUCCESS)
-            else AppToastHelper.showToast(DshL.codex.mcp.couldNotChangeNameError(srv.name, err), ChatToastType.ERROR)
-        }
+    fun setCustomEnabled(server: DshMcpServer, on: Boolean) {
+        setCustom(custom.map { if (it.name == server.name) it.copy(disabled = !on) else it }, server.name)
     }
 
-    fun removeServer(srv: DshMcpServer) {
-        val current = settings.config.value?.mcp ?: return
-        saveList(current.filter { it.name != srv.name }, srv.name) { err ->
-            if (err == null) AppToastHelper.showToast("${srv.name} removed", ChatToastType.SUCCESS)
-            else AppToastHelper.showToast(DshL.codex.mcp.couldNotRemoveMessage(err), ChatToastType.ERROR)
-        }
+    fun setServerEnabled(name: String, on: Boolean) {
+        prefs.setServerEnabled(name, on)
+        disabled = prefs.disabledServers()
+        // Ask the writer's own rule again: accessibility-gated servers are not "on" just because the
+        // preference says so.
+        enabledNow = runCatching { DshGuestEnvironment.enabledServers(context) }.getOrDefault(enabledNow)
+        afterChange(name)
+        AppToastHelper.showToast(
+            if (on) DshL.dsh.mcp.nameTurnedOn(name) else DshL.dsh.mcp.nameTurnedOff(name),
+            ChatToastType.SUCCESS
+        )
     }
 
     val deviceId = remember(context) {
         runCatching { android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID) }.getOrNull().orEmpty()
     }
     val deviceHeaders = if (deviceId.isNotBlank()) mapOf("X-Device-Id" to deviceId) else emptyMap()
-    val bridge = com.example.gemini.data.remote.AndroidLocalBridgeServer
-    fun local(name: String, path: String) = DshMcpDraft(name = name, url = "http://127.0.0.1:${bridge.DEFAULT_PORT}$path", headers = dshHeaderLines(deviceHeaders))
+
     val presets = listOf(
-        DshMcpPreset(DshL.common.customPluginMcp, DshL.common.pickAnInstalledPlugin, Icons.Outlined.Extension, ClaudeTerracotta, null),
-        DshMcpPreset(DshL.common.pluginDeveloper, DshL.codex.mcp.buildTestAntigemPlugins, Icons.Outlined.DeveloperMode, GeminiPurple, local(bridge.DEVELOPER_MCP_NAME, "/extension_developer")),
-        DshMcpPreset(DshL.common.browser, DshL.common.controlTheInAppBrowser, Icons.Outlined.Language, GeminiBlue, local("browser_mcp", "/browser")),
-        DshMcpPreset(DshL.common.terminal, DshL.codex.mcp.runCommandsInTheTerminal, Icons.Outlined.Terminal, QuotaGreen, local("terminal_mcp", "/terminal")),
-        DshMcpPreset(DshL.codex.mcp.android, DshL.codex.mcp.tapTypeReadThisPhone, Icons.Outlined.PhoneAndroid, AppColors.accentTeal, local(bridge.ANDROID_AUTOMATION_MCP_NAME, "/android")),
-        DshMcpPreset(DshL.common.notesToDos, DshL.codex.mcp.readEditYourNotes, Icons.Outlined.EditNote, AppColors.warning, local(bridge.NOTES_MCP_NAME, "/notes")),
-        DshMcpPreset(DshL.common.theme, DshL.codex.mcp.createSwitchAppThemes, Icons.Outlined.Palette, AppColors.accentAlt, local(bridge.THEME_MCP_NAME, "/theme")),
+        DshMcpPreset(DshL.common.customPluginMcp, DshL.common.pickAnInstalledPlugin, Icons.Outlined.Extension, ClaudeTerracotta, pickPlugin = true),
+        DshMcpPreset(DshL.common.pluginDeveloper, DshL.codex.mcp.buildTestAntigemPlugins, Icons.Outlined.DeveloperMode, GeminiPurple, serverId = "custom_plugin_developer"),
+        DshMcpPreset(DshL.common.browser, DshL.common.controlTheInAppBrowser, Icons.Outlined.Language, GeminiBlue, serverId = "browser"),
+        DshMcpPreset(DshL.common.terminal, DshL.codex.mcp.runCommandsInTheTerminal, Icons.Outlined.Terminal, QuotaGreen, serverId = "terminal"),
+        DshMcpPreset(DshL.codex.mcp.android, DshL.codex.mcp.tapTypeReadThisPhone, Icons.Outlined.PhoneAndroid, AppColors.accentTeal, serverId = "android_automation"),
+        DshMcpPreset(DshL.common.notesToDos, DshL.codex.mcp.readEditYourNotes, Icons.Outlined.EditNote, AppColors.warning, serverId = "notes"),
+        DshMcpPreset(DshL.common.theme, DshL.codex.mcp.createSwitchAppThemes, Icons.Outlined.Palette, AppColors.accentAlt, serverId = "theme"),
         DshMcpPreset(DshL.common.stitch, DshL.codex.mcp.googleStitchUiDesignApiKey, Icons.Outlined.Palette, AppColors.accentPink,
-            DshMcpDraft(name = "stitch", url = "https://stitch.googleapis.com/mcp", headers = "X-Goog-Api-Key: ")),
-        DshMcpPreset(DshL.codex.mcp.customServer, DshL.codex.mcp.anyRemoteHttpOrLocalCommand, Icons.Outlined.Add, DshAccent, DshMcpDraft())
+            draft = DshMcpDraft(name = "stitch", url = "https://stitch.googleapis.com/mcp", headers = "X-Goog-Api-Key: ")),
+        DshMcpPreset(DshL.codex.mcp.customServer, DshL.codex.mcp.anyRemoteHttpOrLocalCommand, Icons.Outlined.Add, DshAccent, draft = DshMcpDraft())
     )
     if (choosePlugin) WebViewExtensionMcpPicker(onDismiss = { choosePlugin = false }) { extension ->
         val m = com.example.gemini.ui.browser.BrowserExtensionManager.instance
         draft = DshMcpDraft(name = m.mcpServerName(extension.id), url = m.mcpUrl(extension.id), headers = dshHeaderLines(deviceHeaders))
         choosePlugin = false
+    }
+
+    val entries = DshProfilePatch.LOCAL_MCP_SERVERS.map { server ->
+        val on = server.name in enabledNow
+        val off = server.name in disabled
+        DshMcpEntry(
+            name = server.name,
+            detail = if (livePort != null) "http://127.0.0.1:$livePort${server.path}" else "Bridge not running: no port to write",
+            kind = DshL.codex.mcp.remoteHttp,
+            enabled = on,
+            // Neither on nor switched off: the device does not let it answer (accessibility service).
+            available = on || off,
+        )
+    } + custom.map { server ->
+        DshMcpEntry(
+            name = server.name,
+            detail = if (server.transport == DSH_MCP_STDIO) joinDshCommand(listOf(server.command) + server.args) else server.url,
+            kind = if (server.transport == DSH_MCP_STDIO) DshL.codex.mcp.localCommand else DshL.codex.mcp.remoteHttp,
+            enabled = !server.disabled,
+            custom = server,
+        )
     }
 
     Column(
@@ -303,16 +373,21 @@ fun DshMcpPage(ctl: DshSettingsController, onOpenRea: () -> Unit = {}, onOpenRea
                 presets.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { p ->
-                            val d = p.draft
-                            val name = d?.name.orEmpty()
-                            val added = name.isNotBlank() && servers.any { it.name == name || (bridge.isDeveloperMcpName(name) && bridge.isDeveloperMcpName(it.name)) }
+                            val on = p.serverId != null && p.serverId in enabledNow
+                            val handled = p.serverId != null || p.draft != null || p.pickPlugin
                             McpPresetTile(
-                                name = p.name, subtitle = p.subtitle, icon = p.icon, accent = p.accent,
-                                added = added, addedLabel = DshL.common.added,
-                                enabled = loaded && busy == null && !added,
+                                name = p.name,
+                                subtitle = if (handled) p.subtitle else "${p.subtitle} - not served by this app's bridge",
+                                icon = p.icon, accent = p.accent,
+                                added = on, addedLabel = DshL.common.added,
+                                enabled = !loading && busy == null && !on && handled,
                                 modifier = Modifier.weight(1f).fillMaxHeight()
                             ) {
-                                if (d == null) choosePlugin = true else draft = d
+                                when {
+                                    p.serverId != null -> setServerEnabled(p.serverId, true)
+                                    p.pickPlugin -> choosePlugin = true
+                                    else -> draft = p.draft?.copy()
+                                }
                             }
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -322,73 +397,95 @@ fun DshMcpPage(ctl: DshSettingsController, onOpenRea: () -> Unit = {}, onOpenRea
         }
 
         ClaudeCard {
-            Text(DshL.codex.mcp.serversCount(servers.size), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            if (restartPending) {
+            Text(DshL.codex.mcp.serversCount(entries.size), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            if (!loading && livePort == null) {
+                Text(
+                    "The bridge is not running, so the harness has no server to call. Start the app's bridge and refresh.",
+                    fontSize = 11.5.sp, color = AppColors.warning, modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            if (bridgeRestart || localRestart) {
                 Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Info, null, tint = AppColors.warning, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(DshL.dsh.mcp.appliesWhenDeepseekHarnessRestartsIt, fontSize = 11.5.sp, color = AppColors.warning)
                 }
             }
-            loadError?.let { Text(it, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp)) }
-            if (loaded && servers.isEmpty()) {
-                Text(
-                    DshL.codex.mcp.noneYetAddOneFromThe, fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-            servers.forEachIndexed { i, srv ->
+            report?.let { Text(it, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 4.dp)) }
+            entries.forEachIndexed { i, srv ->
                 if (i > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                val isLocal = srv.transport == DSH_MCP_STDIO
-                val where = if (isLocal) (listOf(srv.command) + srv.args).joinToString(" ") else srv.url
                 val offColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                 Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Hub, null, tint = if (srv.disabled) offColor else DshAccent, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Hub, null, tint = if (srv.enabled) DshAccent else offColor, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(srv.name, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (where.isNotBlank()) {
-                            Text(where, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = offColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (srv.detail.isNotBlank()) {
+                            Text(srv.detail, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = offColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(
-                            if (isLocal) DshL.codex.mcp.localCommand else DshL.codex.mcp.remoteHttp,
-                            fontSize = 11.sp, color = if (srv.disabled) offColor else DshAccent
-                        )
-                        if (srv.disabled) Text(DshL.dsh.mcp.offNoChatGetsItsTools, fontSize = 10.5.sp, color = offColor)
+                        Text(srv.kind, fontSize = 11.sp, color = if (srv.enabled) DshAccent else offColor)
+                        if (!srv.available) {
+                            Text("Unavailable on this device (the accessibility service is off)", fontSize = 10.5.sp, color = offColor)
+                        } else if (!srv.enabled) {
+                            Text(DshL.dsh.mcp.offNoChatGetsItsTools, fontSize = 10.5.sp, color = offColor)
+                        }
                     }
                     if (busy == srv.name) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = DshAccent)
                     else Switch(
-                        checked = !srv.disabled,
-                        onCheckedChange = { on -> setEnabled(srv, on) },
+                        checked = srv.enabled,
+                        onCheckedChange = { on ->
+                            val c = srv.custom
+                            if (c != null) setCustomEnabled(c, on) else setServerEnabled(srv.name, on)
+                        },
                         enabled = busy == null,
                         colors = SwitchDefaults.colors(checkedTrackColor = DshAccent),
                         modifier = Modifier.semantics { contentDescription = srv.name }
                     )
-                    TextButton(onClick = { draft = srv.toDraft() }, enabled = busy == null) { Text(DshL.common.edit) }
-                    IconButton(onClick = { toRemove = srv }, enabled = busy == null) {
-                        Icon(Icons.Outlined.Delete, DshL.common.remove, tint = MaterialTheme.colorScheme.error)
+                    // The bridge's own rows are generated: there is no URL to edit that the next rewrite
+                    // would not undo. Only the user's servers are editable.
+                    if (srv.custom != null) {
+                        TextButton(onClick = { draft = srv.custom.toDraft() }, enabled = busy == null) { Text(DshL.common.edit) }
+                        IconButton(onClick = { toRemove = srv }, enabled = busy == null) {
+                            Icon(Icons.Outlined.Delete, DshL.common.remove, tint = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
             }
         }
     }
 
-    toRemove?.let { srv ->
+    toRemove?.let { entry ->
+        val server = entry.custom
         AlertDialog(
             onDismissRequest = { toRemove = null },
-            title = { Text("Remove ${srv.name}?", fontWeight = FontWeight.Bold) },
+            title = { Text("Remove ${entry.name}?", fontWeight = FontWeight.Bold) },
             text = { Text(DshL.dsh.mcp.deepseekHarnessChatsWillNoLonger) },
             confirmButton = {
-                TextButton(onClick = { toRemove = null; removeServer(srv) }) { Text(DshL.common.remove, color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = {
+                    toRemove = null
+                    if (server != null) setCustom(custom.filter { it.name != server.name }, server.name)
+                }) { Text(DshL.common.remove, color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { toRemove = null }) { Text(DshL.common.cancel) } }
         )
     }
 
     draft?.let { d ->
-        DshMcpServerDialog(d, takenNames = servers.map { it.name }.toSet(), onDismiss = { draft = null }) { saved, done ->
-            val server = saved.toServer()
-            putServer(server, if (saved.isNew) null else d.name) { err ->
+        DshMcpServerDialog(
+            d,
+            takenNames = (DshProfilePatch.LOCAL_MCP_SERVERS.map { it.name } + custom.map { it.name }).toSet(),
+            onDismiss = { draft = null }
+        ) { saved, done ->
+            val server = if (saved.isNew) saved.toServer() else saved.toServer().copy(disabled = d.disabled)
+            val list = if (saved.isNew) custom + server else custom.map { if (it.name == d.name) server else it }
+            val invalid = validateDshMcp(list)
+            if (invalid != null) {
+                done(invalid)
+                return@DshMcpServerDialog
+            }
+            busy = server.name
+            setCustom(list, server.name) { err ->
+                busy = null
                 if (err == null) {
                     draft = null
                     AppToastHelper.showToast("${server.name} saved", ChatToastType.SUCCESS)
