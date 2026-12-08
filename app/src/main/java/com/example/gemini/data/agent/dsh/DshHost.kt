@@ -554,6 +554,7 @@ internal class ProcessDshSession(
             // Frames are logged once per kind: enough to see where a turn stops (initialize answered,
             // prompt accepted, events flowing) without one line per token.
             val announced = mutableSetOf<String>()
+            var plainLines = 0
             try {
                 BufferedReader(InputStreamReader(process.inputStream, Charsets.UTF_8)).use { reader ->
                     while (true) {
@@ -566,6 +567,15 @@ internal class ProcessDshSession(
                                     ?.optJSONObject("event")?.optString("type").orEmpty()
                                 if (type.isEmpty()) method else "$method/$type"
                             }.getOrDefault("")
+                            if (kind.isEmpty()) {
+                                // Not a JSON-RPC frame: this is where a boot failure lands (a bad patch, a missing
+                                // module, a rejected config). Dropping it left "no answer to initialize" with no
+                                // reason at all on the one screen that could explain it.
+                                if (plainLines < 20) {
+                                    plainLines++
+                                    Log.w("DshStdout", line.take(400))
+                                }
+                            }
                             if (kind.isNotEmpty() && announced.add(kind)) {
                                 Log.i("ProcessDshSession", "recv $kind")
                             }
@@ -576,7 +586,7 @@ internal class ProcessDshSession(
                     }
                 }
             } catch (e: IOException) {
-                Log.w("ProcessDshSession", "dsh stream closed: ${e.message}")
+                Log.w("ProcessDshSession", "dsh stream closed: ${e.message} (alive=${process.isAlive})")
             }
         }
         // stderr carries everything DSH wants to tell a human. Left unread it is not just

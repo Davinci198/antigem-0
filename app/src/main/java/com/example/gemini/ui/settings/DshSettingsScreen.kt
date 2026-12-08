@@ -109,13 +109,25 @@ fun DshSettingsScreen(onOpen: (com.example.gemini.ui.dsh.DshSettingsPage) -> Uni
 
 /** One DSH page; the dialog's Back goes to the DSH list. The fork's own pages stay one tap away. */
 @Composable
-fun DshSettingsPageScreen(page: com.example.gemini.ui.dsh.DshSettingsPage) {
+fun DshSettingsPageScreen(page: com.example.gemini.ui.dsh.DshSettingsPage, onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val ctl = remember { com.example.gemini.ui.dsh.DshSettingsController(scope, context = context) }
+    val prefs = remember { DshPreferences(context) }
     var legacy by remember { mutableStateOf(false) }
     LaunchedEffect(ctl) {
         ctl.toasts.collect { com.example.gemini.ui.components.AppToastHelper.showToast(it) }
+    }
+    // Providers and Plugins: the fork's bridge does not serve /api/dsh/config or /api/dsh/plugins, so the new pages
+    // could only show "This bridge build runs DeepSeek Harness sessions in the app". The local editors below write
+    // the same profile patches the harness reads, and they are the only place a third-party provider can be added.
+    if (page == com.example.gemini.ui.dsh.DshSettingsPage.PROVIDERS) {
+        DshRoutePage(prefs, onBack)
+        return
+    }
+    if (page == com.example.gemini.ui.dsh.DshSettingsPage.PLUGINS) {
+        DshPluginsPage(prefs, onBack)
+        return
     }
     if (legacy) {
         Column(Modifier.fillMaxSize()) {

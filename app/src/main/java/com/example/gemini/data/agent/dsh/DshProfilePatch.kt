@@ -345,6 +345,24 @@ internal object DshProfilePatch {
         return runCatching { file.writeText(padded) }.isSuccess
     }
 
+    /**
+     * Removes the app's MCP rows from [file], and any `- insert:` left without a row.
+     *
+     * Turning every server off used to leave the old rows in place (`applyRows` refuses an empty list on purpose,
+     * so a stopped bridge never strips the page's tools), and the next session still booted eight MCP clients that
+     * could not answer — which held the harness handshake past its budget. An explicit "all off" is a decision, so
+     * the rows go.
+     */
+    fun removeRows(file: File): Boolean {
+        val raw = if (file.isFile) runCatching { file.readText() }.getOrNull() ?: return false else ""
+        val next = replaceMcpRows(raw, "")
+        // A file left with no entries must still be a top-level array, or the harness refuses to boot it.
+        val padded = if (next.trim().isEmpty()) "[]\n" else if (next.endsWith("\n")) next else next + "\n"
+        if (padded == raw) return false
+        file.parentFile?.mkdirs()
+        return runCatching { file.writeText(padded) }.isSuccess
+    }
+
     fun ensurePreset(
         existing: String,
         provider: String,

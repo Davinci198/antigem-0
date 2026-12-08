@@ -719,7 +719,9 @@ fun SettingsDialog(
                         dshPage = page
                         currentSection = SettingsSection.DSH_PAGE
                     }
-                    SettingsSection.DSH_PAGE -> DshSettingsPageScreen(dshPage)
+                    SettingsSection.DSH_PAGE -> DshSettingsPageScreen(dshPage) {
+                        currentSection = SettingsSection.DSH
+                    }
                     SettingsSection.GLOBAL_CONTEXT -> GlobalContextScreen()
                     SettingsSection.AGENT_MEMORY -> AgentMemoryScreen()
                     SettingsSection.PROJECT_CHECKPOINTS -> com.example.gemini.ui.checkpoint.ProjectCheckpointsScreen()

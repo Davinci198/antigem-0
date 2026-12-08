@@ -103,7 +103,17 @@ object DshMaintenance {
             enabledServers = DshGuestEnvironment.enabledServers(context),
             custom = prefs.customMcpServers(),
         )
-        if (rows.isBlank()) return "Every server is off, so the rows were left alone."
+        // Every server is off: this is a decision, not a stopped bridge, so the old rows are removed instead of
+        // left behind. A session that kept them booted eight MCP clients that could not answer, and the harness
+        // handshake timed out before the chat could start.
+        if (rows.isBlank()) {
+            var removed = false
+            listOf(sdkPatchFile(context), webPatchFile(context)).forEach { file ->
+                if (DshProfilePatch.removeRows(file)) removed = true
+            }
+            if (removed) DshSessionOwner.pageHarnessRestartPending = true
+            return "Every server is off: removed the app's MCP rows from both profiles."
+        }
         var changed = false
         listOf(sdkPatchFile(context), webPatchFile(context)).forEach { file ->
             if (DshProfilePatch.applyRows(file, rows)) changed = true
@@ -121,13 +131,15 @@ object DshMaintenance {
      */
     fun applyRoutePatch(context: Context): String {
         val file = sdkPatchFile(context)
-        if (!file.isFile) return "No sdk profile yet — open a DSH chat once, then try again."
         val prefs = DshPreferences(context)
         val route = prefs.route.value
         if (route.provider.isBlank()) return "No provider selected; the patch was left alone."
         val preset = DshProviderPresets.declared(route.provider)
         val env = DshGuestEnvironment.of(context, prefs.fullAccessNow())
-        val before = DshProfilePatch.normalizePatch(file.readText())
+        // The sdk profile is created by the first chat. A user who picks a provider before ever chatting has no
+        // file to write, and refusing meant "add a provider" silently depended on opening a chat first. Creating it
+        // here is the same file the chat path writes, so the first session already reads it.
+        val before = if (file.isFile) DshProfilePatch.normalizePatch(file.readText()) else ""
         // A provider the user added in the DSH page may declare an unusual key variable. Once it is
         // selected natively, keep that variable instead of inventing one from its id — otherwise the
         // rewrite would point at a key that does not exist in either the patch or DSH's store.
@@ -160,7 +172,10 @@ object DshMaintenance {
             reasoningEfforts = route.custom?.reasoningEfforts.orEmpty(),
         )
         var report = try {
-            if (after != before) file.writeText(after)
+            if (after != before) {
+                file.parentFile?.mkdirs()
+                file.writeText(after)
+            }
             "Patch declared '${route.provider}' ($keyEnv)."
         } catch (e: Exception) {
             "Could not write the patch: ${e.message.orEmpty()}"
