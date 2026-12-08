@@ -1369,6 +1369,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
             if (bridgeUrl.isNotBlank()) {
                 authPrefs.saveAgyBridgeHttpUrl(bridgeUrl.trim())
             }
+            // The bridge binds its port and reads its token at launch, so a saved address (or token) only applies
+            // after a restart. Without this the screen saved 127.0.0.1:9xxx while the old process kept listening
+            // on 1246, and both tests failed against an address nothing was bound to.
+            val status = com.example.gemini.data.local.LocalServerManager.status.value
+            if (status is com.example.gemini.data.local.LocalServerStatus.Running ||
+                status is com.example.gemini.data.local.LocalServerStatus.Starting
+            ) {
+                com.example.gemini.data.local.LocalServerManager.restartServer(getApplication<android.app.Application>())
+            }
         }
     }
 

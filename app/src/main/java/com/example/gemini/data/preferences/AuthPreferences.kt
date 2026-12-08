@@ -635,6 +635,28 @@ class AuthPreferences(private val context: Context) {
         }
     }
 
+    /**
+     * The IDE bridge is auto-started unless the user switched it off in Servers.
+     *
+     * The switch on that screen is a live start/stop as well as this flag: a phone that keeps a dead bridge
+     * off must not have it come back at the next app launch.
+     */
+    fun getBridgeEnabledSync(): Boolean = syncPrefs.getBoolean("server_bridge_enabled", true)
+
+    fun setBridgeEnabledSync(enabled: Boolean) {
+        syncPrefs.edit().putBoolean("server_bridge_enabled", enabled).apply()
+    }
+
+    /**
+     * The AGY Hub runs as a child of the IDE bridge, so "off" is the bridge's own `--no-hub` flag.
+     * Kept apart from the agent selection: a user may want the hub off while the AGY agent stays enabled.
+     */
+    fun getHubEnabledSync(): Boolean = syncPrefs.getBoolean("server_hub_enabled", true)
+
+    fun setHubEnabledSync(enabled: Boolean) {
+        syncPrefs.edit().putBoolean("server_hub_enabled", enabled).apply()
+    }
+
     suspend fun saveThemeMode(mode: String) {
         syncPrefs.edit().putString("app_theme_mode", mode).commit()
         context.dataStore.edit { prefs ->
