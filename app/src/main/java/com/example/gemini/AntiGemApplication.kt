@@ -106,9 +106,11 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory {
                     }
                     // Only warm a payload that is already there: a missing one is a provisioning job (a
                     // download) that belongs to the page, never to an app start the user did not ask for.
+                    // The payload's own bin entry, not `/usr/local/bin/dsh`: that one is a guest symlink the
+                    // rootfs does not carry as a file, which is why the first check never found anything.
                     val dshBin = java.io.File(
                         com.example.gemini.data.local.LocalEnvironmentManager.getUbuntuRootDir(this@AntiGemApplication),
-                        com.example.gemini.data.agent.dsh.DshGuestPaths.DSH_BIN.trimStart('/'),
+                        com.example.gemini.data.agent.dsh.DshGuestPaths.DSH_PAYLOAD,
                     )
                     if (!dshBin.isFile) {
                         Log.i("DshPrewarm", "no payload at ${dshBin.absolutePath}; leaving the boot to the page")
