@@ -161,7 +161,12 @@ private object DshWebRetained {
         // Build on the Activity itself, not on the themed wrapper Compose hands us: a <select> popup (the
         // Models page's provider picker) is an Android window owned by the WebView, and it needs that
         // Activity's token. Without it the tap focuses the field and no list ever appears.
-        return buildDshWebView(activity ?: context, url, onAuthPage, onRendererGone).also {
+        val host = activity ?: context
+        Log.i(
+            TAG,
+            "harness page context: ${host.javaClass.name} (activity resolved=${activity != null})",
+        )
+        return buildDshWebView(host, url, onAuthPage, onRendererGone).also {
             webView = it
             webKey = key
             hostActivity = activity?.let { host -> java.lang.ref.WeakReference(host) }
