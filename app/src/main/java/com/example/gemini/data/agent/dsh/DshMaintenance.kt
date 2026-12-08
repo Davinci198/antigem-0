@@ -145,14 +145,19 @@ object DshMaintenance {
             model = route.model,
             maxTokens = route.custom?.maxTokens?.takeIf { it > 0 } ?: suggested?.maxTokens ?: DshProfilePatch.DEFAULT_MAX_TOKENS,
             contextWindow = route.custom?.contextWindow ?: suggested?.contextWindow ?: 0,
-            api = preset?.api,
-            baseUrl = preset?.baseUrl,
-            mcpPort = AndroidLocalBridgeServer.instance.boundPort.takeIf { it > 0 },
+            // A custom endpoint carries its wire protocol and base URL; a preset takes DSH's own.
+            api = route.custom?.api ?: preset?.api,
+            baseUrl = route.custom?.baseUrl ?: preset?.baseUrl,
+            // Probing rather than trusting the configured default: the bridge may not have bound yet, and a
+            // row pointing at a dead port makes the harness retry it at every boot.
+            mcpPort = liveBridgePort(),
             deviceId = env["ANTIGEM_DEVICE_ID"],
             bridgeKey = env["ANTIGEM_BRIDGE_TOKEN"],
             enabledServers = DshGuestEnvironment.enabledServers(context),
             customMcp = prefs.customMcpServers(),
             settings = prefs.localSettings(),
+            // The per-level thinking map belongs to the model entry the plugin parses.
+            reasoningEfforts = route.custom?.reasoningEfforts.orEmpty(),
         )
         var report = try {
             if (after != before) file.writeText(after)
@@ -168,7 +173,7 @@ object DshMaintenance {
         if (webPatch.isFile) {
             // A `models:` list replaces the provider's whole catalog in `llm-pi-ai`. The web profile is the
             // one the harness page lists, so only a route its catalog cannot describe gets a model here.
-            val webModels = if (route.custom != null || DshProviderPresets.needsModelDeclaration(route.provider)) {
+            val webModels = if (DshProviderPresets.needsModelDeclaration(route.provider)) {
                 listOfNotNull(route.model.takeIf { it.isNotBlank() })
             } else {
                 emptyList()

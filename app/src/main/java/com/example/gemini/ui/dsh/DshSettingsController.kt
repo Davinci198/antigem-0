@@ -10,7 +10,6 @@ import com.example.gemini.data.agent.dsh.DshSettings
 import com.example.gemini.data.agent.dsh.DshStatus
 import android.content.Context
 import com.example.gemini.data.agent.dsh.DshUnavailableException
-import com.example.gemini.data.agent.dsh.DshWebServer
 import com.example.gemini.data.local.AgentProvisioner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,28 +91,29 @@ class DshSettingsController(
         val localVersion = context?.let { AgentProvisioner.installedDshVersion(it) }
         result
             .onSuccess { st ->
+                // The bridge status stays exactly what the bridge reported: a local install marker must not
+                // fabricate `installed = true`, or the page offers update/restart/remove, endpoints this
+                // bridge answers with 503. The page shows the local version off `localVersion` instead.
                 _status.value = st
                 settings.setRestartPending(st.restart_pending)
-                if (!st.installed && !localVersion.isNullOrBlank()) {
-                    // The bridge reports "not installed" (or unsupported), but the app's own install truth says otherwise.
-                    _status.value = st.copy(installed = true, version = localVersion)
-                    _state.value = DshState.LOCAL_ONLY
-                } else {
-                    _state.value = if (!st.installed) DshState.NOT_INSTALLED else DshState.READY
+                _state.value = when {
+                    st.installed -> DshState.READY
+                    !localVersion.isNullOrBlank() -> DshState.LOCAL_ONLY
+                    else -> DshState.NOT_INSTALLED
                 }
             }
             .onFailure { e ->
-                if (e is DshUnavailableException && e.unsupported && !localVersion.isNullOrBlank()) {
-                    _status.value = DshStatus(installed = true, version = localVersion, running = DshWebServer.isRunning())
-                    _state.value = DshState.LOCAL_ONLY
-                } else {
-                    _state.value = when {
-                        e is DshUnavailableException && e.disabled -> DshState.DISABLED
-                        e is DshUnavailableException && e.outdated -> DshState.OUTDATED
-                        e is java.io.IOException -> DshState.OFFLINE
-                        else -> DshState.ERROR
-                    }
-                    _status.value = DshStatus(error = e.message)
+                _status.value = DshStatus(error = e.message)
+                _state.value = when {
+                    // A local marker keeps the chat usable; the bridge just has no server-side install.
+                    e is DshUnavailableException && e.unsupported && !localVersion.isNullOrBlank() -> DshState.LOCAL_ONLY
+                    // No local install either: nothing here can run DSH, and the bridge gave no answer
+                    // that is more specific than that.
+                    e is DshUnavailableException && e.unsupported -> DshState.UNKNOWN
+                    e is DshUnavailableException && e.disabled -> DshState.DISABLED
+                    e is DshUnavailableException && e.outdated -> DshState.OUTDATED
+                    e is java.io.IOException -> DshState.OFFLINE
+                    else -> DshState.ERROR
                 }
             }
     }

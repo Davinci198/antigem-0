@@ -391,4 +391,52 @@ class DshProfilePatchTest {
         val bare = DshProfilePatch.rewriteFor("", "nvidia", "NVIDIA_API_KEY", "x")
         assertTrue(!bare.contains("dsh-mcp-client"))
     }
+
+    @Test
+    fun `mirroring the web declaration keeps the curated model budgets`() {
+        // AgentProvisioner.mirrorProviderConfig copies the web providers into sdk. minimax-m3.1-flash is
+        // not in the installed pi-ai catalog, so the mirrored entry must carry the numbers or llm-pi-ai
+        // reserves its whole 262144-token window for the completion.
+        val providers = listOf(
+            DshConfigParser.DeclaredProvider(
+                id = "nvidia",
+                apiKeyEnv = "NVIDIA_API_KEY",
+                api = null,
+                baseUrl = null,
+                models = listOf("minimaxai/minimax-m3.1-flash"),
+            ),
+        )
+        val budgets = providers.flatMap { p -> DshProviderPresets.budgetsFor(p.id, p.models).entries }
+            .associate { it.key to it.value }
+
+        val merged = DshProfilePatch.ensureProviders(
+            "- id: agent-default-model\n  config:\n    provider: nvidia\n    model: x\n",
+            providers,
+            budgets,
+        )
+
+        assertTrue(merged.contains("contextWindow: 262144"))
+        assertTrue(merged.contains("maxTokens: 8192"))
+    }
+
+    @Test
+    fun `a custom model keeps its reasoning efforts in the sdk entry`() {
+        // The old settings.yaml writer emitted reasoningEfforts under the provider's model. The schema
+        // accepts the same field in the profile patch, so the declaration must carry it there.
+        val patch = DshProfilePatch.rewriteFor(
+            existing = "",
+            provider = "myproxy",
+            apiKeyEnv = "MYPROXY_API_KEY",
+            model = "acme-1",
+            api = "openai-completions",
+            baseUrl = "http://127.0.0.1:9000/v1",
+            reasoningEfforts = mapOf("off" to "off", "high" to "high"),
+        )
+
+        assertTrue(patch.contains("reasoningEfforts:"))
+        // Always quoted: an unquoted `off`/`true` wire value would parse as a boolean.
+        assertTrue(patch.contains("'off': 'off'"))
+        assertTrue(patch.contains("'high': 'high'"))
+        assertEquals(1, patch.lines().count { it.trim() == "reasoningEfforts:" })
+    }
 }

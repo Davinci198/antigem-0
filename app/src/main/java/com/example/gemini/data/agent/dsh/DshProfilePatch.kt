@@ -35,6 +35,8 @@ internal object DshProfilePatch {
         contextWindow: Int = 0,
         api: String? = null,
         baseUrl: String? = null,
+        /** Selectable thinking levels mapped to their wire spellings, emitted under the declared model. */
+        reasoningEfforts: Map<String, String> = emptyMap(),
     ): String =
         buildString {
             appendLine("- id: $ENTRY_ID")
@@ -52,6 +54,7 @@ internal object DshProfilePatch {
                 appendLine("          - id: ${yamlQuote(model)}")
                 if (contextWindow > 0) appendLine("            contextWindow: $contextWindow")
                 appendLine("            maxTokens: $maxTokens")
+                appendReasoningEfforts(reasoningEfforts, "            ")
             }
         }.trimEnd('\n')
 
@@ -128,9 +131,19 @@ internal object DshProfilePatch {
         enabledServers: Set<String>? = null,
         customMcp: List<DshMcpServer> = emptyList(),
         settings: LocalSettings? = null,
+        reasoningEfforts: Map<String, String> = emptyMap(),
     ): String {
         val header = existing.lines().filter { it.trimStart().startsWith("#") }.joinToString("\n")
-        val entry = presetEntry(provider, apiKeyEnv, model, maxTokens, contextWindow, api, baseUrl)
+        val entry = presetEntry(
+            provider = provider,
+            apiKeyEnv = apiKeyEnv,
+            model = model,
+            maxTokens = maxTokens,
+            contextWindow = contextWindow,
+            api = api,
+            baseUrl = baseUrl,
+            reasoningEfforts = reasoningEfforts,
+        )
         val mcp = mcpClients(mcpPort, deviceId, bridgeKey, enabledServers, customMcp)
         val local = settings?.let { settingsEntry(it) }.orEmpty()
         return listOf(header, entry, mcp, local).filter { it.isNotBlank() }.joinToString("\n") + "\n"
@@ -371,8 +384,98 @@ internal object DshProfilePatch {
         return existing.lines().filterNot { it.trim() == "[]" }.joinToString("\n")
     }
 
+    /** The comment line the app writes above a home-patch block it owns, and the only proof of ownership it accepts. */
+    const val OWNED_HOME_MARKER = "# antigem:app-owned"
+
+    /**
+     * [text] with every app-owned home block removed — the marker line and the `- id: llm-pi-ai` entry
+     * under it — and every other line kept byte for byte.
+     *
+     * Returns null when the text carries no marker, so the caller can tell "nothing of ours here" from
+     * "ours removed, the rest is empty" (the latter must still become a top-level `[]` for DSH to boot).
+     */
+    fun removeOwnedHomeBlock(text: String): String? {
+        if (!text.contains(OWNED_HOME_MARKER)) return null
+        val kept = ArrayList<String>(text.lines().size)
+        var markerAt = -1
+        var insideOwned = false
+        var removed = false
+        text.lines().forEach { line ->
+            val startsEntry = line.startsWith("- ") || line.trimEnd() == "-"
+            if (startsEntry) {
+                if (insideOwned) {
+                    // The next top-level entry closes our block; it is not ours, so it is kept below.
+                    insideOwned = false
+                } else if (markerAt >= 0) {
+                    while (kept.size > markerAt) kept.removeAt(kept.lastIndex)
+                    markerAt = -1
+                    insideOwned = true
+                    removed = true
+                    return@forEach
+                }
+            }
+            if (insideOwned) return@forEach
+            if (line.trim() == OWNED_HOME_MARKER && markerAt < 0) markerAt = kept.size
+            kept.add(line)
+        }
+        // A marker with no entry under it (or a trailing one) is dropped too.
+        if (markerAt >= 0) {
+            while (kept.size > markerAt) kept.removeAt(kept.lastIndex)
+            removed = true
+        }
+        return if (removed) kept.joinToString("\n") else null
+    }
+
+    /**
+     * Best-effort ownership test for a home patch an older build wrote before the marker existed: the
+     * whole file must look like the app's own custom-route entry (`- id: llm-pi-ai` with `apiKeyEnv:` +
+     * `baseURL:` and no entry `name:`). Any `name:` key means DSH or the user wrote it — every block
+     * DSH itself authors carries one — so the file is left alone. Blank files, and files with no
+     * entries at all, count as ours: the boot path normalises those to a top-level `[]`.
+     */
+    fun isLegacyAppOwnedHomePatch(text: String): Boolean {
+        if (text.isBlank()) return true
+        if (!text.contains("- id:")) return true
+        if (text.contains("name:")) return false
+        return text.contains("- id: llm-pi-ai") &&
+            text.contains("apiKeyEnv:") &&
+            text.contains("baseURL:")
+    }
+
+    /**
+     * The home patch [text] should be rewritten to, or null when it needs no change.
+     *
+     * Removes the app-owned block only; every other line is kept. When nothing but a comment header is
+     * left, the result is `[]`: a file with comments and no entries parses as null, and DSH refuses to
+     * boot without a top-level array.
+     */
+    fun healedHomePatch(text: String): String? {
+        val stripped = removeOwnedHomeBlock(text)
+        if (stripped == null && !isLegacyAppOwnedHomePatch(text)) return null
+        val rest = (stripped ?: "").trim()
+        val hasEntries = rest.lines().any { it.isNotBlank() && !it.trimStart().startsWith("#") }
+        val next = if (hasEntries) rest else "[]"
+        return if (text.trim() == next) null else next
+    }
+
     private fun yamlQuote(value: String): String =
         if (value.matches(Regex("[A-Za-z0-9_./:@-]+"))) value else "'${value.replace("'", "''")}'"
+
+    /** Always single-quoted: a wire spelling such as `true`, `off` or `no` would otherwise parse as a boolean. */
+    private fun yamlString(value: String): String = "'${value.replace("'", "''")}'"
+
+    /**
+     * The per-level thinking map, written under the model entry `llm-pi-ai` reads (`models[].reasoningEfforts`).
+     * The schema accepts it there and it is what a custom route's model needs: dropping it silently discarded
+     * every configured level once the provider moved out of `settings.yaml`.
+     */
+    private fun StringBuilder.appendReasoningEfforts(efforts: Map<String, String>, indent: String) {
+        if (efforts.isEmpty()) return
+        appendLine("${indent}reasoningEfforts:")
+        efforts.forEach { (level, wire) ->
+            appendLine("$indent  ${yamlString(level)}: ${yamlString(wire)}")
+        }
+    }
 
     /**
      * The completion budget a patch can carry for one model.

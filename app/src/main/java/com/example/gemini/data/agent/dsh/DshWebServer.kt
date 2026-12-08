@@ -347,7 +347,9 @@ object DshWebServer {
             DshProfilePatch.applyRows(
                 File(home, "profiles/web/cordis.patch.yml"),
                 DshProfilePatch.mcpClients(
-                    port = env["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
+                    // The probed port, not the configured default: before the bridge binds, the env value is
+                    // the default and would stamp a dead port into the rows.
+                    port = DshMaintenance.liveBridgePort(),
                     deviceId = env["ANTIGEM_DEVICE_ID"],
                     bridgeKey = env["ANTIGEM_BRIDGE_TOKEN"],
                     enabledServers = DshGuestEnvironment.enabledServers(context),

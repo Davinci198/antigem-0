@@ -405,11 +405,13 @@ class DshBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.in
             val text = resp.body?.string().orEmpty()
             val isJson = text.trimStart().let { it.startsWith("{") || it.startsWith("[") }
             if (resp.code == 404 && !isJson) throw DshUnavailableException("This server has no DeepSeek Harness support yet. Update and restart the server.", outdated = true)
-            if (resp.code == 503 && (text.contains("\"unsupported\":true") || text.contains("\"success\":false"))) {
-                throw DshUnavailableException("This bridge build runs DeepSeek Harness sessions in the app, not here.", unsupported = true)
-            }
+            // The fork answers both "runs internal sessions" and "started with --no-dsh" with 503; only the
+            // explicit flag tells them apart. `success:false` is on both, so it must not be the trigger.
             if (resp.code == 503 && text.contains("\"disabled\":true")) {
                 throw DshUnavailableException("The server was started with DeepSeek Harness turned off. Restart it to use it.", disabled = true)
+            }
+            if (resp.code == 503 && text.contains("\"unsupported\":true")) {
+                throw DshUnavailableException("This bridge build runs DeepSeek Harness sessions in the app, not here.", unsupported = true)
             }
             if (!resp.isSuccessful && !isJson) error(text.trim().take(200).ifBlank { "HTTP ${resp.code}" })
             text

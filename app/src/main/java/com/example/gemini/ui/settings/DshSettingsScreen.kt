@@ -679,7 +679,10 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
                                 ?: custom?.let { it.name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY" },
                         ),
                     )
-                    report = "Rută salvată. ${DshMaintenance.applyRoutePatch(context)}"
+                    scope.launch(Dispatchers.IO) {
+                        val result = DshMaintenance.applyRoutePatch(context)
+                        withContext(Dispatchers.Main) { report = "Rută salvată. $result" }
+                    }
                 }) { Text(stringResource(R.string.dsh_settings_save_route)) }
                 FilledTonalButton(
                     enabled = baseUrl.isNotBlank() && apiType.startsWith("openai") && busy == null && testing == null,
@@ -707,9 +710,17 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
 @Composable
 private fun DshMcpPage(prefs: DshPreferences, onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val busy by AgentProvisioner.busy.collectAsState()
     var disabled by remember { mutableStateOf(prefs.disabledServers()) }
     var report by remember { mutableStateOf<String?>(null) }
+    // The rewrite probes the bridge over TCP; it must not run on the touch handler's thread.
+    fun rewrite() {
+        scope.launch(Dispatchers.IO) {
+            val result = DshMaintenance.rewriteRows(context)
+            withContext(Dispatchers.Main) { report = result }
+        }
+    }
 
     Page("Servere MCP", onBack) {
         Text(
@@ -726,7 +737,7 @@ private fun DshMcpPage(prefs: DshPreferences, onBack: () -> Unit) {
                         onCheckedChange = { on ->
                             prefs.setServerEnabled(id, on)
                             disabled = prefs.disabledServers()
-                            report = DshMaintenance.rewriteRows(context)
+                            rewrite()
                         }
                     )
                 }
@@ -757,7 +768,7 @@ private fun DshMcpPage(prefs: DshPreferences, onBack: () -> Unit) {
                             onCheckedChange = { on ->
                                 prefs.setServerEnabled(serverId, on)
                                 disabled = prefs.disabledServers()
-                                report = DshMaintenance.rewriteRows(context)
+                                rewrite()
                             },
                         )
                     } else {
@@ -1002,7 +1013,12 @@ private fun DshMaintenancePage(onBack: () -> Unit) {
             Line("Plugin", if (DshMaintenance.pluginDir(context).isDirectory) "instalat" else "lipsește")
             Button(
                 enabled = busy == null,
-                onClick = { report = DshMaintenance.rewriteRows(context) }
+                onClick = {
+                    scope.launch(Dispatchers.IO) {
+                        val result = DshMaintenance.rewriteRows(context)
+                        withContext(Dispatchers.Main) { report = result }
+                    }
+                }
             ) { Text("Rescrie rândurile MCP") }
             FilledTonalButton(
                 enabled = busy == null && !pruning,
@@ -1023,6 +1039,7 @@ private fun DshMaintenancePage(onBack: () -> Unit) {
 @Composable
 private fun DshHostPage(prefs: DshPreferences, onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val host = prefs.host.collectAsState().value
     val fullAccess = prefs.fullAccess.collectAsState().value
     val idleStop = prefs.idleStopMinutes.collectAsState().value
@@ -1078,11 +1095,18 @@ private fun DshHostPage(prefs: DshPreferences, onBack: () -> Unit) {
             )
         }
         Card {
+            fun patchReport() {
+                // The patch write probes the bridge port; keep it off the touch thread.
+                scope.launch(Dispatchers.IO) {
+                    val result = DshMaintenance.applyRoutePatch(context)
+                    withContext(Dispatchers.Main) { report = result }
+                }
+            }
             Toggle(
                 title = "web (acces browser)",
                 subtitle = if (web) "Pornit în configul local" else "Oprit (implicit)",
                 checked = web,
-                onChange = { prefs.setWeb(it); report = DshMaintenance.applyRoutePatch(context) },
+                onChange = { prefs.setWeb(it); patchReport() },
             )
             OutlinedTextField(
                 value = portText,
@@ -1094,7 +1118,7 @@ private fun DshHostPage(prefs: DshPreferences, onBack: () -> Unit) {
             FilledTonalButton(
                 onClick = {
                     prefs.setWebPort(portText.toIntOrNull() ?: 0)
-                    report = DshMaintenance.applyRoutePatch(context)
+                    patchReport()
                 },
             ) { Text("Salvează web_port în patch", fontSize = 12.sp) }
             Text(

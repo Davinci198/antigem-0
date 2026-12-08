@@ -303,13 +303,11 @@ class ProotDshHost(
         val homeCurrent = if (homePatch.isFile) homePatch.readText() else ""
         // Home layer must stay free of any `llm-pi-ai` entry: it applies to every profile (including `web`, the one
         // the harness UI edits) and replaces the provider the page wrote. An empty top-level array is what DSH expects.
-        val homeNext = "[]"
-        // Only touch blocks the app itself wrote (older builds wrote a marker-free `- id: llm-pi-ai` entry with
-        // apiKeyEnv + baseURL and no `name:`). Unrelated user content is left byte-for-byte alone.
-        val appOwned = homeCurrent.isBlank() ||
-            !homeCurrent.contains("- id:") ||
-            isAppOwnedHomePatch(homeCurrent)
-        if (appOwned && homeCurrent.trim() != homeNext.trim()) {
+        // Unless the app's block is the only content, only that block is removed: a file that also holds user
+        // entries keeps them byte for byte. Blocks written by this build carry `# antigem:app-owned`; a marker-free
+        // block from an older build is cleaned only when the whole file has the exact shape that build emitted
+        // (best effort — see [DshProfilePatch.isLegacyAppOwnedHomePatch]).
+        DshProfilePatch.healedHomePatch(homeCurrent)?.let { homeNext ->
             homePatch.writeText(homeNext + "\n")
         }
 
@@ -358,12 +356,17 @@ class ProotDshHost(
                 contextWindow = sdkContextWindow,
                 api = api,
                 baseUrl = baseUrl,
-                mcpPort = bridgeEnv["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
+                // The port the bridge is actually serving, not the configured default: a session must not be
+                // handed rows pointing at a port nobody listens on.
+                mcpPort = DshMaintenance.liveBridgePort(),
                 deviceId = bridgeEnv["ANTIGEM_DEVICE_ID"],
                 bridgeKey = bridgeEnv["ANTIGEM_BRIDGE_TOKEN"],
                 // A server that is switched off would only add a client that fails at every boot.
                 enabledServers = DshGuestEnvironment.enabledServers(context),
                 customMcp = prefs.customMcpServers(),
+                // The per-level thinking map the route's model declares; `llm-pi-ai` reads it from the same
+                // model entry as the budgets, so it must travel with the declaration rather than settings.yaml.
+                reasoningEfforts = custom?.reasoningEfforts.orEmpty(),
                 // Local mirror of the bridge-config fields; survives the next rewrite of this file.
                 settings = prefs.localSettings(),
             )
@@ -383,8 +386,9 @@ class ProotDshHost(
         // carries api/baseURL/model from route.custom.
         runCatching {
             // A `models:` list replaces the provider's whole catalog in `llm-pi-ai`, and this is the profile
-            // the harness page lists. Only a route the installed catalog cannot describe gets one.
-            val webModels = if (custom != null || DshProviderPresets.needsModelDeclaration(route.provider)) {
+            // the harness page lists. Only a route the installed catalog cannot describe gets one: for a
+            // catalogue provider (nvidia, openrouter, ...) the list would hide every other installed model.
+            val webModels = if (DshProviderPresets.needsModelDeclaration(route.provider)) {
                 listOfNotNull(route.model.takeIf { it.isNotBlank() })
             } else {
                 emptyList()
@@ -405,14 +409,22 @@ class ProotDshHost(
             if (afterWeb != beforeWeb) {
                 webPatch.parentFile?.mkdirs()
                 webPatch.writeText(if (afterWeb.endsWith("\n")) afterWeb else afterWeb + "\n")
+                // A harness that already started parsed the old file at boot: the page's Models list only
+                // sees the new provider after a restart.
+                DshSessionOwner.pageHarnessRestartPending = true
+                Log.i(TAG, "web provider declaration changed: page restart pending")
+                if (!DshSessionOwner.pageVisible) {
+                    Log.i(TAG, "the page is not on screen; restarting the harness now, out of sight")
+                    DshSessionOwner.applyPendingRestartNow()
+                }
             }
         }
         // The rows go in even when the profile patch is still missing: on a fresh install the harness page
         // has not created it yet, and refusing to write left every new web profile without MCP rows.
         val rows = DshProfilePatch.mcpClients(
-            port = bridgeEnv["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
+            port = DshMaintenance.liveBridgePort(),
             deviceId = bridgeEnv["ANTIGEM_DEVICE_ID"],
-            bridgeKey = env["ANTIGEM_BRIDGE_TOKEN"],
+            bridgeKey = bridgeEnv["ANTIGEM_BRIDGE_TOKEN"],
             enabledServers = DshGuestEnvironment.enabledServers(context),
             custom = prefs.customMcpServers(),
         )
@@ -435,17 +447,11 @@ class ProotDshHost(
         }
     }
 
-    /** True when [text] is a home patch the app itself wrote for a custom route: a marker-free
-     *  `- id: llm-pi-ai` entry carrying apiKeyEnv + baseURL and no entry `name:`. User-authored or
-     *  DSH-authored blocks (which carry `name:`) are left alone. */
-    private fun isAppOwnedHomePatch(text: String): Boolean {
-        if (!text.contains("- id: llm-pi-ai")) return false
-        if (text.contains("name:")) return false
-        return text.contains("apiKeyEnv:") && text.contains("baseURL:")
-    }
-
     /** Home-patch entry for a custom OpenAI-compatible endpoint; a preset route needs none (see above). */
     private fun customEntry(route: DshModelRoute, custom: DshCustomRoute): String = buildString {
+        // The ownership marker: the self-heal removes a home block only when it carries this line, so a
+        // user-authored `llm-pi-ai` block that happens to have the same shape is never touched.
+        appendLine(DshProfilePatch.OWNED_HOME_MARKER)
         appendLine("- id: llm-pi-ai")
         appendLine("  config:")
         appendLine("    providers:")
