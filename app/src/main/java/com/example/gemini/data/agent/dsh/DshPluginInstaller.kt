@@ -25,6 +25,9 @@ object DshPluginInstaller {
     private const val TAG = "DshPluginInstaller"
     private const val MARKER = ".antigem-plugin-version"
 
+    /** Written beside [MARKER] when this copy's bundle was offered; the copy deletes both on a version change. */
+    private const val MARKER_OFFERED = ".antigem-bundle-offered"
+
     /** One bundle copied from assets into `<profile>/node_modules/<packageName>`. */
     private data class BundledPlugin(
         val assetDir: String,
@@ -80,11 +83,28 @@ object DshPluginInstaller {
                         Log.i(TAG, "installed ${plugin.packageName} ${plugin.version} into ${profile.name}")
                     }.onFailure { Log.w(TAG, "could not install ${plugin.packageName} into ${profile.name}: ${it.message}") }
                 }
-                // Offering is idempotent and cheap (one small JSON), so it runs even when the files were up to date:
-                // a profile written before this plugin shipped still gets it.
-                if (profile.name in plugin.bundles && DshPlugins.offerBundle(context, profile.name, plugin.packageName)) {
-                    wrote = true
-                    Log.i(TAG, "offered ${plugin.packageName} to the ${profile.name} profile")
+                // A bundle is offered once per copied version: the plugin manager "disables" one by dropping it
+                // from `dsh.profile.bundles`, so re-offering every boot would silently undo the user's switch.
+                // The copy deletes this marker with the rest of the directory, which is what a new version is.
+                // Nothing is offered unless the copy is really on disk: a bundle whose files are missing makes
+                // the harness refuse to boot, which is far worse than a plugin that shows up late.
+                val offeredMarker = File(target, MARKER_OFFERED)
+                val firstOffer = !offeredMarker.isFile
+                val listed = DshPlugins.isBundled(context, profile.name, plugin.packageName)
+                val present = File(target, "package.json").isFile
+                if (profile.name in plugin.bundles && present && (listed || firstOffer)) {
+                    if (DshPlugins.offerBundle(context, profile.name, plugin.packageName)) {
+                        wrote = true
+                        Log.i(TAG, "offered ${plugin.packageName} to the ${profile.name} profile")
+                    }
+                    // The bundle list makes it compose; the dependency entry is what makes the plugin
+                    // manager show it as installed (and removable) instead of an orphan row, which is what
+                    // `dsh plugin add` writes when one installs a bundle from a folder.
+                    if (DshPlugins.offerDependency(context, profile.name, plugin.packageName)) {
+                        wrote = true
+                        Log.i(TAG, "recorded ${plugin.packageName} as a dependency of the ${profile.name} profile")
+                    }
+                    runCatching { offeredMarker.writeText(plugin.version) }
                 }
             }
         }

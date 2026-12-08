@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.os.Build
+import android.util.Log
 import com.example.gemini.data.adb.AdbConnectManager
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.data.updater.PluginUpdateCheckWorker
@@ -12,6 +13,7 @@ import com.example.gemini.ui.privatespace.L
 import com.telemetrydeck.sdk.TelemetryDeck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -75,6 +77,47 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory {
         // The palette the user picked, read by every screen.
         com.example.gemini.theme.ThemePrefs.init(this)
         com.example.gemini.theme.ChatWallpaper.init(this)
+
+        // The DSH page runs its own harness (`dsh web`) and booting one costs about ten seconds on the
+        // phone. The original app's page feels instant because its harness is already running when the page
+        // is opened, so warm ours here for a user who has opened the page before: by the time they tap it,
+        // the server is up. The idle stop still closes it (30 minutes by default), so a phone whose user
+        // never shows the page pays nothing.
+        if (com.example.gemini.data.agent.dsh.DshPreferences(this).webPageUsed()) {
+            CoroutineScope(Dispatchers.IO).launch {
+                // Let the first frame and the saved state load first: the boot is CPU-heavy and would
+                // otherwise compete with the screen the user actually opened.
+                delay(2_000)
+                if (com.example.gemini.data.agent.dsh.DshWebServer.isRunning()) return@launch
+                // Only warm a payload that is already there: a missing one is a provisioning job (a
+                // download) that belongs to the page, never to an app start the user did not ask for.
+                val dshBin = java.io.File(
+                    com.example.gemini.data.local.LocalEnvironmentManager.getUbuntuRootDir(this@AntiGemApplication),
+                    com.example.gemini.data.agent.dsh.DshGuestPaths.DSH_BIN.trimStart('/'),
+                )
+                if (!dshBin.isFile) return@launch
+                // The web profile's MCP rows carry the bridge port and token, and the boot stamps them: warming
+                // before the in-app bridge listens would write rows that point nowhere. The activity starts the
+                // bridge, so give it a moment; with none, leave the boot to the page as before.
+                var bridgePort = com.example.gemini.data.agent.dsh.DshMaintenance.liveBridgePort()
+                var waited = 0
+                while (bridgePort == null && waited < 10_000) {
+                    delay(500)
+                    waited += 500
+                    bridgePort = com.example.gemini.data.agent.dsh.DshMaintenance.liveBridgePort()
+                }
+                if (bridgePort == null) {
+                    Log.i("DshPrewarm", "no bridge yet, leaving the boot to the page")
+                    return@launch
+                }
+                Log.i("DshPrewarm", "warming the DSH web harness in the background (bridge port $bridgePort)")
+                runCatching {
+                    com.example.gemini.data.agent.dsh.DshWebServer.start(this@AntiGemApplication) { line ->
+                        Log.d("DshPrewarm", line)
+                    }
+                }.onFailure { Log.w("DshPrewarm", "prewarm failed: ${it.message}") }
+            }
+        }
         // Fork builds are signed with a different key, so analytics stays off for them.
         // Return silently: the old toast nagged on every cold start and looked like a
         // system notification.

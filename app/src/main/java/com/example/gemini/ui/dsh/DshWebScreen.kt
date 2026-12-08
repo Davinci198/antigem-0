@@ -246,7 +246,14 @@ private object DshWebRetained {
             // pin is still attempted before the first load, so a freshly mounted page still opens the chat's
             // conversation when the GUI honours the key.
             pinConfirmedFor = sessionId
-            Log.w(TAG, "the page stayed on its own session ($actual); auto-refresh disabled for this visit")
+            // Both ids in the log: a mismatch here is the difference between what the chat thinks is open
+            // and what the GUI stored, and the two namespaces (`session-<uuid>` on disk, the GUI's own id)
+            // are what a later pin has to reconcile.
+            Log.w(
+                TAG,
+                "the page stayed on its own session ($actual); the chat has $sessionId; " +
+                    "auto-refresh disabled for this visit",
+            )
         }
     }
 
@@ -427,6 +434,9 @@ fun DshWebScreen(
         }
         // Opening the page is a decision to run the harness, whatever the last stop said.
         com.example.gemini.data.local.ContainerHold.release()
+        // From now on the app warms this harness at start, so the next launch finds it running
+        // (remembered here and only here: a user who never opens the page is never warmed).
+        DshPreferences(context).setWebPageUsed()
         startFailed = false
         // A pending restart only means something for a harness that is already up: it read the old profile and
         // nobody can hand it the new one. A boot starting now reads every file it needs, so a flag left over
@@ -635,7 +645,25 @@ fun DshWebScreen(
         ) { result ->
             val present = result?.contains("true") == true
             Log.i(TAG, "stale check: the chat's last turn is rendered=$present")
-            if (!present) showRefresh = true
+            if (!present) {
+                // The page kept its in-memory copy and a reload did not make it re-read the session, so
+                // the only thing that brings the turn is a harness boot. Doing it here is the refresh the
+                // user used to tap by hand; it happens once per visit, so a page that still refuses the
+                // session cannot reboot in a loop (the second attempt keeps the chip).
+                if (!autoRestartUsed) {
+                    autoRestartUsed = true
+                    Log.i(TAG, "stale check: the turn is missing after a reload; booting the harness once")
+                    DshWebServer.stopNow("the chat's turn was not in the page after a reload")
+                    DshWebRetained.instance = null
+                    DshWebRetained.dropPage()
+                    instance = null
+                    startFailed = false
+                    restartRequested++
+                } else {
+                    Log.w(TAG, "stale check: still missing after a harness boot; offering the manual refresh")
+                    showRefresh = true
+                }
+            }
         }
         staleText = null
     }

@@ -128,6 +128,54 @@ object DshPlugins {
         }.getOrDefault(false)
     }
 
+    /** True when [profileName]'s bundle list already names [name]. */
+    fun isBundled(context: Context, profileName: String, name: String): Boolean {
+        val file = File(
+            File(
+                DshMaintenance.rootfs(context),
+                DshGuestPaths.DSH_HOME.trimStart('/') + "/profiles/$profileName"
+            ),
+            "package.json",
+        )
+        return name in readBundles(file)
+    }
+
+    /**
+     * Records a plugin as a real dependency of [profileName], the way `dsh plugin add` does.
+     *
+     * The plugin manager lists a bundle as installed only when the profile's `dependencies` name it; a name
+     * that lives only in `dsh.profile.bundles` composes but shows up as an orphan in the Plugins page (no
+     * Install/Remove, no owner). The value is the `link:` path of the copy this app writes into the
+     * profile's own `node_modules`, which is exactly what `dsh plugin add <folder>` records.
+     *
+     * Returns true when the manifest changed.
+     */
+    fun offerDependency(context: Context, profileName: String, name: String): Boolean {
+        val profileDir = File(
+            DshMaintenance.rootfs(context),
+            DshGuestPaths.DSH_HOME.trimStart('/') + "/profiles/$profileName"
+        )
+        val file = File(profileDir, "package.json")
+        if (!file.isFile) return false
+        val spec = "link:" + DshGuestPaths.DSH_HOME.trimEnd('/') + "/profiles/$profileName/node_modules/$name"
+        return runCatching {
+            val root = Json.parseToJsonElement(file.readText()).jsonObject
+            val deps = root["dependencies"] as? JsonObject ?: JsonObject(emptyMap())
+            val recorded = (deps[name] as? JsonPrimitive)?.content
+            if (recorded == spec) return@runCatching false
+            val newDeps = buildJsonObject {
+                deps.forEach { (key, value) -> if (key != name) put(key, value) }
+                put(name, JsonPrimitive(spec))
+            }
+            val newRoot = buildJsonObject {
+                root.forEach { (key, value) -> if (key != "dependencies") put(key, value) }
+                put("dependencies", newDeps)
+            }
+            file.writeText(json.encodeToString(JsonObject.serializer(), newRoot) + "\n")
+            true
+        }.getOrDefault(false)
+    }
+
     private fun readBundles(file: File): List<String> {
         if (!file.isFile) return emptyList()
         return runCatching {

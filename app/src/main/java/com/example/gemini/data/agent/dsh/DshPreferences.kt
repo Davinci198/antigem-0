@@ -195,6 +195,21 @@ class DshPreferences(context: Context) {
     private fun readIdleStopMinutes(): Int =
         prefs.getInt(KEY_IDLE_STOP_MINUTES, DEFAULT_IDLE_STOP_MINUTES).coerceIn(0, 24 * 60)
 
+    /**
+     * True once the DSH page has been opened in this install.
+     *
+     * The page needs a live `dsh web` harness and booting one costs about ten seconds on the phone, so the
+     * app warms it at start for a user who uses the page (the original app's page feels instant because its
+     * harness is already running when the page is asked for). A user who never opens the page is not warmed.
+     */
+    fun webPageUsed(): Boolean = prefs.getBoolean(KEY_WEB_PAGE_USED, false)
+
+    fun setWebPageUsed() {
+        if (!prefs.getBoolean(KEY_WEB_PAGE_USED, false)) {
+            prefs.edit().putBoolean(KEY_WEB_PAGE_USED, true).apply()
+        }
+    }
+
     fun setHost(kind: DshHostKind) {
         prefs.edit().putString(KEY_HOST, kind.name).apply()
         _host.value = kind
@@ -288,6 +303,7 @@ class DshPreferences(context: Context) {
         private const val KEY_MODEL_TITLES = "model_titles"
         private const val KEY_WEB = "web"
         private const val KEY_WEB_PORT = "web_port"
+        private const val KEY_WEB_PAGE_USED = "web_page_used"
         private const val KEY_KEYS_SET = "keys_set"
         private const val KEY_CUSTOM_KEY_ENVS = "custom_key_envs"
 
