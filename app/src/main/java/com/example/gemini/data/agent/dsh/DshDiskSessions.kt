@@ -34,6 +34,18 @@ object DshDiskSessions {
     private const val SCRIPT_PATH = "/root/.antigem/dsh-sessions.js"
     private const val RUN_TIMEOUT_MS = 25_000L
 
+    /**
+     * A hard ceiling on concurrent readers.
+     *
+     * Every reader is a full proot+node boot. A caller that loops — or a burst of store watcher hits — used to
+     * put fifty of them on the phone at six spawns a second: 455% user CPU, the app killed twice by the memory
+     * pressure (measured on device, 2026-12-08). Legitimate flows use one reader at a time, so a call that
+     * cannot get a permit within [READER_PERMIT_WAIT_MS] answers empty instead of queueing more work.
+     */
+    private val readers = java.util.concurrent.Semaphore(MAX_CONCURRENT_READERS)
+    private const val MAX_CONCURRENT_READERS = 4
+    private const val READER_PERMIT_WAIT_MS = 5_000L
+
     /** One chat as the harness sees it. */
     data class DiskSession(
         val id: String,
@@ -50,6 +62,15 @@ object DshDiskSessions {
 
     /** One readable message of a stored transcript. */
     data class DiskMessage(val role: String, val text: String)
+
+    /**
+     * One reader run: a transcript window plus how many readable messages the session holds in total.
+     *
+     * Exists because a merge used to ask for the count and then for the page as two separate guest runs — two
+     * proot+node boots for one file read. On a session store the harness rewrites constantly, that doubled the
+     * cost of every watcher hit and is what turned a busy store into a fork storm.
+     */
+    data class TranscriptPage(val total: Int, val messages: List<DiskMessage>)
 
     suspend fun list(context: Context): List<DiskSession> = withContext(Dispatchers.IO) {
         val raw = run(context, "--list")
@@ -149,6 +170,48 @@ object DshDiskSessions {
     }
 
     /**
+     * The stored transcript of one session together with its total, in a single reader run.
+     *
+     * [skip] is a window start counted from the beginning of the transcript; a negative value means "the last
+     * [limit] messages", which is what the open chat wants. The total travels in the same answer, so a caller
+     * that needs both (merge, hydrate) no longer pays for two proot boots.
+     */
+    suspend fun page(
+        context: Context,
+        sessionId: String,
+        limit: Int = 0,
+        skip: Int = -1,
+    ): TranscriptPage = withContext(Dispatchers.IO) {
+        val raw = run(
+            context,
+            "--page",
+            sessionId,
+            limit.coerceAtLeast(0).toString(),
+            skip.toString(),
+        )
+        parsePage(raw)
+    }
+
+    /**
+     * Reads one `--page` answer: `{ "total": n, "messages": [{role, text}, ...] }`.
+     *
+     * A throttled or failed read answers `[]`, which is not a page: it becomes "nothing new" rather than an
+     * empty transcript that would look like a truncated chat.
+     */
+    internal fun parsePage(raw: String): TranscriptPage {
+        val root = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
+            ?: return TranscriptPage(0, emptyList())
+        val total = root["total"]?.jsonPrimitive?.intOrNull ?: 0
+        val rows = root["messages"] as? JsonArray ?: return TranscriptPage(total, emptyList())
+        val messages = rows.mapNotNull { element ->
+            val row = element as? JsonObject ?: return@mapNotNull null
+            val text = row.string("text").orEmpty()
+            if (text.isBlank()) null else DiskMessage(row.string("role").orEmpty(), text)
+        }
+        return TranscriptPage(total, messages)
+    }
+
+    /**
      * Appends the harness's own `session/title` event with `source: user`, which is what pins a
      * custom name: the projection cache is rebuilt from this log, so a cache-only edit reverts.
      */
@@ -198,44 +261,52 @@ object DshDiskSessions {
             }.onFailure { Log.w(TAG, "could not install the session reader: ${it.message}") }
         }
         if (!installed.isFile) return "[]"
-        val command = listOf(DshGuestPaths.NODE_BIN_ADDRESSED, SCRIPT_PATH) + args
-        val process = runCatching {
-            LocalEnvironmentManager.startGuestProcess(
-                context = context,
-                guestArgv = command,
-                guestCwd = "/root",
-                environment = mapOf("DSH_HOME" to DshGuestPaths.DSH_HOME),
-            )
-        }.getOrElse {
-            Log.w(TAG, "could not start the session reader: ${it.message}")
+        if (!readers.tryAcquire(READER_PERMIT_WAIT_MS, TimeUnit.MILLISECONDS)) {
+            Log.w(TAG, "too many session readers in flight; skipping ${args.joinToString(" ")}")
             return "[]"
         }
-        // `Process` is not Closeable, so it is torn down by hand whatever happens.
-        val proc = process
-        return try {
-            val output = StringBuilder()
-            val reader = Thread {
-                runCatching {
-                    proc.inputStream.bufferedReader().forEachLine { output.appendLine(it) }
-                }
-            }.apply { isDaemon = true; start() }
-            val errors = StringBuilder()
-            val errorReader = Thread {
-                runCatching {
-                    proc.errorStream.bufferedReader().forEachLine { line -> errors.appendLine(line) }
-                }
-            }.apply { isDaemon = true; start() }
-            val finished = process.waitFor(RUN_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            if (!finished) {
-                Log.w(TAG, "the session reader timed out")
-                proc.destroyForcibly()
+        try {
+            val command = listOf(DshGuestPaths.NODE_BIN_ADDRESSED, SCRIPT_PATH) + args
+            val process = runCatching {
+                LocalEnvironmentManager.startGuestProcess(
+                    context = context,
+                    guestArgv = command,
+                    guestCwd = "/root",
+                    environment = mapOf("DSH_HOME" to DshGuestPaths.DSH_HOME),
+                )
+            }.getOrElse {
+                Log.w(TAG, "could not start the session reader: ${it.message}")
+                return "[]"
             }
-            reader.join(2_000)
-            errorReader.join(500)
-            if (errors.isNotEmpty()) Log.i(TAG, "session reader said: ${errors.toString().trim().take(200)}")
-            output.toString().trim().ifBlank { "[]" }
+            // `Process` is not Closeable, so it is torn down by hand whatever happens.
+            val proc = process
+            return try {
+                val output = StringBuilder()
+                val reader = Thread {
+                    runCatching {
+                        proc.inputStream.bufferedReader().forEachLine { output.appendLine(it) }
+                    }
+                }.apply { isDaemon = true; start() }
+                val errors = StringBuilder()
+                val errorReader = Thread {
+                    runCatching {
+                        proc.errorStream.bufferedReader().forEachLine { line -> errors.appendLine(line) }
+                    }
+                }.apply { isDaemon = true; start() }
+                val finished = process.waitFor(RUN_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                if (!finished) {
+                    Log.w(TAG, "the session reader timed out")
+                    proc.destroyForcibly()
+                }
+                reader.join(2_000)
+                errorReader.join(500)
+                if (errors.isNotEmpty()) Log.i(TAG, "session reader said: ${errors.toString().trim().take(200)}")
+                output.toString().trim().ifBlank { "[]" }
+            } finally {
+                proc.destroy()
+            }
         } finally {
-            proc.destroy()
+            readers.release()
         }
     }
 
@@ -354,6 +425,35 @@ object DshDiskSessions {
         function rows(id) {
           const record = projection(id);
           return (record && record.rows) || {};
+        }
+
+        // Both transcript modes read the log the same way: one message per user/assistant event, with the
+        // app's hidden context block collapsed back to its command — otherwise a reopened chat fills with
+        // plumbing. Kept in one place so --transcript and --page cannot drift apart.
+        function readMessages(found) {
+          const messages = [];
+          if (!found || !found.log) return messages;
+          let buffer;
+          try { buffer = fs.readFileSync(found.log); } catch (e) { buffer = Buffer.alloc(0); }
+          if (found.log.endsWith('.zstd')) {
+            try { buffer = inflate(buffer); } catch (e) { buffer = Buffer.alloc(0); }
+          }
+          for (const line of buffer.toString('utf8').split('\n')) {
+            if (!line.trim()) continue;
+            let entry;
+            try { entry = JSON.parse(line); } catch (e) { continue; }
+            const event = entry.event || entry;
+            const type = event.type || event.kind;
+            const data = event.data || {};
+            if (type === 'user/message') {
+              const text = visibleUserText(textOf((data.message && data.message.content) || data.content));
+              if (text) messages.push({ role: 'user', text: text });
+            } else if (type === 'assistant/message') {
+              const text = textOf((data.message && data.message.content) || data.content);
+              if (text.trim()) messages.push({ role: 'assistant', text: text });
+            }
+          }
+          return messages;
         }
 
         if (mode === '--titles') {
@@ -488,33 +588,20 @@ object DshDiskSessions {
           const wanted = process.argv[3];
           const limit = Math.max(0, parseInt(process.argv[4] || '0', 10) || 0);
           const skip = Math.max(0, parseInt(process.argv[5] || '0', 10) || 0);
-          const found = sessions().find(s => s.id === wanted);
-          if (!found || !found.log) { process.stdout.write('[]'); }
-          else {
-            let buffer;
-            try { buffer = fs.readFileSync(found.log); } catch (e) { buffer = Buffer.alloc(0); }
-            if (found.log.endsWith('.zstd')) {
-              try { buffer = inflate(buffer); } catch (e) { buffer = Buffer.alloc(0); }
-            }
-            const messages = [];
-            for (const line of buffer.toString('utf8').split('\n')) {
-              if (!line.trim()) continue;
-              let entry;
-              try { entry = JSON.parse(line); } catch (e) { continue; }
-              const event = entry.event || entry;
-              const type = event.type || event.kind;
-              const data = event.data || {};
-              if (type === 'user/message') {
-                const text = visibleUserText(textOf((data.message && data.message.content) || data.content));
-                if (text) messages.push({ role: 'user', text: text });
-              } else if (type === 'assistant/message') {
-                const text = textOf((data.message && data.message.content) || data.content);
-                if (text.trim()) messages.push({ role: 'assistant', text: text });
-              }
-            }
-            const window = limit > 0 ? messages.slice(skip, skip + limit) : messages;
-            process.stdout.write(JSON.stringify(window));
-          }
+          const messages = readMessages(sessions().find(s => s.id === wanted));
+          const window = limit > 0 ? messages.slice(skip, skip + limit) : messages;
+          process.stdout.write(JSON.stringify(window));
+        } else if (mode === '--page') {
+          // The chat's merge wants the tail page and the total from one run. Asking twice was two proot+node
+          // boots per watcher hit, and the store is rewritten while the harness works, so that was the storm.
+          const wanted = process.argv[3];
+          const limit = Math.max(0, parseInt(process.argv[4] || '0', 10) || 0);
+          const skip = parseInt(process.argv[5] || '-1', 10);
+          const messages = readMessages(sessions().find(s => s.id === wanted));
+          const window = limit > 0
+            ? (skip < 0 ? messages.slice(Math.max(0, messages.length - limit)) : messages.slice(skip, skip + limit))
+            : messages;
+          process.stdout.write(JSON.stringify({ total: messages.length, messages: window }));
         }
     """.trimIndent()
 }
