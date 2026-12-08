@@ -405,16 +405,21 @@ internal object DshProfilePatch {
      */
     fun removeLegacyOwnedHomeBlock(text: String): String? = stripOwnedEntries(text, requireMarker = false)
 
-    /** Blank files, and files that hold only a legacy app-owned entry, still count as ours. */
+    /**
+     * Blank files and files with no top-level entry (comments only, a bare placeholder) still count as
+     * ours: DSH refuses a file without a top-level array, so the boot path normalises them to `[]`.
+     * With entries, only a file the app itself could have written is ours — the marker-less shape from
+     * before the marker existed.
+     */
     fun isLegacyAppOwnedHomePatch(text: String): Boolean {
         if (text.isBlank()) return true
-        // Comments only, or a bare placeholder: DSH refuses a file without a top-level array, so the
-        // boot path normalises it to `[]`. A file with entries is judged entry by entry below.
-        if (!text.contains("- id:")) return true
-        if (text.contains("name:")) return false
-        return text.contains("- id: llm-pi-ai") &&
-            text.contains("apiKeyEnv:") &&
-            text.contains("baseURL:")
+        if (!hasTopLevelEntry(text)) return true
+        return removeLegacyOwnedHomeBlock(text) != null
+    }
+
+    /** A real top-level list item — a comment that merely mentions `- id:` is not one. */
+    private fun hasTopLevelEntry(text: String): Boolean = text.split("\n").any { line ->
+        !line.trimStart().startsWith("#") && startsEntry(line)
     }
 
     /**

@@ -178,5 +178,7 @@ class DshHomePatchTest {
         // DSH aborts at boot on a file with comments and no top-level array.
         assertEquals("[]", DshProfilePatch.healedHomePatch("# only a comment\n"))
         assertEquals("[]", DshProfilePatch.healedHomePatch("# header\n\n"))
+        // A comment that merely mentions the entry shape is still a comment, not an entry.
+        assertEquals("[]", DshProfilePatch.healedHomePatch("# note: - id: llm-pi-ai\n"))
     }
 }
