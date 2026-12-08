@@ -1,6 +1,7 @@
 package com.example.gemini.data.agent.dsh
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -115,6 +116,44 @@ class DshModelCatalogTest {
             listOf("nvidia/nemotron-3-ultra-550b-a55b", "moonshotai/kimi-k3.1-pro"),
             DshChatModels.filter(ids),
         )
+    }
+
+    @Test
+    fun `the picker offers declared, curated and live ids, deduped in that order`() {
+        val catalog = DshModelCatalog(java.io.File("."))
+
+        assertEquals(
+            listOf("declared/one", "stepfun-ai/step-5-preview", "minimaxai/minimax-m3.1-flash", "live/two"),
+            catalog.mergeModels(
+                declared = listOf("declared/one"),
+                suggested = listOf("stepfun-ai/step-5-preview", "minimaxai/minimax-m3.1-flash"),
+                live = listOf("live/two", "declared/one"),
+            ),
+        )
+        // The declared route stays first even when the live list arrives in another order.
+        assertEquals(listOf("declared/one"), catalog.mergeModels(listOf("declared/one"), emptyList(), emptyList()))
+    }
+
+    @Test
+    fun `the two requested nvidia ids are suggestions with their budgets`() {
+        val step = DshProviderPresets.suggestionFor("nvidia", "stepfun-ai/step-5-preview")
+        val minimax = DshProviderPresets.suggestionFor("nvidia", "minimaxai/minimax-m3.1-flash")
+
+        assertEquals(1_048_576, step?.contextWindow)
+        assertEquals(8_192, step?.maxTokens)
+        assertEquals(262_144, minimax?.contextWindow)
+        assertEquals(8_192, minimax?.maxTokens)
+        // Additive: they never become a `models:` list, which would replace nvidia's whole catalog.
+        assertTrue(DshProviderPresets.declared("nvidia")!!.models.isEmpty())
+        assertFalse(DshProviderPresets.needsModelDeclaration("nvidia"))
+        // A provider the installed catalog does describe still needs no model list in the patch.
+        assertTrue(DshProviderPresets.needsModelDeclaration("inception"))
+    }
+
+    @Test
+    fun `the curated pair reads as names`() {
+        assertEquals("Step 5 Preview", DshModelKeys.label("stepfun-ai/step-5-preview"))
+        assertEquals("MiniMax M3.1 Flash", DshModelKeys.label("minimaxai/minimax-m3.1-flash"))
     }
 
     @Test

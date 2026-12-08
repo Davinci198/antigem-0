@@ -94,11 +94,27 @@ class DshModelCatalog(
         return out
     }
 
+    /**
+     * Every id this provider offers: what the patch declares, then the app's curated suggestions, then
+     * what the provider answers right now.
+     *
+     * The declared list used to short-circuit the whole function, so a profile whose patch named one
+     * model collapsed the picker to that model and the two curated NVIDIA ids could never appear. The
+     * declared entry stays first (the route in use must stay selectable); live ids keep
+     * [DshChatModels.filter]. A provider without a base URL or key still yields its declared/suggested
+     * ids and no live ones, which is the offline shape it had before.
+     */
     private suspend fun modelsOf(provider: DshProvider): List<String> {
-        if (provider.declaredModels.isNotEmpty()) return provider.declaredModels
-        val base = provider.baseUrl?.takeIf { it.isNotBlank() } ?: return emptyList()
-        return fetchModels(base, provider.key)
+        val suggested = DshProviderPresets.suggestionsFor(provider.id).map { it.id }
+        val live = provider.baseUrl?.takeIf { it.isNotBlank() }
+            ?.let { fetchModels(it, provider.key) }
+            .orEmpty()
+        return mergeModels(provider.declaredModels, suggested, live)
     }
+
+    /** Declared first, deduped by id; exposed for the test that pins the picker's union. */
+    internal fun mergeModels(declared: List<String>, suggested: List<String>, live: List<String>): List<String> =
+        (declared + suggested + live).filter { it.isNotBlank() }.distinct()
 
     private fun fetchModels(baseUrl: String, key: String): List<String> = runCatching {
         val request = Request.Builder()
@@ -390,10 +406,14 @@ internal object DshModelKeys {
     fun model(id: String): String = id.substringAfter('|').ifBlank { id }
 
     /** `nvidia/nemotron-3-ultra-550b-a55b` reads as "Nemotron 3 Ultra 550b". */
-    fun label(model: String): String =
-        model.substringAfterLast('/')
+    fun label(model: String): String = when (model) {
+        // The curated pair: their ids read as product codes, not as names.
+        "stepfun-ai/step-5-preview" -> "Step 5 Preview"
+        "minimaxai/minimax-m3.1-flash" -> "MiniMax M3.1 Flash"
+        else -> model.substringAfterLast('/')
             .replace(Regex("(?i)nemotron-?\\d*\\.?\\d*-?(?:nano-)?omni-?"), "Nemotron ")
             .split('-', '_')
             .filter { it.isNotBlank() }
             .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+    }
 }
