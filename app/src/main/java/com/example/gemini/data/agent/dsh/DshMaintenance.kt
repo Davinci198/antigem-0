@@ -156,7 +156,20 @@ object DshMaintenance {
     fun applyRoutePatch(context: Context): String {
         val file = sdkPatchFile(context)
         val prefs = DshPreferences(context)
-        val route = prefs.route.value
+        val saved = prefs.route.value
+        // A route that points a provider the installed catalogue already describes at a foreign endpoint is
+        // repaired here as well as at boot, so the editor and the chat can never write the mixed route back
+        // (provider opencode-go + base integrate.api.nvidia.com + key OPENCODE_GO_API_KEY -> 401).
+        val repaired = DshProviderPresets.repairRoute(saved)
+        if (repaired != null) {
+            prefs.setRoute(repaired)
+            android.util.Log.w(
+                "DshMaintenance",
+                "route repaired: ${saved.provider}/${saved.model} pointed at ${saved.custom?.baseUrl}; " +
+                    "using the provider's own endpoint and ${repaired.model}",
+            )
+        }
+        val route = repaired ?: saved
         if (route.provider.isBlank()) return "No provider selected; the patch was left alone."
         val preset = DshProviderPresets.declared(route.provider)
         val env = DshGuestEnvironment.of(context, prefs.fullAccessNow())

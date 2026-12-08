@@ -83,7 +83,47 @@ internal object DshProviderPresets {
         "nvidia", "openrouter", "deepseek-official", "groq", "google", "huggingface",
         "minimax", "meta", "kimi-coding", "github-copilot", "xai", "cerebras",
         "together", "mistral", "moonshotai", "zhipu",
+        // Installed as `@earendil-works/pi-ai/dist/providers/opencode-go.js`: endpoint
+        // https://opencode.ai/inference/go/openai/v1, wire protocol and models included. Writing a
+        // `baseURL` or a `models:` list for it replaces the catalogue (and is how an NVIDIA endpoint
+        // ended up under the OpenCode Go provider, sending it the wrong key).
+        "opencode-go",
     )
+
+    /**
+     * Providers the installed catalogue resolves itself but upstream's 24-row picker table does not list,
+     * with the model `llm-pi-ai` serves by default. Only used to repair a route that lost its endpoint.
+     */
+    private val CATALOGUE_DEFAULT_MODELS = mapOf("opencode-go" to "deepseek-v4.1-flash")
+
+    fun catalogued(id: String): Boolean = id in HARNESS_CATALOG
+
+    fun catalogueDefaultModel(id: String): String? = CATALOGUE_DEFAULT_MODELS[id]
+
+    /**
+     * A route that points a provider the installed catalogue describes at a foreign endpoint.
+     *
+     * `llm-pi-ai` resolves a catalogue provider (endpoint, wire protocol, models) by itself, and the key
+     * variable travels with the *provider name*. A `custom` block under the same id overrides the endpoint
+     * while keeping that name, so the other endpoint receives this provider's key. The saved route did
+     * exactly that — provider `opencode-go`, base `integrate.api.nvidia.com`, model
+     * `nvidia/nemotron-3-ultra-550b-a55b`, key `OPENCODE_GO_API_KEY` — and every turn came back 401.
+     *
+     * The key is kept: it belongs to the provider id, and discarding what the user typed is worse than
+     * asking them to fix one value. A custom endpoint under an id the catalogue does not know is a genuine
+     * provider and is left alone.
+     *
+     * @return the corrected route, or null when the saved route is already coherent.
+     */
+    fun repairRoute(route: DshModelRoute): DshModelRoute? {
+        if (route.custom == null) return null
+        if (!catalogued(route.provider) && find(route.provider) == null) return null
+        val model = (find(route.provider)?.defaultModel ?: catalogueDefaultModel(route.provider))
+            ?.takeIf { it.isNotBlank() }
+            ?: route.model
+        return route.copy(model = model, custom = null)
+    }
+
 
     fun find(id: String): DshProviderPreset? = all.firstOrNull { it.id == id }
 

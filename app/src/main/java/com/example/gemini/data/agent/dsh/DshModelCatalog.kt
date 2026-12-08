@@ -168,6 +168,14 @@ class DshModelCatalog(
             .orEmpty()
     }.getOrDefault(emptyMap())
 
+    /**
+     * True when DSH's own credential store already holds a value for [name].
+     *
+     * The chat injects what the user typed in Settings; when nothing was typed, the stored value must win.
+     * An injected placeholder over it is exactly how a valid key turned into `401 Invalid credential`.
+     */
+    fun hasStoredCredential(name: String): Boolean = credentials().containsKey(name)
+
     private fun patchFiles(): List<File> = listOf(
         File(dshHome(), "cordis.patch.yml"),
         File(dshHome(), "profiles/web/cordis.patch.yml"),

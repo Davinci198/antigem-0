@@ -645,7 +645,12 @@ class DshChatBackend(
         // longer serves model calls; such a route is dropped so the chat resolves through DSH's own
         // configuration. A route the user typed in Settings points elsewhere and is kept.
         val legacy = custom.baseUrl.contains("127.0.0.1") || custom.baseUrl.contains("localhost")
-        return if (legacy) base.copy(apiKey = "", custom = null) else base
+        val direct = if (legacy) base.copy(apiKey = "", custom = null) else base
+        // A custom endpoint under a provider id the installed catalogue already describes overrides that
+        // provider's endpoint while keeping its key variable: the turn reaches the wrong host with the
+        // wrong key (opencode-go + NVIDIA -> 401). Drop the endpoint, keep the provider and its key; the
+        // host repairs and persists the route and rewrites the profile patch before the spawn.
+        return DshProviderPresets.repairRoute(direct) ?: direct
     }
 
     // ── a turn ──────────────────────────────────────────────────────────────
@@ -1405,6 +1410,16 @@ class DshChatBackend(
             message.contains("credentials service", ignoreCase = true) ->
             "DeepSeek Harness has no key for this model's provider. Add one in Settings → Providers (or pick another " +
                 "model from the pill above) and send the message again.\n\n$message"
+        // A 401 is the provider rejecting the key, not the harness failing. Say which variable and where to fix it:
+        // the raw body ("Invalid credential", "Invalid JWT serialization") points at nothing the user can see.
+        message.contains("401") ||
+            message.contains("Invalid credential", ignoreCase = true) ||
+            message.contains("Unauthorized", ignoreCase = true) -> {
+            val route = prefs.route.value
+            "Providerul a refuzat cheia (401) pentru ${route.provider}/${route.model}. " +
+                "Variabila citită e ${prefs.keyEnvFor(route)}. Pune o cheie validă pentru acest provider în " +
+                "Settings → DSH → Rută (câmpul API key), apasă Salvează, apoi trimite din nou.\n\n$message"
+        }
         // One harness client per session: the page is open and has it. Said plainly, because the raw line reads like a
         // crash and the remedy is a tap.
         message.contains("owned by another", ignoreCase = true) ||
