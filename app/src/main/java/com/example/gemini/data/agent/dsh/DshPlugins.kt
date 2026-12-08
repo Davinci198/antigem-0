@@ -106,6 +106,28 @@ object DshPlugins {
         return wrote
     }
 
+    /**
+     * Adds [name] to the bundle list of [profileName] when that profile has neither switched it on nor off.
+     *
+     * A plugin whose whole content is its patch (an agent preset) composes nothing unless its name is listed in
+     * `dsh.profile.bundles`. The app offers it once, at install time: a user who switched it off has it in the disabled
+     * list, and that choice is not overridden on the next session.
+     */
+    fun offerBundle(context: Context, profileName: String, name: String): Boolean {
+        val profileDir = File(
+            DshMaintenance.rootfs(context),
+            DshGuestPaths.DSH_HOME.trimStart('/') + "/profiles/$profileName"
+        )
+        val file = File(profileDir, "package.json")
+        if (!file.isFile) return false
+        val current = readBundles(file)
+        if (name in current || name in readDisabled(context)) return false
+        return runCatching {
+            writeBundles(file, current + name)
+            true
+        }.getOrDefault(false)
+    }
+
     private fun readBundles(file: File): List<String> {
         if (!file.isFile) return emptyList()
         return runCatching {
