@@ -109,7 +109,25 @@ class DshModelCatalog(
         val live = provider.baseUrl?.takeIf { it.isNotBlank() }
             ?.let { fetchModels(it, provider.key) }
             .orEmpty()
-        return mergeModels(provider.declaredModels, suggested, live)
+        // A declared id the provider does not list is not a model: the harness sends it verbatim and the
+        // endpoint answers 404, which reaches the user as "404 page not found" with no hint about which field
+        // is wrong. Offering it first (declared ids come first) is how a typo stayed selected for every turn.
+        val declared = if (live.isEmpty()) {
+            provider.declaredModels
+        } else {
+            provider.declaredModels.filter { id ->
+                (id in live || id in suggested).also { known ->
+                    if (!known) Log.w(TAG, "provider ${provider.id} does not list \"$id\"; keeping it out of the picker")
+                }
+            }
+        }
+        return mergeModels(declared, suggested, live)
+    }
+
+    /** The ids one provider answers to, for the route editor's chips. Empty when it declares none. */
+    suspend fun modelsFor(providerId: String): List<String> {
+        val provider = providers().firstOrNull { it.id == providerId } ?: return emptyList()
+        return modelsOf(provider)
     }
 
     /** Declared first, deduped by id; exposed for the test that pins the picker's union. */

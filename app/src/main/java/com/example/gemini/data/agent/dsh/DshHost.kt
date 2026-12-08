@@ -371,6 +371,14 @@ class ProotDshHost(
                 settings = prefs.localSettings(),
             )
         }
+        // The one line that answers "what is the harness actually told to call": a wrong model id or a stale
+        // loopback gateway shows up here, instead of only as a 404 in the chat. No secret is printed - the key is
+        // named by its env variable only.
+        Log.i(
+            TAG,
+            "sdk route: provider=${route.provider} model=${route.model} api=${api ?: "(preset)"} " +
+                "base=${baseUrl ?: "(preset)"} keyEnv=$envVar custom=${custom != null}",
+        )
         if (next != sdkRaw) sdkPatch.writeText(if (next.endsWith("\n")) next else next + "\n")
 
         // The web profile's patch is the harness UI's own file, so only the app-owned MCP rows are

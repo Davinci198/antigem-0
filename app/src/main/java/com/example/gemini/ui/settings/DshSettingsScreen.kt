@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -58,6 +59,7 @@ import com.example.gemini.data.agent.dsh.DshDiskSessions
 import com.example.gemini.data.agent.dsh.DshGuestPaths
 import com.example.gemini.data.agent.dsh.DshHostKind
 import com.example.gemini.data.agent.dsh.DshMaintenance
+import com.example.gemini.data.agent.dsh.DshModelCatalog
 import com.example.gemini.data.agent.dsh.DshMcpPresets
 import com.example.gemini.data.agent.dsh.DshModelRoute
 import com.example.gemini.data.agent.dsh.DshPlugins
@@ -70,8 +72,10 @@ import com.example.gemini.data.agent.dsh.DshProviderProbe
 import com.example.gemini.data.agent.dsh.DshSkills
 import com.example.gemini.data.local.AgentProvisioner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * DeepSeek Harness settings, grouped the way the harness groups them: one short list of sections,
@@ -509,6 +513,14 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         dshDeclared = withContext(Dispatchers.IO) { DshMaintenance.declaredProviders(context) }
     }
+    var providerModels by remember { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(provider) {
+        // The field is also typed into, so wait for a pause: each lookup asks the provider's own /models.
+        delay(500)
+        providerModels = withContext(Dispatchers.IO) {
+            DshModelCatalog(File(context.filesDir, "ubuntu")).modelsFor(provider.trim())
+        }
+    }
     var reasoningEffort by remember(route) { mutableStateOf(prefs.reasoningEffort.value) }
     var globalMaxTokens by remember(route) { mutableStateOf(prefs.globalMaxTokens.value.toString()) }
     var modelTitles by remember(route) { mutableStateOf(prefs.modelTitles.value) }
@@ -529,8 +541,10 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { preset ->
                         Chip(selected = provider == preset.id, label = preset.name, onClick = {
+                            // A model id belongs to one provider: keeping the previous one across a chip tap is how
+                            // an NVIDIA route ended up naming a Groq model, which the endpoint answers with 404.
+                            if (provider != preset.id) model = preset.defaultModel.orEmpty()
                             provider = preset.id
-                            preset.defaultModel?.let { model = it }
                             baseUrl = ""
                             apiType = preset.api
                             apiKey = ""
@@ -582,6 +596,15 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
             )
             OutlinedTextField(provider, { provider = it }, label = { Text("Provider") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(model, { model = it }, label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            // The ids this provider answers to. Typing one by hand is how a route named a model the endpoint does
+            // not have, which the harness sends verbatim and the provider rejects with a bare 404.
+            if (providerModels.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(providerModels) { id ->
+                        Chip(selected = model == id, label = id.substringAfterLast('/')) { model = id }
+                    }
+                }
+            }
             OutlinedTextField(
                 value = baseUrl,
                 onValueChange = { baseUrl = it },
@@ -668,6 +691,11 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
+                    if (model.isBlank()) {
+                        report = "Alege un model: scrie id-ul exact al providerului sau apasă unul dintre chipurile " +
+                            "de deasupra câmpului Model."
+                        return@Button
+                    }
                     val custom = baseUrl.trim().takeIf { it.isNotBlank() }?.let {
                         DshCustomRoute(
                             name = provider.trim().ifBlank { "custom" },

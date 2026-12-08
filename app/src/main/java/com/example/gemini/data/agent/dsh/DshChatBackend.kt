@@ -895,7 +895,15 @@ class DshChatBackend(
         checkpointKey: String? = null,
     ) {
         val turnStartedAt = System.currentTimeMillis()
-        val route = resolvedRoute(prefs.route.value)
+        val saved = prefs.route.value
+        val route = resolvedRoute(saved)
+        // A saved route that pointed at a loopback gateway is dropped before it reaches the harness; say so,
+        // because otherwise the only trace of it is whatever the provider answers.
+        Log.i(
+            TAG,
+            "turn route: saved=${saved.provider}/${saved.model} custom=${saved.custom?.let { "${it.api} ${it.baseUrl}" } ?: "none"}" +
+                " -> used=${route.provider}/${route.model} custom=${route.custom?.let { "${it.api} ${it.baseUrl}" } ?: "none"}",
+        )
         // What the pill shows next to the numbers, the same shape the other agents print: provider/model.
         val modelLabel = "${route.provider}/${route.model}".trim('/')
         val host = host()
@@ -1374,6 +1382,15 @@ class DshChatBackend(
      * act on. Anything recognisable gets a line that says what to do, with the original kept below it for bug reports.
      */
     private fun friendlyError(message: String): String = when {
+        // The provider's own router answers 404 in plain text ("404 page not found" is NVIDIA's wording, not ours)
+        // when the model id is not one it serves, and the harness passes the id through verbatim. Name the route:
+        // the generic line leaves the user looking at the key and the network instead of the field that is wrong.
+        message.contains("404") || message.contains("page not found", ignoreCase = true) -> {
+            val route = prefs.route.value
+            "Providerul a răspuns 404 pentru modelul \"${route.model}\" (${route.provider}): id-ul nu există la el. " +
+                "Alege un model din lista providerului (Settings → Provideri și modele, sau pastila de sus) și " +
+                "trimite din nou.\n\n$message"
+        }
         message.contains("no API key", ignoreCase = true) ||
             message.contains("credentials service", ignoreCase = true) ->
             "DeepSeek Harness has no key for this model's provider. Add one in Settings → Providers (or pick another " +
