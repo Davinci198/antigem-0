@@ -500,7 +500,9 @@ internal object DshProfilePatch {
      */
     fun healedHomePatch(text: String): String? {
         val stripped = removeOwnedHomeBlock(text) ?: removeLegacyOwnedHomeBlock(text)
-        if (stripped == null && !text.isBlank()) return null
+        // A comment-only file (no entries, no `[]`) makes DSH abort at boot, so it still needs the
+        // normalisation even though there is no block of ours to strip.
+        if (stripped == null && !isLegacyAppOwnedHomePatch(text)) return null
         val rest = (stripped ?: "").trim()
         val hasEntries = rest.lines().any { it.isNotBlank() && !it.trimStart().startsWith("#") }
         val next = if (hasEntries) rest else "[]"

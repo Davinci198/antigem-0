@@ -172,4 +172,11 @@ class DshHomePatchTest {
         assertFalse(stripped.contains("llm-pi-ai"))
         assertTrue("CRLF is preserved", stripped.contains("\r\n"))
     }
+
+    @Test
+    fun `a comment-only home patch still becomes an array`() {
+        // DSH aborts at boot on a file with comments and no top-level array.
+        assertEquals("[]", DshProfilePatch.healedHomePatch("# only a comment\n"))
+        assertEquals("[]", DshProfilePatch.healedHomePatch("# header\n\n"))
+    }
 }
