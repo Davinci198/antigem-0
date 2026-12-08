@@ -104,6 +104,13 @@ class DshChatBackend(
             store.currentConversation.value?.let { mergeDiskTranscript(it) }
         }
         DshSessionOwner.registerPrewarm { prewarmForCurrentChat() }
+        // MCP tools are registered at boot: a server switched off in Settings kept answering in the chat until the
+        // harness happened to idle out, because the kept process was reused with the rows it booted with. Retire it
+        // so the next turn boots from the rewritten patches (dropWarm defers while a turn is streaming).
+        DshSessionOwner.registerMcpRowsChanged {
+            Log.i(TAG, "the MCP rows changed; retiring the warm process")
+            dropWarm()
+        }
         // A profile change that landed while the page was open is applied by the screen itself: when the page
         // comes back it sees `pageHarnessRestartPending`, stops the stale harness and boots a fresh one. That
         // restart used to run here, in the background, which is the silent boot this branch replaces.

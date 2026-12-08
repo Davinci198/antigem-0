@@ -93,8 +93,28 @@ object DshMaintenance {
      * Returns what it did, for the screen.
      */
     fun rewriteRows(context: Context, port: Int? = liveBridgePort()): String {
-        if (port == null || port <= 0) return "The bridge is not listening, so the rows were left alone."
         val prefs = DshPreferences(context)
+        val enabled = DshGuestEnvironment.enabledServers(context)
+        val custom = prefs.customMcpServers().filter { !it.disabled }
+        // Nothing is left to declare: that is a decision, not a stopped bridge, so the rows go even when no port is
+        // known. Asking for the port first meant "turn every server off" silently left the old rows in place while
+        // the switch on screen showed off (the harness then still booted the servers).
+        if (enabled.isEmpty() && custom.isEmpty()) {
+            var removed = false
+            listOf(sdkPatchFile(context), webPatchFile(context)).forEach { file ->
+                if (DshProfilePatch.removeRows(file)) removed = true
+            }
+            if (removed) {
+                DshSessionOwner.pageHarnessRestartPending = DshWebServer.isRunning() || DshWebServer.isStarting()
+                DshSessionOwner.notifyMcpRowsChanged("every server is off")
+            }
+            return if (removed) {
+                "Every server is off: removed the app's MCP rows from both profiles."
+            } else {
+                "Every server is off: there were no rows left to remove."
+            }
+        }
+        if (port == null || port <= 0) return "The bridge is not listening, so the rows were left alone."
         val env = DshGuestEnvironment.of(context, prefs.fullAccessNow())
         val rows = DshProfilePatch.mcpClients(
             port = port,
@@ -118,6 +138,8 @@ object DshMaintenance {
         listOf(sdkPatchFile(context), webPatchFile(context)).forEach { file ->
             if (DshProfilePatch.applyRows(file, rows)) changed = true
         }
+        // The live chat booted with the previous rows; tools are registered at boot, so it has to let go too.
+        if (changed) DshSessionOwner.notifyMcpRowsChanged("the rows were rewritten")
         // A harness that is already up read the old rows; it picks the new ones up on its next restart. Nothing
         // running means the next boot reads the file anyway, and setting the flag would only make that boot
         // restart itself a second after its URL appeared.
