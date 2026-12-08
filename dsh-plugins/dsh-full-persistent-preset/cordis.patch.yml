@@ -5,14 +5,19 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: full-persistent
-        name: Full Persistent
-        description: Tot ce are Full, plus shell bash persistent pe Android/Linux.
+        name: Persistent complet
+        description: Tot ce are Full, plus shell bash persistent. Răspunde în română.
         order: 5
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: You are a coding agent powered by the {{model}} model.
+              # The preset this app ships is the Romanian one: it answers in Romanian unless the user
+              # writes in another language, so a Romanian conversation is not translated back at it.
+              prefix: |-
+                You are a coding agent powered by the {{model}} model.
+                Răspunde în română când utilizatorul scrie în română; în rest, folosește limba lui.
+                Scrie codul, comenzile și căile exact cum trebuie să fie, fără să le traduci.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
