@@ -106,11 +106,22 @@ sealed class AgyStreamEvent {
 }
 
 class AgyBridgeService(
+    private val activeCalls: java.util.Set<okhttp3.Call> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<okhttp3.Call, Boolean>()),
     val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(if (AuthPreferences.isRemoteEndpoint()) 12 else 5, TimeUnit.SECONDS)
         .readTimeout(if (AuthPreferences.isRemoteEndpoint()) 60 else 30, TimeUnit.SECONDS)
         .writeTimeout(if (AuthPreferences.isRemoteEndpoint()) 60 else 30, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
+        .dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 })
+        .addInterceptor { chain ->
+            val call = chain.call()
+            activeCalls.add(call)
+            try {
+                chain.proceed(chain.request())
+            } finally {
+                activeCalls.remove(call)
+            }
+        }
         .addInterceptor { chain ->
             val req = chain.request().newBuilder()
                 .header(AuthPreferences.currentFramedHeader, "true")
@@ -272,6 +283,8 @@ class AgyBridgeService(
             activeWebSocket?.cancel()
         } catch (_: Exception) {}
         activeWebSocket = null
+        activeCalls.toList().forEach { runCatching { it.cancel() } }
+        activeCalls.clear()
     }
 
     fun notifyLocalStopped() {

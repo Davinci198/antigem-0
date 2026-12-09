@@ -398,7 +398,7 @@ class DshBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.in
     private fun url(path: String) = base() + "/api/dsh" + path
 
     /** A cold dsh start can take a while on a phone (11–16 s, the bridge waits up to a few minutes). */
-    private val client by lazy { bridge.client.newBuilder().readTimeout(300, TimeUnit.SECONDS).build() }
+    private val client by lazy { bridge.client.newBuilder().readTimeout(300, TimeUnit.SECONDS).dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 }).build() }
 
     private suspend fun execute(request: Request): String = withContext(Dispatchers.IO) {
         client.newCall(request).execute().use { resp ->
