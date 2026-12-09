@@ -918,7 +918,7 @@ class DshChatBackend(
 
     /** How a page-owned turn ended; only [NotAdmitted] may fall back to the SDK without duplicating work. */
     private sealed interface WebTurn {
-        data class Answered(val text: String) : WebTurn
+        data class Answered(val text: String, val usage: TokenUsage?) : WebTurn
         data object TimedOut : WebTurn
         data object NotAdmitted : WebTurn
     }
@@ -929,7 +929,13 @@ class DshChatBackend(
      * The page's process owns the session, so it runs the turn; the chat reads the result from the same
      * session file it already merges. The SDK process is closed first (one writer per session).
      */
-    private suspend fun runWebTurn(conversation: Conversation, prompt: String, baseUrl: String, assistantId: String): WebTurn {
+    private suspend fun runWebTurn(
+        conversation: Conversation,
+        prompt: String,
+        baseUrl: String,
+        assistantId: String,
+        modelLabel: String,
+    ): WebTurn {
         val before = runCatching {
             DshDiskSessions.transcript(application, conversation.sessionId).size
         }.getOrDefault(0)
@@ -967,7 +973,7 @@ class DshChatBackend(
                 val tail = disk.lastOrNull()
                 // Two equal polls after the user+assistant pair: the file is not being appended any more.
                 if (stable >= 1 && disk.size > before && tail != null && tail.role == "assistant" && tail.text.isNotBlank()) {
-                    return WebTurn.Answered(tail.text)
+                    return WebTurn.Answered(tail.text, webTurnUsage(disk.drop(before), modelLabel))
                 }
             }
             return WebTurn.TimedOut
@@ -1077,9 +1083,10 @@ class DshChatBackend(
                 if (!DshSessionOwner.pageVisible) {
                     Log.i(TAG, "turn: the page holds this session and is off screen; running the turn through it")
                 }
-                when (val web = runWebTurn(conversation, prompt, pageUrl, assistantId)) {
+                when (val web = runWebTurn(conversation, prompt, pageUrl, assistantId, modelLabel)) {
                     is WebTurn.Answered -> {
                         appendText(assistantId, web.text)
+                        web.usage?.let { setUsage(assistantId, it) }
                         endedCleanly = true
                         answeredByPage = true
                         return
@@ -1529,6 +1536,39 @@ class DshChatBackend(
         )
     }
 
+    /**
+     * The summary of a turn that the page's harness answered, read back from the session file.
+     *
+     * The harness stores one `assistant/message` per step, each with its own accounting and completion time, and a
+     * `step/start` before it. The turn's numbers are therefore sums over the steps it added, and its duration is
+     * the last completion minus the first request start - the same wall clock the original app shows. A store with
+     * no accounting (an older harness, an adapter that reports none) yields null instead of a row of zeroes.
+     */
+    private fun webTurnUsage(rows: List<com.example.gemini.data.agent.dsh.DshDiskSessions.DiskMessage>, modelLabel: String): TokenUsage? {
+        val steps = rows.filter { it.role == "assistant" && it.usage != null }
+        val summed = steps.mapNotNull { it.usage }.fold(DshUsage()) { acc, step -> acc.plus(step) }
+        if (summed.inputTokens + summed.outputTokens + summed.cacheReadTokens + summed.cacheWriteTokens <= 0) return null
+        val firstStart = steps.firstOrNull { it.stepStartMs > 0 }?.stepStartMs
+        val startedAt = firstStart ?: rows.firstOrNull()?.timeMs ?: 0L
+        val endedAt = steps.lastOrNull()?.timeMs ?: 0L
+        return TokenUsage(
+            promptTokens = summed.inputTokens,
+            outputTokens = summed.outputTokens,
+            cachedTokens = summed.cacheReadTokens,
+            cacheCreationTokens = summed.cacheWriteTokens,
+            totalTokens = summed.inputTokens + summed.outputTokens + summed.cacheReadTokens + summed.cacheWriteTokens,
+            durationMs = if (startedAt > 0 && endedAt > startedAt) endedAt - startedAt else 0L,
+            model = steps.lastOrNull()?.model ?: modelLabel,
+        )
+    }
+
+    /** Attaches an exact summary to an already-created assistant message. */
+    private fun setUsage(messageId: String, usage: TokenUsage) {
+        setMessages(_messages.value.map { message ->
+            if (message.id == messageId) message.copy(tokenUsage = usage) else message
+        })
+    }
+
     private fun addUsage(messageId: String, usage: DshUsage?, startedAt: Long, modelLabel: String) {
         if (usage == null) return
         // The step's input is the conversation as the model saw it, so this is the live context size.
@@ -1543,7 +1583,10 @@ class DshChatBackend(
                         outputTokens = (previous?.outputTokens ?: 0) + usage.outputTokens,
                         cachedTokens = (previous?.cachedTokens ?: 0) + usage.cacheReadTokens,
                         cacheCreationTokens = (previous?.cacheCreationTokens ?: 0) + usage.cacheWriteTokens,
-                        totalTokens = (previous?.totalTokens ?: 0) + usage.total,
+                        // The harness's own total includes the cache buckets; using input+output here made "Total" mean
+            // one thing on the SDK path and another for a reply read back from the same session file.
+            totalTokens = (previous?.totalTokens ?: 0) + usage.inputTokens + usage.outputTokens +
+                usage.cacheReadTokens + usage.cacheWriteTokens,
                         durationMs = System.currentTimeMillis() - startedAt,
                         model = modelLabel,
                     ),

@@ -828,6 +828,10 @@ fun TokenUsageTelemetryPill(
     usage: com.example.gemini.domain.model.TokenUsage,
     onViewPayload: (() -> Unit)? = null
 ) {
+    // The strip answers "how big was this?" in one line. The sheet behind it is where a cached reply makes sense:
+    // the percentage is what explains a 15k-token prompt that felt instant. Every agent's pill opens it, and the
+    // raw payload stays an optional button inside, because most agents have none (the harness stores no body).
+    var showDetails by remember { mutableStateOf(false) }
     val cachePct = if (usage.promptTokens > 0 && usage.cachedTokens > 0) {
         ((usage.cachedTokens.toDouble() / (usage.promptTokens + usage.cachedTokens)) * 100).toInt().coerceIn(0, 100)
     } else 0
@@ -843,7 +847,7 @@ fun TokenUsageTelemetryPill(
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.12f else 0.18f)),
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
-            .then(if (onViewPayload != null) Modifier.clickable { onViewPayload() } else Modifier)
+            .clickable { showDetails = true }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -898,6 +902,10 @@ fun TokenUsageTelemetryPill(
                 )
             }
         }
+    }
+
+    if (showDetails) {
+        TokenUsageDetailsSheet(usage = usage, onViewPayload = onViewPayload) { showDetails = false }
     }
 }
 

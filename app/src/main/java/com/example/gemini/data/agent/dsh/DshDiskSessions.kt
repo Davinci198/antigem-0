@@ -9,6 +9,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
@@ -60,8 +61,22 @@ object DshDiskSessions {
         val parentId: String? = null,
     )
 
-    /** One readable message of a stored transcript. */
-    data class DiskMessage(val role: String, val text: String)
+    /**
+     * One readable message of a stored transcript.
+     *
+     * A user record carries only its text. An assistant record also carries what the harness stored beside it:
+     * the step's token accounting, the model that produced it and the timestamps to price it ([stepStartMs] is
+     * the `step/start` that brackets it, [timeMs] is the completion instant). All of it has defaults, because
+     * the callers that only render text (hydrate, load older, merge) must keep behaving exactly as before.
+     */
+    data class DiskMessage(
+        val role: String,
+        val text: String,
+        val usage: DshUsage? = null,
+        val timeMs: Long = 0L,
+        val stepStartMs: Long = 0L,
+        val model: String? = null,
+    )
 
     /**
      * One reader run: a transcript window plus how many readable messages the session holds in total.
@@ -162,11 +177,7 @@ object DshDiskSessions {
             Log.w(TAG, "the transcript of $sessionId did not parse: ${raw.take(200)}")
             return@withContext emptyList()
         }
-        rows.mapNotNull { element ->
-            val row = element as? JsonObject ?: return@mapNotNull null
-            val text = row.string("text").orEmpty()
-            if (text.isBlank()) null else DiskMessage(row.string("role").orEmpty(), text)
-        }
+        rows.mapNotNull { element -> (element as? JsonObject)?.let { toDiskMessage(it) } }
     }
 
     /**
@@ -203,11 +214,7 @@ object DshDiskSessions {
             ?: return TranscriptPage(0, emptyList())
         val total = root["total"]?.jsonPrimitive?.intOrNull ?: 0
         val rows = root["messages"] as? JsonArray ?: return TranscriptPage(total, emptyList())
-        val messages = rows.mapNotNull { element ->
-            val row = element as? JsonObject ?: return@mapNotNull null
-            val text = row.string("text").orEmpty()
-            if (text.isBlank()) null else DiskMessage(row.string("role").orEmpty(), text)
-        }
+        val messages = rows.mapNotNull { element -> (element as? JsonObject)?.let { toDiskMessage(it) } }
         return TranscriptPage(total, messages)
     }
 
@@ -231,6 +238,38 @@ object DshDiskSessions {
         val raw = run(context, "--count", sessionId).trim()
         raw.toIntOrNull() ?: 0
     }
+
+    /**
+     * One row of a reader answer as a message. The usage object is the harness's own shape (camelCase, the
+     * same names `DshProtocol` parses from the live stream); a row without it is still a message.
+     */
+    private fun toDiskMessage(row: JsonObject): DiskMessage? {
+        val text = row.string("text").orEmpty()
+        if (text.isBlank()) return null
+        val usage = (row["usage"] as? JsonObject)?.let { u ->
+            DshUsage(
+                inputTokens = u.int("inputTokens"),
+                outputTokens = u.int("outputTokens"),
+                cacheReadTokens = u.int("cacheReadTokens"),
+                cacheWriteTokens = u.int("cacheWriteTokens"),
+                reasoningTokens = u.int("reasoningTokens"),
+            )
+        }
+        return DiskMessage(
+            role = row.string("role").orEmpty(),
+            text = text,
+            usage = usage,
+            timeMs = row.long("time"),
+            stepStartMs = row.long("stepStart"),
+            model = row.string("model"),
+        )
+    }
+
+    private fun JsonObject.int(key: String): Int =
+        (this[key] as? JsonPrimitive)?.intOrNull ?: 0
+
+    private fun JsonObject.long(key: String): Long =
+        (this[key] as? JsonPrimitive)?.longOrNull ?: 0L
 
     private fun JsonObject.string(key: String): String? =
         (this[key] ?: return null).jsonPrimitive.contentOrNull
@@ -438,6 +477,11 @@ object DshDiskSessions {
           if (found.log.endsWith('.zstd')) {
             try { buffer = inflate(buffer); } catch (e) { buffer = Buffer.alloc(0); }
           }
+          // The reply summary needs what the log already stores: the step's token accounting, the model that
+          // answered and the times that bracket it. `step/start` is remembered here so the assistant record
+          // that follows it can carry the request start, which is the only way to price a reply read from disk
+          // (the harness stores no duration of its own).
+          let stepStart = 0;
           for (const line of buffer.toString('utf8').split('\n')) {
             if (!line.trim()) continue;
             let entry;
@@ -445,12 +489,35 @@ object DshDiskSessions {
             const event = entry.event || entry;
             const type = event.type || event.kind;
             const data = event.data || {};
+            const time = Number(entry.time || event.time || 0) || 0;
+            if (type === 'step/start') {
+              stepStart = time;
+              continue;
+            }
             if (type === 'user/message') {
               const text = visibleUserText(textOf((data.message && data.message.content) || data.content));
-              if (text) messages.push({ role: 'user', text: text });
+              if (text) messages.push({ role: 'user', text: text, time: time });
             } else if (type === 'assistant/message') {
               const text = textOf((data.message && data.message.content) || data.content);
-              if (text.trim()) messages.push({ role: 'assistant', text: text });
+              if (text.trim()) {
+                const src = (data.message && data.message.source) || {};
+                const u = data.usage || null;
+                messages.push({
+                  role: 'assistant',
+                  text: text,
+                  time: time,
+                  stepStart: stepStart || 0,
+                  model: src.model || null,
+                  usage: u ? {
+                    inputTokens: Number(u.inputTokens) || 0,
+                    outputTokens: Number(u.outputTokens) || 0,
+                    cacheReadTokens: Number(u.cacheReadTokens) || 0,
+                    cacheWriteTokens: Number(u.cacheWriteTokens) || 0,
+                    reasoningTokens: Number(u.reasoningTokens) || 0,
+                  } : null
+                });
+                stepStart = 0;
+              }
             }
           }
           return messages;

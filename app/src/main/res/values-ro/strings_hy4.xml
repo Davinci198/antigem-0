@@ -112,4 +112,21 @@
     <string name="flink_markdown_copied">Conținutul Markdown a fost copiat</string>
     <string name="flink_copy_content">Copiază conținutul</string>
     <string name="flink_edit_in_ide">Editează în IDE</string>
+
+    <!-- Foaia de detalii a răspunsului (TokenUsageDetailsSheet.kt) -->
+    <string name="msg_reply_details">Detalii răspuns</string>
+    <string name="msg_reply_details_sub">Ce a folosit acest răspuns</string>
+    <string name="msg_token_model">Model</string>
+    <string name="msg_token_provider">Furnizor: %1$s</string>
+    <string name="msg_token_input">Tokenuri de intrare</string>
+    <string name="msg_token_output">Tokenuri de ieșire</string>
+    <string name="msg_token_cache">Cache citit</string>
+    <string name="msg_token_cache_pct">%1$s  (%2$d%% din intrare)</string>
+    <string name="msg_token_cache_write">Cache scris</string>
+    <string name="msg_token_total">Total</string>
+    <string name="msg_token_time">Timp</string>
+    <string name="msg_token_cost">Cost</string>
+    <string name="msg_token_copy_model">Copiază numele modelului</string>
+    <string name="msg_token_model_copied">Numele modelului a fost copiat</string>
+    <string name="msg_token_view_payload">Vezi payload-ul brut</string>
 </resources>
