@@ -15,6 +15,60 @@ import java.io.File
  */
 internal object DshProfilePatch {
 
+    /**
+     * The persistent shell the chat profile composes, the same one the `Full Persistent` preset gives the page.
+     *
+     * The chat has no preset picker (the SDK surface has no `agentPreset`), so the preset's one real difference is
+     * written here: the base composition's `tool-bash` is disabled because it registers the tool name "bash", and
+     * the group below registers the same name in the same scope - both at once fails the whole composition with
+     * `tool "bash" is already registered in this scope`. This is exactly the shell setup the shipped `minimal`
+     * preset has.
+     */
+    private val PERSISTENT_SHELL = """
+        # antigem: persistent shell (the "Persistent complet" preset, for the chat profile)
+        - id: tool-bash
+          disabled: true
+        - id: tool-pwsh
+          disabled: !!js process.platform !== 'win32'
+        - insert:
+            - id: persistent-shell
+              name: cordis:group
+              group: true
+              isolate:
+                terminals: true
+              config:
+                - id: pty
+                  name: '@deepseek-ai/dsh-terminal'
+                - id: terminal-bash
+                  name: '@deepseek-ai/dsh-terminal-bash'
+                  disabled: !!js process.platform === 'win32'
+                  config:
+                    timeoutMs: 300000
+                - id: persistent-bash
+                  name: '@deepseek-ai/dsh-tool-bash-persistent'
+                  disabled: !!js process.platform === 'win32'
+                  config:
+                    timeoutMs: 300000
+                    description: |-
+                      Run commands in a bash shell
+                      * When invoking this tool, the contents of the "command" parameter does NOT need to be XML-escaped.
+                      * State is persistent across command calls and discussions with the user.
+                      * To inspect a particular line range of a file, e.g. lines 10-25, try 'sed -n 10,25p /path/to/the/file'.
+                      * Please avoid commands that may produce a very large amount of output.
+                      * Please run long lived commands in the background, e.g. 'sleep 10 &' or start a server in the background.
+                - id: terminal-pwsh
+                  name: '@deepseek-ai/dsh-terminal-bash'
+                  disabled: !!js process.platform !== 'win32'
+                  config:
+                    shellDialect: pwsh
+                    timeoutMs: 300000
+                - id: persistent-pwsh
+                  name: '@deepseek-ai/dsh-tool-pwsh-persistent'
+                  disabled: !!js process.platform !== 'win32'
+                  config:
+                    timeoutMs: 300000
+    """.trimIndent()
+
     private const val ENTRY_ID = "llm-pi-ai"
     private const val ENTRY_NAME = "@deepseek-ai/dsh-llm-pi-ai"
 
@@ -146,7 +200,8 @@ internal object DshProfilePatch {
         )
         val mcp = mcpClients(mcpPort, deviceId, bridgeKey, enabledServers, customMcp)
         val local = settings?.let { settingsEntry(it) }.orEmpty()
-        return listOf(header, entry, mcp, local).filter { it.isNotBlank() }.joinToString("\n") + "\n"
+        return listOf(header, entry, PERSISTENT_SHELL, mcp, local).filter { it.isNotBlank() }
+            .joinToString("\n") + "\n"
     }
 
     /**
