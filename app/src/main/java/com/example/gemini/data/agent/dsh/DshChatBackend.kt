@@ -1065,14 +1065,14 @@ class DshChatBackend(
                 // looked tidier and was tried on device: the page admitted the prompt at 14:45:40 and the
                 // transcript never grew, so three minutes later the user's message failed and the page showed no
                 // answer either. The page is only asked to run a turn while it is the visible surface.
+                // The page is off screen but still alive and still holding this session: a retained page is
+                // moved out of sight, never destroyed, and its harness process is the one that holds the
+                // conversation. Run the turn through it anyway. The turn then lands in that process, so coming
+                // back shows it live - instead of parking the page, running the turn on the SDK path, finding the
+                // page one turn behind on return, and booting the harness under it. That boot was the refresh on
+                // every turn.
                 if (!DshSessionOwner.pageVisible) {
-                    Log.i(TAG, "turn: the page holds this session but is off screen; parking it for the SDK path")
-                    DshSessionOwner.releasePage()
-                    // The release is a page load: the harness drops the session when the old page's socket
-                    // closes. Opening the SDK session in the same breath is refused as a second writer, so give
-                    // the close a moment to land instead of racing it.
-                    delay(PAGE_RELEASE_MS)
-                    return@run
+                    Log.i(TAG, "turn: the page holds this session and is off screen; running the turn through it")
                 }
                 when (val web = runWebTurn(conversation, prompt, pageUrl, assistantId)) {
                     is WebTurn.Answered -> {
@@ -1939,6 +1939,12 @@ class DshChatBackend(
         }
         val conversation = store.currentConversation.value ?: return
         if (conversation.agent != AgentKind.DEEPSEEK_HARNESS) return
+        // The retained page also holds the session while it is off screen, and a chat turn now runs through it
+        // there too: booting an SDK behind it would fight for the same session and burn CPU for nothing.
+        if (DshWebServer.isRunning() && DshSessionOwner.activeSessionId() == conversation.sessionId) {
+            Log.d(TAG, "prewarm skipped: the retained page holds this session")
+            return
+        }
         if (!prewarming.compareAndSet(false, true)) return
         val route = resolvedRoute(prefs.route.value)
         val workspace = dshGuestWorkspace(conversation)
