@@ -418,7 +418,7 @@ class AndroidLocalBridgeServer private constructor() {
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
-        Log.w(TAG, "MCP request ${req.optString("method")} failed", t)
+        Log.w(TAG, "MCP request ${req.optString("method")} failed on $endpoint", t)
         jsonRpcError(req.opt("id"), -32603, "Internal error: ${t.message ?: t.javaClass.simpleName}")
     }
 
@@ -509,13 +509,13 @@ class AndroidLocalBridgeServer private constructor() {
             }
             "tools/list" -> {
                 res.put("result", JSONObject().apply {
-                    put("tools", getMcpToolsList(endpoint))
+                    put("tools", safeToolList(endpoint))
                 })
             }
             "tools/call" -> {
                 val params = req.optJSONObject("params") ?: JSONObject()
                 val toolName = params.optString("name", "")
-                val availableTools = getMcpToolsList(endpoint)
+                val availableTools = safeToolList(endpoint)
                 val toolExists = (0 until availableTools.length()).any {
                     availableTools.getJSONObject(it).getString("name") == toolName
                 }
@@ -538,6 +538,16 @@ class AndroidLocalBridgeServer private constructor() {
         }
         return res
     }
+
+    /**
+     * [getMcpToolsList] must not throw: the harness reads a failed `tools/list` as a server with no tools, and
+     * `tools/call` builds the same table before it can dispatch. Known optional groups are skipped by the builder;
+     * this is the last resort for one that still throws.
+     */
+    private suspend fun safeToolList(endpoint: McpEndpoint): JSONArray =
+        runCatching { getMcpToolsList(endpoint) }
+            .onFailure { Log.w(TAG, "tool list for $endpoint could not be built: ${it.message}") }
+            .getOrDefault(JSONArray())
 
     private suspend fun getMcpToolsList(endpoint: McpEndpoint): JSONArray {
         if (endpoint == McpEndpoint.EXTENSION_DEVELOPER) return com.example.gemini.ui.browser.WebViewExtensionDeveloper.tools(appContext!!)
@@ -1055,11 +1065,17 @@ class AndroidLocalBridgeServer private constructor() {
         }
 
         if (flowEnabled) {
-            val extensionTools = com.example.gemini.ui.browser.BrowserExtensionManager.instance.tools("google-flow")
-            for (i in 0 until extensionTools.length()) {
-                val tool = extensionTools.getJSONObject(i)
-                if (tool.optString("name").startsWith("flow_")) tools.put(tool)
-            }
+            // The extension host needs a Node.js binary and a live host process; without them `tools()` throws.
+            // Letting that escape failed the *whole* list, so the harness saw a server with no tools at all, and
+            // `tools/call` started from the same table and failed too ("Node.js is required in the local terminal
+            // to run browser extensions" on every tools/list). One optional group that cannot start is skipped.
+            runCatching {
+                val extensionTools = com.example.gemini.ui.browser.BrowserExtensionManager.instance.tools("google-flow")
+                for (i in 0 until extensionTools.length()) {
+                    val tool = extensionTools.getJSONObject(i)
+                    if (tool.optString("name").startsWith("flow_")) tools.put(tool)
+                }
+            }.onFailure { Log.w(TAG, "google-flow extension tools unavailable: ${it.message}") }
         }
 
         return tools

@@ -181,6 +181,21 @@ class ProotDshHost(
 
     override suspend fun open(request: DshSessionRequest): DshSession = withContext(Dispatchers.IO) {
         writeHomeConfig(request)
+        // A route that points a catalogue provider at a foreign endpoint is repaired before the boot, and
+        // the profile patch is rewritten from the repaired route: the harness reads the patch, the SDK frame
+        // carries the model, and both have to name the same endpoint.
+        runCatching {
+            val prefs = DshPreferences(context)
+            if (DshProviderPresets.repairRoute(prefs.route.value) != null) {
+                Log.w("DshHost", "the saved route points a catalogued provider at another endpoint; repairing it")
+                DshMaintenance.applyRoutePatch(context)
+            }
+        }.onFailure { Log.w("DshHost", "could not repair the saved route: ${it.message}") }
+        // A profile with no base/app bundle composes nothing: the harness reports its MCP rows "waiting for service:
+        // tools", never answers `initialize`, and exits 0. One switch in Settings could do that, so it is repaired
+        // before every spawn (the page's own profile is a separate list and was never affected).
+        runCatching { DshPlugins.ensureBootable(context) }
+            .onFailure { Log.w("DshHost", "could not check the sdk profile bundles: ${it.message}") }
         // The plugin's own files, so the harness lists it instead of only carrying its rows. Idempotent: a matching
         // version marker makes this a file check.
         runCatching { DshPluginInstaller.install(context) }
@@ -198,14 +213,17 @@ class ProotDshHost(
         // proxy). A route the harness resolves itself already has its key in the DSH
         // credential store, so nothing is injected for it: a placeholder would shadow
         // the stored value and every turn would fail as unauthorised.
-        val custom = request.route.custom
-        if (custom != null || request.route.apiKey.isNotBlank()) {
-            // A custom route reads `<name>_API_KEY`; a preset reads the variable from the 24-row
-            // picker table (deepseek-official -> DEEPSEEK_API_KEY, not DEEPSEEK_OFFICIAL_API_KEY).
-            // Deriving it from the id here shadowed the real key for seven of those presets.
-            val keyEnv = custom?.let { keyEnvFor(it.name) }
-                ?: presetKeyEnv(request.route.provider)
-            environment[keyEnv] = request.route.apiKey.ifBlank { KEYLESS_PLACEHOLDER }
+        val route = DshProviderPresets.repairRoute(request.route) ?: request.route
+        val keyEnv = route.custom?.let { keyEnvFor(it.name) }
+            ?: presetKeyEnv(route.provider)
+        val stored = DshModelCatalog(File(context.filesDir, "ubuntu")).hasStoredCredential(keyEnv)
+        when {
+            // What the user typed in Settings wins over everything the harness may have stored.
+            route.apiKey.isNotBlank() -> environment[keyEnv] = route.apiKey
+            // A keyless endpoint still refuses an empty variable, so a dummy is injected only when nothing
+            // is stored. In the stored case the placeholder used to shadow the real key, and every turn came
+            // back 401: opencode-go answered "Invalid credential" for a key it never received.
+            route.custom != null && !stored -> environment[keyEnv] = KEYLESS_PLACEHOLDER
         }
 
         // One chat session at a time. A turn that dies without closing its session (a timeout, a
@@ -269,7 +287,9 @@ class ProotDshHost(
     private fun writeHomeConfig(request: DshSessionRequest) {
         val home = File(LocalEnvironmentManager.getUbuntuRootDir(context), DshGuestPaths.DSH_HOME.removePrefix("/"))
         home.mkdirs()
-        val route = request.route
+        // The same repair the spawn applies below: a route that a catalogue provider owns must not write a
+        // settings.yaml naming the foreign endpoint, or the harness imports it over the profile patch.
+        val route = DshProviderPresets.repairRoute(request.route) ?: request.route
         val custom = route.custom
         val settings = File(home, "settings.yaml")
         if (custom == null) {
@@ -371,6 +391,14 @@ class ProotDshHost(
                 settings = prefs.localSettings(),
             )
         }
+        // The one line that answers "what is the harness actually told to call": a wrong model id or a stale
+        // loopback gateway shows up here, instead of only as a 404 in the chat. No secret is printed - the key is
+        // named by its env variable only.
+        Log.i(
+            TAG,
+            "sdk route: provider=${route.provider} model=${route.model} api=${api ?: "(preset)"} " +
+                "base=${baseUrl ?: "(preset)"} keyEnv=$envVar custom=${custom != null}",
+        )
         if (next != sdkRaw) sdkPatch.writeText(if (next.endsWith("\n")) next else next + "\n")
 
         // The web profile's patch is the harness UI's own file, so only the app-owned MCP rows are
@@ -415,7 +443,13 @@ class ProotDshHost(
                 Log.i(TAG, "web provider declaration changed: page restart pending")
                 if (!DshSessionOwner.pageVisible) {
                     Log.i(TAG, "the page is not on screen; restarting the harness now, out of sight")
-                    DshSessionOwner.applyPendingRestartNow()
+                    // Nothing registers `applyPendingRestartNow` on this path (the page screen owns it), so the
+                    // call was a no-op: the harness kept the old provider until the user happened to open the page.
+                    DshSessionOwner.pageHarnessRestartPending = false
+                    DshWebServer.restartInBackground(
+                        context,
+                        "the web provider declaration changed while the page was away",
+                    )
                 }
             }
         }
@@ -442,7 +476,8 @@ class ProotDshHost(
             // back to the page does not mean watching "Starting DeepSeek Harness...".
             if (DshSessionOwner.pageHarnessRestartPending && !DshSessionOwner.pageVisible) {
                 Log.i(TAG, "the page is not on screen; restarting the harness now, out of sight")
-                DshSessionOwner.applyPendingRestartNow()
+                DshSessionOwner.pageHarnessRestartPending = false
+                DshWebServer.restartInBackground(context, "the web MCP rows changed while the page was away")
             }
         }
     }

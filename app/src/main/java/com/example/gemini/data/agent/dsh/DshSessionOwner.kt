@@ -1,5 +1,7 @@
 package com.example.gemini.data.agent.dsh
 
+import android.util.Log
+
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -19,6 +21,7 @@ object DshSessionOwner {
     private val prewarm = AtomicReference<() -> Unit>({})
     private val deleted = AtomicReference<(String) -> Unit>({})
     private val pageRestart = AtomicReference<() -> Unit>({})
+    private val mcpRows = AtomicReference<() -> Unit>({})
     private val applyPendingRestart = AtomicReference<() -> Unit>({})
 
     /**
@@ -117,6 +120,20 @@ object DshSessionOwner {
     }
 
     /** Called by the page after a delete: the harness was stopped to free the folders and must come back. */
+    /**
+     * Called when the app rewrote the MCP rows: tools are registered by the harness at boot, so a process that is
+     * already up keeps serving the old set no matter what the patch says. Fire and forget.
+     */
+    fun registerMcpRowsChanged(action: () -> Unit) {
+        mcpRows.set(action)
+    }
+
+    /** Asks the chat to retire the process that booted with the previous rows. Safe when nothing is held. */
+    fun notifyMcpRowsChanged(reason: String) {
+        runCatching { mcpRows.get().invoke() }
+        Log.i("DshSessionOwner", "MCP rows changed: $reason")
+    }
+
     fun registerPageRestart(action: () -> Unit) {
         pageRestart.set(action)
     }

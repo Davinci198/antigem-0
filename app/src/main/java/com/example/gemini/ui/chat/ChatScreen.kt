@@ -173,9 +173,6 @@ fun ChatScreen(
     val dshHasOlder by viewModel.dshHasOlder.collectAsState()
     val dshSubagents by viewModel.dshSubagents.collectAsState()
     val attention by viewModel.attention.collectAsState()
-    val dshPlanActive by viewModel.dshPlanActive.collectAsState()
-    val dshTodos by viewModel.dshTodos.collectAsState()
-    val dshContextTokens by viewModel.dshContextTokens.collectAsState()
     // the Antigravity hub's connection state only speaks for Antigravity chats; each other agent has its own
     val isAgyChat = activeAgent == com.example.gemini.domain.model.AgentKind.AGY
     val openCodeBackend = viewModel.openCodeBackend
@@ -1752,61 +1749,6 @@ fun ChatScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp)
                                 ) {
-                                    // A stored DSH chat holds the last page in memory; older turns come
-                                    // back one page at a time instead of parsing the whole log on open.
-                                    // The harness tracks a plan mode and a todo list inside the session;
-                                    // they are part of the turn, so they belong above the messages.
-                                    if (isDshChat && (dshPlanActive || dshTodos.isNotEmpty() || dshContextTokens > 0)) {
-                                        item(key = "dsh-plan") {
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                                            ) {
-                                                if (dshPlanActive) {
-                                                    Text(
-                                                        stringResource(R.string.chat_plan_active),
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.SemiBold
-                                                    )
-                                                }
-                                                if (dshContextTokens > 0) {
-                                                    val window = viewModel.dshContextWindow()
-                                                    Text(
-                                                        if (window > 0) {
-                                                            stringResource(
-                                                                R.string.chat_context_of,
-                                                                compactTokens(dshContextTokens),
-                                                                compactTokens(window)
-                                                            )
-                                                        } else {
-                                                            stringResource(R.string.chat_context_used, compactTokens(dshContextTokens))
-                                                        },
-                                                        fontSize = 11.sp,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                                if (dshTodos.isNotEmpty()) {
-                                                    Text(
-                                                        stringResource(
-                                                            R.string.chat_todos_progress,
-                                                            dshTodos.count { it.status == "completed" },
-                                                            dshTodos.size
-                                                        ),
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.SemiBold
-                                                    )
-                                                    dshTodos.take(5).forEach { todo ->
-                                                        Text(
-                                                            (if (todo.status == "completed") "✓ " else "• ") + todo.content,
-                                                            fontSize = 11.sp,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
                                     if (attention.isNotEmpty()) {
                                         item(key = "attention") {
                                             Column(
@@ -2459,6 +2401,13 @@ fun ChatScreen(
                 }
                 if (isOpenCodeChat) {
                     com.example.gemini.ui.opencode.OpenCodeControlsStrip(openCodeBackend)
+                }
+
+                if (isDshChat) {
+                    com.example.gemini.ui.dsh.DshControlsStrip(
+                        backend = viewModel.dshBackend,
+                        onOpenBrowser = onNavigateToBrowser
+                    )
                 }
 
                 // Chat Input Bar with Bottom Model & Thinking Selector Pills (Claude Android Style)
@@ -3553,6 +3502,3 @@ private fun flattenFileNodes(nodes: List<com.example.gemini.data.daemon.FileNode
 }
 
 
-/** `12345` -> `12.3k`; small numbers stay exact. */
-private fun compactTokens(tokens: Int): String =
-    if (tokens >= 1000) String.format("%.1fk", tokens / 1000f) else tokens.toString()

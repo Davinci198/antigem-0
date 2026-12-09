@@ -199,4 +199,17 @@
     <string name="servers_unsaved_title">Setări de server nesalvate</string>
     <string name="servers_user_label">Utilizator</string>
     <string name="servers_user_placeholder">nu root, dacă poți evita</string>
+
+    <!-- Servers screen: un switch pe fiecare server -->
+    <string name="servers_server_on">Pornit</string>
+    <string name="servers_server_off">Oprit</string>
+    <string name="servers_test_off">Oprit din switch — pornește-l ca să îl testezi.</string>
+    <string name="servers_address_clash_same">Ambele servere sunt pe portul %1$d, pe același host. Hub-ul nu poate porni peste bridge — schimbă una dintre adrese.</string>
+    <string name="servers_address_clash_reserved">Portul %1$d e deja folosit pe telefon (bridge-ul intern al aplicației, adb sau Chrome DevTools). Alege alt port.</string>
+    <string name="servers_probe_same_as_bridge">Aceasta este adresa IDE Bridge, nu a hub-ului. Dă hub-ului portul lui (implicit %1$d).</string>
+    <string name="servers_bridge_toggled_on">Bridge pornit.</string>
+    <string name="servers_bridge_toggled_off">Bridge oprit. Nu va mai porni automat până nu îl repornești.</string>
+    <string name="servers_hub_toggled_off">Hub oprit. Bridge-ul repornește ca să aplice schimbarea.</string>
+    <string name="servers_hub_toggled_on">Hub pornit. Bridge-ul repornește ca să aplice schimbarea.</string>
+    <string name="servers_hub_toggled_next">Setarea hub-ului a fost salvată; se aplică la următoarea pornire a bridge-ului.</string>
 </resources>

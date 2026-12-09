@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dsh_chip_code">Cod</string>
+    <string name="dsh_chip_plan">Plan</string>
+    <string name="dsh_chip_context">Context</string>
+    <string name="dsh_chip_context_percent">Context %1$d%%</string>
+    <string name="dsh_chip_todos">Sarcini %1$d/%2$d</string>
+    <string name="dsh_chip_browser">Browser</string>
+    <string name="dsh_chip_reasoning">Gândire: %1$s</string>
+
+    <string name="dsh_reasoning_title">Gândire</string>
+    <string name="dsh_reasoning_detail">Cât gândește modelul înainte să răspundă</string>
+    <string name="dsh_effort_default">Implicit</string>
+    <string name="dsh_effort_default_desc">Valoarea implicită a modelului.</string>
+    <string name="dsh_effort_fast">Rapid</string>
+    <string name="dsh_effort_fast_desc">Gândire scurtă, pentru sarcini simple.</string>
+    <string name="dsh_effort_balanced">Echilibrat</string>
+    <string name="dsh_effort_balanced_desc">Alegerea obișnuită.</string>
+    <string name="dsh_effort_deep">Profund</string>
+    <string name="dsh_effort_deep_desc">Gândește mai mult la problemele grele.</string>
+    <string name="dsh_effort_max">Maxim</string>
+    <string name="dsh_effort_max_desc">Cea mai lungă gândire, cei mai mulți tokeni.</string>
+    <string name="dsh_reasoning_note">Se aplică de la mesajul următor: harness-ul își reîncarcă profilul.</string>
+
+    <string name="dsh_mode_title">Mod</string>
+    <string name="dsh_mode_detail">Cum lucrează în acest chat</string>
+    <string name="dsh_mode_code">Cod</string>
+    <string name="dsh_mode_code_desc">Citește, modifică fișiere și rulează comenzi pe măsură ce lucrează.</string>
+    <string name="dsh_mode_plan">Plan</string>
+    <string name="dsh_mode_plan_desc">Face întâi planul și întreabă înainte să acționeze.</string>
+    <string name="dsh_mode_note">Se schimbă cu comanda /plan a harness-ului, deci pagina arată același mod.</string>
+
+    <string name="dsh_approvals_title">Aprobări</string>
+    <string name="dsh_approvals_detail">Ce întreabă înainte</string>
+    <string name="dsh_approval_ask">Întreabă</string>
+    <string name="dsh_approval_ask_desc">Întreabă înainte de comenzi, modificări de fișiere, acces web și tool-uri; citirile și căutările rulează.</string>
+    <string name="dsh_approval_edits">Editări</string>
+    <string name="dsh_approval_edits_desc">Modificările de fișiere rulează fără să întrebe; restul, în afară de citiri, întreabă.</string>
+    <string name="dsh_approval_full">Acces complet</string>
+    <string name="dsh_approval_full_desc">Nu întreabă nimic.</string>
+    <string name="dsh_approvals_note">Se aplică la următorul apel de tool din acest chat, și cât timp răspunde.</string>
+
+    <string name="dsh_todos_title">Sarcini</string>
+    <string name="dsh_todos_detail">Lista pe care agentul o ține cât lucrează</string>
+
+    <string name="dsh_context_title">Fereastra de context</string>
+    <string name="dsh_context_none">Consumul apare după primul mesaj din acest chat.</string>
+    <string name="dsh_context_usage">%1$s din %2$s tokeni în context (%3$d%%)</string>
+    <string name="dsh_context_usage_no_window">%1$s tokeni în context</string>
+    <string name="dsh_context_hint">Un compact rezumă conversația de până acum și eliberează fereastra.</string>
+    <string name="dsh_compact_title">Compactezi acest chat?</string>
+    <string name="dsh_compact_text">Conversația de până acum e rezumată, iar fereastra pornește curată. Nimic nu se șterge din chat.</string>
+    <string name="dsh_compact_now">Compactează acum</string>
+    <string name="dsh_close">Închide</string>
+</resources>

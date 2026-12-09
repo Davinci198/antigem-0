@@ -249,6 +249,32 @@ object DshWebServer {
     /** True while a web profile is alive, so the screen can show its state. Safe from the main thread. */
     fun isRunning(): Boolean = current?.isAlive == true
 
+    /**
+     * The live web profile, or null when none is up.
+     *
+     * The screen keeps the instance it attached to, but a harness can be replaced behind it (a background
+     * restart after a profile change, or a restart after it died). Without this the retained page kept the
+     * launch token of the dead process and the new one answered 401 — "nu mai ajung în web".
+     */
+    fun instance(): DshWebServerInstance? = current?.takeIf { it.isAlive }
+
+    /**
+     * Stops the web profile and boots a fresh one, out of sight.
+     *
+     * A running harness keeps the profile it read at boot, so a change written after that boot (MCP rows, a
+     * declared provider) is invisible to it until it restarts. Doing that here, while the page is away, means
+     * the boot overlaps with the chat instead of making the user watch "Starting DeepSeek Harness..." on the
+     * way back. Fire and forget: the caller is writing files, not waiting for a boot.
+     */
+    fun restartInBackground(context: Context, reason: String) {
+        val app = context.applicationContext
+        stopNow(reason)
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { start(app) { line -> Log.d(TAG, line) } }
+                .onFailure { Log.w(TAG, "background web restart failed: ${it.message}") }
+        }
+    }
+
     /** The advertised URL of the running profile (token included), or null when none is up. */
     fun url(): String? = current?.url?.value
 
@@ -428,6 +454,10 @@ object DshWebServer {
         val environment = linkedMapOf(
             "NARB_DISABLE_NATIVE_CACHE" to "1",
             "DSH_HOME" to DshGuestPaths.DSH_HOME,
+            // The web app is a large tree of ES modules and every boot compiles it again: a cold boot here
+            // measured 32 s from app start to a listening port. Node's on-disk compile cache is what makes
+            // the second and later boots cheaper; the directory lives beside the profile and is disposable.
+            "NODE_COMPILE_CACHE" to DshGuestPaths.DSH_HOME.trimEnd('/') + "/.node-compile-cache",
         )
         environment.putAll(DshGuestEnvironment.of(context, prefs.fullAccessNow()))
         // The page boots the `web` profile, which declares the selected route's apiKeyEnv. Without the
@@ -501,7 +531,11 @@ class DshWebServerInstance internal constructor(
                         val line = reader.readLine() ?: break
                         if (line.isBlank()) continue
                         if (line.contains("EADDRINUSE") || line.contains("startup failed")) failed = true
-                        Log.i(DshWebServer.TAG, "dsh web: $line")
+                        // Debug, not info: the harness prints a line per loader entry at boot, and the flood
+                        // made logd's chatty filter drop this app's later lines (the installer's and the
+                        // page's), which is exactly what a boot being diagnosed needs. `-s DshWebServer:V`
+                        // still shows them.
+                        Log.d(DshWebServer.TAG, "dsh web: $line")
                         DshWebServer.extractAdvertisedUrl(line)?.let { urlState.value = it }
                     }
                 }

@@ -42,3 +42,13 @@ Scan runs recorded here as they come back. Each entry keeps the file, the verdic
 - File: `app/src/main/AndroidManifest.xml` (medium)
 - Reason: `.TermuxAntiTermAlias` and `.TermuxClassicAlias` declare `MAIN`/`LAUNCHER` filters; exporting launcher entries is required for Android to list and start them.
 - No code change.
+
+## Scan a6b4f0c4 (job a6b4f0c4) — master @ ceb858de — 2026-12-08T20:58:03Z
+
+19 triaged: 0 fix, 0 rotate, 1 policy, 18 ignored. Nothing to change in code.
+
+### policy — Exported launcher aliases are intentional
+- File: `app/src/main/AndroidManifest.xml` (medium)
+- Reason: `.TermuxAntiTermAlias` and `.TermuxClassicAlias` carry `MAIN`/`LAUNCHER` filters; a launcher entry has to be reachable from outside the app or it cannot appear on the home screen.
+- Decision: keep the aliases exported. The separate `.TermuxActivity` exposure is handled on its own; the aliases stay as they are.
+- No code change.

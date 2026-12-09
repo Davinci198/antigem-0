@@ -246,7 +246,14 @@ private object DshWebRetained {
             // pin is still attempted before the first load, so a freshly mounted page still opens the chat's
             // conversation when the GUI honours the key.
             pinConfirmedFor = sessionId
-            Log.w(TAG, "the page stayed on its own session ($actual); auto-refresh disabled for this visit")
+            // Both ids in the log: a mismatch here is the difference between what the chat thinks is open
+            // and what the GUI stored, and the two namespaces (`session-<uuid>` on disk, the GUI's own id)
+            // are what a later pin has to reconcile.
+            Log.w(
+                TAG,
+                "the page stayed on its own session ($actual); the chat has $sessionId; " +
+                    "auto-refresh disabled for this visit",
+            )
         }
     }
 
@@ -299,10 +306,14 @@ private object DshWebRetained {
     /** Brings a detached page back to the harness, or reloads it onto the same URL. */
     fun reloadPageSession() {
         val page = webView ?: return
-        val base = liveUrl
+        // The URL the harness advertises right now, not the one this page remembers: a harness replaced
+        // while the page was parked has a new launch token, and the old URL only answers 401
+        // ("authentication required"). liveUrl knows nothing newer than what this WebView last loaded.
+        val base = DshWebServer.url() ?: liveUrl
         if (detached && base != null) {
             detached = false
             restoredAt = System.currentTimeMillis()
+            liveUrl = base
             // The current URL, not a remembered one: after a harness restart the old port and token are
             // dead, and the token is what authorises the tab.
             Log.i(TAG, "page restore: ${base.substringBefore('?')}")
@@ -372,14 +383,35 @@ fun DshWebScreen(
         DshSessionOwner.registerPageRelease { DshWebRetained.releasePageSession() }
         // A delete from the page stops the harness to free the folders; it must come straight back.
         DshSessionOwner.registerPageRestart { restartRequested++ }
+        // Leaving the page applies a profile change while nothing is watching: a restart asked for from here
+        // used to reach no one, so the harness kept the old MCP rows or provider until the next visit. The same
+        // restart this screen already performs for the refresh action is the right answer.
+        DshSessionOwner.registerApplyPendingRestart { restartRequested++ }
         onDispose {
-            DshSessionOwner.registerPageRelease {}
+            // The release registration stays: [DshWebRetained] keeps the page (and its socket) alive across
+            // screens, so a chat turn started after this screen is gone still needs the page to let go of the
+            // session. The action is a no-op once the page has been dropped, and parking an off-screen page is
+            // exactly what is wanted.
             DshSessionOwner.registerPageRestart {}
+            DshSessionOwner.registerApplyPendingRestart {}
         }
     }
 
     LaunchedEffect(isVisible) {
         DshSessionOwner.pageVisible = isVisible
+    }
+    // The harness can be replaced while this screen is hidden: a background restart after a profile change,
+    // or a restart once the guest process died. The retained instance would then keep the previous launch
+    // token, and the new harness answers that URL with 401 — which presented as "the web page stopped
+    // opening after a couple of turns". Adopt whatever is live before the page is shown again.
+    LaunchedEffect(isVisible) {
+        if (!isVisible) return@LaunchedEffect
+        val live = DshWebServer.instance() ?: return@LaunchedEffect
+        if (live !== instance) {
+            Log.i(TAG, "the page harness was replaced while away; adopting the live one")
+            instance = live
+            DshWebRetained.instance = live
+        }
     }
     DisposableEffect(Unit) {
         onDispose { DshSessionOwner.pageVisible = false }
@@ -402,7 +434,17 @@ fun DshWebScreen(
         }
         // Opening the page is a decision to run the harness, whatever the last stop said.
         com.example.gemini.data.local.ContainerHold.release()
+        // From now on the app warms this harness at start, so the next launch finds it running
+        // (remembered here and only here: a user who never opens the page is never warmed).
+        DshPreferences(context).setWebPageUsed()
         startFailed = false
+        // A pending restart only means something for a harness that is already up: it read the old profile and
+        // nobody can hand it the new one. A boot starting now reads every file it needs, so a flag left over
+        // from an earlier change would kill it a second after it publishes its URL - one wasted boot per visit
+        // and a new origin, which is what the port churn looked like.
+        if (!com.example.gemini.data.agent.dsh.DshWebServer.isRunning()) {
+            com.example.gemini.data.agent.dsh.DshSessionOwner.pageHarnessRestartPending = false
+        }
         // NonCancellable: leaving the screen while the harness boots used to cancel this
         // effect, drop the started instance, and leave a live harness nobody was attached to;
         // the page then never loaded until the next visit.
@@ -603,7 +645,25 @@ fun DshWebScreen(
         ) { result ->
             val present = result?.contains("true") == true
             Log.i(TAG, "stale check: the chat's last turn is rendered=$present")
-            if (!present) showRefresh = true
+            if (!present) {
+                // The page kept its in-memory copy and a reload did not make it re-read the session, so
+                // the only thing that brings the turn is a harness boot. Doing it here is the refresh the
+                // user used to tap by hand; it happens once per visit, so a page that still refuses the
+                // session cannot reboot in a loop (the second attempt keeps the chip).
+                if (!autoRestartUsed) {
+                    autoRestartUsed = true
+                    Log.i(TAG, "stale check: the turn is missing after a reload; booting the harness once")
+                    DshWebServer.stopNow("the chat's turn was not in the page after a reload")
+                    DshWebRetained.instance = null
+                    DshWebRetained.dropPage()
+                    instance = null
+                    startFailed = false
+                    restartRequested++
+                } else {
+                    Log.w(TAG, "stale check: still missing after a harness boot; offering the manual refresh")
+                    showRefresh = true
+                }
+            }
         }
         staleText = null
     }
@@ -756,7 +816,16 @@ fun DshWebScreen(
                                 url = currentUrl,
                                 key = "$currentUrl#$authReloads#$rendererReloads",
                                 onAuthPage = {
-                                    if (authReloads < MAX_AUTH_RELOADS) {
+                                    val live = DshWebServer.instance()
+                                    if (live != null && live !== instance) {
+                                        // The harness was replaced under this page. Its launch token is the only
+                                        // thing that authorises the tab, so adopt the live one instead of reloading
+                                        // the dead URL until the budget runs out.
+                                        Log.w(TAG, "the page is unauthorised; adopting the harness that replaced it")
+                                        instance = live
+                                        DshWebRetained.instance = live
+                                        authReloads = 0
+                                    } else if (authReloads < MAX_AUTH_RELOADS) {
                                         Log.w(TAG, "the page is the harness 401 page; reloading with the current token")
                                         authReloads++
                                     } else {

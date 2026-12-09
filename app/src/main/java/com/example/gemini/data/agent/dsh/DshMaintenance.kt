@@ -93,8 +93,28 @@ object DshMaintenance {
      * Returns what it did, for the screen.
      */
     fun rewriteRows(context: Context, port: Int? = liveBridgePort()): String {
-        if (port == null || port <= 0) return "The bridge is not listening, so the rows were left alone."
         val prefs = DshPreferences(context)
+        val enabled = DshGuestEnvironment.enabledServers(context)
+        val custom = prefs.customMcpServers().filter { !it.disabled }
+        // Nothing is left to declare: that is a decision, not a stopped bridge, so the rows go even when no port is
+        // known. Asking for the port first meant "turn every server off" silently left the old rows in place while
+        // the switch on screen showed off (the harness then still booted the servers).
+        if (enabled.isEmpty() && custom.isEmpty()) {
+            var removed = false
+            listOf(sdkPatchFile(context), webPatchFile(context)).forEach { file ->
+                if (DshProfilePatch.removeRows(file)) removed = true
+            }
+            if (removed) {
+                DshSessionOwner.pageHarnessRestartPending = DshWebServer.isRunning() || DshWebServer.isStarting()
+                DshSessionOwner.notifyMcpRowsChanged("every server is off")
+            }
+            return if (removed) {
+                "Every server is off: removed the app's MCP rows from both profiles."
+            } else {
+                "Every server is off: there were no rows left to remove."
+            }
+        }
+        if (port == null || port <= 0) return "The bridge is not listening, so the rows were left alone."
         val env = DshGuestEnvironment.of(context, prefs.fullAccessNow())
         val rows = DshProfilePatch.mcpClients(
             port = port,
@@ -118,8 +138,12 @@ object DshMaintenance {
         listOf(sdkPatchFile(context), webPatchFile(context)).forEach { file ->
             if (DshProfilePatch.applyRows(file, rows)) changed = true
         }
-        // A harness that is already up read the old rows; it picks the new ones up on its next restart.
-        if (changed) DshSessionOwner.pageHarnessRestartPending = true
+        // The live chat booted with the previous rows; tools are registered at boot, so it has to let go too.
+        if (changed) DshSessionOwner.notifyMcpRowsChanged("the rows were rewritten")
+        // A harness that is already up read the old rows; it picks the new ones up on its next restart. Nothing
+        // running means the next boot reads the file anyway, and setting the flag would only make that boot
+        // restart itself a second after its URL appeared.
+        if (changed) DshSessionOwner.pageHarnessRestartPending = DshWebServer.isRunning() || DshWebServer.isStarting()
         val count = rows.lines().count { it.trimStart().startsWith("- id: antigem-mcp-") }
         return "Rewrote $count row(s) in the sdk and web profiles for port $port."
     }
@@ -132,7 +156,20 @@ object DshMaintenance {
     fun applyRoutePatch(context: Context): String {
         val file = sdkPatchFile(context)
         val prefs = DshPreferences(context)
-        val route = prefs.route.value
+        val saved = prefs.route.value
+        // A route that points a provider the installed catalogue already describes at a foreign endpoint is
+        // repaired here as well as at boot, so the editor and the chat can never write the mixed route back
+        // (provider opencode-go + base integrate.api.nvidia.com + key OPENCODE_GO_API_KEY -> 401).
+        val repaired = DshProviderPresets.repairRoute(saved)
+        if (repaired != null) {
+            prefs.setRoute(repaired)
+            android.util.Log.w(
+                "DshMaintenance",
+                "route repaired: ${saved.provider}/${saved.model} pointed at ${saved.custom?.baseUrl}; " +
+                    "using the provider's own endpoint and ${repaired.model}",
+            )
+        }
+        val route = repaired ?: saved
         if (route.provider.isBlank()) return "No provider selected; the patch was left alone."
         val preset = DshProviderPresets.declared(route.provider)
         val env = DshGuestEnvironment.of(context, prefs.fullAccessNow())
@@ -212,7 +249,7 @@ object DshMaintenance {
             }
             // A harness already running read the old patch and the old key env. The page consumes this
             // on its next visit (or at boot if it is starting now), so the new route is actually visible.
-            DshSessionOwner.pageHarnessRestartPending = true
+            DshSessionOwner.pageHarnessRestartPending = DshWebServer.isRunning() || DshWebServer.isStarting()
         }
         return report
     }
