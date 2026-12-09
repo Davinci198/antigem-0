@@ -269,7 +269,7 @@ class AgyBridgeService(
         recomputeSystemConnectionState()
     }
 
-    fun resetState() {
+    fun resetState(reason: String = "unspecified") {
         isBridgeConnected = false
         _connectionState.value = BridgeConnectionState.OFFLINE_ERROR
         _hubStatus.value = AgyHubStatus(status = "stopped")
@@ -283,12 +283,9 @@ class AgyBridgeService(
             activeWebSocket?.cancel()
         } catch (_: Exception) {}
         activeWebSocket = null
-        // Who asked, and what it costs. `resetState` is reached both from a real disconnect and from the catch of
-        // the hub-status stream, where a one-second blip would otherwise abort healthy calls of every other agent.
-        val caller = Throwable().stackTrace.getOrNull(1)?.let { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" } ?: "?"
         Log.i(
             TAG,
-            "resetState from $caller: running=${client.dispatcher.runningCallsCount()} " +
+            "resetState($reason): running=${client.dispatcher.runningCallsCount()} " +
                 "queued=${client.dispatcher.queuedCallsCount()} tracked=${activeCalls.size}"
         )
         activeCalls.toList().forEach { runCatching { it.cancel() } }
@@ -296,7 +293,24 @@ class AgyBridgeService(
     }
 
     fun notifyLocalStopped() {
-        resetState()
+        resetState("local bridge stopped")
+    }
+
+    /**
+     * The Antigravity Hub is unreachable; the IDE bridge is not.
+     *
+     * `resetState()` is the whole house: it marks the bridge offline, cancels the shared WebSocket and drops every
+     * tracked call. The hub stopping says nothing about the bridge on :1246, which keeps answering `/api/health` in
+     * milliseconds. Calling the big reset from a hub error turns one agent's failure into "all agents are offline":
+     * `awaitBridgeReady()` then waits 8-10 s per call and the chat reports "IDE Bridge is offline".
+     */
+    fun resetHubState(reason: String) {
+        Log.i(TAG, "resetHubState($reason)")
+        _hubStatus.value = AgyHubStatus(status = "stopped")
+        currentHubStatus = "stopped"
+        currentHubError = null
+        AgyCsrfManager.instance.clearToken()
+        recomputeSystemConnectionState()
     }
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
