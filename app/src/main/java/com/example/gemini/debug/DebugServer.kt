@@ -307,15 +307,22 @@ object DebugServer {
 
     private fun json(block: JSONObject.() -> Unit): JSONObject = JSONObject().apply(block)
 
-    /** Ports this process has open, from `/proc/net/tcp` (fields are hex; `0A` is LISTEN). */
+    /**
+     * Ports this process has open, from the kernel's tables (fields are hex; `0A` is LISTEN).
+     *
+     * Both tables: a socket bound to `127.0.0.1` shows up in `tcp6` on this device as a v4-mapped address, so reading
+     * only `tcp` answered with an empty list while the endpoint was plainly listening.
+     */
     private fun localPorts(): List<Int> {
         val ports = sortedSetOf<Int>()
-        runCatching {
-            File("/proc/net/tcp").readLines().drop(1).forEach { line ->
-                val fields = line.trim().split(Regex("\\s+"))
-                if (fields.size < 4) return@forEach
-                if (fields[3] != "0A") return@forEach
-                ports += fields[1].substringAfter(':').toIntOrNull(16) ?: return@forEach
+        for (table in listOf("/proc/net/tcp", "/proc/net/tcp6")) {
+            runCatching {
+                File(table).readLines().drop(1).forEach { line ->
+                    val fields = line.trim().split(Regex("\\s+"))
+                    if (fields.size < 4) return@forEach
+                    if (fields[3] != "0A") return@forEach
+                    ports += fields[1].substringAfter(':').toIntOrNull(16) ?: return@forEach
+                }
             }
         }
         return ports.toList()
