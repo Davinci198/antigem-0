@@ -1001,6 +1001,9 @@ class DshChatBackend(
         var adoptedSessionId: String? = null
         // A process is only worth keeping while it answered; a dead one would hang the next turn.
         var endedCleanly: Boolean? = null
+        // True when this turn ran inside the page's harness. The page then already holds the turn in its own
+        // store, so marking the page stale would reload it under the user for no reason.
+        var answeredByPage = false
         var promote = false
         try {
             if (!host.available()) {
@@ -1078,6 +1081,7 @@ class DshChatBackend(
                     is WebTurn.Answered -> {
                         appendText(assistantId, web.text)
                         endedCleanly = true
+                        answeredByPage = true
                         return
                     }
                     WebTurn.TimedOut -> {
@@ -1382,7 +1386,7 @@ class DshChatBackend(
             // showed the previous transcript). Do not restart it here any more: the page asks the user
             // once (chip) and the reload is tried first. Measured on device: only a boot re-reads the
             // session, so the chip is what makes that boot explicit instead of a silent background one.
-            if (endedCleanly == true && DshWebServer.isRunning()) {
+            if (endedCleanly == true && !answeredByPage && DshWebServer.isRunning()) {
                 DshSessionOwner.markPageStale(prompt)
             }
             // A handover that arrived mid-turn was held back so the answer could finish. Now that the turn is over,
