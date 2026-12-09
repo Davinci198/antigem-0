@@ -43,9 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.resume
 
 private const val TAG = "DshWebScreen"
 
@@ -60,18 +58,6 @@ private const val AUTH_PAGE_PROBE =
 
 /** How many times one visit may reload the page after landing on the 401 page. */
 private const val MAX_AUTH_RELOADS = 3
-
-/**
- * How many times the page may reboot the harness by itself before the freshness chip takes over.
- *
- * Two is enough to absorb the normal case (the chat wrote while the page was showing the conversation) and
- * still bounded: a page that refuses the session after two boots is a real failure, and rebooting it forever
- * would cost a harness start every couple of seconds.
- */
-private const val MAX_AUTO_REFRESHES = 2
-
-/** Leave a turn time to settle before dropping the page and booting a new harness under it. */
-private const val AUTO_REFRESH_COOLDOWN_MS = 15_000L
 
 /** Reads the conversation the GUI has stored, so a pin can be verified after it mounts. */
 private const val CURRENT_SESSION_JS =
@@ -356,24 +342,6 @@ private object DshWebRetained {
  * included), it is loaded in a plain WebView. The page itself gets no overlays of
  * any kind — the only chrome is the slim top bar above the WebView.
  */
-/**
- * True when the page has an unsent message in a focused field.
- *
- * A reboot replaces the WebView, so anything typed but not sent is lost. This is the one case where the
- * automatic refresh waits and the chip is offered instead; the question is a single JS read, and any error
- * answers "no" so a broken page can never block the refresh.
- */
-private suspend fun pageHasTypedInput(): Boolean {
-    val page = DshWebRetained.page() ?: return false
-    return suspendCancellableCoroutine { continuation ->
-        page.evaluateJavascript(
-            "(function(){try{var a=document.activeElement;if(!a)return false;" +
-                "var t=(a.tagName||'').toUpperCase();" +
-                "return (t==='TEXTAREA'||t==='INPUT') && !!a.value && a.value.length>0}catch(e){return false}})()"
-        ) { result -> continuation.resume(result?.contains("true") == true) }
-    }
-}
-
 @Composable
 fun DshWebScreen(
     isVisible: Boolean,
@@ -389,9 +357,6 @@ fun DshWebScreen(
     var staleText by remember { mutableStateOf<String?>(null) }
     /** True when the page still does not show the chat's last turn after a reload. */
     var showRefresh by remember { mutableStateOf(false) }
-    /** Automatic reboots spent on this visit; the chip appears when they run out. */
-    var autoRefreshes by remember { mutableIntStateOf(0) }
-    var lastAutoRefreshAt by remember { mutableLongStateOf(0L) }
     /** One free re-boot per visit: Android killing the harness must not leave a dead page. */
     var autoRestartUsed by remember { mutableStateOf(false) }
     /**
@@ -716,28 +681,6 @@ fun DshWebScreen(
         restartRequested++
     }
 
-    // The page catching up used to cost a tap. It now reboots itself: the chip below is the fallback for a
-    // page that still refuses the session after two attempts, or for a moment when rebooting would throw
-    // away something the user typed.
-    LaunchedEffect(showRefresh, isVisible) {
-        if (!showRefresh || !isVisible) return@LaunchedEffect
-        if (autoRefreshes >= MAX_AUTO_REFRESHES) {
-            Log.w(TAG, "still stale after $autoRefreshes automatic refreshes; keeping the chip")
-            return@LaunchedEffect
-        }
-        if (pageHasTypedInput()) {
-            Log.i(TAG, "the page has an unsent message in a field; offering the chip instead of rebooting")
-            return@LaunchedEffect
-        }
-        val since = System.currentTimeMillis() - lastAutoRefreshAt
-        if (lastAutoRefreshAt > 0L && since < AUTO_REFRESH_COOLDOWN_MS) delay(AUTO_REFRESH_COOLDOWN_MS - since)
-        autoRefreshes++
-        lastAutoRefreshAt = System.currentTimeMillis()
-        showRefresh = false
-        Log.i(TAG, "the page is a turn behind; refreshing it automatically (attempt $autoRefreshes)")
-        restartHarness()
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -849,7 +792,6 @@ fun DshWebScreen(
                     )
                     TextButton(onClick = {
                         showRefresh = false
-                        autoRefreshes = 0
                         restartHarness()
                     }) { Text(stringResource(R.string.dsh_stale_turn_refresh)) }
                 }
