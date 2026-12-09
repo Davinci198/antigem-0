@@ -454,6 +454,10 @@ object DshWebServer {
         val environment = linkedMapOf(
             "NARB_DISABLE_NATIVE_CACHE" to "1",
             "DSH_HOME" to DshGuestPaths.DSH_HOME,
+            // The web app is a large tree of ES modules and every boot compiles it again: a cold boot here
+            // measured 32 s from app start to a listening port. Node's on-disk compile cache is what makes
+            // the second and later boots cheaper; the directory lives beside the profile and is disposable.
+            "NODE_COMPILE_CACHE" to DshGuestPaths.DSH_HOME.trimEnd('/') + "/.node-compile-cache",
         )
         environment.putAll(DshGuestEnvironment.of(context, prefs.fullAccessNow()))
         // The page boots the `web` profile, which declares the selected route's apiKeyEnv. Without the
