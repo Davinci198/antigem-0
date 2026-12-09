@@ -243,6 +243,20 @@ class DshChatBackend(
     /** dsh's own `/compact`: summarizes the chat so far and frees the context window. */
     fun compact() = sendMessage("/compact")
 
+    /** The effort the next session boot declares (`reasoning_effort` in the profile). */
+    val reasoningEffort: StateFlow<String> get() = prefs.reasoningEffort
+
+    /**
+     * The SDK has no per-message model call, unlike the page's bridge: the effort is part of the profile the
+     * harness reads at boot. So it is written there and the warm process is retired — the next message pays a
+     * boot and runs with the new level, which is the closest the chat can get to the page's instant switch.
+     */
+    fun setReasoningEffort(level: String) {
+        prefs.setReasoningEffort(level)
+        DshMaintenance.applyRoutePatch(application)
+        dropWarm()
+    }
+
     /**
      * A booted `dsh --profile sdk` process kept alive for the next turn.
      *

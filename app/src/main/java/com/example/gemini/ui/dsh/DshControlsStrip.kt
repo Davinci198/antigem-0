@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DataUsage
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -65,6 +66,7 @@ fun DshControlsStrip(
 ) {
     val plan by backend.planActive.collectAsState()
     val approval by backend.approvalMode.collectAsState()
+    val effort by backend.reasoningEffort.collectAsState()
     val todos by backend.todos.collectAsState()
     val used by backend.contextTokens.collectAsState()
     val streaming by backend.isStreaming.collectAsState()
@@ -72,6 +74,7 @@ fun DshControlsStrip(
 
     var modeSheet by remember { mutableStateOf(false) }
     var approvalsSheet by remember { mutableStateOf(false) }
+    var effortSheet by remember { mutableStateOf(false) }
     var contextSheet by remember { mutableStateOf(false) }
     var todosSheet by remember { mutableStateOf(false) }
 
@@ -96,6 +99,13 @@ fun DshControlsStrip(
             color = if (approval == DshApprovals.FULL) ApprovalWarn else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
             highlighted = approval == DshApprovals.FULL,
             onClick = { approvalsSheet = true }
+        )
+        ControlChip(
+            text = stringResource(R.string.dsh_chip_reasoning, effortLabel(effort)),
+            icon = Icons.Outlined.Psychology,
+            color = DshAccent,
+            highlighted = effort == "high" || effort == "xhigh" || effort == "max",
+            onClick = { effortSheet = true }
         )
         if (used > 0 || window > 0) {
             val share = if (window > 0 && used > 0) used * 100 / window else -1
@@ -233,6 +243,36 @@ fun DshControlsStrip(
         }
     }
 
+    if (effortSheet) {
+        ClaudePickerSheet(
+            stringResource(R.string.dsh_reasoning_title),
+            stringResource(R.string.dsh_reasoning_detail),
+            { effortSheet = false },
+            agent = AgentKind.DEEPSEEK_HARNESS
+        ) {
+            EFFORT_CHOICES.forEach { (value, label, description) ->
+                PickerOption(
+                    title = stringResource(label),
+                    description = stringResource(description),
+                    color = DshAccent,
+                    selected = value == effort,
+                    icon = Icons.Outlined.Psychology,
+                    onClick = {
+                        backend.setReasoningEffort(value)
+                        effortSheet = false
+                    }
+                )
+            }
+            Text(
+                stringResource(R.string.dsh_reasoning_note),
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp)
+            )
+        }
+    }
+
     if (contextSheet) {
         var confirm by remember { mutableStateOf(false) }
         if (confirm) {
@@ -313,6 +353,20 @@ private fun approvalLabel(mode: String): String = when (mode) {
     DshApprovals.EDITS -> stringResource(R.string.dsh_approval_edits)
     else -> stringResource(R.string.dsh_approval_ask)
 }
+
+/** The effort levels the harness knows, with their labels; the value is what the profile declares. */
+private val EFFORT_CHOICES = listOf(
+    Triple("", R.string.dsh_effort_default, R.string.dsh_effort_default_desc),
+    Triple("low", R.string.dsh_effort_fast, R.string.dsh_effort_fast_desc),
+    Triple("medium", R.string.dsh_effort_balanced, R.string.dsh_effort_balanced_desc),
+    Triple("high", R.string.dsh_effort_deep, R.string.dsh_effort_deep_desc),
+    Triple("max", R.string.dsh_effort_max, R.string.dsh_effort_max_desc),
+)
+
+/** The label the reasoning chip shows for the level in the profile. */
+@Composable
+private fun effortLabel(level: String): String =
+    stringResource(EFFORT_CHOICES.firstOrNull { it.first == level }?.second ?: R.string.dsh_effort_default)
 
 @Composable
 private fun approvalDescription(mode: String): String = when (mode) {

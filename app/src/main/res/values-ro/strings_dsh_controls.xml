@@ -6,6 +6,21 @@
     <string name="dsh_chip_context_percent">Context %1$d%%</string>
     <string name="dsh_chip_todos">Sarcini %1$d/%2$d</string>
     <string name="dsh_chip_browser">Browser</string>
+    <string name="dsh_chip_reasoning">Gândire: %1$s</string>
+
+    <string name="dsh_reasoning_title">Gândire</string>
+    <string name="dsh_reasoning_detail">Cât gândește modelul înainte să răspundă</string>
+    <string name="dsh_effort_default">Implicit</string>
+    <string name="dsh_effort_default_desc">Valoarea implicită a modelului.</string>
+    <string name="dsh_effort_fast">Rapid</string>
+    <string name="dsh_effort_fast_desc">Gândire scurtă, pentru sarcini simple.</string>
+    <string name="dsh_effort_balanced">Echilibrat</string>
+    <string name="dsh_effort_balanced_desc">Alegerea obișnuită.</string>
+    <string name="dsh_effort_deep">Profund</string>
+    <string name="dsh_effort_deep_desc">Gândește mai mult la problemele grele.</string>
+    <string name="dsh_effort_max">Maxim</string>
+    <string name="dsh_effort_max_desc">Cea mai lungă gândire, cei mai mulți tokeni.</string>
+    <string name="dsh_reasoning_note">Se aplică de la mesajul următor: harness-ul își reîncarcă profilul.</string>
 
     <string name="dsh_mode_title">Mod</string>
     <string name="dsh_mode_detail">Cum lucrează în acest chat</string>

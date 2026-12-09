@@ -106,7 +106,8 @@ sealed class AgyStreamEvent {
 }
 
 class AgyBridgeService(
-    private val activeCalls: java.util.Set<okhttp3.Call> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<okhttp3.Call, Boolean>()),
+    /** Calls this service has opened through [client]; cancelled when the bridge is reset (see resetState). */
+    private val activeCalls: MutableSet<okhttp3.Call> = java.util.concurrent.CopyOnWriteArraySet(),
     val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(if (AuthPreferences.isRemoteEndpoint()) 12 else 5, TimeUnit.SECONDS)
         .readTimeout(if (AuthPreferences.isRemoteEndpoint()) 60 else 30, TimeUnit.SECONDS)
