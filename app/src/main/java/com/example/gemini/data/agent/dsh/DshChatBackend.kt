@@ -1564,6 +1564,12 @@ class DshChatBackend(
 
     /** Attaches an exact summary to an already-created assistant message. */
     private fun setUsage(messageId: String, usage: TokenUsage) {
+        Log.i(
+            TAG,
+            "page turn usage: in=${usage.promptTokens} out=${usage.outputTokens} cache=${usage.cachedTokens} " +
+                "written=${usage.cacheCreationTokens} total=${usage.totalTokens} ms=${usage.durationMs} " +
+                "model=${usage.model}",
+        )
         setMessages(_messages.value.map { message ->
             if (message.id == messageId) message.copy(tokenUsage = usage) else message
         })
