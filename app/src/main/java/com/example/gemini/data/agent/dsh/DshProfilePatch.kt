@@ -25,7 +25,6 @@ internal object DshProfilePatch {
      * preset has.
      */
     private val PERSISTENT_SHELL = """
-        # antigem: persistent shell (the "Persistent complet" preset, for the chat profile)
         - id: tool-bash
           disabled: true
         - id: tool-pwsh

@@ -350,6 +350,22 @@ class DshProfilePatchTest {
     }
 
     @Test
+    fun `the sdk patch swaps the plain bash tool for the persistent one`() {
+        // The chat has no preset picker, so the shipped preset's shell is written into its profile: the base
+        // `tool-bash` is disabled (it registers "bash") and the persistent group registers that name instead.
+        val fixed = DshProfilePatch.rewriteFor(
+            existing = "",
+            provider = "inception",
+            apiKeyEnv = "INCEPTION_API_KEY",
+            model = "mercury-3",
+            api = "openai-completions",
+        )
+        assertTrue(fixed.contains("id: persistent-bash"))
+        assertTrue(fixed.contains("id: tool-bash\n  disabled: true"))
+        assertFalse(fixed.contains("name: '@deepseek-ai/dsh-tool-bash'"))
+    }
+
+    @Test
     fun `a declared model carries the context window and budget the app knows`() {
         // minimaxai/minimax-m3.1-flash is not in the installed pi-ai catalog: without these numbers the
         // harness reserves its whole 262144-token window for the completion.
