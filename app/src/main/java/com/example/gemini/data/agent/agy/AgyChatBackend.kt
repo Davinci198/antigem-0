@@ -684,11 +684,13 @@ class AgyChatBackend(
                     }
                 } catch (e: Exception) {
                     _isServerOnline.value = false
-                    _isBridgeOnline.value = false
                     // Only the hub failed here (its process is not running, or the summaries stream threw). The IDE
                     // bridge is a different server on a different port; resetting it would take every other agent
                     // offline and block their calls in awaitBridgeReady(). See resetHubState.
                     agyBridgeService.resetHubState("summaries stream: ${e.message}")
+                    // The socket being down says nothing about HTTP: a healthy bridge must keep the shared state up,
+                    // or a dead monitor socket leaves Hermes' input and every awaitBridgeReady() waiting on it.
+                    _isBridgeOnline.value = agyBridgeService.probeBridge()
                     delay(1000)
                 }
             }

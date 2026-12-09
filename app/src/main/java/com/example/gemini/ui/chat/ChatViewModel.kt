@@ -169,17 +169,30 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
             // first launch: the server waited for this choice and now starts with it
             com.example.gemini.data.local.LocalServerManager.autoStartOnAppLaunch(getApplication())
         } else if (before != agents) {
-            // restart the bridge directly with the new agent flags (no full-app restart needed). A cold start of
-            // several agents takes a while on a phone, so the wait is bounded: the overlay must never hang forever.
+            // The bridge carries every agent's HTTP and reads its flags at start, so a change that alters those flags
+            // restarts it. Antigravity alone is the one case that does not deserve a locked screen: its agent simply
+            // leaves the bridge command line, and the restart is short. Keep the overlay for the heavy changes
+            // (opencode, claude, dsh starting or stopping inside the bridge), run the AGY-only one out of sight, and
+            // never start a second server on top of one that is still booting.
+            val onlyAgyChanged = (before - AgentKind.AGY) == (agents - AgentKind.AGY) &&
+                ((AgentKind.AGY in before) != (AgentKind.AGY in agents))
             viewModelScope.launch {
-                _isApplyingAgents.value = true
+                if (!onlyAgyChanged) _isApplyingAgents.value = true
                 runCatching {
                     val app = getApplication<Application>()
                     val finished = withTimeoutOrNull(AGENTS_RESTART_TIMEOUT_MS) {
                         com.example.gemini.data.local.LocalServerManager.restartServerAndWait(app)
                     } != null
-                    // A timeout can cancel the restart between stopping and starting: make sure it comes up anyway.
-                    if (!finished) com.example.gemini.data.local.LocalServerManager.startServer(app)
+                    if (!finished) {
+                        // The timeout can cancel the restart between stopping and starting. Starting again is only
+                        // right when nothing is booting: on top of a live boot it puts two servers in one port range.
+                        val status = com.example.gemini.data.local.LocalServerManager.status.value
+                        if (status is com.example.gemini.data.local.LocalServerStatus.Stopped ||
+                            status is com.example.gemini.data.local.LocalServerStatus.Error
+                        ) {
+                            com.example.gemini.data.local.LocalServerManager.startServer(app)
+                        }
+                    }
                 }
                 _isApplyingAgents.value = false
             }

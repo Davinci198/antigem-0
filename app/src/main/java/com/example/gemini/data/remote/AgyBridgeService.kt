@@ -193,10 +193,48 @@ class AgyBridgeService(
      */
     suspend fun awaitBridgeReady(timeoutMs: Long = 8000L): Boolean {
         if (_systemConnectionState.value.isBridgeOnline) return true
+        // `Offline` is the monitor socket's opinion, not the bridge's: it is also the initial value before the first
+        // connect, and the socket can flap while HTTP keeps answering in milliseconds. Ask the bridge itself before
+        // spending the budget - a healthy answer is proof, and it unlocks the state for every other agent too.
+        if (probeBridge()) return true
+        // Nothing answers and the server was stopped on purpose: this is not a bridge that is still booting, and
+        // waiting out the budget here is what made every call pay 8-10 s after the bridge was closed.
+        if (bridgeIsStopped()) return false
         return withTimeoutOrNull(timeoutMs) {
             _systemConnectionState.first { it.isBridgeOnline }
             true
         } ?: false
+    }
+
+    /**
+     * One bounded health probe. True - and the shared state updated - when the bridge answers its health endpoint.
+     *
+     * The monitor socket is a notification channel, not the definition of "reachable": with it down the bridge still
+     * serves every agent on its HTTP port, and gating chat input on the socket is what left Hermes unusable with a
+     * perfectly healthy bridge.
+     */
+    suspend fun probeBridge(): Boolean {
+        val ok = checkServerHealth()
+        if (ok) markBridgeReachable()
+        return ok
+    }
+
+    private fun markBridgeReachable() {
+        if (isBridgeConnected) return
+        isBridgeConnected = true
+        _connectionState.value = BridgeConnectionState.CONNECTED_READY
+        recomputeSystemConnectionState()
+        Log.i(TAG, "bridge health check succeeded; the monitor socket is not required to call it")
+    }
+
+    /** True when the local server was stopped (or failed) on purpose, so no boot is in flight to wait for. */
+    private fun bridgeIsStopped(): Boolean {
+        if (AuthPreferences.currentRemoteMode) return false
+        return when (com.example.gemini.data.local.LocalServerManager.status.value) {
+            is com.example.gemini.data.local.LocalServerStatus.Stopped,
+            is com.example.gemini.data.local.LocalServerStatus.Error -> true
+            else -> false
+        }
     }
 
     /**
