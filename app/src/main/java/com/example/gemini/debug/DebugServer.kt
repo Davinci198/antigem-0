@@ -292,7 +292,7 @@ object DebugServer {
                 put("done", true)
             }
             "stop_dsh" -> {
-                com.example.gemini.data.agent.dsh.DshWebServer.stop()
+                com.example.gemini.data.agent.dsh.DshWebServer.stopNow("asked by the debug endpoint")
                 put("done", true)
             }
             "clear_log" -> {
