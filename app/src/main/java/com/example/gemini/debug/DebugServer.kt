@@ -170,7 +170,13 @@ object DebugServer {
             })
             put("filesDir", context.filesDir.absolutePath)
             put("freeBytes", context.filesDir.usableSpace)
-            put("bridgePort", com.example.gemini.data.agent.dsh.DshMaintenance.liveBridgePort() ?: 0)
+            // The Go bridge every agent calls (BuildConfig.BRIDGE_PORT), probed directly. The old `bridgePort`
+            // field reported the MCP server on BROWSER_MCP_PORT, which says nothing about the agents.
+            put("bridge", bridgeProbe())
+            put("bridgeOnline", runCatching {
+                com.example.gemini.data.remote.AgyBridgeService.instance.systemConnectionState.value.isBridgeOnline
+            }.getOrDefault(false))
+            put("mcpPort", com.example.gemini.data.agent.dsh.DshMaintenance.liveBridgePort() ?: 0)
             put("http", httpStats())
             put("dsh", json {
                 put("payloadPresent", payload.isFile)
@@ -186,7 +192,6 @@ object DebugServer {
                 File(context.filesDir.parentFile, "shared_prefs").listFiles()
                     ?.map { it.name }?.sorted()?.forEach { put(it) }
             })
-            put("listeningPorts", JSONArray().apply { localPorts().forEach { put(it) } })
         }
     }
 
@@ -402,20 +407,32 @@ object DebugServer {
         put("action", name)
         when (name) {
             "restart_bridge" -> {
-                com.example.gemini.data.local.LocalServerManager.restartServer(context)
-                put("done", true)
+                // Await it: the app's own call only schedules the work, and "done" before the bridge is back is
+                // exactly what makes this endpoint useless for asserting a restart.
+                val ok = runCatching {
+                    kotlinx.coroutines.runBlocking { com.example.gemini.data.local.LocalServerManager.restartServerAndWait(context) }
+                    true
+                }.getOrDefault(false)
+                put("done", ok)
+                put("bridge", bridgeProbe())
             }
             "stop_bridge" -> {
-                com.example.gemini.data.local.LocalServerManager.stopServer()
-                put("done", true)
+                val ok = runCatching {
+                    kotlinx.coroutines.runBlocking { com.example.gemini.data.local.LocalServerManager.stopServerCompletely() }
+                    true
+                }.getOrDefault(false)
+                put("done", ok)
+                put("bridge", bridgeProbe())
             }
             "restart_dsh" -> {
                 com.example.gemini.data.agent.dsh.DshWebServer.restartInBackground(context, "asked by the debug endpoint")
-                put("done", true)
+                val ready = waitFor(90_000) { com.example.gemini.data.agent.dsh.DshWebServer.isRunning() }
+                put("done", ready)
+                put("url", com.example.gemini.data.agent.dsh.DshWebServer.url().orEmpty())
             }
             "stop_dsh" -> {
                 com.example.gemini.data.agent.dsh.DshWebServer.stopNow("asked by the debug endpoint")
-                put("done", true)
+                put("done", waitFor(15_000) { !com.example.gemini.data.agent.dsh.DshWebServer.isRunning() })
             }
             "clear_log" -> {
                 File(context.filesDir, "debug.log").writeText("")
@@ -431,25 +448,47 @@ object DebugServer {
 
     private fun json(block: JSONObject.() -> Unit): JSONObject = JSONObject().apply(block)
 
-    /**
-     * Ports this process has open, from the kernel's tables (fields are hex; `0A` is LISTEN).
-     *
-     * Both tables: a socket bound to `127.0.0.1` shows up in `tcp6` on this device as a v4-mapped address, so reading
-     * only `tcp` answered with an empty list while the endpoint was plainly listening.
-     */
-    private fun localPorts(): List<Int> {
-        val ports = sortedSetOf<Int>()
-        for (table in listOf("/proc/net/tcp", "/proc/net/tcp6")) {
-            runCatching {
-                File(table).readLines().drop(1).forEach { line ->
-                    val fields = line.trim().split(Regex("\\s+"))
-                    if (fields.size < 4) return@forEach
-                    if (fields[3] != "0A") return@forEach
-                    ports += fields[1].substringAfter(':').toIntOrNull(16) ?: return@forEach
-                }
-            }
+    /** Polls [condition] every 250 ms until it holds or [timeoutMs] passes. */
+    private fun waitFor(timeoutMs: Long, condition: () -> Boolean): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (runCatching(condition).getOrDefault(false)) return true
+            try { Thread.sleep(250) } catch (_: InterruptedException) { return false }
         }
-        return ports.toList()
+        return false
+    }
+
+    /**
+     * The agent bridge, asked the way a client asks it: TCP connect, then `GET /api/health`.
+     *
+     * `/proc/net/tcp` is not usable for this (Android 10+ restricts it, and the app cannot tell which process owns a
+     * socket), so the answer comes from the socket itself. `/api/health` needs no token.
+     */
+    private fun bridgeProbe(): JSONObject {
+        val url = runCatching { com.example.gemini.data.preferences.AuthPreferences.currentBridgeHttpUrl }.getOrDefault("")
+        val out = json { put("url", url) }
+        val uri = runCatching { java.net.URI(url) }.getOrNull()
+        val host = uri?.host
+        if (host.isNullOrBlank()) return out.put("error", "bridge url is not set")
+        val port = if (uri.port > 0) uri.port else 80
+        val t0 = System.currentTimeMillis()
+        val tcp = runCatching {
+            java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, port), 800) }
+            true
+        }.getOrDefault(false)
+        out.put("tcp", tcp)
+        out.put("tcpMs", System.currentTimeMillis() - t0)
+        if (!tcp) return out
+        val t1 = System.currentTimeMillis()
+        val code = runCatching {
+            val connection = java.net.URL("${url.trimEnd('/')}/api/health").openConnection() as java.net.HttpURLConnection
+            connection.connectTimeout = 1_500
+            connection.readTimeout = 1_500
+            try { connection.responseCode } finally { connection.disconnect() }
+        }.getOrDefault(-1)
+        out.put("health", code)
+        out.put("healthMs", System.currentTimeMillis() - t1)
+        return out
     }
 
     private fun decode(s: String): String = runCatching { java.net.URLDecoder.decode(s, "UTF-8") }.getOrDefault(s)
