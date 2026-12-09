@@ -86,7 +86,6 @@ object HermesPluginsClient {
     private val readClient: OkHttpClient by lazy {
         AgyBridgeService.instance.client.newBuilder()
             .readTimeout(2, TimeUnit.MINUTES)
-            .dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 })
             .build()
     }
 

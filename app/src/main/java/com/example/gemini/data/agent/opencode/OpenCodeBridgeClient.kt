@@ -103,10 +103,10 @@ class OpenCodeBridgeClient(private val bridge: AgyBridgeService = AgyBridgeServi
     private fun url(path: String) = AuthPreferences.currentBridgeHttpUrl.trimEnd('/') + "/api/opencode" + path
 
     /** Cold starts of `opencode serve` can take a while on a phone. */
-    private val client by lazy { bridge.client.newBuilder().readTimeout(75, TimeUnit.SECONDS).dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 }).build() }
+    private val client by lazy { bridge.client.newBuilder().readTimeout(75, TimeUnit.SECONDS).build() }
 
     /** The event stream: OpenCode sends a heartbeat every 15 s, so a minute of silence means the connection is dead. */
-    private val streamClient by lazy { bridge.client.newBuilder().readTimeout(60, TimeUnit.SECONDS).retryOnConnectionFailure(true).dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 }).build() }
+    private val streamClient by lazy { bridge.client.newBuilder().readTimeout(60, TimeUnit.SECONDS).retryOnConnectionFailure(true).build() }
 
     private suspend fun execute(request: Request): String = withContext(Dispatchers.IO) {
         client.newCall(request).execute().use { resp ->
@@ -374,7 +374,7 @@ class OpenCodeBridgeClient(private val bridge: AgyBridgeService = AgyBridgeServi
      * (matching the bridge's scan budget) — the buffered [execute] would swallow
      * the live progress and the shared client's 30s read would cut mid-scan. */
     private val scanClient by lazy {
-        bridge.client.newBuilder().readTimeout(15, TimeUnit.MINUTES).dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 }).build()
+        bridge.client.newBuilder().readTimeout(15, TimeUnit.MINUTES).build()
     }
 
     /** Probes [providerId]'s models through the bridge; [onProbe] runs per verdict, as it arrives. */

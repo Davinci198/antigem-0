@@ -113,8 +113,9 @@ object DebugServer {
                 method == "GET" && path == "/prefs" -> respond(out, 200, prefs(context, redact = query["redact"] != "0"))
                 method == "GET" && path == "/files" -> respond(out, 200, files(context, query["path"].orEmpty(), query["max"]?.toIntOrNull()))
                 method == "GET" && path == "/log" -> respond(out, 200, log(context, query["lines"]?.toIntOrNull()))
+                method == "GET" && path == "/threads" -> respond(out, 200, threads(query["filter"].orEmpty(), query["max"]?.toIntOrNull()))
                 method == "POST" && path == "/log" -> respond(out, 200, appendLog(context, query["text"].orEmpty().ifBlank { body }))
-                method == "POST" && path == "/action" -> respond(out, 200, action(context, query["name"].orEmpty()))
+                method == "POST" && path == "/action" -> respond(out, 200, action(context, query))
                 else -> respond(out, 404, json { put("error", "unknown path $path") })
             }
         }
@@ -170,6 +171,7 @@ object DebugServer {
             put("filesDir", context.filesDir.absolutePath)
             put("freeBytes", context.filesDir.usableSpace)
             put("bridgePort", com.example.gemini.data.agent.dsh.DshMaintenance.liveBridgePort() ?: 0)
+            put("http", httpStats())
             put("dsh", json {
                 put("payloadPresent", payload.isFile)
                 put("webRunning", com.example.gemini.data.agent.dsh.DshWebServer.isRunning())
@@ -273,10 +275,130 @@ object DebugServer {
     }
 
     /**
+     * What OkHttp's dispatcher is doing right now.
+     *
+     * `queued` can only be non-zero for asynchronous calls: `Call.execute()` never enters the dispatcher's queue.
+     * So a stalled agent lane cannot be waiting in it, and `queued=0` with `running>0` during a stall settles that
+     * question and points at the socket, the server, or a lock instead.
+     */
+    private fun httpStats(): JSONObject {
+        val dispatcher = runCatching { com.example.gemini.data.remote.AgyBridgeService.instance.client.dispatcher }.getOrNull()
+        val pool = runCatching { com.example.gemini.data.remote.AgyBridgeService.instance.client.connectionPool }.getOrNull()
+        return json {
+            put("running", dispatcher?.runningCallsCount() ?: -1)
+            put("queued", dispatcher?.queuedCallsCount() ?: -1)
+            put("idleConnections", runCatching { pool?.idleConnectionCount() ?: -1 }.getOrDefault(-1))
+        }
+    }
+
+    /**
+     * A thread dump: who is waiting, and on what.
+     *
+     * `filter` matches the thread name or any frame (e.g. `okhttp`, `Agy`, `Bridge`, `socketRead`), `max` caps the
+     * number of threads returned. The state matters most: a `RUNNABLE` thread inside `socketRead0` is blocked on the
+     * network, which is a different bug from a thread `BLOCKED` on a monitor.
+     */
+    private fun threads(filter: String, max: Int?): JSONObject {
+        val limit = (max ?: 150).coerceIn(1, 400)
+        val all = Thread.getAllStackTraces()
+        val wanted = all.entries
+            .filter { (t, stack) ->
+                filter.isBlank() || t.name.contains(filter, ignoreCase = true) ||
+                    stack.any { it.className.contains(filter, ignoreCase = true) || it.methodName.contains(filter, ignoreCase = true) }
+            }
+            .sortedBy { it.key.name }
+        return json {
+            put("total", all.size)
+            put("matched", wanted.size)
+            put("threads", JSONArray().apply {
+                wanted.take(limit).forEach { (t, stack) ->
+                    put(json {
+                        put("name", t.name)
+                        put("state", t.state.name)
+                        put("daemon", t.isDaemon)
+                        put("stack", JSONArray().apply { stack.take(30).forEach { frame -> put(frame.toString()) } })
+                    })
+                }
+            })
+        }
+    }
+
+    @Volatile private var recording = false
+    private var recordThread: Thread? = null
+
+    /**
+     * Samples the dispatcher counters and the thread states into `debug.log` for a while.
+     *
+     * The moment worth catching is the stall itself, and a host-side polling loop would need the token and would
+     * lose it on a restart - so the app records it. `GET /log` afterwards is the timeline.
+     */
+    private fun startRecording(context: Context, seconds: Int?, every: Int?): JSONObject {
+        if (recording) return json { put("error", "already recording"); put("recording", true) }
+        val total = (seconds ?: 120).coerceIn(5, 900)
+        val period = (every ?: 2).coerceIn(1, 30)
+        recording = true
+        appendLogLine(context, "[rec] start seconds=$total every=${period}s")
+        recordThread = thread(name = "debug-record", isDaemon = true) {
+            val start = System.currentTimeMillis()
+            var samples = 0
+            while (recording) {
+                val elapsed = (System.currentTimeMillis() - start) / 1000
+                if (elapsed > total) break
+                appendLogLine(context, sample(elapsed))
+                samples++
+                try {
+                    Thread.sleep(period * 1000L)
+                } catch (_: InterruptedException) {
+                    break
+                }
+            }
+            appendLogLine(context, "[rec] stop samples=$samples")
+            recording = false
+        }
+        return json {
+            put("started", true)
+            put("seconds", total)
+            put("every", period)
+            put("file", File(context.filesDir, "debug.log").absolutePath)
+        }
+    }
+
+    private fun stopRecording(): JSONObject {
+        val was = recording
+        recording = false
+        recordThread?.interrupt()
+        return json { put("stopped", was) }
+    }
+
+    /** One line per sample: the counters that settle the dispatcher question, plus who is blocked. */
+    private fun sample(elapsedSeconds: Long): String {
+        val dispatcher = runCatching { com.example.gemini.data.remote.AgyBridgeService.instance.client.dispatcher }.getOrNull()
+        val running = dispatcher?.runningCallsCount() ?: -1
+        val queued = dispatcher?.queuedCallsCount() ?: -1
+        val all = Thread.getAllStackTraces()
+        val byState = all.keys.groupingBy { it.state.name }.eachCount().entries
+            .sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }
+        val blocked = all.entries
+            .filter { (t, _) -> t.state == Thread.State.BLOCKED }
+            .map { it.key.name }
+            .take(4)
+            .joinToString(",")
+        return "[rec] t=${elapsedSeconds}s running=$running queued=$queued states=$byState blocked=$blocked"
+    }
+
+    private fun appendLogLine(context: Context, line: String): Int = runCatching {
+        val file = File(context.filesDir, "debug.log")
+        if (file.length() > 1024 * 1024) file.writeText("")   // a megabyte is plenty for one session
+        file.appendText(line.trimEnd() + "\n")
+        file.length().toInt()
+    }.getOrDefault(-1)
+
+    /**
      * The things worth doing without a tap. The bridge and the page harness are what a "nothing works" report is
      * usually about, and both restart paths already exist in the app.
      */
-    private fun action(context: Context, name: String): JSONObject = json {
+    private fun action(context: Context, query: Map<String, String>): JSONObject = json {
+        val name = query["name"].orEmpty()
         put("action", name)
         when (name) {
             "restart_bridge" -> {
@@ -299,7 +421,9 @@ object DebugServer {
                 File(context.filesDir, "debug.log").writeText("")
                 put("done", true)
             }
-            else -> put("error", "known actions: restart_bridge, stop_bridge, restart_dsh, stop_dsh, clear_log")
+            "record_start" -> put("result", startRecording(context, query["seconds"]?.toIntOrNull(), query["every"]?.toIntOrNull()))
+            "record_stop" -> put("result", stopRecording())
+            else -> put("error", "known actions: restart_bridge, stop_bridge, restart_dsh, stop_dsh, clear_log, record_start, record_stop")
         }
     }
 

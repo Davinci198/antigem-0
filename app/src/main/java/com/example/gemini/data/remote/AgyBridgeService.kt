@@ -113,7 +113,6 @@ class AgyBridgeService(
         .readTimeout(if (AuthPreferences.isRemoteEndpoint()) 60 else 30, TimeUnit.SECONDS)
         .writeTimeout(if (AuthPreferences.isRemoteEndpoint()) 60 else 30, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
-        .dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 })
         .addInterceptor { chain ->
             val call = chain.call()
             activeCalls.add(call)
@@ -284,6 +283,14 @@ class AgyBridgeService(
             activeWebSocket?.cancel()
         } catch (_: Exception) {}
         activeWebSocket = null
+        // Who asked, and what it costs. `resetState` is reached both from a real disconnect and from the catch of
+        // the hub-status stream, where a one-second blip would otherwise abort healthy calls of every other agent.
+        val caller = Throwable().stackTrace.getOrNull(1)?.let { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" } ?: "?"
+        Log.i(
+            TAG,
+            "resetState from $caller: running=${client.dispatcher.runningCallsCount()} " +
+                "queued=${client.dispatcher.queuedCallsCount()} tracked=${activeCalls.size}"
+        )
         activeCalls.toList().forEach { runCatching { it.cancel() } }
         activeCalls.clear()
     }

@@ -735,7 +735,6 @@ class HermesChatBackend(
         bridge.client.newBuilder()
             .readTimeout(0, TimeUnit.MILLISECONDS)
             .pingInterval(30, TimeUnit.SECONDS)
-            .dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 })
             .build()
     }
 
@@ -750,7 +749,6 @@ class HermesChatBackend(
     private val pickClient: OkHttpClient by lazy {
         bridge.client.newBuilder()
             .readTimeout(PICK_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 })
             .build()
     }
 
@@ -767,7 +765,6 @@ class HermesChatBackend(
     private val scanClient: OkHttpClient by lazy {
         bridge.client.newBuilder()
             .readTimeout(SCAN_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 32 })
             .build()
     }
 
