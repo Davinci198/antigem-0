@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The harness chat's control strip (ui/dsh/DshControlsStrip.kt): the same controls the shipped web page puts
+     above its composer, rebuilt natively. -->
+<resources>
+    <string name="dsh_chip_code">Code</string>
+    <string name="dsh_chip_plan">Plan</string>
+    <string name="dsh_chip_context">Context</string>
+    <string name="dsh_chip_context_percent">Context %1$d%%</string>
+    <string name="dsh_chip_todos">To-dos %1$d/%2$d</string>
+    <string name="dsh_chip_browser">Browser</string>
+
+    <string name="dsh_mode_title">Mode</string>
+    <string name="dsh_mode_detail">How it works on this chat</string>
+    <string name="dsh_mode_code">Code</string>
+    <string name="dsh_mode_code_desc">Reads, changes files and runs commands as it goes.</string>
+    <string name="dsh_mode_plan">Plan</string>
+    <string name="dsh_mode_plan_desc">Works out the plan first and asks before it acts.</string>
+    <string name="dsh_mode_note">Switched with the harness\'s own /plan command, so the page shows the same mode.</string>
+
+    <string name="dsh_approvals_title">Approvals</string>
+    <string name="dsh_approvals_detail">What it asks before</string>
+    <string name="dsh_approval_ask">Ask</string>
+    <string name="dsh_approval_ask_desc">Asks before commands, file changes, web access and tools; reads and searches run.</string>
+    <string name="dsh_approval_edits">Edits</string>
+    <string name="dsh_approval_edits_desc">File changes run without asking; everything else that is not a read asks.</string>
+    <string name="dsh_approval_full">Full access</string>
+    <string name="dsh_approval_full_desc">Nothing asks.</string>
+    <string name="dsh_approvals_note">Applies to this chat\'s next tool call, also while it replies.</string>
+
+    <string name="dsh_todos_title">To-dos</string>
+    <string name="dsh_todos_detail">The list the agent keeps while it works</string>
+
+    <string name="dsh_context_title">Context window</string>
+    <string name="dsh_context_none">The usage shows up once this chat sends its first message.</string>
+    <string name="dsh_context_usage">%1$s of %2$s tokens in context (%3$d%%)</string>
+    <string name="dsh_context_usage_no_window">%1$s tokens in context</string>
+    <string name="dsh_context_hint">A compact summarizes the chat so far and frees the window.</string>
+    <string name="dsh_compact_title">Compact this chat?</string>
+    <string name="dsh_compact_text">The conversation so far is summarized and the window starts fresh. Nothing is deleted from the chat.</string>
+    <string name="dsh_compact_now">Compact now</string>
+    <string name="dsh_close">Close</string>
+</resources>

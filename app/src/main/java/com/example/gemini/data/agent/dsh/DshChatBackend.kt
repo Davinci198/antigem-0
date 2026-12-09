@@ -202,6 +202,48 @@ class DshChatBackend(
     fun contextWindow(): Int = prefs.route.value.custom?.contextWindow ?: 0
 
     /**
+     * What this chat may do before it asks, read from the bridge's approvals file and written back when the
+     * chip changes it. The page shows the same three modes; the chat talks to the same harness, so a mode set
+     * here is the one its next tool call uses.
+     */
+    private val _approvalMode = MutableStateFlow(DshApprovals.ASK)
+    val approvalMode: StateFlow<String> = _approvalMode.asStateFlow()
+
+    /** The bridge answers `/approvals`; the backend keeps no HTTP session of its own (see [DshBridgeClient]). */
+    private val controlClient by lazy { DshBridgeClient() }
+
+    /** Reads the mode the chip shows. Called when a chat opens, and whenever the panel comes back. */
+    fun refreshApprovals() {
+        backendScope.launch {
+            controlClient.approvals().onSuccess { approvals ->
+                _approvalMode.value = approvals.modeOf(store.currentConversation.value?.sessionId)
+            }.onFailure { Log.w(TAG, "approvals: could not read the mode (${it.message})") }
+        }
+    }
+
+    /** The mode this chat's next tool call uses; it also becomes the default a new chat starts with. */
+    fun setApprovalMode(mode: String) {
+        if (mode !in DshApprovals.MODES) return
+        _approvalMode.value = mode
+        backendScope.launch {
+            controlClient.setApprovals(
+                sessionId = store.currentConversation.value?.sessionId,
+                mode = mode,
+                default = if (rememberChoices) mode else null,
+            ).onFailure { Log.w(TAG, "approvals: could not change the mode (${it.message})") }
+        }
+    }
+
+    /**
+     * dsh's own `/plan` (and `/plan off`): the harness tracks plan mode per session and reports it back as an
+     * event, so the chip's state follows the session instead of a local flag.
+     */
+    fun setPlanMode(on: Boolean) = sendMessage(if (on) "/plan" else "/plan off")
+
+    /** dsh's own `/compact`: summarizes the chat so far and frees the context window. */
+    fun compact() = sendMessage("/compact")
+
+    /**
      * A booted `dsh --profile sdk` process kept alive for the next turn.
      *
      * Booting the harness under PRoot costs several seconds — Node start-up, plugin
@@ -485,6 +527,7 @@ class DshChatBackend(
         _conversations.value = _conversations.value + conversation
         store.currentConversation.value = conversation
         persistConversations()
+        refreshApprovals()
     }
 
     /**
@@ -520,6 +563,7 @@ class DshChatBackend(
         // The page may have added turns since this chat was last opened: fold them in too.
         mergeDiskTranscript(conversation)
         refreshSubagents(conversation)
+        refreshApprovals()
     }
 
     /**
