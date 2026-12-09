@@ -11,8 +11,10 @@ import android.util.Log
 /**
  * Starts [DebugServer] before the app's own code runs.
  *
- * A `ContentProvider` is created by the system ahead of `Application.onCreate`, and this source set is compiled into
- * debug builds only, so the shipped APK never carries it and the main sources stay untouched.
+ * A `ContentProvider` is created by the system ahead of `Application.onCreate`, which is exactly when the failures
+ * worth inspecting happen. It is shipped in every build of this fork on purpose: the app on the phone is the release
+ * one, and asking for a second, debuggable APK just to look at its state is a step nobody takes when something is
+ * broken. The endpoint itself is loopback-only and needs a per-launch token (see [DebugServer]).
  */
 class DebugBootstrapProvider : ContentProvider() {
 

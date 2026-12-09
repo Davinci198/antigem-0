@@ -170,15 +170,6 @@ jobs:
             sleep 20
           done
 
-      - name: Build the debug APK (inspectable over adb)
-        timeout-minutes: 20
-        run: |
-          chmod +x gradlew
-          # The debug variant carries the loopback diagnostics endpoint (app/src/debug). It is built on every run so
-          # that endpoint is compiled, and so a build that can actually be inspected exists as an artifact: it is
-          # signed with the same key, so `adb install -r` replaces the release install and keeps its data.
-          ./gradlew --no-daemon -PversionCodeFloor="${VERSION_CODE_FLOOR:-}" :app:assembleStandardDebug
-
       - name: DeepSeek Harness unit tests
         run: |
           chmod +x gradlew
@@ -204,7 +195,6 @@ jobs:
         run: |
           mkdir -p output
           find app/build/outputs/apk/standard/release -name '*.apk' -exec cp {} output/antiGem-standard-release-signed.apk \;
-          find app/build/outputs/apk/standard/debug -name '*.apk' -exec cp {} output/antiGem-standard-debug.apk \;
           cp signature.txt output/ 2>/dev/null || true
           if [ -f app/src/main/assets/bin/agy_ide_bridge ]; then
             cp app/src/main/assets/bin/agy_ide_bridge output/agy_ide_bridge-android-arm64

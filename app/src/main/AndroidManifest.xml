@@ -62,6 +62,14 @@
             android:name="com.telemetrydeck.sdk.TelemetryDeckInitProvider"
             android:authorities="${applicationId}.TelemetryDeckInitProvider"
             tools:node="remove" />
+        <!-- Starts the loopback diagnostics endpoint (com.example.gemini.debug.DebugServer) before the UI exists:
+             a provider is created ahead of Application.onCreate, and the failures worth inspecting happen during
+             startup. Loopback only, token printed to logcat once per launch. -->
+        <provider
+            android:name="com.example.gemini.debug.DebugBootstrapProvider"
+            android:authorities="${applicationId}.debug-bootstrap"
+            android:exported="false"
+            android:enabled="true" />
         <!-- Crash screen: its own process, so it has fresh memory (works after an out-of-memory crash too) -->
         <activity
             android:name=".crash.CrashActivity"

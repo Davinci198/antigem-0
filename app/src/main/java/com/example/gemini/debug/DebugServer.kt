@@ -23,10 +23,11 @@ import kotlin.concurrent.thread
  * can read the app's own files and answer with them.
  *
  * Scope and safety:
- * - compiled into **debug builds only** (`app/src/debug`), so a release APK never carries it;
- * - binds `127.0.0.1`, so nothing on the network can reach it;
- * - a random token per launch, printed once to logcat, required on every request;
- * - read-only except for four named actions.
+ * - shipped in every build of this fork (the phone runs the release one), but it binds `127.0.0.1`, so nothing on the
+ *   network can reach it;
+ * - a random token per launch, printed once to logcat, required on every request; logcat is readable by adb only,
+ *   so another app on the device cannot learn it;
+ * - read-only except for five named actions.
  *
  * Usage:
  * ```
