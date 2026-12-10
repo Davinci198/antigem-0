@@ -431,6 +431,27 @@ internal object DshModelKeys {
 
     fun model(id: String): String = id.substringAfter('|').ifBlank { id }
 
+    /** A provider id as a person reads it: `openrouter` is "OpenRouter", an unknown id keeps its spelling. */
+    fun providerLabel(id: String): String = when (id.lowercase()) {
+        "deepseek" -> "DeepSeek"
+        "openrouter" -> "OpenRouter"
+        "openai" -> "OpenAI"
+        "anthropic" -> "Anthropic"
+        "nvidia" -> "NVIDIA"
+        "google", "gemini" -> "Google"
+        "xai", "grok" -> "xAI"
+        "groq" -> "Groq"
+        "mistral" -> "Mistral"
+        "moonshot" -> "Moonshot"
+        "together" -> "Together"
+        "fireworks" -> "Fireworks"
+        "ollama" -> "Ollama"
+        "lmstudio" -> "LM Studio"
+        "azure" -> "Azure"
+        "openai-completions", "openai-responses" -> id
+        else -> id.replaceFirstChar { it.uppercase() }
+    }
+
     /** `nvidia/nemotron-3-ultra-550b-a55b` reads as "Nemotron 3 Ultra 550b". */
     fun label(model: String): String = when (model) {
         // The curated pair: their ids read as product codes, not as names.

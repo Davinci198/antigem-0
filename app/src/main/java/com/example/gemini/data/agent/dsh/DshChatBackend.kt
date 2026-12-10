@@ -155,6 +155,14 @@ class DshChatBackend(
     private val _availableModels = MutableStateFlow(listOf(routeModel(prefs.route.value.provider, prefs.route.value.model)))
     val availableModels: StateFlow<List<AiModel>> = _availableModels.asStateFlow()
 
+    /** True while the catalogue is being read, so the picker can show its refresh turning. */
+    private val _isRefreshingModels = MutableStateFlow(false)
+    val isRefreshingModels: StateFlow<Boolean> = _isRefreshingModels.asStateFlow()
+
+    /** Why the last read of the catalogue failed, if it did; the picker keeps the routes it already has. */
+    private val _modelsError = MutableStateFlow<String?>(null)
+    val modelsError: StateFlow<String?> = _modelsError.asStateFlow()
+
     /** True when the payload and its Node runtime are on disk inside the container. */
     private val _isInstalled = MutableStateFlow(false)
     val isInstalled: StateFlow<Boolean> = _isInstalled.asStateFlow()
@@ -167,7 +175,41 @@ class DshChatBackend(
     /** Messages typed while a turn runs; delivered in order when it ends. */
     private val queuedTurns = ArrayDeque<QueuedTurn>()
 
-    private data class QueuedTurn(val content: String, val attachments: List<ChatAttachment>)
+    /**
+     * The queue as the composer shows it. A message typed during a turn used to disappear into the deque with no
+     * trace on screen, so the user could not tell whether it had been lost; this list is what the strip above the
+     * input renders, and deleting an entry here is the only way to take a message back.
+     */
+    private val _queuedMessages = MutableStateFlow<List<com.example.gemini.domain.model.QueuedMessage>>(emptyList())
+    val queuedMessages: StateFlow<List<com.example.gemini.domain.model.QueuedMessage>> = _queuedMessages.asStateFlow()
+
+    private data class QueuedTurn(
+        val id: String,
+        val content: String,
+        val attachments: List<ChatAttachment>,
+    )
+
+    private fun publishQueue() {
+        _queuedMessages.value = queuedTurns.map {
+            com.example.gemini.domain.model.QueuedMessage(
+                id = it.id,
+                text = it.content,
+                attachmentCount = it.attachments.size,
+                // Delivered in order when the turn ends; there is no interrupt path here.
+                canSendNow = false,
+                canDelete = true,
+            )
+        }
+    }
+
+    /** Takes a queued message back before the turn ends. */
+    fun deleteQueued(id: String) {
+        val removed = queuedTurns.removeAll { it.id == id }
+        if (removed) {
+            Log.i(TAG, "deleted a queued message (${queuedTurns.size} left)")
+            publishQueue()
+        }
+    }
 
     /** Index in the stored transcript of the first message this chat has loaded. */
     private var oldestLoaded = 0
@@ -670,24 +712,37 @@ class DshChatBackend(
      * empty answer leaves the picker on the current route instead of blanking it.
      */
     fun refreshModels() {
+        if (_isRefreshingModels.value) return
         backendScope.launch {
-            // Falling back to the harness's own default route keeps the picker usable when
-            // a provider cannot list its ids (offline, or a catalogue behind a slow API).
-            val routes = catalog.routes().ifEmpty { listOfNotNull(catalog.defaultRoute()) }
-            if (routes.isEmpty()) {
-                Log.w(TAG, "no DSH provider is configured; keeping ${prefs.route.value.provider}")
-                return@launch
+            _isRefreshingModels.value = true
+            try {
+                // Falling back to the harness's own default route keeps the picker usable when
+                // a provider cannot list its ids (offline, or a catalogue behind a slow API).
+                val routes = catalog.routes().ifEmpty { listOfNotNull(catalog.defaultRoute()) }
+                if (routes.isEmpty()) {
+                    Log.w(TAG, "no DSH provider is configured; keeping ${prefs.route.value.provider}")
+                    return@launch
+                }
+                val models = routes.map { route ->
+                    AiModel(
+                        id = modelKey(route.provider, route.model),
+                        displayName = prettyModel(route.model),
+                        // The picker groups by provider and prints this line under the name: DSH's own id is
+                        // not what a person reads, so the label is spelled out here.
+                        description = DshModelKeys.providerLabel(route.provider),
+                        key = route.model,
+                    )
+                }
+                _modelsError.value = null
+                _availableModels.value = models
+                keepSelectionInside(models)
+            } catch (t: Throwable) {
+                // The list already on screen is still runnable; an empty picker would not be.
+                _modelsError.value = t.message ?: t.javaClass.simpleName
+                Log.w(TAG, "could not read the DSH model catalogue: ${t.message}")
+            } finally {
+                _isRefreshingModels.value = false
             }
-            val models = routes.map { route ->
-                AiModel(
-                    id = modelKey(route.provider, route.model),
-                    displayName = prettyModel(route.model),
-                    description = route.provider,
-                    key = route.model,
-                )
-            }
-            _availableModels.value = models
-            keepSelectionInside(models)
         }
     }
 
@@ -738,7 +793,8 @@ class DshChatBackend(
         if (_isStreaming.value) {
             // The composer stays usable during a turn: the message waits here and is delivered when
             // the current one ends, in the order it was typed.
-            queuedTurns.addLast(QueuedTurn(content, attachments))
+            queuedTurns.addLast(QueuedTurn(java.util.UUID.randomUUID().toString(), content, attachments))
+            publishQueue()
             Log.i(TAG, "queued a message: a turn is running (${queuedTurns.size} waiting)")
             return
         }
@@ -748,6 +804,7 @@ class DshChatBackend(
     /** Delivers the next queued message, if any, after a turn ended. */
     private fun deliverQueued() {
         val next = queuedTurns.removeFirstOrNull() ?: return
+        publishQueue()
         if (store.currentConversation.value == null) return
         if (_isStreaming.value) return
         store.attachments.value = next.attachments
@@ -823,6 +880,7 @@ class DshChatBackend(
     override fun stopStreaming() {
         Log.i(TAG, "stopStreaming: cancelling the turn and closing its session")
         queuedTurns.clear()
+        publishQueue()
         activeTurn?.cancel()
         activeTurn = null
         val session = activeSession

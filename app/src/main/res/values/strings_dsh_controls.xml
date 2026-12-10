@@ -54,4 +54,19 @@
     <string name="dsh_compact_text">The conversation so far is summarized and the window starts fresh. Nothing is deleted from the chat.</string>
     <string name="dsh_compact_now">Compact now</string>
     <string name="dsh_close">Close</string>
+
+    <!-- The DSH composer's queue strip -->
+    <string name="dsh_queued_count">%1$d queued · sent after the reply</string>
+    <string name="dsh_queued_remove">Remove from the queue</string>
+
+    <!-- The DSH model picker -->
+    <string name="dsh_model_all">All</string>
+    <string name="dsh_model_search">Search models</string>
+    <string name="dsh_model_none">No model yet: add a provider key.</string>
+    <string name="dsh_model_error">The catalogue could not be read: %1$s</string>
+    <string name="dsh_model_providers_and_keys">Providers &amp; keys</string>
+    <plurals name="dsh_model_count">
+        <item quantity="one">1 model</item>
+        <item quantity="other">%1$d models</item>
+    </plurals>
 </resources>
