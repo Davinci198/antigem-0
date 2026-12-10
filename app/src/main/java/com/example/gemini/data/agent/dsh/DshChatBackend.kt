@@ -423,6 +423,15 @@ class DshChatBackend(
     private val importing = AtomicBoolean(false)
 
     /**
+     * The names of the session files the last listing saw.
+     *
+     * A listing boots Node twice (titles, list) and the store's contents change on every token, so a pass
+     * that only sees the same names would pay two boots to learn nothing. Comparing names is a local
+     * `readdir` on the app's own storage — no proot, no Node.
+     */
+    private var lastListingSignature: Long? = null
+
+    /**
      * One disk merge at a time.
      *
      * The session store is rewritten while the harness works, and a merge is a proot+node boot. Without this
@@ -523,7 +532,24 @@ class DshChatBackend(
         // watcher hit, i.e. while the user is typing.
         backendScope.launch(Dispatchers.IO) {
             try {
-                adoptWorkspacesFromDisk()
+                // A local readdir on the app's own storage: the store keeps one `<id>.json` per session, so the
+                // names say whether a listing could find anything new. Two Node boots are not worth that answer
+                // when nothing changed, and the store's contents change on every token while a turn streams.
+                val sessionsDir = File(
+                    com.example.gemini.data.local.LocalEnvironmentManager.getUbuntuRootDir(application),
+                    DshGuestPaths.DSH_HOME.trimStart('/') + "/storages/session_projcache/sessions",
+                )
+                val signature = sessionsDir.list().orEmpty().sorted().joinToString("|").hashCode().toLong()
+                if (lastListingSignature == signature) {
+                    Log.d(TAG, "session listing skipped: no new session file")
+                    return@launch
+                }
+                val listed = runCatching { DshDiskSessions.list(application) }
+                val disk = listed.getOrDefault(emptyList())
+                // The same list answers the workspace adoption, which used to boot Node a third time.
+                // A failed listing is not remembered, so the next pass tries again.
+                if (listed.isSuccess) lastListingSignature = signature
+                adoptWorkspacesFromDisk(disk)
                 // The page reads the harness's own title cache directly. Replace the hidden block with
                 // each session's first real user line, so its sidebar shows readable, distinct names.
                 // The watcher passes `cleanTitles = false`: this cleanup writes into the same directory the
@@ -532,7 +558,6 @@ class DshChatBackend(
                     val realTitles = runCatching { DshDiskSessions.titles(application) }.getOrDefault(emptyMap())
                     runCatching { DshMaintenance.cleanDiskSessionTitles(application, realTitles) }
                 }
-                val disk = runCatching { DshDiskSessions.list(application) }.getOrDefault(emptyList())
                 // The page's delete panel reads this snapshot; keeping it here avoids a guest call per open.
                 runCatching {
                     DshPageBridge.updateSessions(disk.map { it.id to (it.title ?: it.id.take(12)) })
@@ -574,9 +599,8 @@ class DshChatBackend(
      * Gives every chat that predates per-chat workspaces the directory the harness filed it under, so a
      * chat created in `/root/workspace` does not get looked for in `/root/chat` and declared missing.
      */
-    private suspend fun adoptWorkspacesFromDisk() {
-        val bySession = runCatching { DshDiskSessions.list(application) }.getOrDefault(emptyList())
-            .associateBy { it.id }
+    private suspend fun adoptWorkspacesFromDisk(disk: List<DshDiskSessions.DiskSession>) {
+        val bySession = disk.associateBy { it.id }
         if (bySession.isEmpty()) return
         var changed = false
         _conversations.value = _conversations.value.map { conversation ->
