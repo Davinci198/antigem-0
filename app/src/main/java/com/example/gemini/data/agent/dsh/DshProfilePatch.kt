@@ -659,7 +659,11 @@ internal object DshProfilePatch {
                     append(indent).append("  apiKeyEnv: ").append(provider.apiKeyEnv)
                     append("\n")
                 }
-                if (!provider.api.isNullOrBlank() && provider.api != DshConfigParser.DEFAULT_API) {
+                // A provider the installed catalogue does not describe has to name its protocol even when it
+                // is the default one: `llm-pi-ai` answers "needs an api" otherwise.
+                if (!provider.api.isNullOrBlank() &&
+                    (provider.api != DshConfigParser.DEFAULT_API || !DshProviderPresets.catalogued(provider.id))
+                ) {
                     append(indent).append("  api: ").append(provider.api)
                     append("\n")
                 }
@@ -723,7 +727,9 @@ internal object DshProfilePatch {
         providers.forEach { provider ->
             appendLine("      ${provider.id.trim()}:")
             if (!provider.apiKeyEnv.isNullOrBlank()) appendLine("        apiKeyEnv: ${provider.apiKeyEnv}")
-            if (!provider.api.isNullOrBlank() && provider.api != DshConfigParser.DEFAULT_API) {
+            if (!provider.api.isNullOrBlank() &&
+                (provider.api != DshConfigParser.DEFAULT_API || !DshProviderPresets.catalogued(provider.id))
+            ) {
                 appendLine("        api: ${provider.api}")
             }
             if (!provider.baseUrl.isNullOrBlank()) appendLine("        baseURL: \"${provider.baseUrl}\"")
