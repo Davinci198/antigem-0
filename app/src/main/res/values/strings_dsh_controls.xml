@@ -69,4 +69,9 @@
         <item quantity="one">1 model</item>
         <item quantity="other">%1$d models</item>
     </plurals>
+    <string name="dsh_scan_test">Test</string>
+    <string name="dsh_scan_retest">Retest</string>
+    <string name="dsh_scan_progress">%1$d/%2$d</string>
+    <string name="dsh_scan_counts">%1$d working · %2$d broken</string>
+    <string name="dsh_scan_error">The scan failed: %1$s</string>
 </resources>

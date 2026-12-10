@@ -1,8 +1,11 @@
 package com.example.gemini.ui.dsh
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
@@ -50,6 +54,14 @@ import com.example.gemini.data.agent.dsh.DshModelKeys
 import com.example.gemini.domain.model.AgentKind
 import com.example.gemini.ui.agents.AgentSheetHeader
 import com.example.gemini.ui.components.DshAccent
+import com.example.gemini.ui.components.ScanAmber
+import com.example.gemini.ui.components.ScanFilter
+import com.example.gemini.ui.components.ScanFilterChips
+import com.example.gemini.ui.components.ScanGreen
+import com.example.gemini.ui.components.ScanKind
+import com.example.gemini.ui.components.ScanRed
+import com.example.gemini.ui.components.ScanVerdict
+import com.example.gemini.ui.components.scanKindOf
 
 /**
  * The harness's model picker: exactly the routes this DSH home can run, grouped by provider, with a filter.
@@ -68,7 +80,13 @@ fun DshModelSheet(
     val selected by backend.selectedModelId.collectAsState()
     val refreshing by backend.isRefreshingModels.collectAsState()
     val error by backend.modelsError.collectAsState()
+    val scanning by backend.isScanning.collectAsState()
+    val scanningProvider by backend.scanningProvider.collectAsState()
+    val scanProgress by backend.scanProgress.collectAsState()
+    val scanError by backend.scanError.collectAsState()
     var query by remember { mutableStateOf("") }
+    // All / working / broken, the same three the other agents' pickers show after a scan.
+    var scanFilter by remember { mutableStateOf(ScanFilter.ALL) }
     // The provider chip last picked ("" = All). A provider that disappears falls back to All.
     var filter by remember { mutableStateOf("") }
 
@@ -92,6 +110,22 @@ fun DshModelSheet(
                 refreshing = refreshing,
                 onRefresh = { backend.refreshModels() }
             )
+
+            val scanned = models.mapNotNull { backend.verdictFor(it.id) }
+            val scanCounts = mapOf(
+                ScanFilter.ALL to models.size,
+                ScanFilter.WORKING to scanned.count { it.ok },
+                ScanFilter.BROKEN to scanned.count { !it.ok },
+            )
+            if (scanned.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                ScanFilterChips(
+                    filter = scanFilter,
+                    counts = scanCounts,
+                    accent = DshAccent,
+                    onFilterChange = { scanFilter = it },
+                )
+            }
 
             val byProvider = remember(models) {
                 models.groupBy { DshModelKeys.provider(it.id, it.description) }
@@ -136,19 +170,33 @@ fun DshModelSheet(
                     modifier = Modifier.padding(vertical = 6.dp)
                 )
             }
-            val shown = remember(byProvider, query, shownProvider) {
-                byProvider
-                    .filterKeys { shownProvider.isEmpty() || it == shownProvider }
-                    .mapValues { (_, list) ->
-                        list.filter { m ->
-                            query.isBlank() ||
-                                m.displayName.contains(query, true) ||
-                                m.id.contains(query, true) ||
-                                m.description.contains(query, true)
+            scanError?.let {
+                Text(
+                    stringResource(R.string.dsh_scan_error, it),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+            }
+            // No remember: each row's verdict is read from the shared scan store, and the filter must
+            // follow a verdict that arrives while the sheet is open.
+            val shown = byProvider
+                .filterKeys { shownProvider.isEmpty() || it == shownProvider }
+                .mapValues { (_, list) ->
+                    list.filter { m ->
+                        val matchesQuery = query.isBlank() ||
+                            m.displayName.contains(query, true) ||
+                            m.id.contains(query, true) ||
+                            m.description.contains(query, true)
+                        val verdict = backend.verdictFor(m.id)
+                        matchesQuery && when (scanFilter) {
+                            ScanFilter.WORKING -> verdict?.ok == true
+                            ScanFilter.BROKEN -> verdict != null && !verdict.ok
+                            ScanFilter.ALL -> true
                         }
                     }
-                    .filterValues { it.isNotEmpty() }
-            }
+                }
+                .filterValues { it.isNotEmpty() }
             if (models.isEmpty() && !refreshing) {
                 Text(
                     stringResource(R.string.dsh_model_none),
@@ -159,13 +207,50 @@ fun DshModelSheet(
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
                 shown.forEach { (provider, list) ->
                     item(key = "provider:$provider") {
-                        Text(
-                            "${list.first().description.ifBlank { DshModelKeys.providerLabel(provider) }} · ${list.size}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = DshAccent,
-                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp, start = 4.dp)
-                        )
+                        val groupVerdicts = list.mapNotNull { backend.verdictFor(it.id) }
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp, start = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "${list.first().description.ifBlank { DshModelKeys.providerLabel(provider) }} · ${list.size}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DshAccent,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            when {
+                                scanningProvider == provider -> Text(
+                                    stringResource(R.string.dsh_scan_progress, scanProgress.first, scanProgress.second),
+                                    fontSize = 10.5.sp,
+                                    color = DshAccent,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                groupVerdicts.isNotEmpty() -> Text(
+                                    stringResource(
+                                        R.string.dsh_scan_counts,
+                                        groupVerdicts.count { it.ok },
+                                        groupVerdicts.count { !it.ok }
+                                    ),
+                                    fontSize = 10.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(
+                                onClick = { backend.scanProvider(provider, force = groupVerdicts.isNotEmpty()) },
+                                enabled = !scanning,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    stringResource(
+                                        if (groupVerdicts.isNotEmpty()) R.string.dsh_scan_retest else R.string.dsh_scan_test
+                                    ),
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
                     }
                     items(list, key = { it.id }) { model ->
                         val isOn = model.id == selected
@@ -203,6 +288,26 @@ fun DshModelSheet(
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                backend.verdictFor(model.id)?.let { verdict ->
+                                    val kind = scanKindOf(verdict.ok, verdict.status, verdict.error)
+                                    Spacer(Modifier.width(6.dp))
+                                    Box(
+                                        Modifier.size(8.dp).background(
+                                            when {
+                                                kind == ScanKind.OK -> ScanGreen
+                                                kind.isBroken -> ScanRed
+                                                else -> ScanAmber
+                                            },
+                                            CircleShape
+                                        )
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        ScanVerdict(kind, verdict.latency_ms, verdict.status, verdict.error).badge(),
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                                     )
                                 }
                                 if (isOn) {

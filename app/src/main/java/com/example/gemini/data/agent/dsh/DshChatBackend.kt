@@ -163,6 +163,92 @@ class DshChatBackend(
     private val _modelsError = MutableStateFlow<String?>(null)
     val modelsError: StateFlow<String?> = _modelsError.asStateFlow()
 
+    // ── model scan (Mobile-Harness' probe, ported to a direct HTTP call) ─────────────────────────────
+    /** Verdicts are shared with the other agents' pickers: same models, same endpoint, one answer. */
+    private val scanStore by lazy { com.example.gemini.ui.claude.ModelScanStore.shared(application) }
+
+    private val _isScanning = MutableStateFlow(false)
+    val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
+
+    /** Provider a running scan is limited to. */
+    private val _scanningProvider = MutableStateFlow<String?>(null)
+    val scanningProvider: StateFlow<String?> = _scanningProvider.asStateFlow()
+
+    /** Models probed so far, out of the provider's total. */
+    private val _scanProgress = MutableStateFlow(0 to 0)
+    val scanProgress: StateFlow<Pair<Int, Int>> = _scanProgress.asStateFlow()
+
+    private val _scanError = MutableStateFlow<String?>(null)
+    val scanError: StateFlow<String?> = _scanError.asStateFlow()
+
+    /** The last verdict for a picker id (`provider|model`), or null when it was never scanned. */
+    fun verdictFor(modelId: String): com.example.gemini.data.agent.claude.ClaudeProviderTestResult? =
+        scanStore.verdict(providerOf(modelId), modelOf(modelId))
+
+    /**
+     * Probes every model of [providerId] with one tiny completion and records what answered.
+     *
+     * A model listed by the provider's `/models` is not necessarily a working one, so this is the only
+     * answer to "which of these can I actually run". Verdicts are sticky: only models without one are
+     * probed, and [force] re-probes the whole provider.
+     */
+    fun scanProvider(providerId: String, force: Boolean = false) {
+        if (_isScanning.value) return
+        backendScope.launch {
+            _isScanning.value = true
+            _scanningProvider.value = providerId
+            _scanError.value = null
+            try {
+                val provider = catalog.providers().firstOrNull { it.id == providerId }
+                if (provider == null) {
+                    _scanError.value = "No provider $providerId is declared in DSH."
+                    return@launch
+                }
+                val base = provider.baseUrl.orEmpty()
+                if (base.isBlank()) {
+                    _scanError.value = "DSH does not know an endpoint for $providerId."
+                    return@launch
+                }
+                if (!DshModelScan.probeable(provider.api)) {
+                    _scanError.value = "$providerId speaks ${provider.api}; only OpenAI-compatible routes can be probed."
+                    return@launch
+                }
+                val key = provider.key.ifBlank { prefs.keyFor(providerId) }
+                    .ifBlank { prefs.route.value.takeIf { it.provider == providerId }?.apiKey.orEmpty() }
+                val models = _availableModels.value.map { it.id }
+                    .filter { providerOf(it) == providerId }
+                    .map { modelOf(it) }
+                if (models.isEmpty()) return@launch
+                if (force) scanStore.clearProviders(listOf(providerId))
+                val pending = if (force) models else models.filter { scanStore.verdict(providerId, it) == null }
+                _scanProgress.value = (models.size - pending.size) to models.size
+                if (pending.isEmpty()) return@launch
+                DshModelScan.scan(base, key, provider.api, pending) { modelId, verdict ->
+                    scanStore.recordProgress(
+                        providerId,
+                        modelId,
+                        com.example.gemini.data.agent.claude.ClaudeProviderTestResult(
+                            ok = verdict.ok,
+                            status = verdict.status,
+                            latency_ms = verdict.latencyMs,
+                            model = modelId,
+                            error = verdict.error,
+                        ),
+                        // The endpoint is written too, so an agent that knows it under another id
+                        // reads the same verdict instead of scanning it again.
+                        base,
+                    )
+                    _scanProgress.value = (_scanProgress.value.first + 1) to models.size
+                }
+            } catch (t: Throwable) {
+                _scanError.value = t.message ?: t.javaClass.simpleName
+            } finally {
+                _isScanning.value = false
+                _scanningProvider.value = null
+            }
+        }
+    }
+
     /** True when the payload and its Node runtime are on disk inside the container. */
     private val _isInstalled = MutableStateFlow(false)
     val isInstalled: StateFlow<Boolean> = _isInstalled.asStateFlow()

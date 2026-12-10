@@ -68,4 +68,9 @@
         <item quantity="few">%1$d modele</item>
         <item quantity="other">%1$d de modele</item>
     </plurals>
+    <string name="dsh_scan_test">Testează</string>
+    <string name="dsh_scan_retest">Retestează</string>
+    <string name="dsh_scan_progress">%1$d/%2$d</string>
+    <string name="dsh_scan_counts">%1$d funcționale · %2$d defecte</string>
+    <string name="dsh_scan_error">Scanarea a eșuat: %1$s</string>
 </resources>
