@@ -162,7 +162,7 @@ fun ChatScreen(
                 Lifecycle.Event.ON_STOP -> {
                     // Hundreds of megabytes per harness and no turn to serve: a backgrounded app keeps
                     // neither. Browser access is the one case where the web harness is still needed.
-                    viewModel.dshBackend.releaseWarmSoon(60_000)
+                    viewModel.dshBackend.releaseWarmSoon()
                     if (!com.example.gemini.data.agent.dsh.DshPreferences(context).web.value) {
                         com.example.gemini.data.agent.dsh.DshWebServer.stopAfter(
                             120_000,

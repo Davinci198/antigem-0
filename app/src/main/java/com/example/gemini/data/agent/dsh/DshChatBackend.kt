@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -1626,7 +1627,7 @@ class DshChatBackend(
      * A Node harness is the largest thing this app holds, and a backgrounded app serves no turn from it.
      * A running turn is not cut: [dropWarm] defers until the turn ends.
      */
-    fun releaseWarmSoon(delayMs: Long = 60_000) {
+    fun releaseWarmSoon(delayMs: Long = 5 * 60_000) {
         warmReleaseJob?.cancel()
         warmReleaseJob = backendScope.launch {
             delay(delayMs)
@@ -2211,12 +2212,25 @@ class DshChatBackend(
                     // prompt dies with "SDK server is not initialized". Lines are a SharedFlow, so watching them here
                     // does not steal the copy the turn collects later.
                     runCatching {
-                        session.send(
-                            DshProtocol.initializeFrame(cwd = workspace, provider = route.provider, model = route.model),
-                        )
                         val parser = DshSdkParser(conversation.sessionId)
+                        // Subscribe before the frame leaves. `lines` is a SharedFlow with no replay, so the
+                        // harness's answer to an `initialize` sent first was dropped: the prewarm then waited
+                        // its whole 180 s timeout, and the first message of the chat waited with it. The log
+                        // showed exactly that — "recv result" at +27 s, "no answer to initialize" at +180 s.
+                        // `onSubscription` runs once the collector is attached and before any value is
+                        // read, so the frame cannot be answered into a gap the flow does not replay.
                         val answered = withTimeoutOrNull(PREWARM_READY_MS) {
-                            session.lines.first { line: String -> parser.parse(line) is DshEvent.Initialized }
+                            session.lines
+                                .onSubscription {
+                                    session.send(
+                                        DshProtocol.initializeFrame(
+                                            cwd = workspace,
+                                            provider = route.provider,
+                                            model = route.model,
+                                        ),
+                                    )
+                                }
+                                .first { line: String -> parser.parse(line) is DshEvent.Initialized }
                         }
                         if (answered != null) {
                             warm = WarmSession(conversation.id, route, workspace, session, ready = true)
