@@ -550,6 +550,23 @@ fun DshWebScreen(
         }
     }
 
+    // The app going to the background is not "this page is not visible": it is still the current
+    // screen, so the effect above keeps it resumed and the harness GUI keeps running its JS behind a
+    // locked phone. Pausing here is what that effect already does when the chat takes the screen.
+    val appLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(appLifecycle, isVisible) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            val page = DshWebRetained.page()
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> page?.onPause()
+                androidx.lifecycle.Lifecycle.Event.ON_START -> if (isVisible) page?.onResume()
+                else -> Unit
+            }
+        }
+        appLifecycle.lifecycle.addObserver(observer)
+        onDispose { appLifecycle.lifecycle.removeObserver(observer) }
+    }
+
     // A harness that boots but never announces its URL (a hang under proot is
     // real: the install verification did exactly that) must fail visibly
     // instead of spinning forever. A process that dies early (a bad

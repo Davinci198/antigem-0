@@ -152,8 +152,25 @@ fun ChatScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.onAppForegrounded()
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    viewModel.onAppForegrounded()
+                    // A release scheduled while the app was away no longer applies.
+                    viewModel.dshBackend.cancelWarmRelease()
+                    com.example.gemini.data.agent.dsh.DshWebServer.cancelScheduledStop()
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    // Hundreds of megabytes per harness and no turn to serve: a backgrounded app keeps
+                    // neither. Browser access is the one case where the web harness is still needed.
+                    viewModel.dshBackend.releaseWarmSoon(60_000)
+                    if (!com.example.gemini.data.agent.dsh.DshPreferences(context).web.value) {
+                        com.example.gemini.data.agent.dsh.DshWebServer.stopAfter(
+                            120_000,
+                            "the app went to the background",
+                        )
+                    }
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

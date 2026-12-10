@@ -617,7 +617,16 @@ class DshChatBackend(
         refreshModels()
     }
 
-    override fun onAppForegrounded() {
+    override fun onAppForegrounded() = onAppForegrounded(prewarm = false)
+
+    /**
+     * The same refresh, with the warm process only when the chat in front is this agent's.
+     *
+     * Foregrounding used to prewarm a ~400 MB Node process whatever chat was open, so opening the app on
+     * an Antigravity chat (or the start screen) paid for a harness nobody was about to use. The process
+     * still starts on the first message, which is the only moment it is needed.
+     */
+    fun onAppForegrounded(prewarm: Boolean) {
         refreshInstallState()
         refreshModels()
         // A chat carried on in DSH's own web page — or in a terminal inside the container — is
@@ -626,7 +635,7 @@ class DshChatBackend(
         // Guarded so a foreground that changed nothing costs one directory listing.
         if (!importing.get()) importSessionsFromDisk()
         store.currentConversation.value?.let { mergeDiskTranscript(it) }
-        prewarmForCurrentChat()
+        if (prewarm) prewarmForCurrentChat()
     }
 
     fun detach() {
@@ -1608,9 +1617,37 @@ class DshChatBackend(
      * Without this a Node runtime, its plugins and the model connection stayed alive until the app
      * died, which is what upstream's idle stop exists to prevent.
      */
+    /** Set when the app went to the background: closes the warm harness unless the app comes back first. */
+    private var warmReleaseJob: Job? = null
+
+    /**
+     * Closes the warm harness after [delayMs], for a screen nobody is looking at.
+     *
+     * A Node harness is the largest thing this app holds, and a backgrounded app serves no turn from it.
+     * A running turn is not cut: [dropWarm] defers until the turn ends.
+     */
+    fun releaseWarmSoon(delayMs: Long = 60_000) {
+        warmReleaseJob?.cancel()
+        warmReleaseJob = backendScope.launch {
+            delay(delayMs)
+            if (_isStreaming.value) return@launch
+            Log.i(TAG, "background release: closing the warm harness after ${delayMs / 1000}s")
+            dropWarm()
+        }
+    }
+
+    /** The app is back in front: the pending background release no longer applies. */
+    fun cancelWarmRelease() {
+        warmReleaseJob?.cancel()
+        warmReleaseJob = null
+    }
+
     private fun scheduleIdleStop() {
         idleStopJob?.cancel()
-        val minutes = prefs.idleStopMinutesNow()
+        // The user's setting also governs the web harness, where a longer window is useful. The chat's
+        // process is the expensive one (~400 MB of Node), and ten minutes is long enough that a pause in
+        // the conversation does not cost a boot.
+        val minutes = prefs.idleStopMinutesNow().let { if (it <= 0) 0 else minOf(it, 10) }
         if (minutes <= 0) return
         idleStopJob = backendScope.launch {
             delay(minutes * 60_000L)

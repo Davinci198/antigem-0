@@ -155,6 +155,22 @@ object DshWebServer {
         }
     }
 
+    /** A stop requested for a moment in the future (the app went to the background); cancel on return. */
+    private var scheduledStop: Job? = null
+
+    fun stopAfter(delayMs: Long, reason: String) {
+        scheduledStop?.cancel()
+        scheduledStop = idleScope.launch {
+            delay(delayMs)
+            if (isRunning()) stopNow(reason)
+        }
+    }
+
+    fun cancelScheduledStop() {
+        scheduledStop?.cancel()
+        scheduledStop = null
+    }
+
     @Volatile
     private var current: DshWebServerInstance? = null
 

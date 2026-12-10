@@ -394,7 +394,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
         }
         if (AgentKind.HERMES in enabledAgents.value) hermesBackend.onAppForegrounded()
         if (isOpenCodeEnabled) openCodeBackend.onAppForegrounded()
-        if (isDshEnabled) dshBackend.onAppForegrounded()
+        // Only a DSH chat in front makes the harness worth prewarming; the sessions still refresh otherwise.
+        if (isDshEnabled) dshBackend.onAppForegrounded(prewarm = activeAgent.value == AgentKind.DEEPSEEK_HARNESS)
     }
     fun onProjectChanged(projectPath: String) = agyBackend.onProjectChanged(projectPath)
     fun onUserStartedTyping() = agyBackend.onUserStartedTyping()

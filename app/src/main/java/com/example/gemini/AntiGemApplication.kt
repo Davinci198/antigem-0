@@ -94,8 +94,12 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory {
             // where the flag never landed, and it is the same fact.
             val pageProfile = java.io.File(home, "profiles/web").isDirectory
             val used = prefs.webPageUsed() || pageProfile
-            Log.i("DshPrewarm", "page used=$used (pref=${prefs.webPageUsed()}, profile=$pageProfile)")
-            if (used) {
+            // Browser access is the only reason a web harness has to run without the page open: it is the
+            // server the browser talks to. Without it, a page that was opened once used to keep a ~380 MB
+            // Node process alive from every cold start, for a page nobody had opened.
+            val browserAccess = prefs.web.value
+            Log.i("DshPrewarm", "page used=$used browserAccess=$browserAccess (pref=${prefs.webPageUsed()}, profile=$pageProfile)")
+            if (used && browserAccess) {
                 CoroutineScope(Dispatchers.IO).launch {
                     // Let the first frame and the saved state load first: the boot is CPU-heavy and would
                     // otherwise compete with the screen the user actually opened.
