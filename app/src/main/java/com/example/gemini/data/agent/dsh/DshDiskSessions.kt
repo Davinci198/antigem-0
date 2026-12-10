@@ -3,6 +3,7 @@ package com.example.gemini.data.agent.dsh
 import android.content.Context
 import android.util.Log
 import com.example.gemini.data.local.LocalEnvironmentManager
+import com.example.gemini.domain.model.TokenUsage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -671,4 +672,26 @@ object DshDiskSessions {
           process.stdout.write(JSON.stringify({ total: messages.length, messages: window }));
         }
     """.trimIndent()
+}
+
+/**
+ * The reply summary a stored assistant record carries, when the harness recorded one.
+ *
+ * A record that reports no accounting (an older harness, an adapter that sends none) answers null instead of a row
+ * of zeroes. The duration is the time between the bracketing `step/start` and the completion instant: the harness
+ * stores timestamps, never a duration.
+ */
+internal fun DshDiskSessions.DiskMessage.tokenUsageOrNull(): TokenUsage? {
+    val step = usage ?: return null
+    val total = step.inputTokens + step.outputTokens + step.cacheReadTokens + step.cacheWriteTokens
+    if (total <= 0) return null
+    return TokenUsage(
+        promptTokens = step.inputTokens,
+        outputTokens = step.outputTokens,
+        cachedTokens = step.cacheReadTokens,
+        cacheCreationTokens = step.cacheWriteTokens,
+        totalTokens = total,
+        durationMs = if (stepStartMs > 0 && timeMs > stepStartMs) timeMs - stepStartMs else 0L,
+        model = model,
+    )
 }

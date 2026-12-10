@@ -461,6 +461,7 @@ class DshChatBackend(
                     conversationId = conversation.id,
                     role = if (message.role == "assistant") MessageRole.ASSISTANT else MessageRole.USER,
                     content = message.text,
+                    tokenUsage = message.tokenUsageOrNull(),
                 )
             }
             writeMessages(conversation.id, messages)
@@ -2084,6 +2085,7 @@ class DshChatBackend(
                     conversationId = conversation.id,
                     role = if (message.role == "assistant") MessageRole.ASSISTANT else MessageRole.USER,
                     content = message.text,
+                    tokenUsage = message.tokenUsageOrNull(),
                 )
             }
             val first = current.firstOrNull()
