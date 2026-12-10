@@ -214,11 +214,19 @@ class DshChatBackend(
                     _scanError.value = "$providerId speaks ${provider.api}; only OpenAI-compatible routes can be probed."
                     return@launch
                 }
-                val key = provider.key.ifBlank { prefs.keyFor(providerId) }
+                val typed = prefs.keyFor(providerId)
+                val key = typed.ifBlank { provider.key }
                     .ifBlank { prefs.route.value.takeIf { it.provider == providerId }?.apiKey.orEmpty() }
                 // A probe with no key comes back 401 from the provider, which reads as "your key is wrong" when
-                // the truth is "there is no key here". The length is logged, never the value.
-                Log.i(TAG, "scan $providerId: key ${if (key.isBlank()) "missing" else "present (${key.length} chars)"}")
+                // the truth is "there is no key here". The length and the source are logged, never the value.
+                Log.i(
+                    TAG,
+                    "scan $providerId: key " + if (key.isBlank()) {
+                        "missing"
+                    } else {
+                        "present (${key.length} chars, ${if (typed.isNotBlank()) "settings" else "stored"})"
+                    },
+                )
                 if (key.isBlank()) {
                     _scanError.value = "No key is stored for $providerId, so the probe would only come back 401. " +
                         "Add one under Providers & models."
