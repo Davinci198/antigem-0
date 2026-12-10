@@ -188,7 +188,7 @@ object Troubleshoot {
         }
 
         onStep(T.stepAgents)
-        sections += agentSections(f)
+        sections += agentSections(f, app)
 
         onStep(T.stepLogs)
         sections += processSection(f)
@@ -641,7 +641,7 @@ object Troubleshoot {
 
     // ---- agents ---------------------------------------------------------------------------------------------------
 
-    private suspend fun agentSections(f: Facts): List<Section> = coroutineScope {
+    private suspend fun agentSections(f: Facts, context: Context): List<Section> = coroutineScope {
         val T = TroubleshootTexts
         val reachable = f.healthDirect?.ok == true && f.statusCode == 200
         val client = AgyBridgeService.instance.client.newBuilder()
@@ -652,7 +652,14 @@ object Troubleshoot {
             async {
                 val on = kind in f.agentsOn
                 val json = if (on && reachable) get(client, f.bridgeUrl + path).let { (code, body) ->
-                    if (code == 200) runCatching { JSONObject(body) }.getOrNull() else JSONObject().put("error", if (code == 0) body else "HTTP $code")
+                    val parsed = runCatching { JSONObject(body) }.getOrNull()
+                    when {
+                        code == 200 -> parsed
+                        // This build's bridge answers /api/dsh/* with 503 {"unsupported":true,…}: the harness
+                        // runs inside the app, so that body is the answer, not an HTTP failure to report.
+                        parsed != null && parsed.optBoolean("unsupported") -> parsed
+                        else -> JSONObject().put("error", if (code == 0) body else "HTTP $code")
+                    }
                 } else null
                 kind to json
             }
@@ -662,6 +669,14 @@ object Troubleshoot {
                 rows += Row(T.state, T.turnedOff)
             } else if (json == null) {
                 rows += Row(T.state, T.bridgeNotReachable, Level.WARN)
+            } else if (json.optBoolean("unsupported")) {
+                // The bridge does not serve DSH in this build; the harness runs in the app. Report what the
+                // app itself knows instead of "not installed" for a route the bridge never implemented.
+                rows += Row(T.state, T.runsInTheApp)
+                val local = runCatching { com.example.gemini.data.local.AgentProvisioner.installedDshVersion(context) }.getOrNull()
+                rows += Row(T.installed, if (!local.isNullOrBlank()) local else T.no,
+                    if (!local.isNullOrBlank()) Level.OK else Level.WARN)
+                json.str("reason").takeIf { it.isNotBlank() }?.let { rows += Row(T.detail, mask(it)) }
             } else {
                 val installed = json.optBoolean("installed", json.has("version"))
                 rows += Row(T.installed, if (installed) T.yes else T.no, if (installed) Level.OK else Level.WARN)
@@ -801,13 +816,21 @@ object Troubleshoot {
             else Finding(Level.INFO, T.fProxyTitle(proxyText(proxy)), T.fProxyDetail)
         }
         if (reachable && f.statusCode == 401) out += Finding(Level.BAD, T.fTokenTitle, T.fTokenDetail, T.fTokenFix, Action.RESTART_SERVER)
+        // The bridge reports its own API version ("2.0.0"), not the app's, so comparing the two warned
+        // "an older bridge is running" on every healthy install (app 1.4.35 vs bridge 2.0.0). What "older"
+        // means here is a process that started before the binary this app ships, which is exactly the case
+        // "restart the server" fixes.
         val bridgeVersion = rep?.optJSONObject("bridge")?.str("version") ?: f.statusJson?.str("version").orEmpty()
-        if (bridgeVersion.isNotBlank() && bridgeVersion != BuildConfig.VERSION_NAME && !f.remote) {
-            out += Finding(Level.WARN, T.fOldBridgeTitle, T.fOldBridgeDetail(bridgeVersion, BuildConfig.VERSION_NAME), T.fOldBridgeFix, Action.RESTART_SERVER)
+        val binaryWritten = f.bridgeBinary?.takeIf { it.isFile }?.lastModified() ?: 0L
+        val processStarted = f.bridgeProcs.firstOrNull()?.pid?.let { processStartMs(it) } ?: 0L
+        if (!f.remote && binaryWritten > 0 && processStarted > 0 && processStarted < binaryWritten) {
+            out += Finding(Level.WARN, T.fOldBridgeTitle, T.fOldBridgeDetail(bridgeVersion, time(processStarted)), T.fOldBridgeFix, Action.RESTART_SERVER)
         }
         if (reachable && f.statusCode == 200 && f.wsError != null) out += Finding(Level.WARN, T.fWsTitle, f.wsError.orEmpty(), T.fRestartFix, Action.RESTART_SERVER)
         if (reachable && f.statusCode == 200 && !f.appConnected) out += Finding(Level.WARN, T.fAppOfflineTitle, T.fAppOfflineDetail, T.fAppOfflineFix, Action.RESTART_SERVER)
-        if (reachable && f.statusCode == 200 && rep == null && f.reportUnsupported) out += Finding(Level.INFO, T.fOldReportTitle, "", T.fOldReportFix, Action.RESTART_SERVER)
+        // No finding for a bridge without /api/debug/report: this bridge never had that endpoint, so the
+        // old "the running bridge is too old for the full check" was permanent noise. Everything the report
+        // used to add is gathered app-side (status, /proc, logcat), and the sections below still run.
         if (f.localPhone && f.bridgeProcs.size > 1) out += Finding(Level.WARN, T.fTwoBridgesTitle, f.bridgeProcs.joinToString { "pid ${it.pid}" }, T.fTwoBridgesFix, Action.RESTART_SERVER)
         agy?.optJSONArray("other_bridges")?.objects()?.takeIf { it.isNotEmpty() && !(f.localPhone && f.bridgeProcs.size > 1) }?.let { list ->
             out += Finding(Level.WARN, T.fTwoBridgesTitle, list.joinToString { "pid ${it.optInt("pid")}" }, T.fTwoBridgesFix, Action.RESTART_SERVER)
@@ -870,6 +893,8 @@ object Troubleshoot {
         for (kind in listOf(AgentKind.CLAUDE, AgentKind.OPENCODE, AgentKind.DEEPSEEK_HARNESS, AgentKind.AGY)) {
             if (kind !in f.agentsOn) continue
             val json = f.agents[kind] ?: continue
+            // "This bridge runs DSH in the app" is the normal answer here, not something to install.
+            if (json.optBoolean("unsupported")) continue
             val installed = json.optBoolean("installed", json.has("version"))
             if (!installed) out += Finding(Level.WARN, T.fAgentMissingTitle(agentName(kind)), json.str("error").let(::mask), T.fAgentMissingFix, Action.OPEN_AGENTS)
             else json.str("error").takeIf { it.isNotBlank() }?.let { out += Finding(Level.WARN, "${agentName(kind)}: ${mask(it).take(200)}") }
@@ -1042,10 +1067,31 @@ object Troubleshoot {
         val f = when {
             path == "~" -> home
             path.startsWith("~/") -> File(home, path.removePrefix("~/"))
+            // The app's default is the path the guest sees: `/antigem/bin` is a bind of the app's own bin
+            // directory, so `File("/antigem/bin/agy_ide_bridge")` looked for a directory that exists only
+            // inside proot and reported "the bridge program is missing" while that bridge was running.
+            path == "/antigem" || path.startsWith("/antigem/") ->
+                File(LocalEnvironmentManager.getPrefixDir(context), path.removePrefix("/antigem").removePrefix("/"))
             else -> File(path)
         }
         return runCatching { f.canonicalFile }.getOrDefault(f)
     }
+
+    /**
+     * When [pid] started, in epoch milliseconds, from `/proc/<pid>/stat`.
+     *
+     * Field 22 is `starttime` in ticks since boot, and `/proc/uptime` says how long the boot has been.
+     * Used to tell a bridge process that predates the binary the app ships from a current one: the
+     * bridge reports its own API version ("2.0.0"), which says nothing about which build is running.
+     */
+    private fun processStartMs(pid: Int): Long = runCatching {
+        val stat = File("/proc/$pid/stat").readText()
+        // `comm` is in parentheses and may contain spaces: everything after the last ')' is fields 3…
+        val fields = stat.substring(stat.lastIndexOf(')') + 2).split(' ')
+        val ticks = fields[19].toLong()
+        val uptimeSeconds = File("/proc/uptime").readText().substringBefore(' ').toDouble()
+        System.currentTimeMillis() - ((uptimeSeconds - ticks / 100.0) * 1000).toLong()
+    }.getOrDefault(0L)
 
     private fun proxyText(p: Proxy): String =
         (p.address() as? InetSocketAddress)?.let { "${it.hostString}:${it.port}" } ?: p.address().toString()

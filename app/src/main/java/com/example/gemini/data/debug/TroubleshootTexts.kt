@@ -93,7 +93,7 @@ object TroubleshootTexts {
     fun fNotRunningDetail(state: Any? = null): String = "No agy_ide_bridge process runs on this phone. Server state: ${state}."
     val fNotRunningFix: String = "Restart the server. If it stops again, the Server log below says why."
     val fNotRunningTitle: String = "The bridge is not running"
-    fun fOldBridgeDetail(bridge: Any? = null, app: Any? = null): String = "Bridge ${bridge}, app ${app}."
+    fun fOldBridgeDetail(bridge: Any? = null, started: Any? = null): String = "Bridge ${bridge}, running since ${started} — the app ships a newer one."
     val fOldBridgeFix: String = "Restart the server so this version's bridge runs."
     val fOldBridgeTitle: String = "An older bridge is running"
     val fOldReportFix: String = "Restart the server, then run the check again."
@@ -149,6 +149,9 @@ object TroubleshootTexts {
     val hubStatus: String = "Hub status"
     val hubTest: String = "Test request to the hub"
     val installed: String = "Installed"
+    /** The bridge's answer when the agent runs inside the app instead of on the bridge. */
+    val runsInTheApp: String = "Runs in the app (the bridge does not serve it)"
+    val detail: String = "Detail"
     val internet: String = "Internet"
     val internetNotConfirmed: String = "Not confirmed by Android"
     val internetWorks: String = "Works (checked by Android)"
