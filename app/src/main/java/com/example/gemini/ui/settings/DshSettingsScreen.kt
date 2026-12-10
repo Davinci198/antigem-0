@@ -146,7 +146,8 @@ fun DshSettingsPageScreen(page: com.example.gemini.ui.dsh.DshSettingsPage, onBac
     } else {
         com.example.gemini.ui.dsh.DshSettingsScreen(
             ctl, page,
-            onOpenLegacy = { legacy = true }
+            onOpenLegacy = { legacy = true },
+            prefs = prefs
         )
     }
 }

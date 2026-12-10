@@ -191,7 +191,9 @@ fun DshSettingsScreen(
     onBack: () -> Unit = {},
     onOpenRea: () -> Unit = {},
     onOpenReaGroups: () -> Unit = {},
-    onOpenLegacy: () -> Unit = {}
+    onOpenLegacy: () -> Unit = {},
+    /** The app's own DSH settings; the Browser page reads and writes them instead of the bridge's config. */
+    prefs: DshPreferences? = null
 ) {
     when (page) {
         DshSettingsPage.PROVIDERS -> DshProvidersPage(ctl)
@@ -199,7 +201,7 @@ fun DshSettingsScreen(
         DshSettingsPage.PLUGINS -> DshPluginsPage(ctl)
         DshSettingsPage.SKILLS -> DshSkillsSectionPage(onBack)
         DshSettingsPage.SERVER -> DshServerPage(ctl, onOpenLegacy)
-        DshSettingsPage.BROWSER -> DshBrowserPage(ctl)
+        DshSettingsPage.BROWSER -> DshBrowserPage(ctl, prefs)
         DshSettingsPage.PERMISSIONS -> DshPermissionsPage(ctl)
     }
 }
@@ -469,13 +471,14 @@ private fun Fact(label: String, value: String, ok: Boolean) {
 
 /** Browser access on / off, and the link. */
 @Composable
-private fun DshBrowserPage(ctl: DshSettingsController) {
-    val config by ctl.settings.config.collectAsState()
-    val restartPending by ctl.settings.restartPending.collectAsState()
-    var saving by remember { mutableStateOf(false) }
+private fun DshBrowserPage(ctl: DshSettingsController, prefs: DshPreferences?) {
+    // The fork's bridge answers /api/dsh/config with 503 ("This bridge build runs DeepSeek Harness sessions
+    // in the app"), so `config` never arrived: the switch was disabled and the button below it never showed.
+    // The setting the harness and `dsh web` actually read is the app's own, so the page reads and writes that.
+    val local = prefs ?: DshPreferences(LocalContext.current)
+    val on by local.web.collectAsState()
+    val savedPort by local.webPort.collectAsState()
     var showLink by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { ctl.settings.load() }
-    val on = config?.web == true
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ClaudeCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -485,21 +488,22 @@ private fun DshBrowserPage(ctl: DshSettingsController) {
                 }
                 Spacer(Modifier.width(8.dp))
                 Switch(
-                    checked = on, enabled = config != null && !saving,
+                    checked = on, enabled = true,
                     onCheckedChange = { v ->
-                        saving = true
-                        ctl.settings.setWeb(v) { err ->
-                            saving = false
-                            err?.let { AppToastHelper.showToast(it, ChatToastType.ERROR) }
-                        }
+                        local.setWeb(v)
+                        // Off means nothing is waiting for the page: the guest process (~380 MB) goes now
+                        // instead of after its idle timeout.
+                        if (!v) DshWebServer.stopNow("browser access was turned off")
                     },
                     colors = SwitchDefaults.colors(checkedTrackColor = DshAccent),
                     // TalkBack: which one this turns on or off
                     modifier = Modifier.semantics { contentDescription = DshL.dsh.settings.browserAccess }
                 )
             }
-            config?.web_port?.takeIf { on && it > 0 }?.let { DshMuted(DshL.dsh.settings.address127001Value(it), Modifier.padding(top = 6.dp)) }
-            if (restartPending) DshMuted(DshL.dsh.settings.appliesWhenDeepseekHarnessRestartsIt, Modifier.padding(top = 6.dp))
+            // The port the guest is listening on now, or the one it was saved with before it started.
+            val port = DshWebServer.url()?.let { runCatching { java.net.URI(it).port }.getOrNull() }
+                ?: savedPort
+            if (on && port > 0) DshMuted(DshL.dsh.settings.address127001Value(port), Modifier.padding(top = 6.dp))
             if (on) {
                 Spacer(Modifier.height(10.dp))
                 Button(
@@ -515,7 +519,7 @@ private fun DshBrowserPage(ctl: DshSettingsController) {
             DshMuted(DshL.dsh.settings.withTheServerOnAnotherMachine)
         }
     }
-    if (showLink) DshBrowserLinkDialog(ctl) { showLink = false }
+    if (showLink) DshBrowserLinkDialog(ctl, local) { showLink = false }
 }
 
 /**
@@ -523,7 +527,7 @@ private fun DshBrowserPage(ctl: DshSettingsController) {
  * browser; this one copies it or hands it to the system browser, which needs no shared browser plumbing.
  */
 @Composable
-private fun DshBrowserLinkDialog(ctl: DshSettingsController, onDismiss: () -> Unit) {
+private fun DshBrowserLinkDialog(ctl: DshSettingsController, prefs: DshPreferences, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(true) }
@@ -565,10 +569,11 @@ private fun DshBrowserLinkDialog(ctl: DshSettingsController, onDismiss: () -> Un
                 l != null && !l.web_enabled -> Button(
                     onClick = {
                         busy = true
-                        ctl.settings.setWeb(true) { err ->
-                            busy = false
-                            if (err != null) error = err else scope.launch { load() }
-                        }
+                        // The app's own setting, the one `dsh web` and the profile patch read. The bridge route
+                        // that used to hold it answers 503 in this build.
+                        prefs.setWeb(true)
+                        busy = false
+                        scope.launch { load() }
                     },
                     enabled = !busy,
                     colors = ButtonDefaults.buttonColors(containerColor = DshAccent, contentColor = Color.White)
