@@ -216,6 +216,14 @@ class DshChatBackend(
                 }
                 val key = provider.key.ifBlank { prefs.keyFor(providerId) }
                     .ifBlank { prefs.route.value.takeIf { it.provider == providerId }?.apiKey.orEmpty() }
+                // A probe with no key comes back 401 from the provider, which reads as "your key is wrong" when
+                // the truth is "there is no key here". The length is logged, never the value.
+                Log.i(TAG, "scan $providerId: key ${if (key.isBlank()) "missing" else "present (${key.length} chars)"}")
+                if (key.isBlank()) {
+                    _scanError.value = "No key is stored for $providerId, so the probe would only come back 401. " +
+                        "Add one under Providers & models."
+                    return@launch
+                }
                 val models = _availableModels.value.map { it.id }
                     .filter { providerOf(it) == providerId }
                     .map { modelOf(it) }

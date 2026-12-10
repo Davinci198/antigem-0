@@ -137,6 +137,7 @@ object DshModelScan {
 
     private fun classify(code: Int, body: String, error: String?, elapsedMs: Long): Verdict = when {
         code in 200..299 -> Verdict(true, code, elapsedMs)
+        code == 401 || code == 403 -> Verdict(false, code, elapsedMs, "the provider rejected the key")
         code == 402 -> Verdict(false, code, elapsedMs, "insufficient credits")
         code == 429 -> Verdict(false, code, elapsedMs, "rate limited")
         else -> {
