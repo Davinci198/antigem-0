@@ -44,8 +44,21 @@ class DshProviderPresetsTest {
 
     @Test
     fun `a catalogue provider does not need a models list or an endpoint in a patch`() {
-        assertTrue(DshProviderPresets.catalogued("opencode-go"))
-        assertFalse(DshProviderPresets.needsModelDeclaration("opencode-go"))
+        assertTrue(DshProviderPresets.catalogued("nvidia"))
+        assertFalse(DshProviderPresets.needsModelDeclaration("nvidia"))
+    }
+
+    @Test
+    fun `opencode-go carries its own endpoint because the catalogue does not have it`() {
+        // The installed pi-ai ships no `providers/opencode-go.js`. Treating it as catalogued wrote a patch
+        // with only `apiKeyEnv` and `baseURL`, and the harness refused every turn with "needs an api; the
+        // installed catalog does not describe it".
+        assertFalse(DshProviderPresets.catalogued("opencode-go"))
+        assertTrue(DshProviderPresets.needsModelDeclaration("opencode-go"))
+        assertEquals(
+            "https://opencode.ai/inference/go/openai/v1",
+            DshProviderPresets.find("opencode-go")?.baseUrl,
+        )
         assertEquals("deepseek-v4.1-flash", DshProviderPresets.catalogueDefaultModel("opencode-go"))
     }
 
