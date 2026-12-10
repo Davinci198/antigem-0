@@ -465,10 +465,11 @@ object DshWebServer {
         // key was saved natively — the chat host injects it, the web host did not. Only inject a real
         // key: a blank placeholder here would shadow a key the user typed into DSH's own store.
         val route = prefs.route.value
-        if (route.apiKey.isNotBlank() && route.provider.isNotBlank()) {
+        val routeKey = route.apiKey.ifBlank { prefs.keyFor(route.provider) }
+        if (routeKey.isNotBlank() && route.provider.isNotBlank()) {
             val keyEnv = route.custom?.let { it.name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY" }
                 ?: DshProviderPresets.keyEnvFor(route.provider)
-            environment[keyEnv] = route.apiKey
+            environment[keyEnv] = routeKey
         }
         val process = LocalEnvironmentManager.startGuestProcess(
             context = context,

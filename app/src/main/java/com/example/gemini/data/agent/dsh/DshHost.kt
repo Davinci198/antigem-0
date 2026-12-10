@@ -216,10 +216,13 @@ class ProotDshHost(
         val route = DshProviderPresets.repairRoute(request.route) ?: request.route
         val keyEnv = route.custom?.let { keyEnvFor(it.name) }
             ?: presetKeyEnv(route.provider)
-        val stored = DshModelCatalog(File(context.filesDir, "ubuntu")).hasStoredCredential(keyEnv)
+        val stored = DshModelCatalog(File(context.filesDir, "ubuntu")).hasStoredCredential(keyEnv) ||
+            DshPreferences(context).keyFor(route.provider).isNotBlank()
+        // The route's own key first, then the one saved for that provider under Providers & models.
+        val typed = route.apiKey.ifBlank { DshPreferences(context).keyFor(route.provider) }
         when {
             // What the user typed in Settings wins over everything the harness may have stored.
-            route.apiKey.isNotBlank() -> environment[keyEnv] = route.apiKey
+            typed.isNotBlank() -> environment[keyEnv] = typed
             // A keyless endpoint still refuses an empty variable, so a dummy is injected only when nothing
             // is stored. In the stored case the placeholder used to shadow the real key, and every turn came
             // back 401: opencode-go answered "Invalid credential" for a key it never received.

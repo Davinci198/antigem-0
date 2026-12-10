@@ -26,6 +26,15 @@ class DshPreferences(context: Context) {
     val route: StateFlow<DshModelRoute> = _route.asStateFlow()
 
     /**
+     * One key per provider, the way DSH's own Providers page keeps them.
+     *
+     * The route carries the key of the model in use; this map is what lets a second provider be set up
+     * before it is chosen, so "add its key" is not a synonym for "switch to it".
+     */
+    private val _providerKeys = MutableStateFlow(readProviderKeys())
+    val providerKeys: StateFlow<Map<String, String>> = _providerKeys.asStateFlow()
+
+    /**
      * Whether a DSH session this app starts may leave the workspace.
      *
      * Off by default and persisted, so the wider sandbox is a standing choice the user made rather
@@ -116,6 +125,37 @@ class DshPreferences(context: Context) {
         prefs.edit().putInt(KEY_WEB_PORT, safe).apply()
         _webPort.value = safe
     }
+
+    /** The key saved for [provider], or "" when none was typed for it yet. */
+    fun keyFor(provider: String): String = _providerKeys.value[provider].orEmpty()
+
+    /** Saves (or, with a blank [key], removes) a provider's key, without changing the route in use. */
+    fun setProviderKey(provider: String, key: String) {
+        if (provider.isBlank()) return
+        val clean = key.trim()
+        prefs.edit().apply {
+            if (clean.isEmpty()) remove(KEY_PROVIDER_KEY_PREFIX + provider)
+            else putString(KEY_PROVIDER_KEY_PREFIX + provider, clean)
+        }.apply()
+        val next = _providerKeys.value.toMutableMap()
+        if (clean.isEmpty()) next.remove(provider) else next[provider] = clean
+        _providerKeys.value = next
+        // `keys_set` is what the profile declares as configured: the providers that hold a key here, plus the
+        // route's own key when it was typed into the manual editor.
+        val current = _route.value
+        val envs = next.keys.map { DshProviderPresets.envFor(it) ?: DshProviderPresets.keyEnvFor(it) }.toMutableList()
+        if (current.apiKey.isNotBlank() && current.provider.isNotBlank()) {
+            envs += DshProviderPresets.envFor(current.provider) ?: DshProviderPresets.keyEnvFor(current.provider)
+        }
+        setKeysSet(envs)
+        // The selected route reads its key from its own field, so mirroring keeps the two views in step.
+        if (current.provider == provider && current.apiKey != clean) setRoute(current.copy(apiKey = clean))
+    }
+
+    private fun readProviderKeys(): Map<String, String> = prefs.all.entries
+        .filter { it.key.startsWith(KEY_PROVIDER_KEY_PREFIX) && it.value is String }
+        .associate { it.key.removePrefix(KEY_PROVIDER_KEY_PREFIX) to it.value as String }
+        .filterValues { it.isNotBlank() }
 
     /** Env vars the bridge would inject for the selected route (`keys_set`). */
     fun keysSet(): Set<String> = prefs.getString(KEY_KEYS_SET, null).orEmpty()
@@ -306,6 +346,7 @@ class DshPreferences(context: Context) {
         private const val KEY_WEB_PAGE_USED = "web_page_used"
         private const val KEY_KEYS_SET = "keys_set"
         private const val KEY_CUSTOM_KEY_ENVS = "custom_key_envs"
+        private const val KEY_PROVIDER_KEY_PREFIX = "provider_key_"
 
         /** The seven reasoning levels upstream's `DshSettings` exposes. */
         val EFFORT_LEVELS = setOf("", "off", "minimal", "low", "medium", "high", "xhigh", "max")

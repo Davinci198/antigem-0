@@ -1,7 +1,7 @@
 package com.example.gemini.data.agent.dsh
 
 /**
- * The 24 built-in provider presets offered by upstream's `GET /api/dsh/config`
+ * The built-in provider presets offered by upstream's `GET /api/dsh/config`
  * (`agy_ide_bridge/pkg/dsh/config.go` → `Providers`), with the same ids, display
  * names and key variables.
  *
@@ -75,6 +75,9 @@ internal object DshProviderPresets {
         DshProviderPreset("baseten", "Baseten", "BASETEN_API_KEY", "https://api.baseten.co/v1"),
         DshProviderPreset("vercel-ai-gateway", "Vercel AI Gateway", "AI_GATEWAY_API_KEY", "https://ai-gateway.vercel.sh/v1"),
         DshProviderPreset("opencode", "OpenCode Zen", "OPENCODE_API_KEY", "https://opencode.ai/zen/v1"),
+        // Added here on request: the installed catalogue already describes it (`opencode-go.js`), so it needs
+        // no endpoint or model list of its own — only the key variable, which travels with the provider name.
+        DshProviderPreset("opencode-go", "OpenCode Go", "OPENCODE_GO_API_KEY", defaultModel = "deepseek-v4.1-flash"),
         DshProviderPreset("xiaomi", "Xiaomi MiMo", "XIAOMI_API_KEY", "https://api.xiaomimimo.com/v1"),
     )
 

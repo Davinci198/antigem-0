@@ -395,7 +395,10 @@ class DshChatBackend(
 
     private val storage = File(application.filesDir, "dsh-chats")
 
-    private val catalog = DshModelCatalog(File(application.filesDir, "ubuntu"))
+    private val catalog = DshModelCatalog(
+        File(application.filesDir, "ubuntu"),
+        localKeys = { prefs.providerKeys.value },
+    )
 
     // ── lifecycle ───────────────────────────────────────────────────────────
 
@@ -593,13 +596,16 @@ class DshChatBackend(
      */
     private fun guestEnvironment(route: DshModelRoute = prefs.route.value): Map<String, String> {
         val base = DshGuestEnvironment.of(application, prefs.fullAccessNow())
-        if (route.apiKey.isBlank()) return base
+        // A key saved for this provider in Settings → Providers & models travels even when the route's own
+        // field is empty, so switching models does not silently drop the credential that was typed earlier.
+        val key = route.apiKey.ifBlank { prefs.keyFor(route.provider) }
+        if (key.isBlank()) return base
         // DSH reads a provider's key from the environment variable its patch declares; the app holds
         // the key, so it is passed per session and never written into the profile file. A preset route keeps
         // its own variable (`NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, ...), and the key typed next to it in the
         // native provider page has to travel too — restricting this to custom endpoints made a preset with a
         // key look configured in the app and answer 401 in the session.
-        return base + (prefs.keyEnvFor(route) to route.apiKey)
+        return base + (prefs.keyEnvFor(route) to key)
     }
 
     override fun selectConversation(id: String) {
