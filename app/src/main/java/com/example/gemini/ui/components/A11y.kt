@@ -75,9 +75,15 @@ fun rememberTalkBackOn(): Boolean {
     return on
 }
 
-/** At least 48 x 48dp while TalkBack is on. [minSize] compensates a scaled LocalDensity (the switcher size). */
-fun Modifier.a11yMinTouchTarget(talkBackOn: Boolean, minSize: Dp = 48.dp): Modifier =
-    if (talkBackOn) this.sizeIn(minWidth = minSize, minHeight = minSize) else this
+/**
+ * At least 48 x 48dp, for everyone, not only while TalkBack is on. 48dp is the Material minimum
+ * touch target: a smaller target is hard to hit for anyone, and gating it on TalkBack left every
+ * other user with the small target too. [talkBackOn] is kept so existing call sites still compile;
+ * it no longer gates anything. [minSize] compensates a scaled LocalDensity (the switcher size).
+ * Put this LAST in the modifier chain: a later `.size()` / `.height()` would shrink the target again.
+ */
+fun Modifier.a11yMinTouchTarget(talkBackOn: Boolean = true, minSize: Dp = 48.dp): Modifier =
+    this.sizeIn(minWidth = minSize, minHeight = minSize)
 
 /** True while a full-screen layer (the page overview) covers all pages. MainActivity provides it. */
 val LocalCoveredForTalkBack = compositionLocalOf { false }

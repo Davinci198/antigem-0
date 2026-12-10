@@ -4,7 +4,10 @@ import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.i18n.L
 import com.example.gemini.ui.components.PetPreview
 import com.example.gemini.ui.components.PetSession
+import com.example.gemini.ui.components.a11yMinTouchTarget
 import com.example.gemini.ui.components.bouncyVerticalScroll
+import com.example.gemini.ui.components.mergedIntoRow
+import com.example.gemini.ui.components.toggleRowSemantics
 import com.example.gemini.ui.components.pet.PetKind
 import com.example.gemini.ui.components.pet.PetLook
 import com.example.gemini.ui.components.pet.PetPower
@@ -108,11 +111,10 @@ private fun SearchableSetting(
     content: @Composable () -> Unit
 ) = content()
 
-private val LocalTalkBackOn = androidx.compose.runtime.staticCompositionLocalOf { false }
-private fun Modifier.a11yMinTouchTarget(enabled: Boolean): Modifier = this
-private fun Modifier.mergedIntoRow(): Modifier = this
-private fun Modifier.toggleRowSemantics(checked: Boolean, onCheckedChange: (Boolean) -> Unit): Modifier = this
-
+// Accessibility helpers come from ui.components (A11y.kt): the private no-op stubs that used
+// to live here made every a11yMinTouchTarget / toggleRowSemantics / mergedIntoRow call on this
+// screen do nothing, so TalkBack read the pet toggle as row + switch and the 36dp edit buttons
+// stayed 36dp.
 @Composable
 private fun rememberPetPrefs(): Pair<PetPrefsState, ((PetSettings) -> PetSettings) -> Unit> {
     val context = LocalContext.current
@@ -504,7 +506,7 @@ private fun PetCard(
     ) {
         Box(Modifier.fillMaxWidth().height(110.dp)) {
             PetPreview(kind, look, zoom = 1.05f, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 0.dp), live = visible, startDelayMs = startDelayMs)
-            IconButton(onClick = onEdit, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).align(Alignment.TopEnd).size(36.dp)) {
+            IconButton(onClick = onEdit, modifier = Modifier.align(Alignment.TopEnd).a11yMinTouchTarget()) {
                 Icon(Icons.Outlined.Settings, contentDescription = L.pets.settings.customize, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
             }
             if (selected) {
@@ -523,7 +525,7 @@ private fun PetCard(
                 modifier = Modifier.height(32.dp).padding(top = 7.dp)
             )
         } else {
-            OutlinedButton(onClick = onUse, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(32.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp)) {
+            OutlinedButton(onClick = onUse, modifier = Modifier.a11yMinTouchTarget(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp)) {
                 Text(L.pets.settings.use, fontSize = 12.5.sp)
             }
         }
@@ -894,7 +896,7 @@ private fun PackCard(
     ) {
         Box(Modifier.fillMaxWidth().height(110.dp)) {
             PackThumb(info.thumb, info.pixelArt, Modifier.align(Alignment.Center).size(84.dp))
-            IconButton(onClick = onEdit, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).align(Alignment.TopEnd).size(36.dp)) {
+            IconButton(onClick = onEdit, modifier = Modifier.align(Alignment.TopEnd).a11yMinTouchTarget()) {
                 Icon(Icons.Outlined.Settings, contentDescription = L.pets.settings.customize, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
             }
             if (selected) {
@@ -917,7 +919,7 @@ private fun PackCard(
                 modifier = Modifier.height(32.dp).padding(top = 7.dp)
             )
         } else {
-            OutlinedButton(onClick = onUse, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(32.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp)) {
+            OutlinedButton(onClick = onUse, modifier = Modifier.a11yMinTouchTarget(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp)) {
                 Text(L.pets.settings.use, fontSize = 12.5.sp)
             }
         }
