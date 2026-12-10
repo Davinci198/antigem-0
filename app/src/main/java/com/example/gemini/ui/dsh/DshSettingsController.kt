@@ -154,6 +154,22 @@ class DshSettingsController(
     }
 
     /** Restarts dsh now (running replies stop); [onDone] (main thread) gets the error or null. */
+    /**
+     * The harness' own page, for the "Browser access" dialog.
+     *
+     * The in-app host runs `dsh web` itself, so the bridge route (`/api/dsh/web`) only applies to a remote
+     * host: here it answers 503, and the dialog used to fail with it.
+     */
+    suspend fun webLink(sessionId: String? = null): Result<com.example.gemini.data.agent.dsh.DshWebLink> {
+        val ctx = context ?: return client.webLink(sessionId)
+        if (com.example.gemini.data.agent.dsh.DshPreferences(ctx).host.value ==
+            com.example.gemini.data.agent.dsh.DshHostKind.PROOT
+        ) {
+            return runCatching { com.example.gemini.data.agent.dsh.DshWebServer.link(ctx, sessionId) }
+        }
+        return client.webLink(sessionId)
+    }
+
     fun restartServer(onDone: (String?) -> Unit = {}) {
         scope.launch {
             val r = client.restart()

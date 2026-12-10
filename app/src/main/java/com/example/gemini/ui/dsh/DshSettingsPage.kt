@@ -533,7 +533,7 @@ private fun DshBrowserLinkDialog(ctl: DshSettingsController, onDismiss: () -> Un
     suspend fun load() {
         loading = true
         error = null
-        ctl.client.webLink(null)
+        ctl.webLink(null)
             .onSuccess { link = it; if (!it.success && it.web_enabled && !it.restart_required) error = it.error }
             .onFailure { error = it.message }
         loading = false

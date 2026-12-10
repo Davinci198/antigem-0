@@ -50,7 +50,6 @@ enum class AppViewMode {
     NOTES,
     FILES,
     RUN,
-    DSH_WEB,
     PRIVATE_SPACE,
     TEAMS
 }
@@ -230,8 +229,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            // The harness page is hidden, not closed: the chip brings it back as it was.
-            var dshWebMinimized by remember { mutableStateOf(false) }
             var previousViewMode by remember { mutableStateOf(AppViewMode.CHAT) }
 
             LaunchedEffect(requestedMode) {
@@ -494,10 +491,6 @@ class MainActivity : ComponentActivity() {
                                         onNavigateToBrowser = {
                                             previousViewMode = currentViewMode
                                             currentViewMode = AppViewMode.BROWSER
-                                        },
-                                        onNavigateToDshWeb = {
-                                            previousViewMode = currentViewMode
-                                            currentViewMode = AppViewMode.DSH_WEB
                                         }
                                     )
                                 }
@@ -586,39 +579,6 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
-                                // DeepSeek Harness web GUI (free-pi lives there): the guest process
-                                // belongs to this screen and dies with it.
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        // The keyboard is drawn over the page: without this the harness's
-                                        // composer sits underneath it and what is typed cannot be seen.
-                                        // adjustResize alone does nothing while the window is edge-to-edge.
-                                        .imePadding()
-                                        .graphicsLayer {
-                                            val isVisible = currentViewMode == AppViewMode.DSH_WEB
-                                            alpha = if (isVisible) 1f else 0f
-                                            translationX = if (isVisible) 0f else 20000f
-                                        }
-                                        .pageSnapshotSource(AppViewMode.DSH_WEB, pageOverviewInUse)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.DSH_WEB && !showPageOverview)
-                                ) {
-                                    com.example.gemini.ui.dsh.DshWebScreen(
-                                        isVisible = currentViewMode == AppViewMode.DSH_WEB,
-                                        onClose = {
-                                            dshWebMinimized = false
-                                            currentViewMode =
-                                                if (previousViewMode == AppViewMode.DSH_WEB) AppViewMode.CHAT else previousViewMode
-                                        },
-                                        // Minimize keeps the harness and the page loaded; the chip
-                                        // below returns to exactly this state.
-                                        onMinimize = {
-                                            dshWebMinimized = true
-                                            currentViewMode = AppViewMode.CHAT
-                                        }
-                                    )
-                                }
-
                                 // Private Space: an encrypted vault the user unlocks. It has no
                                 // agent surface by design, so it is a plain screen over the app.
                                 if (currentViewMode == AppViewMode.PRIVATE_SPACE) {
@@ -633,36 +593,6 @@ class MainActivity : ComponentActivity() {
                                                     else previousViewMode
                                             }
                                         )
-                                    }
-                                }
-
-                                // Return to a minimized harness page without reloading it.
-                                if (dshWebMinimized && currentViewMode != AppViewMode.DSH_WEB) {
-                                    Surface(
-                                        onClick = {
-                                            dshWebMinimized = false
-                                            previousViewMode = currentViewMode
-                                            currentViewMode = AppViewMode.DSH_WEB
-                                        },
-                                        shape = MaterialTheme.shapes.large,
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                        shadowElevation = 6.dp,
-                                        modifier = Modifier
-                                            // Exactly where he had it the first time: low, over the
-                                            // strip just above the composer.
-                                            .align(Alignment.BottomEnd)
-                                            .padding(end = 16.dp, bottom = 96.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            androidx.compose.material3.Text(
-                                                text = stringResource(R.string.dsh_web_restore),
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                                            )
-                                        }
                                     }
                                 }
 

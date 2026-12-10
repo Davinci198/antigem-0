@@ -139,7 +139,6 @@ fun ChatScreen(
     onNavigateToIde: () -> Unit = {},
     onNavigateToTerminal: () -> Unit = {},
     onNavigateToBrowser: () -> Unit = {},
-    onNavigateToDshWeb: () -> Unit = {},
     onBottomAreaTopChanged: (Float?) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -160,15 +159,11 @@ fun ChatScreen(
                     com.example.gemini.data.agent.dsh.DshWebServer.cancelScheduledStop()
                 }
                 Lifecycle.Event.ON_STOP -> {
-                    // Hundreds of megabytes per harness and no turn to serve: a backgrounded app keeps
-                    // neither. Browser access is the one case where the web harness is still needed.
+                    // Hundreds of megabytes for a chat nobody is looking at: the warm harness is released
+                    // after five minutes. The web profile is not stopped here — its page is in a browser now,
+                    // and stopping it two minutes after the user switches to that browser would break it. It
+                    // keeps its own idle stop.
                     viewModel.dshBackend.releaseWarmSoon()
-                    if (!com.example.gemini.data.agent.dsh.DshPreferences(context).web.value) {
-                        com.example.gemini.data.agent.dsh.DshWebServer.stopAfter(
-                            120_000,
-                            "the app went to the background",
-                        )
-                    }
                 }
                 else -> Unit
             }
@@ -1496,17 +1491,6 @@ fun ChatScreen(
                                 contentDescription = stringResource(R.string.chat_browser_preview),
                                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                             )
-                        }
-                        if (isDshChat) {
-                            // The free-pi bar only exists in the harness' own web GUI, so this is
-                            // the one place that opens it.
-                            IconButton(onClick = onNavigateToDshWeb) {
-                                Icon(
-                                    imageVector = Icons.Outlined.SmartToy,
-                                    contentDescription = stringResource(R.string.chat_dsh_web_ui),
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
-                                )
-                            }
                         }
                         IconButton(onClick = {
                             if (useSshTerminal || AuthPreferences.currentRemoteMode || (isLocalToolsInstalled && isLocalToolsEnabled)) {
