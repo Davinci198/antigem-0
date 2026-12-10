@@ -23,13 +23,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -2221,24 +2221,27 @@ class DshChatBackend(
                     // does not steal the copy the turn collects later.
                     runCatching {
                         val parser = DshSdkParser(conversation.sessionId)
-                        // Subscribe before the frame leaves. `lines` is a SharedFlow with no replay, so the
-                        // harness's answer to an `initialize` sent first was dropped: the prewarm then waited
-                        // its whole 180 s timeout, and the first message of the chat waited with it. The log
-                        // showed exactly that — "recv result" at +27 s, "no answer to initialize" at +180 s.
-                        // `onSubscription` runs once the collector is attached and before any value is
-                        // read, so the frame cannot be answered into a gap the flow does not replay.
+                        // The same order the turn uses: start the collector, wait for it to be attached
+                        // (`awaitListener`), only then write the frame. Sending first is what lost the
+                        // answer: `lines` has no replay, so a reply that arrives before a subscriber is
+                        // dropped, and the prewarm then sat out its whole 180 s timeout.
                         val answered = withTimeoutOrNull(PREWARM_READY_MS) {
-                            session.lines
-                                .onSubscription {
-                                    session.send(
-                                        DshProtocol.initializeFrame(
-                                            cwd = workspace,
-                                            provider = route.provider,
-                                            model = route.model,
-                                        ),
-                                    )
+                            coroutineScope {
+                                val waiter = async {
+                                    session.lines.first { line: String ->
+                                        parser.parse(line) is DshEvent.Initialized
+                                    }
                                 }
-                                .first { line: String -> parser.parse(line) is DshEvent.Initialized }
+                                session.awaitListener()
+                                session.send(
+                                    DshProtocol.initializeFrame(
+                                        cwd = workspace,
+                                        provider = route.provider,
+                                        model = route.model,
+                                    ),
+                                )
+                                waiter.await()
+                            }
                         }
                         if (answered != null) {
                             warm = WarmSession(conversation.id, route, workspace, session, ready = true)
