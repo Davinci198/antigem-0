@@ -19,15 +19,21 @@ func providerNeedsKey(p *appProvider) bool {
 	if p == nil || strings.TrimSpace(p.APIKey) != "" {
 		return false
 	}
-	u, err := url.Parse(p.BaseURL)
+	return !isLoopbackURL(p.BaseURL)
+}
+
+// isLoopbackURL reports whether a URL points at this device. A loopback endpoint is the bridge's
+// own plumbing (the Kilo proxy) or a local server the user runs, never a remote provider.
+func isLoopbackURL(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return false
 	}
 	switch strings.ToLower(u.Hostname()) {
 	case "127.0.0.1", "localhost", "::1", "0.0.0.0":
-		return false
+		return true
 	}
-	return true
+	return false
 }
 
 // providerDisplayName is what the app's provider page calls this provider.
