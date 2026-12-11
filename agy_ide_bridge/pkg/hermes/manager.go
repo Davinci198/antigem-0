@@ -456,6 +456,21 @@ func (s *Session) runTurn(content string) {
 	s.mu.Unlock()
 	s.mgr.persistSession(s)
 
+	// Refuse a provider that has no credential before Hermes gets the turn: the
+	// provider's own 401 ("rejected your API key … Invalid credential") names no
+	// setting the user can find, and the turn would fail after a round trip.
+	if msg, needsKey := s.mgr.providerKeyProblem(s); needsKey {
+		s.mu.Lock()
+		s.turnContent = content
+		s.streamBuf.Reset()
+		s.streamDone = false
+		s.mu.Unlock()
+		s.gwAssistantStart()
+		s.gwAppendDelta(msg)
+		s.gwFinish(nil, "")
+		return
+	}
+
 	// warm path: dispatch the turn over the live gateway connection; fall
 	// back to spawning `hermes chat --oneshot` only when the gateway cannot
 	// be reached at all (it answers with model latency alone once warm)

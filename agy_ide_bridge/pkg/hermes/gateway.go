@@ -478,8 +478,16 @@ func (g *gateway) stale(gwID string, evType string, params, payload obj) bool {
 
 // ── session operations ────────────────────────────────────────────────────────
 
-// createSession opens a gateway session for a bridge session.
-func (g *gateway) createSession(s *Session) error {
+// gatewayChatTitle is the Hermes-side identity of an app conversation. session.create treats a
+// title as a named session (resolve-or-create), so this is derived from the conversation id
+// alone: stable across app restarts, and different for every chat.
+func gatewayChatTitle(conversationKey string) string {
+	return "AntiGem " + conversationKey
+}
+
+// gatewaySessionCreateParams builds the session.create request: the chat's title key, the model,
+// and (for an app custom provider) its endpoint and key.
+func gatewaySessionCreateParams(s *Session) obj {
 	params := obj{
 		"cwd":        s.homeDir,
 		"yolo":       true,
@@ -487,12 +495,17 @@ func (g *gateway) createSession(s *Session) error {
 		"request_id": uuid.New().String(),
 	}
 	s.mu.Lock()
-	title := s.title
 	model, provider, baseURL, apiKey := s.gwModel, s.gwProvider, s.gwBaseURL, s.gwAPIKey
-	s.mu.Unlock()
-	if title != "" && title != "New Chat" {
-		params["title"] = title
+	chatKey := s.conversationID
+	if chatKey == "" {
+		chatKey = s.id
 	}
+	s.mu.Unlock()
+	// Never the human title. Every chat whose first line starts the same way (all of them share
+	// the "<antigem-expansion>" prefix, and every untitled chat is "New Chat") resolved to ONE
+	// Hermes session and inherited its provider — that is how a Kilo chat started failing with
+	// another chat's opencode 401. The app's own titles stay in the app drawer.
+	params["title"] = gatewayChatTitle(chatKey)
 	if model != "" {
 		params["model"] = model
 	}
@@ -505,6 +518,13 @@ func (g *gateway) createSession(s *Session) error {
 	if apiKey != "" {
 		params["api_key"] = apiKey
 	}
+	return params
+}
+
+// createSession opens a gateway session for a bridge session: the request carries the chat's
+// title key, model and (for app custom providers) its endpoint and key.
+func (g *gateway) createSession(s *Session) error {
+	params := gatewaySessionCreateParams(s)
 	res, err := g.call("session.create", params, createTimeout)
 	if err != nil {
 		return err
