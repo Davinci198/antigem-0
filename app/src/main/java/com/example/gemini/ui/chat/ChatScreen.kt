@@ -798,7 +798,10 @@ fun ChatScreen(
 
     // Synchronized Chat & Keyboard movement:
     // When keyboard rises, scroll list / empty state up in lockstep with the rising input bar so messages and recent workspaces stay visible.
-    // When keyboard hides, Compose & Android handle layout expansion natively.
+    // When it hides, undo exactly the amount this screen scrolled for it: the input bar's ime padding already expands the
+    // layout back, so keeping the extra offset leaves the chat shifted up and the next auto-scroll snaps it down — the
+    // jump the model sheet triggers, because opening it closes the keyboard.
+    var imeScrollCompensation by remember { mutableStateOf(0f) }
     LaunchedEffect(imeInsets, density, listState, emptyScrollState) {
         var previousIme = imeInsets.getBottom(density)
 
@@ -814,9 +817,22 @@ fun ChatScreen(
                         // Empty state in new chat: scroll up so recent workspaces remain visible
                         emptyScrollState.scrollBy(delta.toFloat())
                     }
+                    imeScrollCompensation += delta.toFloat()
+                } else if (delta < 0) {
+                    // Keyboard closing: give back only what we added, so a user's own drags stay where they left them.
+                    val undo = minOf(-delta.toFloat(), imeScrollCompensation)
+                    if (undo > 0f) {
+                        if (feedItems.isNotEmpty()) {
+                            listState.scrollBy(-undo)
+                        } else {
+                            emptyScrollState.scrollBy(-undo)
+                        }
+                        imeScrollCompensation -= undo
+                    }
                 }
                 if (currentIme == 0) {
                     isKeyboardAnimating = false
+                    imeScrollCompensation = 0f
                     if (feedItems.isEmpty()) {
                         emptyScrollState.scrollTo(0)
                     }
