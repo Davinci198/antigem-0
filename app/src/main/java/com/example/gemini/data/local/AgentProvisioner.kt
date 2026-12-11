@@ -798,6 +798,19 @@ text = text.replace(', "--compile-bytecode"]',
                     ', "--compile-bytecode", "--link-mode", "copy"]')
 text = re.sub(r'("pip", "install", "--no-config")(?:, "--link-mode", "copy")*',
               r'\1, "--link-mode", "copy"', text)
+# 3b) Newer pm appends --python to a literal `command = ["sync", ...]` list that no
+#     longer carries --compile-bytecode, so the rule above misses it. Without copy
+#     mode uv hardlinks proot's .proot.l2s.* sidecars and dies with EPERM. The guard
+#     keeps repeat runs from stacking the flag.
+if '"--link-mode", "copy", "--locked"' not in text:
+    text = text.replace('command = ["sync", "--locked"',
+                        'command = ["sync", "--link-mode", "copy", "--locked"')
+# 3c) Belt and braces: pm filters UV_* out of the env it hands uv, so set copy mode
+#     in the child environment too; a value the caller already set wins. Guarded so
+#     a second run over an already patched checkout changes nothing.
+if "UV_LINK_MODE" not in text:
+    text = text.replace('env.update(UV_PYTHON=native(self.python),',
+                        'env.setdefault("UV_LINK_MODE", "copy")\n        env.update(UV_PYTHON=native(self.python),')
 # 4) Unmask.
 text = text.replace(guard, 'arg != "--compile-bytecode"]')
 path.write_text(text)
