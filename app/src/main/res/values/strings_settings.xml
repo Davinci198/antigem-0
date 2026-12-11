@@ -438,6 +438,10 @@
     <string name="settings_section_global_context_title">Global context</string>
     <string name="settings_section_hermes_plugins_subtitle">Plugins and skills for the Hermes Agent</string>
     <string name="settings_section_hermes_plugins_title">Hermes Marketplace</string>
+    <string name="settings_section_hermes_memory_subtitle">Hermes\' own memory files, edited in place</string>
+    <string name="settings_section_hermes_memory_title">Hermes memory</string>
+    <string name="settings_section_hermes_providers_subtitle">Hermes\' own provider store, independent from Claude</string>
+    <string name="settings_section_hermes_providers_title">Hermes providers</string>
     <string name="settings_section_hermes_subtitle">Binary path, account, model &amp; custom providers</string>
     <string name="settings_section_hermes_title">Hermes Agent</string>
     <string name="settings_section_main_subtitle">Configure your AntiGem experience</string>

@@ -63,6 +63,9 @@ object DshWebServer {
      */
     private const val BIND_RACE_WAIT_MS = 90_000L
 
+    /** How long "Browser access" waits for a cold `dsh web` to print its URL. */
+    private const val LINK_WAIT_MS = 60_000L
+
     /**
      * Extracts the advertised web URL from one output line, token included.
      * Returns null for anything that is not a usable announcement: other
@@ -155,6 +158,22 @@ object DshWebServer {
         }
     }
 
+    /** A stop requested for a moment in the future (the app went to the background); cancel on return. */
+    private var scheduledStop: Job? = null
+
+    fun stopAfter(delayMs: Long, reason: String) {
+        scheduledStop?.cancel()
+        scheduledStop = idleScope.launch {
+            delay(delayMs)
+            if (isRunning()) stopNow(reason)
+        }
+    }
+
+    fun cancelScheduledStop() {
+        scheduledStop?.cancel()
+        scheduledStop = null
+    }
+
     @Volatile
     private var current: DshWebServerInstance? = null
 
@@ -173,6 +192,70 @@ object DshWebServer {
      * instead of being published, so a stop cannot be outrun by the slow proot boot.
      */
     private val stopEpoch = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /**
+     * The URL of the harness' own page, starting the process if it is not up.
+     *
+     * This is what "Browser access" asks for in the fork. Upstream asks its Go bridge, which owns the
+     * process; here the app owns it, and the bridge route answers 503, so the dialog used to fail.
+     * Call it off the main thread: a cold boot waits here for the URL.
+     */
+    suspend fun link(context: Context, sessionId: String? = null): DshWebLink =
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            val prefs = DshPreferences(context)
+            if (!prefs.web.value) return@withContext DshWebLink(success = false, web_enabled = false)
+            if (!available(context)) {
+                return@withContext DshWebLink(
+                    success = false,
+                    web_enabled = true,
+                    error = "the harness page is not installed in this build",
+                )
+            }
+            var instance = instance() ?: start(context)
+            if (instance == null) {
+                return@withContext DshWebLink(
+                    success = false,
+                    web_enabled = true,
+                    error = "the harness page did not start",
+                )
+            }
+            if (!instance.awaitUrl(LINK_WAIT_MS) || !instance.isAlive) {
+                Log.i(
+                    TAG,
+                    "dsh web: no usable URL after ${LINK_WAIT_MS} ms " +
+                        "(alive=${instance.isAlive}, failed=${instance.hasFailed})",
+                )
+                // Only a boot that reported its own failure is worth a second one: a profile that listened
+                // and stayed silent would say nothing the second time either, and the user would wait twice.
+                if (!instance.hasFailed && instance.isAlive) {
+                    return@withContext DshWebLink(
+                        success = false,
+                        web_enabled = true,
+                        error = "the harness page did not announce its address",
+                    )
+                }
+                stopNow("the boot reported a failure")
+                instance = start(context)
+                if (instance == null || !instance.awaitUrl(LINK_WAIT_MS)) {
+                    Log.i(TAG, "dsh web: the fresh profile announced nothing either")
+                    return@withContext DshWebLink(
+                        success = false,
+                        web_enabled = true,
+                        error = "the harness page did not announce its address",
+                    )
+                }
+            }
+            val url = instance.url.value.orEmpty()
+            val parsed = runCatching { URI(url) }.getOrNull()
+            Log.i(TAG, "dsh web: link ready on port ${parsed?.port ?: 0}")
+            DshWebLink(
+                success = url.isNotBlank(),
+                web_enabled = true,
+                url = url,
+                origin = parsed?.let { "${it.scheme}://${it.host}:${it.port}" }.orEmpty(),
+                port = parsed?.port ?: 0,
+            )
+        }
 
     /**
      * Returns the running web profile, spawning one only when there is none.
@@ -465,10 +548,11 @@ object DshWebServer {
         // key was saved natively — the chat host injects it, the web host did not. Only inject a real
         // key: a blank placeholder here would shadow a key the user typed into DSH's own store.
         val route = prefs.route.value
-        if (route.apiKey.isNotBlank() && route.provider.isNotBlank()) {
+        val routeKey = route.apiKey.ifBlank { prefs.keyFor(route.provider) }
+        if (routeKey.isNotBlank() && route.provider.isNotBlank()) {
             val keyEnv = route.custom?.let { it.name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY" }
                 ?: DshProviderPresets.keyEnvFor(route.provider)
-            environment[keyEnv] = route.apiKey
+            environment[keyEnv] = routeKey
         }
         val process = LocalEnvironmentManager.startGuestProcess(
             context = context,
@@ -527,6 +611,7 @@ class DshWebServerInstance internal constructor(
         scope.launch {
             try {
                 BufferedReader(InputStreamReader(process.inputStream, Charsets.UTF_8)).use { reader ->
+                    var shown = 0
                     while (true) {
                         val line = reader.readLine() ?: break
                         if (line.isBlank()) continue
@@ -536,6 +621,13 @@ class DshWebServerInstance internal constructor(
                         // page's), which is exactly what a boot being diagnosed needs. `-s DshWebServer:V`
                         // still shows them.
                         Log.d(DshWebServer.TAG, "dsh web: $line")
+                        // Release builds strip Log.d (proguard `assumenosideeffects`), so a boot that never
+                        // announces its URL left no trace at all. The first lines are the whole diagnosis of
+                        // "did the harness say anything?"; the launch token is masked before it reaches the log.
+                        if (shown < 40) {
+                            Log.i(DshWebServer.TAG, "line: " + line.replace(Regex("token=[^&\\s]+"), "token=***"))
+                            shown++
+                        }
                         DshWebServer.extractAdvertisedUrl(line)?.let { urlState.value = it }
                     }
                 }

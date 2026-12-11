@@ -33,6 +33,8 @@ object DshTranscriptMerge {
         val consumed = BooleanArray(current.size)
         var searchFrom = 0
         val additions = mutableListOf<ChatMessage>()
+        val result = current.toMutableList()
+        var changed = false
         for (record in disk) {
             val role = roleOf(record.role) ?: continue
             val text = record.text.trim()
@@ -42,16 +44,25 @@ object DshTranscriptMerge {
             if (index != null) {
                 consumed[index] = true
                 if (index >= searchFrom) searchFrom = index + 1
+                // The reply summary lives beside the text in the same record. A local copy that has none (the
+                // chat saw the turn as text before this mapping existed, or the page answered it) gets it here,
+                // so a chip the user can tap is not lost just because the message was already on screen.
+                val usage = record.tokenUsageOrNull()
+                if (usage != null && result[index].tokenUsage == null) {
+                    result[index] = result[index].copy(tokenUsage = usage)
+                    changed = true
+                }
             } else {
                 additions += ChatMessage(
                     conversationId = conversationId,
                     role = role,
                     content = text,
+                    tokenUsage = record.tokenUsageOrNull(),
                 )
             }
         }
-        if (additions.isEmpty()) return current
-        return current + additions
+        if (additions.isEmpty() && !changed) return current
+        return result + additions
     }
 
     private fun findMatch(

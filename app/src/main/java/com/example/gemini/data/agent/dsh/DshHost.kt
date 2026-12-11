@@ -216,10 +216,13 @@ class ProotDshHost(
         val route = DshProviderPresets.repairRoute(request.route) ?: request.route
         val keyEnv = route.custom?.let { keyEnvFor(it.name) }
             ?: presetKeyEnv(route.provider)
-        val stored = DshModelCatalog(File(context.filesDir, "ubuntu")).hasStoredCredential(keyEnv)
+        val stored = DshModelCatalog(File(context.filesDir, "ubuntu")).hasStoredCredential(keyEnv) ||
+            DshPreferences(context).keyFor(route.provider).isNotBlank()
+        // The route's own key first, then the one saved for that provider under Providers & models.
+        val typed = route.apiKey.ifBlank { DshPreferences(context).keyFor(route.provider) }
         when {
             // What the user typed in Settings wins over everything the harness may have stored.
-            route.apiKey.isNotBlank() -> environment[keyEnv] = route.apiKey
+            typed.isNotBlank() -> environment[keyEnv] = typed
             // A keyless endpoint still refuses an empty variable, so a dummy is injected only when nothing
             // is stored. In the stored case the placeholder used to shadow the real key, and every turn came
             // back 401: opencode-go answered "Invalid credential" for a key it never received.
@@ -350,7 +353,13 @@ class ProotDshHost(
         // Seed the sdk entry directly from the custom route (do not depend on a home patch we just cleared, or on a
         // web profile that may not have the provider yet): api, baseURL, model, maxTokens and contextWindow all come
         // from route.custom. A preset route keeps DSH's own adapter/endpoint.
-        val api = if (custom != null) custom.api else (elsewhere?.api ?: if (known == null) DshConfigParser.DEFAULT_API else null)
+        val api = if (custom != null) custom.api else (
+            elsewhere?.api ?: if (known == null || !DshProviderPresets.catalogued(route.provider)) {
+                DshConfigParser.DEFAULT_API
+            } else {
+                null
+            }
+        )
         val baseUrl = if (custom != null) custom.baseUrl else (elsewhere?.baseUrl ?: known?.baseUrl)
         val envVar = if (custom != null) (elsewhere?.apiKeyEnv ?: keyEnvFor(custom.name)) else (elsewhere?.apiKeyEnv ?: presetKeyEnv(route.provider))
         val sdkMaxTokens = when {

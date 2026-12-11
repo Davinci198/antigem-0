@@ -170,6 +170,11 @@
     <string name="chat_dsh_permission">Schimbă ce poate face sesiunea fără să întrebe</string>
     <string name="chat_dsh_plan">Elaborează un plan înainte de a modifica ceva</string>
     <string name="chat_dsh_goal">Spune ce vrea să obțină sesiunea</string>
+    <string name="chat_dsh_model">Alege modelul acestui chat</string>
+    <string name="chat_dsh_settings">Deschide setările DeepSeek Harness</string>
+    <string name="chat_dsh_mcp">Deschide serverele MCP</string>
+    <string name="chat_dsh_new">Începe un chat nou</string>
+    <string name="chat_dsh_skill">Un skill pe care harness-ul îl poate rula</string>
 
     <string name="chat_slash_opens">Se deschide în aplicație</string>
     <string name="chat_slash_commands">Comenzi</string>

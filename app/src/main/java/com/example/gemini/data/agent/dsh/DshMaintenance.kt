@@ -153,6 +153,36 @@ object DshMaintenance {
      * chat host uses at session boot. This is how the native provider picker reaches DSH without
      * the bridge's `/api/dsh/config` endpoint. Returns a short report for the screen.
      */
+    /**
+     * Declares [providerId] in the SDK profile (and the web one when it exists) without making it the route.
+     *
+     * This is what "add its key" means for a provider that is not in use yet: the harness can list its models,
+     * the page shows it under Models, and choosing it later needs no second visit to Settings.
+     */
+    fun declareProvider(context: Context, providerId: String): String {
+        val preset = DshProviderPresets.declared(providerId)?.let {
+            // The installed catalogue already lists this provider's models; a `models:` list written here
+            // would replace that catalogue with a single id.
+            if (DshProviderPresets.catalogued(providerId)) it.copy(models = emptyList()) else it
+        } ?: return "No preset for $providerId."
+        val files = buildList {
+            add(sdkPatchFile(context))
+            webPatchFile(context).takeIf { it.isFile }?.let { add(it) }
+        }
+        var changed = false
+        for (file in files) {
+            val before = if (file.isFile) file.readText() else ""
+            val after = DshProfilePatch.ensureProviders(before, listOf(preset))
+            if (after == before) continue
+            runCatching {
+                file.parentFile?.mkdirs()
+                file.writeText(if (after.endsWith("\n")) after else after + "\n")
+                changed = true
+            }
+        }
+        return if (changed) "Provider $providerId declared." else "Provider $providerId was already declared."
+    }
+
     fun applyRoutePatch(context: Context): String {
         val file = sdkPatchFile(context)
         val prefs = DshPreferences(context)

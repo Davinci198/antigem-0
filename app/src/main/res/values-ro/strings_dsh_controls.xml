@@ -52,4 +52,25 @@
     <string name="dsh_compact_text">Conversația de până acum e rezumată, iar fereastra pornește curată. Nimic nu se șterge din chat.</string>
     <string name="dsh_compact_now">Compactează acum</string>
     <string name="dsh_close">Închide</string>
+
+    <!-- Bara de coadă a compozitorului DSH -->
+    <string name="dsh_queued_count">%1$d în așteptare · se trimit după răspuns</string>
+    <string name="dsh_queued_remove">Scoate din coadă</string>
+
+    <!-- Selectorul de model DSH -->
+    <string name="dsh_model_all">Toate</string>
+    <string name="dsh_model_search">Caută un model</string>
+    <string name="dsh_model_none">Niciun model: adaugă o cheie de furnizor.</string>
+    <string name="dsh_model_error">Catalogul nu a putut fi citit: %1$s</string>
+    <string name="dsh_model_providers_and_keys">Furnizori și chei</string>
+    <plurals name="dsh_model_count">
+        <item quantity="one">1 model</item>
+        <item quantity="few">%1$d modele</item>
+        <item quantity="other">%1$d de modele</item>
+    </plurals>
+    <string name="dsh_scan_test">Testează</string>
+    <string name="dsh_scan_retest">Retestează</string>
+    <string name="dsh_scan_progress">%1$d/%2$d</string>
+    <string name="dsh_scan_counts">%1$d funcționale · %2$d defecte</string>
+    <string name="dsh_scan_error">Scanarea a eșuat: %1$s</string>
 </resources>

@@ -4,12 +4,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 func writeKiloAppProvider(t *testing.T, home string) {
 	t.Helper()
-	dir := filepath.Join(home, ".claude")
+	dir := filepath.Dir(appProvidersPath(home))
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +25,7 @@ func writeKiloAppProvider(t *testing.T, home string) {
 		}},
 	})
 	_ = f
-	if err := os.WriteFile(filepath.Join(dir, "agy_providers.json"), raw, 0600); err != nil {
+	if err := os.WriteFile(appProvidersPath(home), raw, 0600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -49,8 +50,9 @@ func TestHermesBuiltinProvider(t *testing.T) {
 	}
 }
 
-// A Kilo session must be created as the builtin slug with no wire key —
-// a custom route stamps a Bearer and Kilo answers 401 to any non-empty token.
+// A Kilo session must be routed through the bridge's loopback proxy: Kilo answers 401 to
+// every Authorization header, including the "no-key-required" placeholder, and Hermes' client
+// always sends one. The proxy drops it before the upstream call.
 func TestCreateRoutesKiloToBuiltin(t *testing.T) {
 	home := t.TempDir()
 	m := NewManager(home, "")
@@ -63,10 +65,13 @@ func TestCreateRoutesKiloToBuiltin(t *testing.T) {
 	s.mu.Lock()
 	gotProvider, gotBase, gotKey := s.gwProvider, s.gwBaseURL, s.gwAPIKey
 	s.mu.Unlock()
-	if gotProvider != "kilo" {
-		t.Errorf("gwProvider = %q, want kilo", gotProvider)
+	if gotProvider != "custom" {
+		t.Errorf("gwProvider = %q, want custom (through the Kilo proxy)", gotProvider)
 	}
-	if gotBase != "" || gotKey != "" {
-		t.Errorf("builtin route must carry no wire key, got base=%q key=%q", gotBase, gotKey)
+	if !strings.HasPrefix(gotBase, "http://127.0.0.1:") {
+		t.Errorf("gwBaseURL = %q, want the loopback Kilo proxy", gotBase)
+	}
+	if gotKey != "no-key-required" {
+		t.Errorf("gwAPIKey = %q, want the keyless placeholder (the proxy strips it)", gotKey)
 	}
 }

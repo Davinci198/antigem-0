@@ -62,6 +62,9 @@ type Manager struct {
 
 	nousLoginsMu sync.Mutex
 	nousLogins   map[string]*nousLoginSession
+
+	kiloOnce sync.Once
+	kilo     *kiloProxy
 }
 
 // NewManager creates a Manager. hermesBin may be empty (we search PATH).
@@ -161,6 +164,11 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.handleListSessions(w)
 	case path == "gateway":
 		m.handleGatewayStatus(w)
+	case path == "providers" || strings.HasPrefix(path, "providers/"):
+		// Hermes' own provider store (not the Claude one): see providers_store.go.
+		m.handleProviders(w, r, strings.TrimPrefix(strings.TrimPrefix(path, "providers"), "/"))
+	case path == "memory":
+		m.handleMemory(w, r)
 	case strings.HasPrefix(path, "auth/nous/") || path == "auth/nous":
 		m.handleNousAuth(w, r, strings.TrimPrefix(path, "auth/nous/"))
 	case strings.HasPrefix(path, "plugins/"):
@@ -217,7 +225,7 @@ func (m *Manager) handleCreate(w http.ResponseWriter, r *http.Request) {
 		// Model selects the Hermes model for this chat: a model id Hermes
 		// knows (its own picker), or a model of a custom provider below.
 		Model string `json:"model"`
-		// ProviderID names an app custom provider from ~/.claude/agy_providers.json;
+		// ProviderID names a provider from Hermes' own store (~/.hermes/antigem_providers.json);
 		// its endpoint and key are resolved here and never sent by the app.
 		ProviderID string `json:"provider_id"`
 	}
@@ -252,21 +260,12 @@ func (m *Manager) handleCreate(w http.ResponseWriter, r *http.Request) {
 			sess.gwProviderID = "nous"
 			sess.gwProvider = "nous"
 		} else if p := findAppProvider(m.homeDir, body.ProviderID); p != nil {
-			// Hermes runs a custom endpoint as provider "custom" with the
-			// endpoint and key carried on the session itself. Endpoints Hermes
-			// already speaks natively (Kilo's keyless gateway) ride their
-			// builtin slug instead: a custom route stamps a Bearer key and
-			// Kilo answers 401 to any non-empty token.
+			// Hermes runs a custom endpoint as provider "custom" with the endpoint and key
+			// carried on the session itself. Kilo Free cannot be called at all with a bearer
+			// (it answers 401 to every token), so it is pointed at the bridge's loopback proxy,
+			// which drops the Authorization header; gatewayRoute decides that per provider.
 			sess.gwProviderID = body.ProviderID
-			if builtin := hermesBuiltinProvider(p.BaseURL); builtin != "" {
-				sess.gwProvider = builtin
-				sess.gwBaseURL = ""
-				sess.gwAPIKey = ""
-			} else {
-				sess.gwProvider = "custom"
-				sess.gwBaseURL = p.BaseURL
-				sess.gwAPIKey = p.APIKey
-			}
+			sess.gwProvider, sess.gwBaseURL, sess.gwAPIKey = m.gatewayRoute(p)
 			if body.Model == "" && len(p.Models) > 0 {
 				sess.gwModel = p.Models[0].ID
 			}

@@ -30,6 +30,12 @@ class DshModelCatalog(
     /** The container root (`context.filesDir/ubuntu`); DSH's home is `root/.dsh` inside it. */
     private val rootfs: File,
     private val http: OkHttpClient = defaultHttp,
+    /**
+     * Keys typed in Settings → Providers & models, provider id → key. They live in the app, not in
+     * DSH's credential store, so a provider whose key was added there is "configured" here too —
+     * otherwise the picker would list a provider without its models.
+     */
+    private val localKeys: () -> Map<String, String> = { emptyMap() },
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -79,7 +85,8 @@ class DshModelCatalog(
         val out = mutableListOf<DshProvider>()
         for ((id, provider) in declared) {
             val env = provider.apiKeyEnv ?: DshConfigParser.preset(id)?.env
-            val key = env?.let { credentials[it] }.orEmpty()
+            val key = env?.let { credentials[it] }?.takeIf { it.isNotBlank() }
+                ?: localKeys()[id].orEmpty()
             // A provider without a key cannot answer; DSH would fail the same way.
             if (key.isBlank() && provider.baseUrl.isNullOrBlank()) continue
             out += DshProvider(
@@ -274,6 +281,8 @@ internal object DshConfigParser {
         "mistral" to Preset("MISTRAL_API_KEY", "https://api.mistral.ai/v1"),
         "moonshotai" to Preset("MOONSHOT_API_KEY", "https://api.moonshot.ai/v1"),
         "zhipu" to Preset("ZHIPU_API_KEY", "https://open.bigmodel.cn/api/paas/v4"),
+        // Installed as `opencode-go.js` in the harness; the endpoint is the one that file names.
+        "opencode-go" to Preset("OPENCODE_GO_API_KEY", "https://opencode.ai/inference/go/openai/v1"),
     )
 
     fun preset(id: String): Preset? = PRESETS[id]
@@ -430,6 +439,27 @@ internal object DshModelKeys {
         if ('|' in id) id.substringBefore('|').ifBlank { fallback } else fallback
 
     fun model(id: String): String = id.substringAfter('|').ifBlank { id }
+
+    /** A provider id as a person reads it: `openrouter` is "OpenRouter", an unknown id keeps its spelling. */
+    fun providerLabel(id: String): String = when (id.lowercase()) {
+        "deepseek" -> "DeepSeek"
+        "openrouter" -> "OpenRouter"
+        "openai" -> "OpenAI"
+        "anthropic" -> "Anthropic"
+        "nvidia" -> "NVIDIA"
+        "google", "gemini" -> "Google"
+        "xai", "grok" -> "xAI"
+        "groq" -> "Groq"
+        "mistral" -> "Mistral"
+        "moonshot" -> "Moonshot"
+        "together" -> "Together"
+        "fireworks" -> "Fireworks"
+        "ollama" -> "Ollama"
+        "lmstudio" -> "LM Studio"
+        "azure" -> "Azure"
+        "openai-completions", "openai-responses" -> id
+        else -> id.replaceFirstChar { it.uppercase() }
+    }
 
     /** `nvidia/nemotron-3-ultra-550b-a55b` reads as "Nemotron 3 Ultra 550b". */
     fun label(model: String): String = when (model) {

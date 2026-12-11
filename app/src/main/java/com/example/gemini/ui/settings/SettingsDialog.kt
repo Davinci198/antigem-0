@@ -110,6 +110,8 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
     OPENCODE(R.string.settings_section_opencode_title, R.string.settings_section_opencode_subtitle),
     HERMES(R.string.settings_section_hermes_title, R.string.settings_section_hermes_subtitle),
     HERMES_PLUGINS(R.string.settings_section_hermes_plugins_title, R.string.settings_section_hermes_plugins_subtitle),
+    HERMES_PROVIDERS(R.string.settings_section_hermes_providers_title, R.string.settings_section_hermes_providers_subtitle),
+    HERMES_MEMORY(R.string.settings_section_hermes_memory_title, R.string.settings_section_hermes_memory_subtitle),
     AGENTS(R.string.settings_section_agents_title, R.string.settings_section_agents_subtitle),
     AGENT_TOOLS(R.string.settings_section_agent_tools_title, R.string.settings_section_agent_tools_subtitle),
     DSH(R.string.settings_section_dsh_title, R.string.settings_section_dsh_subtitle),
@@ -140,6 +142,7 @@ enum class SettingsSection(@StringRes val titleRes: Int, @StringRes val subtitle
             DSH_PAGE -> DSH
             SLASH_LIST, ORCH_TASKS -> SLASH_COMMANDS
             HERMES_PLUGINS -> HERMES
+            HERMES_PROVIDERS, HERMES_MEMORY -> HERMES
             PET_EDIT, PET_STORE -> PETS
             else -> MAIN
         }
@@ -348,6 +351,8 @@ fun SettingsDialog(
     openCode: com.example.gemini.data.agent.opencode.OpenCodeChatBackend? = null,
     /** Opens on this OpenCode page (e.g. Server & install from an Install button). */
     initialOpenCodePage: com.example.gemini.ui.opencode.OpenCodeSettingsPage? = null,
+    /** Opens on this DeepSeek Harness page (e.g. MCP from the chat's `/mcp`). */
+    initialDshPage: com.example.gemini.ui.dsh.DshSettingsPage? = null,
     /** Opens on this section (e.g. DeepSeek Harness from its account card). */
     initialSection: SettingsSection? = null,
     enabledAgents: Set<com.example.gemini.domain.model.AgentKind> = setOf(com.example.gemini.domain.model.AgentKind.AGY),
@@ -362,7 +367,7 @@ fun SettingsDialog(
     var petEditId by remember { mutableStateOf("gemmy") }
     val petsList = androidx.compose.foundation.lazy.rememberLazyListState()
     var openCodePage by remember { mutableStateOf(initialOpenCodePage ?: com.example.gemini.ui.opencode.OpenCodeSettingsPage.SERVER) }
-    var dshPage by remember { mutableStateOf(com.example.gemini.ui.dsh.DshSettingsPage.SERVER) }
+    var dshPage by remember { mutableStateOf(initialDshPage ?: com.example.gemini.ui.dsh.DshSettingsPage.SERVER) }
     // a page asked for while the dialog is already open (an Install button, the model picker, "Providers & settings")
     LaunchedEffect(initialOpenCodePage) {
         if (initialOpenCodePage != null && openCode != null) {
@@ -373,6 +378,13 @@ fun SettingsDialog(
     // the same for a section asked for from outside (the DeepSeek Harness card in Accounts)
     LaunchedEffect(initialSection) {
         if (initialSection != null) currentSection = initialSection
+    }
+    // and for one DeepSeek Harness page in particular (a slash command opens MCP or Providers & keys)
+    LaunchedEffect(initialDshPage) {
+        if (initialDshPage != null) {
+            dshPage = initialDshPage
+            currentSection = SettingsSection.DSH_PAGE
+        }
     }
     // Hoisted so the main list keeps its position while a sub-section is open
     val mainMenuScrollState = rememberScrollState()
@@ -750,24 +762,20 @@ fun SettingsDialog(
                             binaryPath = ap.getHermesBinaryPathSync(),
                             mcpCount = mcpServers.size,
                             onSaveBinaryPath = { path -> scope.launch { ap.saveHermesBinaryPath(path) } },
-                            onOpenProviders = {
-                                if (claude != null) {
-                                    claudePage = com.example.gemini.ui.claude.ClaudeSettingsPage.PROVIDERS
-                                    currentSection = SettingsSection.CLAUDE
-                                }
-                            },
+                            onOpenProviders = { currentSection = SettingsSection.HERMES_PROVIDERS },
                             onOpenMcp = { currentSection = SettingsSection.MCP },
-                            onOpenMemory = {
-                                if (claude != null) {
-                                    claudePage = com.example.gemini.ui.claude.ClaudeSettingsPage.MEMORY
-                                    currentSection = SettingsSection.CLAUDE
-                                }
-                            },
+                            onOpenMemory = { currentSection = SettingsSection.HERMES_MEMORY },
                             onOpenPlugins = { currentSection = SettingsSection.HERMES_PLUGINS },
                             onBack = { currentSection = SettingsSection.MAIN }
                         )
                     }
                     SettingsSection.HERMES_PLUGINS -> com.example.gemini.ui.agents.HermesPluginsScreen(
+                        onBack = { currentSection = SettingsSection.HERMES }
+                    )
+                    SettingsSection.HERMES_PROVIDERS -> com.example.gemini.ui.agents.HermesProvidersPage(
+                        onBack = { currentSection = SettingsSection.HERMES }
+                    )
+                    SettingsSection.HERMES_MEMORY -> com.example.gemini.ui.agents.HermesMemoryPage(
                         onBack = { currentSection = SettingsSection.HERMES }
                     )
                     SettingsSection.UTILITIES -> UtilitiesSubScreen(

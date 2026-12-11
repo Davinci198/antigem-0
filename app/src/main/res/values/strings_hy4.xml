@@ -112,4 +112,21 @@
     <string name="flink_markdown_copied">Markdown content copied</string>
     <string name="flink_copy_content">Copy Content</string>
     <string name="flink_edit_in_ide">Edit in IDE</string>
+
+    <!-- Reply details sheet (TokenUsageDetailsSheet.kt) -->
+    <string name="msg_reply_details">Reply details</string>
+    <string name="msg_reply_details_sub">What this reply used</string>
+    <string name="msg_token_model">Model</string>
+    <string name="msg_token_provider">Provider: %1$s</string>
+    <string name="msg_token_input">Input tokens</string>
+    <string name="msg_token_output">Output tokens</string>
+    <string name="msg_token_cache">Cache read</string>
+    <string name="msg_token_cache_pct">%1$s  (%2$d%% of the input)</string>
+    <string name="msg_token_cache_write">Cache write</string>
+    <string name="msg_token_total">Total</string>
+    <string name="msg_token_time">Time</string>
+    <string name="msg_token_cost">Cost</string>
+    <string name="msg_token_copy_model">Copy model name</string>
+    <string name="msg_token_model_copied">Model name copied</string>
+    <string name="msg_token_view_payload">View raw payload</string>
 </resources>

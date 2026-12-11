@@ -1,7 +1,7 @@
 package com.example.gemini.data.agent.dsh
 
 /**
- * The 24 built-in provider presets offered by upstream's `GET /api/dsh/config`
+ * The built-in provider presets offered by upstream's `GET /api/dsh/config`
  * (`agy_ide_bridge/pkg/dsh/config.go` → `Providers`), with the same ids, display
  * names and key variables.
  *
@@ -75,6 +75,16 @@ internal object DshProviderPresets {
         DshProviderPreset("baseten", "Baseten", "BASETEN_API_KEY", "https://api.baseten.co/v1"),
         DshProviderPreset("vercel-ai-gateway", "Vercel AI Gateway", "AI_GATEWAY_API_KEY", "https://ai-gateway.vercel.sh/v1"),
         DshProviderPreset("opencode", "OpenCode Zen", "OPENCODE_API_KEY", "https://opencode.ai/zen/v1"),
+        // The installed catalogue does not describe this one, so the route must carry its endpoint, its wire
+        // protocol and its models: without an `api` the harness refuses it with "needs an api; the installed
+        // catalog does not describe it", and the turn fails before a single token is asked for.
+        DshProviderPreset(
+            "opencode-go",
+            "OpenCode Go",
+            "OPENCODE_GO_API_KEY",
+            "https://opencode.ai/inference/go/openai/v1",
+            defaultModel = "deepseek-v4.1-flash",
+        ),
         DshProviderPreset("xiaomi", "Xiaomi MiMo", "XIAOMI_API_KEY", "https://api.xiaomimimo.com/v1"),
     )
 
@@ -83,11 +93,6 @@ internal object DshProviderPresets {
         "nvidia", "openrouter", "deepseek-official", "groq", "google", "huggingface",
         "minimax", "meta", "kimi-coding", "github-copilot", "xai", "cerebras",
         "together", "mistral", "moonshotai", "zhipu",
-        // Installed as `@earendil-works/pi-ai/dist/providers/opencode-go.js`: endpoint
-        // https://opencode.ai/inference/go/openai/v1, wire protocol and models included. Writing a
-        // `baseURL` or a `models:` list for it replaces the catalogue (and is how an NVIDIA endpoint
-        // ended up under the OpenCode Go provider, sending it the wrong key).
-        "opencode-go",
     )
 
     /**

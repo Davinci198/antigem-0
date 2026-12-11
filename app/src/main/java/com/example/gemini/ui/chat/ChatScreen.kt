@@ -139,7 +139,6 @@ fun ChatScreen(
     onNavigateToIde: () -> Unit = {},
     onNavigateToTerminal: () -> Unit = {},
     onNavigateToBrowser: () -> Unit = {},
-    onNavigateToDshWeb: () -> Unit = {},
     onBottomAreaTopChanged: (Float?) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -152,8 +151,21 @@ fun ChatScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.onAppForegrounded()
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    viewModel.onAppForegrounded()
+                    // A release scheduled while the app was away no longer applies.
+                    viewModel.dshBackend.cancelWarmRelease()
+                    com.example.gemini.data.agent.dsh.DshWebServer.cancelScheduledStop()
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    // Hundreds of megabytes for a chat nobody is looking at: the warm harness is released
+                    // after five minutes. The web profile is not stopped here — its page is in a browser now,
+                    // and stopping it two minutes after the user switches to that browser would break it. It
+                    // keeps its own idle stop.
+                    viewModel.dshBackend.releaseWarmSoon()
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -170,6 +182,9 @@ fun ChatScreen(
     val isHermesChat = activeAgent == com.example.gemini.domain.model.AgentKind.HERMES
     val isOpenCodeChat = activeAgent == com.example.gemini.domain.model.AgentKind.OPENCODE
     val isDshChat = activeAgent == com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS
+    // The chat's Browser chip asks for the harness link, the way upstream's chat does (its chip opens the same
+    // dialog). It used to jump to the browser page with nothing loaded, which read as a dead button.
+    var showDshBrowserLink by remember { mutableStateOf(false) }
     val dshHasOlder by viewModel.dshHasOlder.collectAsState()
     val dshSubagents by viewModel.dshSubagents.collectAsState()
     val attention by viewModel.attention.collectAsState()
@@ -338,6 +353,8 @@ fun ChatScreen(
     var showThemePanel by remember { mutableStateOf(false) }
     // Settings opened on one section from outside (the DeepSeek Harness card in Accounts); cleared with the dialog
     var settingsSectionRequest by remember { mutableStateOf<com.example.gemini.ui.settings.SettingsSection?>(null) }
+    // A /mcp or the picker's "Providers & keys" asks for the DeepSeek Harness page directly, not its list.
+    var dshSettingsPageRequest by remember { mutableStateOf<com.example.gemini.ui.dsh.DshSettingsPage?>(null) }
     // an error card's "Reconnect in Settings" (an OpenCode account the provider rejected)
     LaunchedEffect(Unit) {
         com.example.gemini.ui.opencode.OpenCodeUiEvents.openProviders.collect {
@@ -529,6 +546,33 @@ fun ChatScreen(
                 com.example.gemini.ui.components.AppToastHelper.showToast(cmd.message, com.example.gemini.ui.components.ChatToastType.SUCCESS)
         }
     }
+    // The DeepSeek Harness commands that belong to the app, not to the model: they open a screen. Sent to the
+    // harness they would be prose (its web API has no command route), so they are answered here and never sent.
+    val handleDshCommand: (String) -> Boolean = { raw ->
+        when (raw.trim().substringBefore(' ').substringBefore('\n').lowercase()) {
+            "/model", "/models" -> {
+                showModelSelector = true
+                true
+            }
+            "/settings", "/status", "/providers", "/keys", "/plugins" -> {
+                dshSettingsPageRequest = null
+                settingsSectionRequest = com.example.gemini.ui.settings.SettingsSection.DSH
+                showSettingsDialog = true
+                true
+            }
+            "/mcp" -> {
+                dshSettingsPageRequest = com.example.gemini.ui.dsh.DshSettingsPage.MCP
+                settingsSectionRequest = com.example.gemini.ui.settings.SettingsSection.DSH_PAGE
+                showSettingsDialog = true
+                true
+            }
+            "/new", "/clear" -> {
+                viewModel.startNewChat(com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS)
+                true
+            }
+            else -> false
+        }
+    }
     var showAccountsDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -630,7 +674,12 @@ fun ChatScreen(
     val pluginActionErrorMessage by viewModel.pluginActionErrorMessage.collectAsState()
 
     var allSlashCommands by remember { mutableStateOf(com.example.gemini.data.remote.SlashCommandsCache.getCachedSync()) }
-    val effectiveSlashCommands = claudeSlashCommands
+    // Claude's live command list belongs to a Claude chat only: it used to be offered in every chat.
+    val effectiveSlashCommands = if (isClaudeChat) claudeSlashCommands else emptyList()
+    // The harness's skills wait as folders on disk, so the menu can list them without starting anything.
+    val dshSkills = remember(isDshChat) {
+        if (isDshChat) com.example.gemini.data.agent.dsh.DshSkills.list(context) else emptyList()
+    }
 
     LaunchedEffect(agyHubUrl, systemConnectionState) {
         if (systemConnectionState.isHubOnline) {
@@ -749,7 +798,10 @@ fun ChatScreen(
 
     // Synchronized Chat & Keyboard movement:
     // When keyboard rises, scroll list / empty state up in lockstep with the rising input bar so messages and recent workspaces stay visible.
-    // When keyboard hides, Compose & Android handle layout expansion natively.
+    // When it hides, undo exactly the amount this screen scrolled for it: the input bar's ime padding already expands the
+    // layout back, so keeping the extra offset leaves the chat shifted up and the next auto-scroll snaps it down — the
+    // jump the model sheet triggers, because opening it closes the keyboard.
+    var imeScrollCompensation by remember { mutableStateOf(0f) }
     LaunchedEffect(imeInsets, density, listState, emptyScrollState) {
         var previousIme = imeInsets.getBottom(density)
 
@@ -765,9 +817,22 @@ fun ChatScreen(
                         // Empty state in new chat: scroll up so recent workspaces remain visible
                         emptyScrollState.scrollBy(delta.toFloat())
                     }
+                    imeScrollCompensation += delta.toFloat()
+                } else if (delta < 0) {
+                    // Keyboard closing: give back only what we added, so a user's own drags stay where they left them.
+                    val undo = minOf(-delta.toFloat(), imeScrollCompensation)
+                    if (undo > 0f) {
+                        if (feedItems.isNotEmpty()) {
+                            listState.scrollBy(-undo)
+                        } else {
+                            emptyScrollState.scrollBy(-undo)
+                        }
+                        imeScrollCompensation -= undo
+                    }
                 }
                 if (currentIme == 0) {
                     isKeyboardAnimating = false
+                    imeScrollCompensation = 0f
                     if (feedItems.isEmpty()) {
                         emptyScrollState.scrollTo(0)
                     }
@@ -1446,17 +1511,6 @@ fun ChatScreen(
                                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
                             )
                         }
-                        if (isDshChat) {
-                            // The free-pi bar only exists in the harness' own web GUI, so this is
-                            // the one place that opens it.
-                            IconButton(onClick = onNavigateToDshWeb) {
-                                Icon(
-                                    imageVector = Icons.Outlined.SmartToy,
-                                    contentDescription = stringResource(R.string.chat_dsh_web_ui),
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
-                                )
-                            }
-                        }
                         IconButton(onClick = {
                             if (useSshTerminal || AuthPreferences.currentRemoteMode || (isLocalToolsInstalled && isLocalToolsEnabled)) {
                                 onNavigateToTerminal()
@@ -2048,13 +2102,13 @@ fun ChatScreen(
                     // `/plu:` browses custom AntiGem plugins and their skills; custom commands join the normal list
                     val customCommands = com.example.gemini.data.remote.CustomSlashCommands.commands.toList()
                     val installedPlugins = com.example.gemini.ui.browser.BrowserExtensionManager.instance.extensions.toList()
-                    val slashSuggestions = remember(slashQuery, effectiveSlashCommands, isSlashActive, customCommands, installedPlugins) {
+                    val slashSuggestions = remember(slashQuery, effectiveSlashCommands, isSlashActive, customCommands, installedPlugins, dshSkills) {
                         if (!isSlashActive) emptyList()
                         else if (slashQuery.startsWith("plu:", ignoreCase = true)) com.example.gemini.data.remote.PromptExpansion.pluginSuggestions(slashQuery.substring(4))
                         else {
                             (com.example.gemini.data.remote.PromptExpansion.baseSlashItems() +
                                 effectiveSlashCommands +
-                                if (isDshChat) dshSlashItems(context) else emptyList()).filter { item ->
+                                if (isDshChat) dshSlashItems(context, dshSkills) else emptyList()).filter { item ->
                                 slashQuery.isBlank() ||
                                 item.name.contains(slashQuery, ignoreCase = true) ||
                                 item.command.removePrefix("/").contains(slashQuery, ignoreCase = true) ||
@@ -2063,10 +2117,14 @@ fun ChatScreen(
                         }
                     }
 
-                    // a Claude command that needs no argument runs on tap (when nothing else is typed and no turn runs)
+                    // A command that needs no argument runs on tap (when nothing else is typed and no turn runs):
+                    // Claude's own commands, and the harness's `/compact` / `/plan`.
                     val slashRunsOnTap: (com.example.gemini.data.remote.SlashCommandItem) -> Boolean = { item ->
-                        isClaudeChat && item.type != "app" && item.type != "plugin" && item.type != "custom" && item.argumentHint.isBlank() &&
-                            inputText.substring(0, slashIndex.coerceAtLeast(0)).isBlank() && !isActivelyRunning && attachments.isEmpty()
+                        inputText.substring(0, slashIndex.coerceAtLeast(0)).isBlank() && !isActivelyRunning && attachments.isEmpty() &&
+                            (
+                                (isClaudeChat && item.type != "app" && item.type != "plugin" && item.type != "custom" && item.argumentHint.isBlank()) ||
+                                    (isDshChat && item.type == "command" && item.argumentHint.isBlank())
+                                )
                     }
                     androidx.compose.animation.AnimatedVisibility(
                         visible = slashSuggestions.isNotEmpty(),
@@ -2091,6 +2149,15 @@ fun ChatScreen(
                                         focusManager.clearFocus(force = true)
                                         keyboardController?.hide()
                                         handleClaudeCommand(appCmd)
+                                    }
+                                    isDshChat && item.type == "app" -> {
+                                        // Take the typed "/..." back out and open the screen it names.
+                                        val tfv = TextFieldValue(before, selection = TextRange(before.length))
+                                        textFieldValue = tfv
+                                        viewModel.setDraft(activeConversationKey, tfv)
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
+                                        handleDshCommand(item.command)
                                     }
                                     slashRunsOnTap(item) -> {
                                         // e.g. /compact: Claude Code runs a command sent as a message
@@ -2406,8 +2473,25 @@ fun ChatScreen(
                 if (isDshChat) {
                     com.example.gemini.ui.dsh.DshControlsStrip(
                         backend = viewModel.dshBackend,
-                        onOpenBrowser = onNavigateToBrowser
+                        // Upstream's chip opens the "Open in a browser" dialog; the page itself has no address
+                        // to show until the harness prints its token, so jumping there looked like a no-op.
+                        onOpenBrowser = { showDshBrowserLink = true }
                     )
+                    // What is waiting behind the running turn, so a message typed while it answers is visible
+                    // instead of seeming lost until it runs.
+                    val dshQueued by viewModel.dshBackend.queuedMessages.collectAsState()
+                    com.example.gemini.ui.dsh.DshQueuedStrip(
+                        items = dshQueued,
+                        onDelete = { viewModel.dshBackend.deleteQueued(it) }
+                    )
+                    if (showDshBrowserLink) {
+                        val dshBrowserPrefs = remember { com.example.gemini.data.agent.dsh.DshPreferences(context) }
+                        com.example.gemini.ui.dsh.DshBrowserLinkDialog(
+                            prefs = dshBrowserPrefs,
+                            loadLink = { runCatching { com.example.gemini.data.agent.dsh.DshWebServer.link(context) } },
+                            onDismiss = { showDshBrowserLink = false },
+                        )
+                    }
                 }
 
                 // Chat Input Bar with Bottom Model & Thinking Selector Pills (Claude Android Style)
@@ -2459,8 +2543,17 @@ fun ChatScreen(
                         showThinkingSelector = true
                     },
                     isStreaming = isActivelyRunning,
+                    // The harness takes a message while it answers and runs it when the turn ends; every other
+                    // agent here has no queue of its own, so their composer keeps showing Stop during a turn.
+                    canSendWhileStreaming = isDshChat,
                     isBackgroundActive = isBackgroundActive,
                     onSendMessage = { text ->
+                        // `/model`, `/settings`, `/mcp`, `/new`: the app answers these, the harness never sees them.
+                        if (isDshChat && attachments.isEmpty() && handleDshCommand(text)) {
+                            viewModel.clearDraft(activeConversationKey)
+                            textFieldValue = TextFieldValue("")
+                            return@ChatInputBar
+                        }
                         val appCmd = if (isClaudeChat && attachments.isEmpty()) claudeBackend.appCommand(text) else null
                         val unreadable = if (isClaudeChat) attachments.filter { a ->
                             a.isAudio || a.mimeType?.startsWith("audio/") == true || a.mimeType?.startsWith("video/") == true
@@ -2515,6 +2608,17 @@ fun ChatScreen(
         com.example.gemini.ui.opencode.OpenCodeModelSheet(
             openCodeBackend,
             onOpenSettings = { openCodeSettingsPage = com.example.gemini.ui.opencode.OpenCodeSettingsPage.PROVIDERS; showSettingsDialog = true }
+        ) { showModelSelector = false }
+    } else if (showModelSelector && isDshChat) {
+        // Only the routes this DSH home can run, grouped by provider: the generic sheet's Claude/Gemini split does
+        // not describe a harness that resolves provider + key itself.
+        com.example.gemini.ui.dsh.DshModelSheet(
+            backend = viewModel.dshBackend,
+            onOpenSettings = {
+                dshSettingsPageRequest = com.example.gemini.ui.dsh.DshSettingsPage.PROVIDERS
+                settingsSectionRequest = com.example.gemini.ui.settings.SettingsSection.DSH_PAGE
+                showSettingsDialog = true
+            }
         ) { showModelSelector = false }
     } else if (showModelSelector) {
         ModelSelectorBottomSheet(
@@ -2697,6 +2801,7 @@ fun ChatScreen(
             openCode = viewModel.openCodeBackend,
             initialOpenCodePage = openCodeSettingsPage,
             initialSection = settingsSectionRequest,
+            initialDshPage = dshSettingsPageRequest,
             enabledAgents = enabledAgents,
             isApplyingAgents = isApplyingAgents,
             onApplyAgents = { viewModel.applyAgents(it) },
@@ -2705,6 +2810,7 @@ fun ChatScreen(
                 claudeSettingsPage = null
                 openCodeSettingsPage = null
                 settingsSectionRequest = null
+                dshSettingsPageRequest = null
             }
         )
     }
@@ -3459,34 +3565,73 @@ data class PendingMessageAction(val type: MessageActionType, val message: ChatMe
  * The commands DeepSeek Harness registers itself. Everything else that starts with `/` reaches it as prose, so the chat
  * suggests exactly these four instead of the app's own list.
  */
-private fun dshSlashItems(context: android.content.Context) = listOf(
-    com.example.gemini.data.remote.SlashCommandItem(
+private fun dshSlashItems(
+    context: android.content.Context,
+    skills: List<com.example.gemini.data.agent.dsh.DshSkills.Skill> = emptyList(),
+) = buildList {
+    // The harness's own commands: it runs these through session/query, and `/compact` / `/plan` run on a tap.
+    add(com.example.gemini.data.remote.SlashCommandItem(
         name = "compact",
         command = "/compact",
         description = context.getString(R.string.chat_dsh_compact),
         type = "command"
-    ),
-    com.example.gemini.data.remote.SlashCommandItem(
+    ))
+    add(com.example.gemini.data.remote.SlashCommandItem(
         name = "permission",
         command = "/permission",
         description = context.getString(R.string.chat_dsh_permission),
         type = "command",
         argumentHint = "[mode]"
-    ),
-    com.example.gemini.data.remote.SlashCommandItem(
+    ))
+    add(com.example.gemini.data.remote.SlashCommandItem(
         name = "plan",
         command = "/plan",
         description = context.getString(R.string.chat_plan_active),
         type = "command"
-    ),
-    com.example.gemini.data.remote.SlashCommandItem(
+    ))
+    add(com.example.gemini.data.remote.SlashCommandItem(
         name = "goal",
         command = "/goal",
         description = context.getString(R.string.chat_dsh_goal),
         type = "command",
         argumentHint = "[goal]"
-    ),
-)
+    ))
+    // The app's own: they open a screen and are answered before the text reaches the harness.
+    add(com.example.gemini.data.remote.SlashCommandItem(
+        name = "model",
+        command = "/model",
+        description = context.getString(R.string.chat_dsh_model),
+        type = "app"
+    ))
+    add(com.example.gemini.data.remote.SlashCommandItem(
+        name = "settings",
+        command = "/settings",
+        description = context.getString(R.string.chat_dsh_settings),
+        type = "app"
+    ))
+    add(com.example.gemini.data.remote.SlashCommandItem(
+        name = "mcp",
+        command = "/mcp",
+        description = context.getString(R.string.chat_dsh_mcp),
+        type = "app"
+    ))
+    add(com.example.gemini.data.remote.SlashCommandItem(
+        name = "new",
+        command = "/new",
+        description = context.getString(R.string.chat_dsh_new),
+        type = "app"
+    ))
+    // Skills on disk are commands to the harness: `/verification-loop` with an argument hint, so a tap inserts it.
+    skills.forEach { skill ->
+        add(com.example.gemini.data.remote.SlashCommandItem(
+            name = skill.name,
+            command = "/${skill.name}",
+            description = skill.description.ifBlank { context.getString(R.string.chat_dsh_skill) },
+            type = "skill",
+            argumentHint = "[…]"
+        ))
+    }
+}
 
 private fun flattenFileNodes(nodes: List<com.example.gemini.data.daemon.FileNode>): List<com.example.gemini.data.daemon.FileNode> {
     val result = mutableListOf<com.example.gemini.data.daemon.FileNode>()

@@ -93,7 +93,7 @@ object AgentProvisioner {
     // Pinned SHA-256 of the Hermes installer script at the URL above. The script is downloaded
     // inside the guest and executed, so a tampered or MITM'd copy must fail the install instead
     // of running. Update this when upstream changes the script (bump the URL alongside).
-    private const val HERMES_INSTALL_SHA256 = "c73dad4dcf7c9ecadb98578e28cc763d23d7be3fa1b513545319038795493214"
+    private const val HERMES_INSTALL_SHA256 = "834210f073bf44b46d7831cb909287a5582de9dcad322c76e8fd7a70339faa39"
 
     private const val APT_TIMEOUT_SECONDS = 15 * 60L
     private const val BINARY_INSTALL_TIMEOUT_SECONDS = 10 * 60L
@@ -721,6 +721,28 @@ object AgentProvisioner {
         if ((installedTarget.canExecute() || altTarget.canExecute()) && !marker.readTextOrNull().isNullOrBlank()) {
             return AgentInstallResult(agent, true, marker.readTextOrNull().orEmpty(), "already installed")
         }
+        // The installer finished but the run that followed it never returned, so the marker was never
+        // written. Treat a working binary + checkout as installed and record the revision instead of
+        // re-running a 30-60 minute install on every app start (seen on 2026-12-11: three full
+        // installs, each one ending in the `hermes --version` probe below rather than a failure).
+        if (installedTarget.canExecute() || altTarget.canExecute()) {
+            val version = runGuest(
+                context = context,
+                agent = agent,
+                log = log,
+                timeoutSeconds = 120,
+                script = """
+                    set -e
+                    if [ -x $HERMES_PATH ]; then bin=$HERMES_PATH; else bin=/usr/local/bin/hermes; fi
+                    test -x "${'$'}bin"
+                    git -C /root/.hermes/hermes-agent rev-parse --short HEAD 2>/dev/null || echo installed
+                """.trimIndent(),
+            )
+            if (!version.isNullOrBlank()) {
+                marker.writeTextOrNull(version)
+                return AgentInstallResult(agent, true, version, "already installed")
+            }
+        }
 
         log("[hermes] installing Hermes Agent (needs git + curl inside the container)...")
         val script = """
@@ -798,6 +820,19 @@ text = text.replace(', "--compile-bytecode"]',
                     ', "--compile-bytecode", "--link-mode", "copy"]')
 text = re.sub(r'("pip", "install", "--no-config")(?:, "--link-mode", "copy")*',
               r'\1, "--link-mode", "copy"', text)
+# 3b) Newer pm appends --python to a literal `command = ["sync", ...]` list that no
+#     longer carries --compile-bytecode, so the rule above misses it. Without copy
+#     mode uv hardlinks proot's .proot.l2s.* sidecars and dies with EPERM. The guard
+#     keeps repeat runs from stacking the flag.
+if '"--link-mode", "copy", "--locked"' not in text:
+    text = text.replace('command = ["sync", "--locked"',
+                        'command = ["sync", "--link-mode", "copy", "--locked"')
+# 3c) Belt and braces: pm filters UV_* out of the env it hands uv, so set copy mode
+#     in the child environment too; a value the caller already set wins. Guarded so
+#     a second run over an already patched checkout changes nothing.
+if "UV_LINK_MODE" not in text:
+    text = text.replace('env.update(UV_PYTHON=native(self.python),',
+                        'env.setdefault("UV_LINK_MODE", "copy")\n        env.update(UV_PYTHON=native(self.python),')
 # 4) Unmask.
 text = text.replace(guard, 'arg != "--compile-bytecode"]')
 path.write_text(text)
@@ -854,7 +889,11 @@ PYEOF
               echo "hermes binary was not installed by the official installer"
               exit 4
             fi
-            hermes --version 2>/dev/null || $HERMES_PATH --version
+            # Never run the CLI for the version: `hermes --version` boots the harness and hung for
+            # the whole provisioning timeout on this phone, so the install looked failed and was
+            # repeated on every app start. The checkout records the same revision the installer
+            # printed (`Install complete! [detached @ ...]`).
+            git -C /root/.hermes/hermes-agent rev-parse --short HEAD 2>/dev/null || echo installed
         """.trimIndent()
 
         val version = runGuest(

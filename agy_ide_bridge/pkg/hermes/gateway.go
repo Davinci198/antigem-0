@@ -187,7 +187,11 @@ func (g *gateway) ensure() error {
 func (g *gateway) attach() (string, string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), attachTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, g.mgr.hermesBin, "gateway", "attach")
+	// --start: this client is the only thing that brings the gateway up. Without it `attach` is a
+	// discovery-only verb and answers "gateway absent: not ready" on a phone where nothing runs a
+	// login service, so every Hermes chat stayed dead even though the binary and the gateway were
+	// installed. The started daemon is idle-exit: it ends itself once no client needs it.
+	cmd := exec.CommandContext(ctx, g.mgr.hermesBin, "gateway", "attach", "--start", "--timeout", "150")
 	cmd.Dir = g.mgr.homeDir
 	var stderr tailBuffer
 	stderr.max = 1024
