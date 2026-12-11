@@ -93,7 +93,7 @@ object AgentProvisioner {
     // Pinned SHA-256 of the Hermes installer script at the URL above. The script is downloaded
     // inside the guest and executed, so a tampered or MITM'd copy must fail the install instead
     // of running. Update this when upstream changes the script (bump the URL alongside).
-    private const val HERMES_INSTALL_SHA256 = "c73dad4dcf7c9ecadb98578e28cc763d23d7be3fa1b513545319038795493214"
+    private const val HERMES_INSTALL_SHA256 = "834210f073bf44b46d7831cb909287a5582de9dcad322c76e8fd7a70339faa39"
 
     private const val APT_TIMEOUT_SECONDS = 15 * 60L
     private const val BINARY_INSTALL_TIMEOUT_SECONDS = 10 * 60L
