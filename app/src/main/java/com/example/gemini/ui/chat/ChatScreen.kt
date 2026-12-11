@@ -2472,7 +2472,7 @@ fun ChatScreen(
                         val dshBrowserPrefs = remember { com.example.gemini.data.agent.dsh.DshPreferences(context) }
                         com.example.gemini.ui.dsh.DshBrowserLinkDialog(
                             prefs = dshBrowserPrefs,
-                            loadLink = { com.example.gemini.data.agent.dsh.DshWebServer.link(context) },
+                            loadLink = { runCatching { com.example.gemini.data.agent.dsh.DshWebServer.link(context) } },
                             onDismiss = { showDshBrowserLink = false },
                         )
                     }

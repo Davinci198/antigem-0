@@ -593,11 +593,12 @@ fun DshBrowserLinkDialog(
                 ) { Text(DshL.dsh.chatUi.turnOn) }
                 l != null && l.restart_required -> Button(
                     onClick = {
+                        // The in-app host never asks for this (its link carries the live process's token), but a
+                        // remote bridge can: restarting the profile is the same action either way.
                         busy = true
-                        ctl.restartServer { err ->
-                            busy = false
-                            if (err != null) error = err else scope.launch { load() }
-                        }
+                        com.example.gemini.data.agent.dsh.DshWebServer.stopNow("the browser access dialog asked for a restart")
+                        busy = false
+                        scope.launch { load() }
                     },
                     enabled = !busy,
                     colors = ButtonDefaults.buttonColors(containerColor = DshAccent, contentColor = Color.White)
