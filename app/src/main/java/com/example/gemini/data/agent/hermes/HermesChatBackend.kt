@@ -552,8 +552,12 @@ class HermesChatBackend(
                 // A gateway that is still starting answers 200 with a presets_error and an empty
                 // preset list. Replacing the catalog with that made the picker collapse to the few
                 // custom rows and grow back on the next refresh — the list moving up and down while
-                // the sheet is open, with no tap. Keep the last good catalog and only surface the error.
-                _models.value = if (parsed.presets.isEmpty() && current?.presets?.isNotEmpty() == true) {
+                // the sheet is open, with no tap. Keep the last good catalog only for that error
+                // answer: an empty list with no error is a real answer (the bridge drops its own
+                // loopback routes, and a profile can have no Hermes provider at all).
+                _models.value = if (parsed.presets.isEmpty() && parsed.error != null &&
+                    current?.presets?.isNotEmpty() == true
+                ) {
                     current.copy(error = parsed.error ?: current.error)
                 } else {
                     parsed

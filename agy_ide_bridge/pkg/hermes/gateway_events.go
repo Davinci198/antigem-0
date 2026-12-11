@@ -286,6 +286,45 @@ func lastAssistantText(rows interface{}) string {
 // and models), "custom" lists the app's custom providers (keys stripped).
 // sess may be nil: the picker works before the first turn too (profile
 // defaults, no session scope).
+// hideInternalPresetRoutes drops the bridge's own loopback routes from the gateway's provider
+// list. Kilo Free rides a loopback proxy (the only way to send it no Authorization header at
+// all), and Hermes reports that session endpoint as a user-defined provider — "Custom endpoint",
+// 456 models at http://127.0.0.1:<port>, marked is_current. The app already lists the same
+// provider from its own store (Kilo Free), so the internal one is pure noise: it doubles the
+// picker, shows up as "custom", and its scan probes the proxy as if it were a provider.
+func hideInternalPresetRoutes(res obj) obj {
+	raw, ok := res["providers"].([]interface{})
+	if !ok {
+		return res
+	}
+	kept := make([]interface{}, 0, len(raw))
+	dropped := false
+	for _, entry := range raw {
+		p, _ := entry.(map[string]interface{})
+		if p != nil {
+			if url, _ := p["api_url"].(string); isLoopbackURL(url) {
+				dropped = true
+				continue
+			}
+		}
+		kept = append(kept, entry)
+	}
+	if !dropped {
+		return res
+	}
+	out := obj{}
+	for k, v := range res {
+		out[k] = v
+	}
+	out["providers"] = kept
+	if len(kept) == 0 {
+		// Nothing left to name as the running provider: let the app fall back to its own pick.
+		delete(out, "provider")
+		delete(out, "model")
+	}
+	return out
+}
+
 func (m *Manager) handleModels(w http.ResponseWriter, sess *Session) {
 	var gwID string
 	if sess != nil {
@@ -303,7 +342,7 @@ func (m *Manager) handleModels(w http.ResponseWriter, sess *Session) {
 	case err := <-errCh:
 		if err == nil {
 			if res, err := m.gw.models(gwID); err == nil {
-				payload["presets"] = res
+				payload["presets"] = hideInternalPresetRoutes(res)
 			} else {
 				payload["presets_error"] = err.Error()
 			}

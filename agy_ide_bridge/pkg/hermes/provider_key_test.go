@@ -81,6 +81,42 @@ func TestGatewayChatTitleIsStablePerConversation(t *testing.T) {
 	}
 }
 
+func TestHideInternalPresetRoutes(t *testing.T) {
+	// The gateway reports the session's loopback route (the Kilo proxy) as a user-defined
+	// provider: "Custom endpoint" with the whole catalog. The app must never see it.
+	res := obj{
+		"model":    "kilo-auto/free",
+		"provider": "custom",
+		"providers": []interface{}{
+			map[string]interface{}{
+				"name": "Custom endpoint", "slug": "custom",
+				"api_url": "http://127.0.0.1:46477", "is_current": true,
+				"models": []interface{}{"kilo-auto/free"},
+			},
+		},
+	}
+	out := hideInternalPresetRoutes(res)
+	if kept, _ := out["providers"].([]interface{}); len(kept) != 0 {
+		t.Fatalf("the loopback route must be dropped, kept %d", len(kept))
+	}
+	if _, ok := out["provider"]; ok {
+		t.Error("no provider may be named once the only one is internal")
+	}
+	if _, ok := out["model"]; ok {
+		t.Error("no model may be named once the only provider is internal")
+	}
+	// A real remote provider survives untouched.
+	real := obj{
+		"provider": "nvidia",
+		"providers": []interface{}{
+			map[string]interface{}{"name": "NVIDIA", "slug": "nvidia", "api_url": "https://integrate.api.nvidia.com"},
+		},
+	}
+	if kept, _ := hideInternalPresetRoutes(real)["providers"].([]interface{}); len(kept) != 1 {
+		t.Errorf("a remote provider must be kept, got %d", len(kept))
+	}
+}
+
 func writeProviderStore(t *testing.T, home string, providers []map[string]interface{}) {
 	t.Helper()
 	path := appProvidersPath(home)
