@@ -101,14 +101,11 @@ fun HermesModelSheet(
     val scope = rememberCoroutineScope()
 
     var search by remember { mutableStateOf("") }
-    // smart default, picked in the first composition: after a scan a 300-model list is useless with the dead
-    // ones mixed in, so "Working" is the sensible default; when everything is dead ALL is the only filter that
-    // still shows a row, and its error reasons are what the user needs to see. Doing this in a LaunchedEffect
-    // instead changed the filter one frame after the sheet appeared, so the list shrank under the finger —
-    // the jump seen when opening the models.
-    var filter by remember {
-        mutableStateOf(if (health.values.any { it.ok }) ScanFilter.WORKING else ScanFilter.ALL)
-    }
+    // ALL, exactly like the DSH picker: the list a sheet opens with must be the list that stays. A "working"
+    // default — whether applied one frame later or in the first composition — makes rows appear and disappear
+    // under the finger while the scan's verdicts land, which is the jump seen on opening the models. The chips
+    // are there when the user wants to narrow the list.
+    var filter by remember { mutableStateOf(ScanFilter.ALL) }
     // Providers whose models are folded away. Expanded by default: the header
     // carries the provider name the flat list used to repeat on every row.
     var collapsedProviders by remember { mutableStateOf(setOf<String>()) }

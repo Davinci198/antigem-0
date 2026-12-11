@@ -721,6 +721,28 @@ object AgentProvisioner {
         if ((installedTarget.canExecute() || altTarget.canExecute()) && !marker.readTextOrNull().isNullOrBlank()) {
             return AgentInstallResult(agent, true, marker.readTextOrNull().orEmpty(), "already installed")
         }
+        // The installer finished but the run that followed it never returned, so the marker was never
+        // written. Treat a working binary + checkout as installed and record the revision instead of
+        // re-running a 30-60 minute install on every app start (seen on 2026-12-11: three full
+        // installs, each one ending in the `hermes --version` probe below rather than a failure).
+        if (installedTarget.canExecute() || altTarget.canExecute()) {
+            val version = runGuest(
+                context = context,
+                agent = agent,
+                log = log,
+                timeoutSeconds = 120,
+                script = """
+                    set -e
+                    if [ -x $HERMES_PATH ]; then bin=$HERMES_PATH; else bin=/usr/local/bin/hermes; fi
+                    test -x "${'$'}bin"
+                    git -C /root/.hermes/hermes-agent rev-parse --short HEAD 2>/dev/null || echo installed
+                """.trimIndent(),
+            )
+            if (!version.isNullOrBlank()) {
+                marker.writeTextOrNull(version)
+                return AgentInstallResult(agent, true, version, "already installed")
+            }
+        }
 
         log("[hermes] installing Hermes Agent (needs git + curl inside the container)...")
         val script = """
@@ -867,7 +889,11 @@ PYEOF
               echo "hermes binary was not installed by the official installer"
               exit 4
             fi
-            hermes --version 2>/dev/null || $HERMES_PATH --version
+            # Never run the CLI for the version: `hermes --version` boots the harness and hung for
+            # the whole provisioning timeout on this phone, so the install looked failed and was
+            # repeated on every app start. The checkout records the same revision the installer
+            # printed (`Install complete! [detached @ ...]`).
+            git -C /root/.hermes/hermes-agent rev-parse --short HEAD 2>/dev/null || echo installed
         """.trimIndent()
 
         val version = runGuest(

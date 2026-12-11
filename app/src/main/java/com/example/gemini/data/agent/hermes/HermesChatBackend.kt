@@ -547,7 +547,17 @@ class HermesChatBackend(
                 val sid = activeSession ?: "default"
                 JSONObject(getBridge("/sessions/$sid/models"))
             }.onSuccess { json ->
-                _models.value = parseModels(json)
+                val parsed = parseModels(json)
+                val current = _models.value
+                // A gateway that is still starting answers 200 with a presets_error and an empty
+                // preset list. Replacing the catalog with that made the picker collapse to the few
+                // custom rows and grow back on the next refresh — the list moving up and down while
+                // the sheet is open, with no tap. Keep the last good catalog and only surface the error.
+                _models.value = if (parsed.presets.isEmpty() && current?.presets?.isNotEmpty() == true) {
+                    current.copy(error = parsed.error ?: current.error)
+                } else {
+                    parsed
+                }
             }.onFailure {
                 _models.value = _models.value?.copy(error = it.message) ?: HermesModels(emptyList(), "", "", emptyList(), it.message)
             }
