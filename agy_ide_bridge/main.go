@@ -343,12 +343,17 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	// Seed the shared Kilo Free endpoint into the Claude and OpenCode stores
-	// once (marker files make it one-shot). Hermes reads
-	// ~/.claude/agy_providers.json directly for its model picker, so this runs
+	// Seed the shared provider store (Kilo Free, OpenCode Go, NVIDIA) into
+	// ~/.claude/agy_providers.json once, with marker files making each one-shot.
+	// Hermes reads that same file directly for its model picker, so this runs
 	// even when a manager below is flag-gated off.
 	claude.SeedKiloFree(cfg.HomeDir)
+	claude.SeedOpencodeGo(cfg.HomeDir)
+	claude.SeedNvidia(cfg.HomeDir)
 	opencode.SeedKiloFree(cfg.HomeDir)
+	// Hermes owns its provider store (it no longer reads the Claude one): migrate the old file
+	// once, then seed OpenCode Go and NVIDIA into Hermes' own store.
+	hermes.SeedProviders(cfg.HomeDir)
 
 	// Claude Code CLI sessions (process manager + NDJSON WebSocket relay); off with --no-claude
 	var claudeMgr *claude.Manager

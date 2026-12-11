@@ -9,7 +9,7 @@ import (
 
 func writeKiloAppProvider(t *testing.T, home string) {
 	t.Helper()
-	dir := filepath.Join(home, ".claude")
+	dir := filepath.Dir(appProvidersPath(home))
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func writeKiloAppProvider(t *testing.T, home string) {
 		}},
 	})
 	_ = f
-	if err := os.WriteFile(filepath.Join(dir, "agy_providers.json"), raw, 0600); err != nil {
+	if err := os.WriteFile(appProvidersPath(home), raw, 0600); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -161,6 +161,11 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.handleListSessions(w)
 	case path == "gateway":
 		m.handleGatewayStatus(w)
+	case path == "providers" || strings.HasPrefix(path, "providers/"):
+		// Hermes' own provider store (not the Claude one): see providers_store.go.
+		m.handleProviders(w, r, strings.TrimPrefix(strings.TrimPrefix(path, "providers"), "/"))
+	case path == "memory":
+		m.handleMemory(w, r)
 	case strings.HasPrefix(path, "auth/nous/") || path == "auth/nous":
 		m.handleNousAuth(w, r, strings.TrimPrefix(path, "auth/nous/"))
 	case strings.HasPrefix(path, "plugins/"):
@@ -217,7 +222,7 @@ func (m *Manager) handleCreate(w http.ResponseWriter, r *http.Request) {
 		// Model selects the Hermes model for this chat: a model id Hermes
 		// knows (its own picker), or a model of a custom provider below.
 		Model string `json:"model"`
-		// ProviderID names an app custom provider from ~/.claude/agy_providers.json;
+		// ProviderID names a provider from Hermes' own store (~/.hermes/antigem_providers.json);
 		// its endpoint and key are resolved here and never sent by the app.
 		ProviderID string `json:"provider_id"`
 	}

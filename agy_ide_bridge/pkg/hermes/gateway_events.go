@@ -464,10 +464,9 @@ type appProviderModel struct {
 	Name string `json:"name,omitempty"`
 }
 
-// appProvider is one custom provider from ~/.claude/agy_providers.json — the
-// same store the Claude chats use. The API key never leaves the bridge: the
-// UI list carries a hint only, and turns get the real key through
-// session.create's api_key parameter.
+// appProvider is one provider from Hermes' own store (see providers_store.go). It used to be
+// read from ~/.claude/agy_providers.json — the Claude chats' store — which coupled the two
+// agents; the JSON shape is unchanged so the app and the one-time migration read it the same.
 type appProvider struct {
 	ID      string             `json:"id"`
 	Name    string             `json:"name"`
@@ -491,11 +490,11 @@ type appProvidersFile struct {
 }
 
 func appProvidersPath(homeDir string) string {
-	return filepath.Join(homeDir, ".claude", "agy_providers.json")
+	return hermesProvidersPath(homeDir)
 }
 
-// loadAppProviders reads the app's custom provider store; a missing or
-// unreadable store means no custom models, not an error.
+// loadAppProviders reads Hermes' own provider store; a missing or unreadable store means no
+// custom models, not an error.
 func loadAppProviders(homeDir string) []appProvider {
 	raw, err := os.ReadFile(appProvidersPath(homeDir))
 	if err != nil {

@@ -438,6 +438,10 @@
     <string name="settings_section_global_context_title">Context global</string>
     <string name="settings_section_hermes_plugins_subtitle">Pluginuri și skilluri pentru Hermes Agent</string>
     <string name="settings_section_hermes_plugins_title">Magazinul Hermes</string>
+    <string name="settings_section_hermes_memory_subtitle">Fișierele de memorie ale Hermes, editate direct</string>
+    <string name="settings_section_hermes_memory_title">Memoria Hermes</string>
+    <string name="settings_section_hermes_providers_subtitle">Store-ul propriu de furnizori al Hermes, independent de Claude</string>
+    <string name="settings_section_hermes_providers_title">Furnizori Hermes</string>
     <string name="settings_section_hermes_subtitle">Calea binarului, cont, model și furnizori personalizați</string>
     <string name="settings_section_hermes_title">Hermes Agent</string>
     <string name="settings_section_main_subtitle">Configurează experiența ta AntiGem</string>

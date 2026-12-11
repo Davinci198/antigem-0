@@ -41,15 +41,85 @@ var kiloFreeModels = []ProviderModel{
 }
 
 // SeedKiloFree inserts the Kilo Free provider into ~/.claude/agy_providers.json
-// on first run so the Hermes picker and the Claude chats both list it without
-// the user pasting a URL. A marker file makes the seed one-shot: if the user
+// on first run so the Claude chats list it without the user pasting a URL.
+// (Hermes has its own store now and is seeded separately.) A marker file makes the seed one-shot: if the user
 // deletes the entry later, it stays deleted. An already-present entry (or an
 // unreadable store) is left untouched; a failed write does not drop the marker,
 // so the next start retries.
 func SeedKiloFree(homeDir string) {
+	seedProvider(homeDir, ".kilo_free_seeded", Provider{
+		ID:        kiloFreeID,
+		Name:      kiloFreeName,
+		BaseURL:   kiloFreeBaseURL,
+		APIKey:    kiloFreePlaceholderKey,
+		ModelsURL: kiloFreeModelsURL,
+		AuthMode:  authXAPIKey,
+		Models:    append([]ProviderModel(nil), kiloFreeModels...),
+	})
+}
+
+// OpenCode Go and NVIDIA Integrate: both speak OpenAI's chat/completions, so a Claude chat on them
+// runs through the bridge's loopback translator (OpenAIStyle). They need a key, which the user pastes
+// in the provider's page; the seed only saves the endpoints, the model lists and the translator flag —
+// without it the same row had to be typed by hand and the flag remembered.
+const (
+	opencodeGoID        = "opencode-go"
+	opencodeGoName      = "OpenCode Go"
+	opencodeGoBaseURL   = "https://opencode.ai/inference/go/openai/v1"
+	opencodeGoModelsURL = "https://opencode.ai/inference/go/openai/v1/models"
+
+	nvidiaID        = "nvidia"
+	nvidiaName      = "NVIDIA"
+	nvidiaBaseURL   = "https://integrate.api.nvidia.com/v1"
+	nvidiaModelsURL = "https://integrate.api.nvidia.com/v1/models"
+)
+
+// The models both endpoints serve and the app already knows (the pickers fetch the rest).
+var opencodeGoModels = []ProviderModel{
+	{ID: "deepseek-v4.1-flash", Name: "DeepSeek V4.1 Flash"},
+	{ID: "glm-5.3-flash", Name: "GLM 5.3 Flash"},
+	{ID: "kimi-k3", Name: "Kimi K3"},
+	{ID: "grok-4.7", Name: "Grok 4.7"},
+}
+
+var nvidiaModels = []ProviderModel{
+	{ID: "stepfun-ai/step-5-preview", Name: "Step 5 Preview", ContextLength: 1_048_576},
+	{ID: "minimaxai/minimax-m3.1-flash", Name: "MiniMax M3.1 Flash", ContextLength: 262_144},
+}
+
+// SeedOpencodeGo adds OpenCode Go to the Claude provider store.
+func SeedOpencodeGo(homeDir string) {
+	seedProvider(homeDir, ".opencode_go_seeded", Provider{
+		ID:               opencodeGoID,
+		Name:             opencodeGoName,
+		BaseURL:          opencodeGoBaseURL,
+		ModelsURL:        opencodeGoModelsURL,
+		OpenAIStyle:      true,
+		DefaultContext:   262_144,
+		DefaultMaxOutput: 8_192,
+		Models:           append([]ProviderModel(nil), opencodeGoModels...),
+	})
+}
+
+// SeedNvidia adds NVIDIA Integrate to the Claude provider store, the same way.
+func SeedNvidia(homeDir string) {
+	seedProvider(homeDir, ".nvidia_seeded", Provider{
+		ID:               nvidiaID,
+		Name:             nvidiaName,
+		BaseURL:          nvidiaBaseURL,
+		ModelsURL:        nvidiaModelsURL,
+		OpenAIStyle:      true,
+		DefaultContext:   262_144,
+		DefaultMaxOutput: 8_192,
+		Models:           append([]ProviderModel(nil), nvidiaModels...),
+	})
+}
+
+// seedProvider is the write shared by the seeds above: one entry, one marker, never an overwrite.
+func seedProvider(homeDir, marker string, p Provider) {
 	dir := filepath.Join(homeDir, ".claude")
-	marker := filepath.Join(dir, ".kilo_free_seeded")
-	if _, err := os.Stat(marker); err == nil {
+	markerPath := filepath.Join(dir, marker)
+	if _, err := os.Stat(markerPath); err == nil {
 		return
 	}
 	path := filepath.Join(dir, "agy_providers.json")
@@ -59,29 +129,21 @@ func SeedKiloFree(homeDir string) {
 			return // corrupt store: never overwrite what we cannot parse
 		}
 	}
-	present := false
-	for _, p := range f.Providers {
-		if p.ID == kiloFreeID {
-			present = true
-			break
-		}
-	}
-	if !present {
-		f.Providers = append(f.Providers, Provider{
-			ID:        kiloFreeID,
-			Name:      kiloFreeName,
-			BaseURL:   kiloFreeBaseURL,
-			APIKey:    kiloFreePlaceholderKey,
-			ModelsURL: kiloFreeModelsURL,
-			AuthMode:  authXAPIKey,
-			Models:    append([]ProviderModel(nil), kiloFreeModels...),
-		})
-		if err := writeJSONFile(path, f); err != nil {
+	for _, existing := range f.Providers {
+		if existing.ID == p.ID {
+			// Already there: write the marker so this never runs again, but leave the row alone.
+			if err := os.MkdirAll(dir, 0755); err == nil {
+				_ = os.WriteFile(markerPath, []byte("1\n"), 0600)
+			}
 			return
 		}
+	}
+	f.Providers = append(f.Providers, p)
+	if err := writeJSONFile(path, f); err != nil {
+		return
 	}
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return
 	}
-	_ = os.WriteFile(marker, []byte("1\n"), 0600)
+	_ = os.WriteFile(markerPath, []byte("1\n"), 0600)
 }

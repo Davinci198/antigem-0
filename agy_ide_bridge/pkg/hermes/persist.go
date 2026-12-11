@@ -11,7 +11,7 @@ package hermes
 // history and the drawer survive restarts.
 //
 // Secrets stay out of the file: a custom provider is stored by id only and
-// its endpoint/key are re-resolved from agy_providers.json on load.
+// its endpoint/key are re-resolved from Hermes' provider store on load.
 
 import (
 	"encoding/json"
