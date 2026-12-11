@@ -62,6 +62,9 @@ type Manager struct {
 
 	nousLoginsMu sync.Mutex
 	nousLogins   map[string]*nousLoginSession
+
+	kiloOnce sync.Once
+	kilo     *kiloProxy
 }
 
 // NewManager creates a Manager. hermesBin may be empty (we search PATH).
@@ -257,21 +260,12 @@ func (m *Manager) handleCreate(w http.ResponseWriter, r *http.Request) {
 			sess.gwProviderID = "nous"
 			sess.gwProvider = "nous"
 		} else if p := findAppProvider(m.homeDir, body.ProviderID); p != nil {
-			// Hermes runs a custom endpoint as provider "custom" with the
-			// endpoint and key carried on the session itself. Endpoints Hermes
-			// already speaks natively (Kilo's keyless gateway) ride their
-			// builtin slug instead: a custom route stamps a Bearer key and
-			// Kilo answers 401 to any non-empty token.
+			// Hermes runs a custom endpoint as provider "custom" with the endpoint and key
+			// carried on the session itself. Kilo Free cannot be called at all with a bearer
+			// (it answers 401 to every token), so it is pointed at the bridge's loopback proxy,
+			// which drops the Authorization header; gatewayRoute decides that per provider.
 			sess.gwProviderID = body.ProviderID
-			if builtin := hermesBuiltinProvider(p.BaseURL); builtin != "" {
-				sess.gwProvider = builtin
-				sess.gwBaseURL = ""
-				sess.gwAPIKey = ""
-			} else {
-				sess.gwProvider = "custom"
-				sess.gwBaseURL = p.BaseURL
-				sess.gwAPIKey = p.APIKey
-			}
+			sess.gwProvider, sess.gwBaseURL, sess.gwAPIKey = m.gatewayRoute(p)
 			if body.Model == "" && len(p.Models) > 0 {
 				sess.gwModel = p.Models[0].ID
 			}
