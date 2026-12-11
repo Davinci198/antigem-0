@@ -182,6 +182,9 @@ fun ChatScreen(
     val isHermesChat = activeAgent == com.example.gemini.domain.model.AgentKind.HERMES
     val isOpenCodeChat = activeAgent == com.example.gemini.domain.model.AgentKind.OPENCODE
     val isDshChat = activeAgent == com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS
+    // The chat's Browser chip asks for the harness link, the way upstream's chat does (its chip opens the same
+    // dialog). It used to jump to the browser page with nothing loaded, which read as a dead button.
+    var showDshBrowserLink by remember { mutableStateOf(false) }
     val dshHasOlder by viewModel.dshHasOlder.collectAsState()
     val dshSubagents by viewModel.dshSubagents.collectAsState()
     val attention by viewModel.attention.collectAsState()
@@ -2454,7 +2457,9 @@ fun ChatScreen(
                 if (isDshChat) {
                     com.example.gemini.ui.dsh.DshControlsStrip(
                         backend = viewModel.dshBackend,
-                        onOpenBrowser = onNavigateToBrowser
+                        // Upstream's chip opens the "Open in a browser" dialog; the page itself has no address
+                        // to show until the harness prints its token, so jumping there looked like a no-op.
+                        onOpenBrowser = { showDshBrowserLink = true }
                     )
                     // What is waiting behind the running turn, so a message typed while it answers is visible
                     // instead of seeming lost until it runs.
@@ -2463,6 +2468,14 @@ fun ChatScreen(
                         items = dshQueued,
                         onDelete = { viewModel.dshBackend.deleteQueued(it) }
                     )
+                    if (showDshBrowserLink) {
+                        val dshBrowserPrefs = remember { com.example.gemini.data.agent.dsh.DshPreferences(context) }
+                        com.example.gemini.ui.dsh.DshBrowserLinkDialog(
+                            prefs = dshBrowserPrefs,
+                            loadLink = { com.example.gemini.data.agent.dsh.DshWebServer.link(context) },
+                            onDismiss = { showDshBrowserLink = false },
+                        )
+                    }
                 }
 
                 // Chat Input Bar with Bottom Model & Thinking Selector Pills (Claude Android Style)

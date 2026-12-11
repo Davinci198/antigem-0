@@ -519,15 +519,28 @@ private fun DshBrowserPage(ctl: DshSettingsController, prefs: DshPreferences?) {
             DshMuted(DshL.dsh.settings.withTheServerOnAnotherMachine)
         }
     }
-    if (showLink) DshBrowserLinkDialog(ctl, local) { showLink = false }
+    if (showLink) {
+        DshBrowserLinkDialog(
+            prefs = local,
+            loadLink = { ctl.webLink(null) },
+            onDismiss = { showLink = false },
+        )
+    }
 }
 
 /**
  * The browser link, DSH-locally: dsh's own web UI for the same chats. The upstream dialog also opens it in the app's
  * browser; this one copies it or hands it to the system browser, which needs no shared browser plumbing.
+ *
+ * [loadLink] is where the link comes from: the settings page asks its controller, the chat's Browser chip asks
+ * the in-app host directly. The dialog owns the waiting/error states either way.
  */
 @Composable
-private fun DshBrowserLinkDialog(ctl: DshSettingsController, prefs: DshPreferences, onDismiss: () -> Unit) {
+fun DshBrowserLinkDialog(
+    prefs: DshPreferences,
+    loadLink: suspend () -> Result<DshWebLink>,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(true) }
@@ -537,7 +550,7 @@ private fun DshBrowserLinkDialog(ctl: DshSettingsController, prefs: DshPreferenc
     suspend fun load() {
         loading = true
         error = null
-        ctl.webLink(null)
+        loadLink()
             .onSuccess { link = it; if (!it.success && it.web_enabled && !it.restart_required) error = it.error }
             .onFailure { error = it.message }
         loading = false
