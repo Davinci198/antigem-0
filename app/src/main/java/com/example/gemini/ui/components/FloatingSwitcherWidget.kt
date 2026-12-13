@@ -348,8 +348,8 @@ fun FloatingSwitcherWidget(
         val collapseButton: @Composable () -> Unit = {
             Box(
                 modifier = Modifier
-                    .a11yMinTouchTarget(talkBackOn, a11yTarget)
                     .size(32.dp)
+                    .a11yMinTouchTarget(talkBackOn, a11yTarget)
                     .clip(CircleShape)
                     .combinedClickable(
                         onClickLabel = SwitcherStrings.components_floatingSwitcherWidget_collapseSwitcher(),
@@ -378,8 +378,8 @@ fun FloatingSwitcherWidget(
                 else SwitcherStrings.components_floatingSwitcherWidget_lockThePillsPosition()
                 Box(
                     modifier = Modifier
-                        .a11yMinTouchTarget(talkBackOn, a11yTarget)
                         .size(32.dp)
+                        .a11yMinTouchTarget(talkBackOn, a11yTarget)
                         .clip(CircleShape)
                         .combinedClickable(
                             onClickLabel = label,

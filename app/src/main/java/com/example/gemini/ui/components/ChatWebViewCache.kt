@@ -155,12 +155,13 @@ class ChatWebViewCache(context: Context) {
     private fun dropParked(keep: Int) {
         var parked = entries.values.count { !it.inUse }
         if (parked <= keep) return
-        val iter = entries.values.iterator()
+        val iter = entries.entries.iterator()
         while (iter.hasNext() && parked > keep) {
-            val entry = iter.next()
+            val (slot, entry) = iter.next()
             if (entry.inUse) continue
             dlog("dropParked keep=$keep ${wvInfo(entry.view)}")
             iter.remove()
+            heights.remove(slot)
             destroyView(entry.view)
             parked--
         }
@@ -171,6 +172,7 @@ class ChatWebViewCache(context: Context) {
         dlog("rendererGone slot=$slot ${wvInfo(view)}")
         if (slot != null) {
             val entry = entries.remove(slot)
+            heights.remove(slot)
             if (entry?.inUse == true) generations[slot] = generation(slot) + 1
         }
         destroyView(view, rendererAlive = false)

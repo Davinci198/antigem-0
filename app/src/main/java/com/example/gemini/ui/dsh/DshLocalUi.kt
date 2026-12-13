@@ -73,9 +73,14 @@ fun rememberTalkBackOn(): Boolean {
 /** [rememberTalkBackOn] read once at the root of the DSH settings, for rows that need it. */
 val LocalTalkBackOn = compositionLocalOf { false }
 
-/** At least 48 × 48dp while [talkBackOn]; nothing changes otherwise. */
-fun Modifier.a11yMinTouchTarget(talkBackOn: Boolean, minSize: Dp = 48.dp): Modifier =
-    if (talkBackOn) this.sizeIn(minWidth = minSize, minHeight = minSize) else this
+/**
+ * At least 48 × 48dp, for everyone, not only while TalkBack is on — 48dp is the Material minimum
+ * touch target. [talkBackOn] is kept so existing call sites still compile; it no longer gates
+ * anything. Put this LAST in the modifier chain: a later `.size()` would shrink the target again
+ * (that is how the DSH model rows ended up with 32dp edit/delete buttons).
+ */
+fun Modifier.a11yMinTouchTarget(talkBackOn: Boolean = true, minSize: Dp = 48.dp): Modifier =
+    this.sizeIn(minWidth = minSize, minHeight = minSize)
 
 /** On a row that toggles something: TalkBack reads it as one switch, not as a row plus a switch. */
 fun Modifier.toggleRowSemantics(

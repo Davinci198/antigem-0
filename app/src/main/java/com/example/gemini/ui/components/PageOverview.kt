@@ -447,8 +447,8 @@ private fun LayoutSwitch(selected: String, onSelect: (String) -> Unit) {
             val isSelected = id == selected
             Box(
                 modifier = Modifier
-                    .a11yMinTouchTarget(talkBackOn)
                     .size(34.dp)
+                    .a11yMinTouchTarget(talkBackOn)
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (isSelected) ClaudeTerracotta.copy(alpha = 0.16f) else Color.Transparent)
                     // selectable: TalkBack says which layout is on (same tap and ripple as clickable)

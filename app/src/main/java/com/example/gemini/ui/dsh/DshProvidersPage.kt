@@ -1211,10 +1211,10 @@ private fun ProvEditor(
                                     enabled = !testing && baseUrl.isNotBlank(), onClick = { runTest(m.id) },
                                     contentPadding = PaddingValues(horizontal = 8.dp)
                                 ) { Text(DshL.dsh.providers.test, color = DshAccent, fontSize = 12.sp) }
-                                IconButton(onClick = { editingModel = m }, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)) {
+                                IconButton(onClick = { editingModel = m }, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current)) {
                                     Icon(Icons.Outlined.Edit, DshL.common.edit, Modifier.size(16.dp))
                                 }
-                                IconButton(onClick = { models = models.filter { it.id != m.id } }, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)) {
+                                IconButton(onClick = { models = models.filter { it.id != m.id } }, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current)) {
                                     Icon(Icons.Outlined.Close, DshL.common.remove, Modifier.size(16.dp))
                                 }
                             }
