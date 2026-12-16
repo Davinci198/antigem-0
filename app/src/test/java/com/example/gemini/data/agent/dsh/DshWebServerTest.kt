@@ -10,7 +10,7 @@ import java.io.File
 /**
  * Guards the extraction of the web URL from the ready line `dsh web` prints.
  * The real announcement shapes come from the published `@deepseek-ai/dsh-web-app`
- * 0.2.2-rc.5: `dsh web: <url>` with the launch token as a query parameter, plus
+ * 0.3.0-rc.2: `dsh web: <url>` with the launch token as a query parameter, plus
  * other `dsh web:` chatter that must never be mistaken for the URL.
  */
 class DshWebServerTest {
@@ -52,7 +52,7 @@ class DshWebServerTest {
 
     @Test
     fun `ignores unrelated output lines`() {
-        assertNull(DshWebServer.extractAdvertisedUrl("node v24.19.0"))
+        assertNull(DshWebServer.extractAdvertisedUrl("node v24.22.3"))
         assertNull(DshWebServer.extractAdvertisedUrl("[dsh] rewrote hard-link publishing"))
         assertNull(DshWebServer.extractAdvertisedUrl(""))
     }

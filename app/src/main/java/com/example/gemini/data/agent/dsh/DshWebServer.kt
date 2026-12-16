@@ -451,6 +451,12 @@ object DshWebServer {
                 LocalEnvironmentManager.getUbuntuRootDir(context),
                 DshGuestPaths.DSH_HOME.removePrefix("/"),
             )
+            // 0.2.x settings wrote keys that 0.3 rejects at config validation (agent-loop.agents, tools.mode,
+            // tools.maxParallelSubCalls, api-session-controller.nativeOpen). Migrate home + both profiles before boot.
+            val migrated = DshProfilePatch.migrateRemovedConfigKeysInHome(home)
+            if (migrated.isNotEmpty()) {
+                log("[dsh-web] removed DSH 0.3-incompatible keys from ${migrated.joinToString()}")
+            }
             val homePatch = File(home, "cordis.patch.yml")
             val current = if (homePatch.isFile) homePatch.readText() else ""
             DshProfilePatch.healedHomePatch(current)?.let { healed ->

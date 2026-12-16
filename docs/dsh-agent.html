@@ -88,8 +88,8 @@
   <tr><td><code>DshPreferences.kt</code></td><td>Alegerea rutelor, modelului, portului</td></tr>
   <tr><td><code>DshWebServer.kt</code> + <code>ui/dsh/DshWebScreen.kt</code></td><td><code>dsh web</code> pornit o dată, cald, și afișat în WebView</td></tr>
   <tr><td><code>DshUiInjector.kt</code> <span class="tag">nou</span></td><td>CSS/JS mobil injectat în GUI-ul harness-ului</td></tr>
-  <tr><td><code>DshCompatPatch.kt</code></td><td>Patch de compatibilitate 0.2.0 → 0.2.2</td></tr>
-  <tr><td><code>data/local/AgentProvisioner.kt</code></td><td>Instalează DSH în container (<code>DSH_VERSION = 0.2.2-rc.5</code>)</td></tr>
+  <tr><td><code>DshCompatPatch.kt</code></td><td>Patch de compatibilitate 0.2.x → 0.3.0-rc.2</td></tr>
+  <tr><td><code>data/local/AgentProvisioner.kt</code></td><td>Instalează DSH în container (<code>DSH_VERSION = 0.3.0-rc.2</code>, Node <code>v24.22.3</code>)</td></tr>
 </table>
 
 <h2>3. Provideri și modele</h2>
@@ -154,11 +154,12 @@
   </tr>
 </table>
 
-<h2>6. Patch-ul de compatibilitate 0.2.0 → 0.2.2</h2>
+<h2>6. Patch-ul de compatibilitate 0.2.x → 0.3.0-rc.2</h2>
 <p>Patch-ul se aplică idempotent pe arborele instalat și e acoperit de teste:</p>
 <ul>
-  <li>atașamentele nu mai sunt un pachet separat (0.2.0 le publica așa, 0.2.2 le-a împăturit înapoi);</li>
-  <li><code>copyfile-excl-v2</code>: fișierele de sesiune se copiază prin cusătura <code>fs</code>, fără flag-ul dispărut;</li>
+  <li>0.3 mută publicarea fișierelor locale în <code>dsh-util-file-operations</code> și atașamentele în <code>dsh-attachment-local</code>; <code>dsh-fs-local</code> nu mai publică prin hard-link;</li>
+  <li><code>copyfile-excl-v3</code>: hard-link-urile din sesiuni, atașamente, <code>dsh-util-file-operations</code>, daemonul <code>dsh-exec-host</code> și pluginul free-pi se rescriu în copieri fără clobber;</li>
+  <li>înainte de boot, <code>DshProfilePatch.migrateRemovedConfigKeys</code> scoate cheile respinse de 0.3 (<code>agent-loop.agents</code>, <code>tools.mode</code>, <code>tools.maxParallelSubCalls</code>, <code>api-session-controller.nativeOpen</code>) din patch-urile home, <code>web</code> și <code>sdk</code>;</li>
   <li>validare pe text, nu pe numere de versiune, ca un rc nou să nu rupă nimic.</li>
 </ul>
 <p>Teste: <code>DshCompatPatchTest</code>, <code>DshModelCatalogTest</code>, <code>DshProfilePatchTest</code>,
@@ -206,7 +207,7 @@ node cdp.js "document.body.innerText.slice(-300)"</code></pre>
 
 <footer>
   antigem · integrarea DeepSeek Harness · rezumat generat 2026-11-23.
-  Versiune DSH: <code>0.2.2-rc.5</code>. Branch: <code>master</code>.
+  Versiune DSH: <code>0.3.0-rc.2</code>. Branch: <code>feat/dsh-0.3-upgrade</code>.
 </footer>
 
 </div>

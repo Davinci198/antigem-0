@@ -93,6 +93,9 @@ object DshMaintenance {
      * Returns what it did, for the screen.
      */
     fun rewriteRows(context: Context, port: Int? = liveBridgePort()): String {
+        listOf(sdkPatchFile(context), webPatchFile(context)).forEach { file ->
+            DshProfilePatch.migrateRemovedConfigKeys(file)
+        }
         val prefs = DshPreferences(context)
         val enabled = DshGuestEnvironment.enabledServers(context)
         val custom = prefs.customMcpServers().filter { !it.disabled }
@@ -185,6 +188,7 @@ object DshMaintenance {
 
     fun applyRoutePatch(context: Context): String {
         val file = sdkPatchFile(context)
+        DshProfilePatch.migrateRemovedConfigKeys(file)
         val prefs = DshPreferences(context)
         val saved = prefs.route.value
         // A route that points a provider the installed catalogue already describes at a foreign endpoint is

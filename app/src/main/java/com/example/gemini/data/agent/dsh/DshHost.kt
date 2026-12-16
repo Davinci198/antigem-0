@@ -290,6 +290,12 @@ class ProotDshHost(
     private fun writeHomeConfig(request: DshSessionRequest) {
         val home = File(LocalEnvironmentManager.getUbuntuRootDir(context), DshGuestPaths.DSH_HOME.removePrefix("/"))
         home.mkdirs()
+        // DSH 0.3 rejects config keys written by 0.2.x settings; strip them from home + profiles before we
+        // rewrite the sdk/web patches below.
+        val migrated = DshProfilePatch.migrateRemovedConfigKeysInHome(home)
+        if (migrated.isNotEmpty()) {
+            Log.i(TAG, "removed DSH 0.3-incompatible keys from ${migrated.joinToString()}")
+        }
         // The same repair the spawn applies below: a route that a catalogue provider owns must not write a
         // settings.yaml naming the foreign endpoint, or the harness imports it over the profile patch.
         val route = DshProviderPresets.repairRoute(request.route) ?: request.route
