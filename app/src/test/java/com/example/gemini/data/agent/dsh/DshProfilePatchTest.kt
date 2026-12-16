@@ -297,4 +297,101 @@ class DshProfilePatchTest {
         val bare = DshProfilePatch.rewriteFor("", "nvidia", "NVIDIA_API_KEY", "x")
         assertTrue(!bare.contains("dsh-mcp-client"))
     }
+
+    @Test
+    fun `migrates removed 0 3 config keys and keeps comments js tags and sibling keys`() {
+        val existing = """
+            # keep user comment
+            - id: sandbox-policy
+              config:
+                mode: !!js process.env.DSH_PERMISSION_MODE ?? "workspace-write"
+            - id: agent-loop
+              name: "@deepseek-ai/dsh-agent-loop"
+              config:
+                agents: []
+                maxParallelToolCalls: 20
+            - id: tools
+              config:
+                mode: native
+
+        """.trimIndent()
+
+        val migrated = DshProfilePatch.migrateRemovedConfigKeys(existing)
+
+        assertTrue(migrated.startsWith("# keep user comment"))
+        assertTrue(migrated.contains("!!js"))
+        assertTrue(migrated.contains("maxParallelToolCalls: 20"))
+        assertTrue(!migrated.contains("agents:"))
+        assertTrue(!migrated.contains("mode: native"))
+        assertTrue(!migrated.contains("- id: tools"))
+        assertTrue(migrated.contains("- id: agent-loop"))
+        assertEquals(migrated, DshProfilePatch.migrateRemovedConfigKeys(migrated))
+    }
+
+    @Test
+    fun `drops the whole entry when only id and name remain after removing its config`() {
+        val existing = "- id: agent-loop\n  name: \"@deepseek-ai/dsh-agent-loop\"\n  config:\n    agents: []\n"
+
+        val migrated = DshProfilePatch.migrateRemovedConfigKeys(existing)
+
+        assertEquals("[]\n", migrated)
+    }
+
+    @Test
+    fun `keeps an entry that has other properties when its config becomes empty`() {
+        val existing = "- id: api-session-controller\n  disabled: true\n  config:\n    nativeOpen: true\n"
+
+        val migrated = DshProfilePatch.migrateRemovedConfigKeys(existing)
+
+        assertEquals("- id: api-session-controller\n  disabled: true\n", migrated)
+    }
+
+    @Test
+    fun `migrates a home patch whose only entry held nativeOpen into an empty array`() {
+        val existing = "# home\n- id: api-session-controller\n  config:\n    nativeOpen: true\n"
+
+        val migrated = DshProfilePatch.migrateRemovedConfigKeys(existing)
+
+        assertEquals("# home\n[]\n", migrated)
+    }
+
+    @Test
+    fun `migration ignores insert rows and unrelated entries`() {
+        val existing = """
+            - insert:
+                - id: tools
+                  config:
+                    mode: native
+            - id: other
+              config:
+                mode: keep
+        """.trimIndent() + "\n"
+
+        assertEquals(existing, DshProfilePatch.migrateRemovedConfigKeys(existing))
+    }
+
+    @Test
+    fun `file migration reports changes and runs over the home and both profiles`() {
+        val home = java.nio.file.Files.createTempDirectory("dsh-home").toFile()
+        val homePatch = File(home, "cordis.patch.yml").apply {
+            writeText("- id: api-session-controller\n  config:\n    nativeOpen: true\n")
+        }
+        val webPatch = File(home, "profiles/web/cordis.patch.yml").apply {
+            parentFile?.mkdirs()
+            writeText("- id: tools\n  config:\n    maxParallelSubCalls: 4\n    mode: native\n")
+        }
+        val sdkPatch = File(home, "profiles/sdk/cordis.patch.yml").apply {
+            parentFile?.mkdirs()
+            writeText("- id: llm-pi-ai\n  config:\n    providers: {}\n")
+        }
+
+        val changed = DshProfilePatch.migrateRemovedConfigKeysInHome(home)
+
+        assertEquals(listOf("cordis.patch.yml", "profiles/web/cordis.patch.yml"), changed)
+        assertEquals("[]\n", homePatch.readText())
+        assertEquals("[]\n", webPatch.readText())
+        assertEquals("- id: llm-pi-ai\n  config:\n    providers: {}\n", sdkPatch.readText())
+        assertEquals(emptyList<String>(), DshProfilePatch.migrateRemovedConfigKeysInHome(home))
+        assertFalse(DshProfilePatch.migrateRemovedConfigKeys(File(home, "absent.yml")))
+    }
 }

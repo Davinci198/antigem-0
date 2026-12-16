@@ -85,7 +85,7 @@ class DshCompatPatchTest {
     }
 
     @Test
-    fun `patches the shapes shipped in 0_2_2_rc_5`() {
+    fun `patches the shapes shipped in 0_2_2_rc_5 for rollback`() {
         // Verbatim heads from the published tarballs, so a new release that moves
         // either publication fails here instead of on the user's first session.
         val session = """
@@ -113,6 +113,108 @@ class DshCompatPatchTest {
         assertEquals(DshCompatPatch.Result.PATCHED, fsLocalResult)
         assertTrue(patchedFsLocal.contains("await copyFile(tempPath, absolutePath, 1);"))
         assertTrue(patchedFsLocal.contains("import { chmod, copyFile, link, lstat"))
+    }
+
+    @Test
+    fun `patches the shapes shipped in 0_3_0_rc_2`() {
+        // Verbatim heads and calls from the 0.3.0-rc.2 tarballs.
+        val session = """
+            import { link, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rm, stat, truncate } from "node:fs/promises";
+            export async function writeStaged(internals, staged, currentPath, tmp, finalPath) {
+              await internals.fs.link(staged, currentPath);
+              await link(tmp, finalPath);
+            }
+        """.trimIndent()
+        val attachment = """
+            import { chmod, link, mkdir, open, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+            export async function store(source, target, staged) {
+              await link(source, target);
+              await link(staged.path, target);
+            }
+        """.trimIndent()
+
+        val (patchedSession, sessionResult) = DshCompatPatch.patch(sessionSite, session, VERSION)
+        val attachmentSite = DshCompatPatch.PATCHED_FILES
+            .first { it.relativePath == "@deepseek-ai/dsh-attachment-local/lib/index.js" }
+        val (patchedAttachment, attachmentResult) = DshCompatPatch.patch(attachmentSite, attachment, VERSION)
+
+        assertEquals(DshCompatPatch.Result.PATCHED, sessionResult)
+        assertTrue(patchedSession.contains("await copyFile(staged, currentPath, 1);"))
+        assertTrue(patchedSession.contains("await copyFile(tmp, finalPath, 1);"))
+        assertEquals(DshCompatPatch.Result.PATCHED, attachmentResult)
+        assertTrue(patchedAttachment.contains("await copyFile(source, target, 1);"))
+        assertTrue(patchedAttachment.contains("await copyFile(staged.path, target, 1);"))
+        assertTrue(patchedAttachment.contains("import { chmod, copyFile, link, mkdir"))
+    }
+
+    @Test
+    fun `treats the 0_3 fs-local file as not applicable`() {
+        // 0.3.0-rc.2 moved the write publication into dsh-util-file-operations; fs-local itself no longer links.
+        val fsLocal = """
+            import { createReadStream } from "node:fs";
+            import * as fs from "node:fs/promises";
+            import { fileOperation, fileOperationError, fileOperations } from "@deepseek-ai/dsh-util-file-operations";
+            export async function write() { return fileOperation; }
+        """.trimIndent()
+        val site = DshCompatPatch.PATCHED_FILES.first { it.relativePath.contains("fs-local") }
+
+        val (patched, result) = DshCompatPatch.patch(site, fsLocal, VERSION)
+
+        assertEquals(DshCompatPatch.Result.NOT_APPLICABLE, result)
+        assertEquals(fsLocal, patched)
+    }
+
+    @Test
+    fun `rewrites create-if-absent publication in the 0_3 shared file operations`() {
+        val source = """
+            import { FS_ERROR_CODES, FsError, FsTargetKey, FsVersion } from "@deepseek-ai/dsh-fs";
+            async function publish(hooks, fs, tempPath, path) {
+              if (options.createIfAbsent === true) try {
+                await (hooks.linkFile ?? fs.link)(tempPath, path);
+              } catch (error) {}
+            }
+        """.trimIndent()
+        val site = DshCompatPatch.PATCHED_FILES
+            .first { it.relativePath == "@deepseek-ai/dsh-util-file-operations/lib/index.js" }
+
+        val (patched, result) = DshCompatPatch.patch(site, source, VERSION)
+
+        assertEquals(DshCompatPatch.Result.PATCHED, result)
+        assertTrue(patched.contains("await fs.copyFile(tempPath, path, 1);"))
+        assertTrue(!patched.contains("hooks.linkFile"))
+        val (again, againResult) = DshCompatPatch.patch(site, patched, VERSION)
+        assertEquals(DshCompatPatch.Result.ALREADY_PATCHED, againResult)
+        assertEquals(patched, again)
+    }
+
+    @Test(expected = DshCompatPatch.IncompatibleReleaseException::class)
+    fun `fails loudly when the shared file-operations shape is unknown`() {
+        val source = """
+            import { FS_ERROR_CODES } from "@deepseek-ai/dsh-fs";
+            publishAtomically(temp, path);
+        """.trimIndent()
+        val site = DshCompatPatch.PATCHED_FILES
+            .first { it.relativePath.contains("util-file-operations") }
+
+        DshCompatPatch.patch(site, source, VERSION)
+    }
+
+    @Test
+    fun `rewrites the 0_3 exec-host daemon publication`() {
+        val source = """
+            import fs, { open, rm } from "node:fs/promises";
+            async function publish(hooks, tempPath, path) {
+              if (options.createIfAbsent === true) await (hooks.linkFile ?? fs.link)(tempPath, path);
+            }
+        """.trimIndent()
+        val site = DshCompatPatch.PATCHED_FILES
+            .first { it.relativePath == "@deepseek-ai/dsh-exec-host/lib/daemon.js" }
+
+        val (patched, result) = DshCompatPatch.patch(site, source, VERSION)
+
+        assertEquals(DshCompatPatch.Result.PATCHED, result)
+        assertTrue(patched.contains("await fs.copyFile(tempPath, path, 1);"))
+        assertTrue(!patched.contains("hooks.linkFile"))
     }
 
     @Test
@@ -179,12 +281,13 @@ class DshCompatPatchTest {
                 return@forEach
             }
             assertTrue(site.relativePath.startsWith("@deepseek-ai/"))
-            assertTrue(site.relativePath.endsWith("/lib/index.js"))
+            assertTrue(site.relativePath.contains("/lib/"))
+            assertTrue(site.relativePath.endsWith(".js"))
         }
     }
 
     private companion object {
-        const val VERSION = "0.2.2-rc.5"
+        const val VERSION = "0.3.0-rc.2"
 
         val freepiSite = DshCompatPatch.PATCHED_FILES
             .first { it.relativePath.contains("free-pi") }

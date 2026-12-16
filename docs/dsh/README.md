@@ -27,9 +27,20 @@ One session has one owner at a time; `DshSessionOwner` arbitrates between the tw
 
 ## Version
 
-`AgentProvisioner.DSH_VERSION = "0.2.2-rc.5"` is the pinned release. The proot rewrite in
-`DshCompatPatch` is version-specific and throws on an unknown source shape instead of
-installing a runtime that breaks on the first session write.
+`AgentProvisioner.DSH_VERSION = "0.3.0-rc.2"` is the pinned release, with Node
+`v24.22.3` (`engines.node` is `^24.22.3 || >=26.13.1`). The proot rewrite in
+`DshCompatPatch` (`copyfile-excl-v3`) is version-specific and throws on an unknown
+source shape instead of installing a runtime that breaks on the first session write.
+It rewrites the hard-link publications in session persistence, attachments
+(`dsh-attachment-local`; the older `dsh-attachments` path stays for rollback), the
+shared file-operations helper (`dsh-util-file-operations`), the exec-host daemon and
+the free-pi plugin. `dsh-fs-local` no longer links in 0.3 (writes delegate to the
+shared helper), so its site reports "not applicable" for the exact 0.3 shape.
+
+Before either surface boots, `DshProfilePatch.migrateRemovedConfigKeys` drops config
+keys DSH 0.3 rejects (`agent-loop.agents`, `tools.mode`, `tools.maxParallelSubCalls`,
+`api-session-controller.nativeOpen`) from the home, `web` and `sdk` patches, keeping
+comments, `!!js` tags and sibling settings byte-for-byte.
 
 The settings screen compares the version marker written at install time with the pinned
 one and shows an update line when they differ. There is no one-tap update or rollback yet.

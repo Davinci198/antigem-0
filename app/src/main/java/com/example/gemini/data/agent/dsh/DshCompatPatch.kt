@@ -18,7 +18,7 @@ package com.example.gemini.data.agent.dsh
 object DshCompatPatch {
 
     /** Bump when the rewrite changes, so installs re-patch after an update. */
-    const val DSH_COMPAT_VERSION = "copyfile-excl-v2"
+    const val DSH_COMPAT_VERSION = "copyfile-excl-v3"
 
     /** Files inside `usr/local/lib/dsh/node_modules` that publish with a hard link. */
     val PATCHED_FILES: List<PatchSite> get() = listOf(
@@ -31,11 +31,33 @@ object DshCompatPatch {
             relativePath = "@deepseek-ai/dsh-fs-local/lib/index.js",
             importVariants = FS_LOCAL_IMPORT_VARIANTS,
             callVariants = FS_LOCAL_CALL_VARIANTS,
+            notApplicableMarkers = FS_LOCAL_NOT_APPLICABLE,
+        ),
+        // 0.3.0-rc.2 moved local file publication into the shared file-operations helper.
+        // The helper receives `fs` per call, so the rewrite uses `fs.copyFile` from that env.
+        PatchSite(
+            relativePath = "@deepseek-ai/dsh-util-file-operations/lib/index.js",
+            importVariants = UTIL_FILE_OPERATIONS_IMPORT_VARIANTS,
+            callVariants = UTIL_FILE_OPERATIONS_CALL_VARIANTS,
+            patchedImport = UTIL_FILE_OPERATIONS_PATCHED,
+        ),
+        // The exec-host daemon embeds the same file-operation source for remote hosts.
+        PatchSite(
+            relativePath = "@deepseek-ai/dsh-exec-host/lib/daemon.js",
+            importVariants = EXEC_HOST_IMPORT_VARIANTS,
+            callVariants = UTIL_FILE_OPERATIONS_CALL_VARIANTS,
+            patchedImport = UTIL_FILE_OPERATIONS_PATCHED,
         ),
         // 0.2.0 published attachments as its own package; 0.2.2 folded it away, so
         // the file is simply absent on newer installs and this site skips itself.
         PatchSite(
             relativePath = "@deepseek-ai/dsh-attachments/lib/index.js",
+            importVariants = ATTACHMENT_IMPORT_VARIANTS,
+            callVariants = ATTACHMENT_CALL_VARIANTS,
+        ),
+        // 0.3.0-rc.2 carries attachments in its own local-store package again.
+        PatchSite(
+            relativePath = "@deepseek-ai/dsh-attachment-local/lib/index.js",
             importVariants = ATTACHMENT_IMPORT_VARIANTS,
             callVariants = ATTACHMENT_CALL_VARIANTS,
         ),
@@ -66,6 +88,12 @@ object DshCompatPatch {
         val patchedImport: Regex? = null,
         /** Guest directory the relative path is resolved against. */
         val guestRoot: String = DSH_PAYLOAD_ROOT,
+        /**
+         * Exact text markers of a known release where this package no longer publishes with a hard
+         * link (0.3 moved local writes to `dsh-util-file-operations`). Reported as
+         * [Result.NOT_APPLICABLE] only when every marker is present and no hard link call remains.
+         */
+        val notApplicableMarkers: List<String> = emptyList(),
     )
 
     /** Outcome of rewriting one file. */
@@ -75,6 +103,9 @@ object DshCompatPatch {
 
         /** Source already publishes with copyFile; nothing to do. */
         ALREADY_PATCHED,
+
+        /** A known release shape that no longer publishes through a hard link at all. */
+        NOT_APPLICABLE,
     }
 
     class IncompatibleReleaseException(message: String) : IllegalStateException(message)
@@ -99,11 +130,17 @@ object DshCompatPatch {
         }
 
         // No known publication call left. It is only "already patched" if it
-        // carries our own rewrite; otherwise the release publishes some other way
-        // and we cannot promise a working session, so fail loudly.
+        // carries our own rewrite; a known release that stopped publishing here
+        // is "not applicable"; anything else fails loudly instead of shipping a
+        // runtime that publishes some other way.
         if (hasHardLinkCall(result)) throw IncompatibleReleaseException(incompatible(site, version))
-        if (!(site.patchedImport ?: COPY_FILE_IMPORT).containsMatchIn(result)) throw IncompatibleReleaseException(incompatible(site, version))
-        return source to Result.ALREADY_PATCHED
+        if ((site.patchedImport ?: COPY_FILE_IMPORT).containsMatchIn(result)) {
+            return source to Result.ALREADY_PATCHED
+        }
+        if (site.notApplicableMarkers.isNotEmpty() && site.notApplicableMarkers.all { it in result }) {
+            return source to Result.NOT_APPLICABLE
+        }
+        throw IncompatibleReleaseException(incompatible(site, version))
     }
 
     private fun incompatible(site: PatchSite, version: String) =
@@ -137,6 +174,30 @@ object DshCompatPatch {
 
     private val FS_LOCAL_CALL_VARIANTS = listOf(
         "await linkFile(tempPath, absolutePath);" to "await copyFile(tempPath, absolutePath, 1);",
+    )
+
+    // 0.3.0-rc.2 dropped the link publication from dsh-fs-local and delegates every
+    // write to dsh-util-file-operations; these exact lines pin that known shape.
+    private val FS_LOCAL_NOT_APPLICABLE = listOf(
+        "import * as fs from \"node:fs/promises\";",
+        "import { fileOperation, fileOperationError, fileOperations } from \"@deepseek-ai/dsh-util-file-operations\";",
+    )
+
+    private val UTIL_FILE_OPERATIONS_IMPORT_VARIANTS = listOf(
+        "import { FS_ERROR_CODES, FsError, FsTargetKey, FsVersion } from \"@deepseek-ai/dsh-fs\";" to
+            "import { FS_ERROR_CODES, FsError, FsTargetKey, FsVersion } from \"@deepseek-ai/dsh-fs\";",
+    )
+
+    private val UTIL_FILE_OPERATIONS_CALL_VARIANTS = listOf(
+        "await (hooks.linkFile ?? fs.link)(tempPath, path);" to "await fs.copyFile(tempPath, path, 1);",
+    )
+
+    private val UTIL_FILE_OPERATIONS_PATCHED =
+        Regex("""await fs\.copyFile\(tempPath, path, 1\);""")
+
+    private val EXEC_HOST_IMPORT_VARIANTS = listOf(
+        "import fs, { open, rm } from \"node:fs/promises\";" to
+            "import fs, { open, rm } from \"node:fs/promises\";",
     )
 
     private val ATTACHMENT_IMPORT_VARIANTS = listOf(

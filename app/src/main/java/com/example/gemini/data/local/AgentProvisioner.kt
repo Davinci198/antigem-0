@@ -65,10 +65,10 @@ object AgentProvisioner {
     const val DSH_HOME_PATH = DshGuestPaths.DSH_HOME
 
     /** Pinned release. The proot rewrite in [DshCompatPatch] is version-specific. */
-    const val DSH_VERSION = "0.2.2-rc.5"
+    const val DSH_VERSION = "0.3.0-rc.2"
 
-    /** DSH declares `engines.node >= 24.9.0`; Ubuntu's own package is older, so we ship Node 24. */
-    const val NODE_VERSION = "v24.19.0"
+    /** DSH 0.3 declares `engines.node ^24.22.3 || >=26.13.1`; Ubuntu's own package is older, so we ship Node 24. */
+    const val NODE_VERSION = "v24.22.3"
     private const val NODE_HOME = "/usr/local/lib/nodejs"
     private const val DSH_PACKAGE_NAME = "@deepseek-ai/dsh"
     private const val DSH_MARKER = ".antigem-dsh-version"
@@ -445,9 +445,9 @@ object AgentProvisioner {
      *
      * Two things make this different from agy/claude/opencode:
      *  - the payload is Node, not a native binary, and it declares
-     *    `engines.node >= 24.9.0`, which Ubuntu's own `nodejs` package does not
-     *    satisfy, so Node [NODE_VERSION] is unpacked from the official tarball
-     *    first (checksum-verified against SHASUMS256.txt);
+     *    `engines.node ^24.22.3 || >=26.13.1`, which Ubuntu's own `nodejs` package
+     *    does not satisfy, so Node [NODE_VERSION] is unpacked from the official
+     *    tarball first (checksum-verified against SHASUMS256.txt);
      *  - DSH publishes files with POSIX hard links, which PRoot cannot create,
      *    so every install ends in [applyDshCompat] (idempotent).
      *
@@ -519,7 +519,7 @@ object AgentProvisioner {
 
     /**
      * Unpacks the official Node build DSH needs. Ubuntu 25.10 ships node 22, and
-     * `engines.node >= 24.9.0` is enforced by DSH itself, so apt cannot satisfy it.
+     * `engines.node ^24.22.3 || >=26.13.1` is enforced by DSH itself, so apt cannot satisfy it.
      */
     private suspend fun ensureNode(
         context: Context,

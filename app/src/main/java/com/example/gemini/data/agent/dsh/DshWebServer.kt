@@ -333,15 +333,23 @@ object DshWebServer {
         if (repairPatchFile(LocalEnvironmentManager.getUbuntuRootDir(context))) {
             log("[dsh-web] rewrote an empty cordis.patch.yml as [] before booting")
         }
+        val home = File(
+            LocalEnvironmentManager.getUbuntuRootDir(context),
+            DshGuestPaths.DSH_HOME.removePrefix("/"),
+        )
+        // 0.2.x settings wrote keys that 0.3 rejects at config validation (agent-loop.agents, tools.mode,
+        // tools.maxParallelSubCalls, api-session-controller.nativeOpen). Migrate home + both profiles before boot.
+        val migrated = runCatching { DshProfilePatch.migrateRemovedConfigKeysInHome(home) }
+            .onFailure { Log.w(TAG, "patch migration failed: ${it.message}") }
+            .getOrDefault(emptyList())
+        if (migrated.isNotEmpty()) {
+            log("[dsh-web] removed DSH 0.3-incompatible keys from ${migrated.joinToString()}")
+        }
         // The chat session rewrites this profile's MCP rows too (ProotDshHost), but that path has not run on a
         // fresh install: the file the harness UI left behind is a comment header plus an empty `[]`, and rows
         // appended under that placeholder are not YAML. The harness then refuses to boot with "end of the stream
         // or a document separator is expected" — a failure that only shows up here, right before the spawn.
         val webPatchRewritten = runCatching {
-            val home = File(
-                LocalEnvironmentManager.getUbuntuRootDir(context),
-                DshGuestPaths.DSH_HOME.removePrefix("/"),
-            )
             val env = DshGuestEnvironment.of(context, DshPreferences(context).fullAccessNow())
             DshProfilePatch.applyRows(
                 File(home, "profiles/web/cordis.patch.yml"),

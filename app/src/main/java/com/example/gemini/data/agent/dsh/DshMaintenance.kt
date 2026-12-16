@@ -36,6 +36,7 @@ object DshMaintenance {
     fun rewriteRows(context: Context): String {
         val file = sdkPatchFile(context)
         if (!file.isFile) return "No sdk profile yet — open a DSH chat once, then try again."
+        DshProfilePatch.migrateRemovedConfigKeys(file)
         val prefs = DshPreferences(context)
         val env = DshGuestEnvironment.of(context, prefs.fullAccessNow())
         val rows = DshProfilePatch.mcpClients(
@@ -60,6 +61,7 @@ object DshMaintenance {
     fun applyRoutePatch(context: Context): String {
         val file = sdkPatchFile(context)
         if (!file.isFile) return "No sdk profile yet — open a DSH chat once, then try again."
+        DshProfilePatch.migrateRemovedConfigKeys(file)
         val prefs = DshPreferences(context)
         val route = prefs.route.value
         if (route.provider.isBlank()) return "No provider selected; the patch was left alone."

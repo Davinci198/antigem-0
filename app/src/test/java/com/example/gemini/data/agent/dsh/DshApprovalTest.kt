@@ -16,9 +16,10 @@ import org.junit.Test
  * what is tested here is the data that feeds it and the frames that answer it - the two halves whose
  * breakage is silent (a panel with a blank title, or an answer the harness never sees).
  *
- * The payload shapes come from `approval/request` events observed against dsh 0.2.2-rc.5. The harness
- * does not document them, which is exactly why a release that renames a field should fail here rather
- * than fail as an empty panel.
+ * The payload shapes come from `approval/request` events observed against dsh 0.2.2-rc.5 and
+ * unchanged in the 0.3.0-rc.2 SDK server (`sessionId`, `toolName`, optional `callId`/`reason`). The
+ * harness does not document them, which is exactly why a release that renames a field should fail
+ * here rather than fail as an empty panel.
  */
 class DshApprovalTest {
 
