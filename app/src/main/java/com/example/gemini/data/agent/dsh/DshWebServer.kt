@@ -63,6 +63,9 @@ object DshWebServer {
      */
     private const val BIND_RACE_WAIT_MS = 90_000L
 
+    /** How long "Browser access" waits for a cold `dsh web` to print its URL. */
+    private const val LINK_WAIT_MS = 60_000L
+
     /**
      * Extracts the advertised web URL from one output line, token included.
      * Returns null for anything that is not a usable announcement: other
@@ -155,6 +158,22 @@ object DshWebServer {
         }
     }
 
+    /** A stop requested for a moment in the future (the app went to the background); cancel on return. */
+    private var scheduledStop: Job? = null
+
+    fun stopAfter(delayMs: Long, reason: String) {
+        scheduledStop?.cancel()
+        scheduledStop = idleScope.launch {
+            delay(delayMs)
+            if (isRunning()) stopNow(reason)
+        }
+    }
+
+    fun cancelScheduledStop() {
+        scheduledStop?.cancel()
+        scheduledStop = null
+    }
+
     @Volatile
     private var current: DshWebServerInstance? = null
 
@@ -173,6 +192,70 @@ object DshWebServer {
      * instead of being published, so a stop cannot be outrun by the slow proot boot.
      */
     private val stopEpoch = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /**
+     * The URL of the harness' own page, starting the process if it is not up.
+     *
+     * This is what "Browser access" asks for in the fork. Upstream asks its Go bridge, which owns the
+     * process; here the app owns it, and the bridge route answers 503, so the dialog used to fail.
+     * Call it off the main thread: a cold boot waits here for the URL.
+     */
+    suspend fun link(context: Context, sessionId: String? = null): DshWebLink =
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            val prefs = DshPreferences(context)
+            if (!prefs.web.value) return@withContext DshWebLink(success = false, web_enabled = false)
+            if (!available(context)) {
+                return@withContext DshWebLink(
+                    success = false,
+                    web_enabled = true,
+                    error = "the harness page is not installed in this build",
+                )
+            }
+            var instance = instance() ?: start(context)
+            if (instance == null) {
+                return@withContext DshWebLink(
+                    success = false,
+                    web_enabled = true,
+                    error = "the harness page did not start",
+                )
+            }
+            if (!instance.awaitUrl(LINK_WAIT_MS) || !instance.isAlive) {
+                Log.i(
+                    TAG,
+                    "dsh web: no usable URL after ${LINK_WAIT_MS} ms " +
+                        "(alive=${instance.isAlive}, failed=${instance.hasFailed})",
+                )
+                // Only a boot that reported its own failure is worth a second one: a profile that listened
+                // and stayed silent would say nothing the second time either, and the user would wait twice.
+                if (!instance.hasFailed && instance.isAlive) {
+                    return@withContext DshWebLink(
+                        success = false,
+                        web_enabled = true,
+                        error = "the harness page did not announce its address",
+                    )
+                }
+                stopNow("the boot reported a failure")
+                instance = start(context)
+                if (instance == null || !instance.awaitUrl(LINK_WAIT_MS)) {
+                    Log.i(TAG, "dsh web: the fresh profile announced nothing either")
+                    return@withContext DshWebLink(
+                        success = false,
+                        web_enabled = true,
+                        error = "the harness page did not announce its address",
+                    )
+                }
+            }
+            val url = instance.url.value.orEmpty()
+            val parsed = runCatching { URI(url) }.getOrNull()
+            Log.i(TAG, "dsh web: link ready on port ${parsed?.port ?: 0}")
+            DshWebLink(
+                success = url.isNotBlank(),
+                web_enabled = true,
+                url = url,
+                origin = parsed?.let { "${it.scheme}://${it.host}:${it.port}" }.orEmpty(),
+                port = parsed?.port ?: 0,
+            )
+        }
 
     /**
      * Returns the running web profile, spawning one only when there is none.
@@ -248,6 +331,32 @@ object DshWebServer {
 
     /** True while a web profile is alive, so the screen can show its state. Safe from the main thread. */
     fun isRunning(): Boolean = current?.isAlive == true
+
+    /**
+     * The live web profile, or null when none is up.
+     *
+     * The screen keeps the instance it attached to, but a harness can be replaced behind it (a background
+     * restart after a profile change, or a restart after it died). Without this the retained page kept the
+     * launch token of the dead process and the new one answered 401 — "nu mai ajung în web".
+     */
+    fun instance(): DshWebServerInstance? = current?.takeIf { it.isAlive }
+
+    /**
+     * Stops the web profile and boots a fresh one, out of sight.
+     *
+     * A running harness keeps the profile it read at boot, so a change written after that boot (MCP rows, a
+     * declared provider) is invisible to it until it restarts. Doing that here, while the page is away, means
+     * the boot overlaps with the chat instead of making the user watch "Starting DeepSeek Harness..." on the
+     * way back. Fire and forget: the caller is writing files, not waiting for a boot.
+     */
+    fun restartInBackground(context: Context, reason: String) {
+        val app = context.applicationContext
+        stopNow(reason)
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { start(app) { line -> Log.d(TAG, line) } }
+                .onFailure { Log.w(TAG, "background web restart failed: ${it.message}") }
+        }
+    }
 
     /** The advertised URL of the running profile (token included), or null when none is up. */
     fun url(): String? = current?.url?.value
@@ -333,31 +442,61 @@ object DshWebServer {
         if (repairPatchFile(LocalEnvironmentManager.getUbuntuRootDir(context))) {
             log("[dsh-web] rewrote an empty cordis.patch.yml as [] before booting")
         }
-        val home = File(
-            LocalEnvironmentManager.getUbuntuRootDir(context),
-            DshGuestPaths.DSH_HOME.removePrefix("/"),
-        )
-        // 0.2.x settings wrote keys that 0.3 rejects at config validation (agent-loop.agents, tools.mode,
-        // tools.maxParallelSubCalls, api-session-controller.nativeOpen). Migrate home + both profiles before boot.
-        val migrated = runCatching { DshProfilePatch.migrateRemovedConfigKeysInHome(home) }
-            .onFailure { Log.w(TAG, "patch migration failed: ${it.message}") }
-            .getOrDefault(emptyList())
-        if (migrated.isNotEmpty()) {
-            log("[dsh-web] removed DSH 0.3-incompatible keys from ${migrated.joinToString()}")
-        }
+        // The chat path heals the home layer in `DshHost.open`, but this page can be the first thing opened after an
+        // update. A home patch an older build wrote would still override the provider the harness UI edits, and the
+        // Models page would refuse every save with "overridden by a home patch or command-line overlay". Heal it
+        // here too, before the harness reads the file.
+        runCatching {
+            val home = File(
+                LocalEnvironmentManager.getUbuntuRootDir(context),
+                DshGuestPaths.DSH_HOME.removePrefix("/"),
+            )
+            // 0.2.x settings wrote keys that 0.3 rejects at config validation (agent-loop.agents, tools.mode,
+            // tools.maxParallelSubCalls, api-session-controller.nativeOpen). Migrate home + both profiles before boot.
+            val migrated = DshProfilePatch.migrateRemovedConfigKeysInHome(home)
+            if (migrated.isNotEmpty()) {
+                log("[dsh-web] removed DSH 0.3-incompatible keys from ${migrated.joinToString()}")
+            }
+            val homePatch = File(home, "cordis.patch.yml")
+            val current = if (homePatch.isFile) homePatch.readText() else ""
+            DshProfilePatch.healedHomePatch(current)?.let { healed ->
+                homePatch.parentFile?.mkdirs()
+                homePatch.writeText(healed + "\n")
+                log("[dsh-web] healed the home patch before booting")
+            }
+            // DSH imports the home settings.yaml into the profile that boots, so a leftover `llm-pi-ai` block there
+            // is the same override by another name. Only a file that still carries that block is dropped; the chat
+            // path writes a fresh one with just `agent-default-model` when it needs it.
+            val settings = File(home, "settings.yaml")
+            if (settings.isFile) {
+                val text = settings.readText()
+                if (text.contains("llm-pi-ai:") && text.contains("providers:")) {
+                    settings.delete()
+                    log("[dsh-web] dropped a stale llm-pi-ai block from settings.yaml")
+                }
+            }
+        }.onFailure { Log.w(TAG, "home patch heal failed: ${it.message}") }
         // The chat session rewrites this profile's MCP rows too (ProotDshHost), but that path has not run on a
         // fresh install: the file the harness UI left behind is a comment header plus an empty `[]`, and rows
         // appended under that placeholder are not YAML. The harness then refuses to boot with "end of the stream
         // or a document separator is expected" — a failure that only shows up here, right before the spawn.
         val webPatchRewritten = runCatching {
+            val home = File(
+                LocalEnvironmentManager.getUbuntuRootDir(context),
+                DshGuestPaths.DSH_HOME.removePrefix("/"),
+            )
             val env = DshGuestEnvironment.of(context, DshPreferences(context).fullAccessNow())
+            val prefs = DshPreferences(context)
             DshProfilePatch.applyRows(
                 File(home, "profiles/web/cordis.patch.yml"),
                 DshProfilePatch.mcpClients(
-                    port = env["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
+                    // The probed port, not the configured default: before the bridge binds, the env value is
+                    // the default and would stamp a dead port into the rows.
+                    port = DshMaintenance.liveBridgePort(),
                     deviceId = env["ANTIGEM_DEVICE_ID"],
                     bridgeKey = env["ANTIGEM_BRIDGE_TOKEN"],
                     enabledServers = DshGuestEnvironment.enabledServers(context),
+                    custom = prefs.customMcpServers(),
                 ),
             )
         }.getOrElse { error ->
@@ -400,6 +539,27 @@ object DshWebServer {
             File(rootfs, DshGuestPaths.SHARED_WORKSPACE.trimStart('/'))
                 .let { if (!it.isDirectory) it.mkdirs() }
         }
+        val prefs = DshPreferences(context)
+        val environment = linkedMapOf(
+            "NARB_DISABLE_NATIVE_CACHE" to "1",
+            "DSH_HOME" to DshGuestPaths.DSH_HOME,
+            // The web app is a large tree of ES modules and every boot compiles it again: a cold boot here
+            // measured 32 s from app start to a listening port. Node's on-disk compile cache is what makes
+            // the second and later boots cheaper; the directory lives beside the profile and is disposable.
+            "NODE_COMPILE_CACHE" to DshGuestPaths.DSH_HOME.trimEnd('/') + "/.node-compile-cache",
+        )
+        environment.putAll(DshGuestEnvironment.of(context, prefs.fullAccessNow()))
+        // The page boots the `web` profile, which declares the selected route's apiKeyEnv. Without the
+        // variable in *this* process the Models page reports "Env var not detected" even though the
+        // key was saved natively — the chat host injects it, the web host did not. Only inject a real
+        // key: a blank placeholder here would shadow a key the user typed into DSH's own store.
+        val route = prefs.route.value
+        val routeKey = route.apiKey.ifBlank { prefs.keyFor(route.provider) }
+        if (routeKey.isNotBlank() && route.provider.isNotBlank()) {
+            val keyEnv = route.custom?.let { it.name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY" }
+                ?: DshProviderPresets.keyEnvFor(route.provider)
+            environment[keyEnv] = routeKey
+        }
         val process = LocalEnvironmentManager.startGuestProcess(
             context = context,
             guestArgv = listOf(
@@ -408,10 +568,7 @@ object DshWebServer {
                 "exec ${DshGuestPaths.DSH_BIN} web --no-open --port $port",
             ),
             guestCwd = DshGuestPaths.SHARED_WORKSPACE,
-            environment = mapOf(
-                "NARB_DISABLE_NATIVE_CACHE" to "1",
-                "DSH_HOME" to DshGuestPaths.DSH_HOME,
-            ) + DshGuestEnvironment.of(context, DshPreferences(context).fullAccessNow()),
+            environment = environment,
         )
         log("[dsh-web] dsh web spawned on port ${if (port == 0) "auto" else port}; waiting for its URL...")
         return DshWebServerInstance(process, CoroutineScope(SupervisorJob() + Dispatchers.IO))
@@ -460,11 +617,23 @@ class DshWebServerInstance internal constructor(
         scope.launch {
             try {
                 BufferedReader(InputStreamReader(process.inputStream, Charsets.UTF_8)).use { reader ->
+                    var shown = 0
                     while (true) {
                         val line = reader.readLine() ?: break
                         if (line.isBlank()) continue
                         if (line.contains("EADDRINUSE") || line.contains("startup failed")) failed = true
-                        Log.i(DshWebServer.TAG, "dsh web: $line")
+                        // Debug, not info: the harness prints a line per loader entry at boot, and the flood
+                        // made logd's chatty filter drop this app's later lines (the installer's and the
+                        // page's), which is exactly what a boot being diagnosed needs. `-s DshWebServer:V`
+                        // still shows them.
+                        Log.d(DshWebServer.TAG, "dsh web: $line")
+                        // Release builds strip Log.d (proguard `assumenosideeffects`), so a boot that never
+                        // announces its URL left no trace at all. The first lines are the whole diagnosis of
+                        // "did the harness say anything?"; the launch token is masked before it reaches the log.
+                        if (shown < 40) {
+                            Log.i(DshWebServer.TAG, "line: " + line.replace(Regex("token=[^&\\s]+"), "token=***"))
+                            shown++
+                        }
                         DshWebServer.extractAdvertisedUrl(line)?.let { urlState.value = it }
                     }
                 }

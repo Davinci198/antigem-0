@@ -154,6 +154,70 @@ private suspend fun probeBridge(context: Context, base: String, token: String): 
     }
 }
 
+/**
+ * The two listeners cannot share a host:port, and the hub cannot take the port the app's own bridge (8777)
+ * already binds. Returns the message to show, or null when the pair is fine.
+ */
+private fun addressClash(context: Context, hubText: String, bridgeText: String): String? {
+    val hub = AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT) ?: return null
+    val bridge = AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT) ?: return null
+    val hubHost = AuthPreferences.hostOf(hub)
+    val bridgeHost = AuthPreferences.hostOf(bridge)
+    fun portOf(url: String): Int = runCatching { java.net.URI(url).port }.getOrDefault(-1)
+    val hubPort = portOf(hub)
+    val bridgePort = portOf(bridge)
+    // 127.0.0.1 and localhost are the same listener on the phone, so the port alone is the clash there.
+    val bothLoopback = AuthPreferences.isLoopbackHost(hubHost) && AuthPreferences.isLoopbackHost(bridgeHost)
+    if ((hubHost == bridgeHost || bothLoopback) && hubPort > 0 && hubPort == bridgePort) {
+        return context.getString(R.string.servers_address_clash_same, hubPort)
+    }
+    if (bothLoopback) {
+        // Ports the phone already binds for the app itself (browser/MCP) or for adb/CDP. The Go bridge
+        // log.Fatalf-s on a failed bind, so a typo here used to kill the whole server.
+        val taken = listOf(
+            BuildConfig.BROWSER_MCP_PORT, // 8777, the app's own bridge
+            5037,                          // adb server
+            5040,                          // adb fork server used by this setup
+            9222,                          // Chrome DevTools
+        )
+        val hit = listOf(hubPort, bridgePort).firstOrNull { it > 0 && it in taken }
+        if (hit != null) return context.getString(R.string.servers_address_clash_reserved, hit)
+    }
+    return null
+}
+
+/** Green only for a real success, red only for a real failure: a probe in flight is neutral, not an error. */
+private fun resultColor(outcome: ToolOutcome, subtle: Color): Color = when (outcome) {
+    ToolOutcome.Success -> QuotaGreen
+    ToolOutcome.Failure -> Color.Red
+    else -> subtle
+}
+
+/** One server's on/off switch, with the state word beside it. */
+@Composable
+private fun ServerSwitchRow(label: String, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            stringResource(if (enabled) R.string.servers_server_on else R.string.servers_server_off),
+            fontSize = 11.sp,
+            color = if (enabled) QuotaGreen else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+        )
+        Spacer(Modifier.width(8.dp))
+        Switch(
+            checked = enabled,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = QuotaGreen),
+        )
+    }
+}
+
 @Composable
 internal fun ServersSubScreen(
     currentHubUrl: String,
@@ -170,6 +234,17 @@ internal fun ServersSubScreen(
 
     val initSecurityToken = remember { authPrefs.getSecurityTokenSync() }
     var securityToken by remember { mutableStateOf(initSecurityToken) }
+    // One switch per server: each can be stopped and tested without touching the other.
+    var bridgeEnabled by remember { mutableStateOf(authPrefs.getBridgeEnabledSync()) }
+    // The hub is the AGY agent: when that agent is switched off the bridge passes --no-hub whatever the
+    // preference says, so the switch must show the state that is real, not the stored one.
+    var hubEnabled by remember {
+        mutableStateOf(
+            authPrefs.getHubEnabledSync() &&
+                com.example.gemini.domain.model.AgentKind.AGY in
+                com.example.gemini.data.agent.AgentPreferences.enabledSync(context),
+        )
+    }
 
     var remote by remember { mutableStateOf(AuthPreferences.currentRemoteMode) }
     var hubText by remember { mutableStateOf(currentHubUrl.ifBlank { AuthPreferences.DEFAULT_HUB_URL }) }
@@ -343,6 +418,7 @@ internal fun ServersSubScreen(
     if (showServerLog) ServerLogDialog(context) { showServerLog = false }
 
     val subtle = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    val clash = addressClash(context, hubText, bridgeText)
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -393,6 +469,23 @@ internal fun ServersSubScreen(
                 )
                 Spacer(Modifier.height(12.dp))
 
+                ServerSwitchRow(
+                    label = stringResource(R.string.setui_servers_bridge),
+                    enabled = bridgeEnabled,
+                    onChange = { on ->
+                        bridgeEnabled = on
+                        LocalServerManager.setBridgeEnabled(context, on)
+                        saveFeedback = context.getString(
+                            if (on) R.string.servers_bridge_toggled_on else R.string.servers_bridge_toggled_off,
+                        )
+                        saveIsError = false
+                        if (!on) {
+                            bridgeTestStatus = null
+                            bridgeTestOutcome = ToolOutcome.Unknown
+                        }
+                    },
+                )
+                Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = bridgeText,
                     onValueChange = { bridgeText = it; saveFeedback = null; bridgeTestStatus = null; bridgeTestOutcome = ToolOutcome.Unknown },
@@ -402,6 +495,27 @@ internal fun ServersSubScreen(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                 )
                 Spacer(Modifier.height(10.dp))
+                ServerSwitchRow(
+                    label = stringResource(R.string.setui_servers_hub),
+                    enabled = hubEnabled,
+                    onChange = { on ->
+                        hubEnabled = on
+                        val restarted = LocalServerManager.setHubEnabled(context, on)
+                        saveFeedback = context.getString(
+                            when {
+                                !restarted -> R.string.servers_hub_toggled_next
+                                on -> R.string.servers_hub_toggled_on
+                                else -> R.string.servers_hub_toggled_off
+                            },
+                        )
+                        saveIsError = false
+                        if (!on) {
+                            hubTestStatus = null
+                            hubTestOutcome = ToolOutcome.Unknown
+                        }
+                    },
+                )
+                Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = hubText,
                     onValueChange = { hubText = it; saveFeedback = null; hubTestStatus = null; hubTestOutcome = ToolOutcome.Unknown },
@@ -415,6 +529,10 @@ internal fun ServersSubScreen(
                     stringResource(R.string.servers_ports_hint, BuildConfig.BRIDGE_PORT, BuildConfig.HUB_PORT),
                     fontSize = 11.sp, color = subtle
                 )
+                if (clash != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(clash, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Color.Red)
+                }
 
                 if (remote) {
                     Spacer(Modifier.height(14.dp))
@@ -438,18 +556,41 @@ internal fun ServersSubScreen(
                 }
 
                 Spacer(Modifier.height(12.dp))
-                StatusLine(isServerOnline || hubTestOutcome == ToolOutcome.Success, stringResource(R.string.setui_servers_hub), AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT) ?: stringResource(R.string.servers_invalid_address))
-                hubTestStatus?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (hubTestOutcome == ToolOutcome.Success) QuotaGreen else Color.Red, modifier = Modifier.padding(top = 4.dp)) }
+                StatusLine(
+                    bridgeEnabled && hubEnabled && (isServerOnline || hubTestOutcome == ToolOutcome.Success),
+                    stringResource(R.string.setui_servers_hub),
+                    AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT) ?: stringResource(R.string.servers_invalid_address),
+                    enabled = bridgeEnabled && hubEnabled,
+                )
+                hubTestStatus?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = resultColor(hubTestOutcome, subtle), modifier = Modifier.padding(top = 4.dp)) }
                 Spacer(Modifier.height(6.dp))
-                StatusLine(isBridgeOnline || bridgeTestOutcome == ToolOutcome.Success, stringResource(R.string.setui_servers_bridge), AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT) ?: stringResource(R.string.servers_invalid_address))
-                bridgeTestStatus?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (bridgeTestOutcome == ToolOutcome.Success) QuotaGreen else Color.Red, modifier = Modifier.padding(top = 4.dp)) }
+                StatusLine(
+                    bridgeEnabled && (isBridgeOnline || bridgeTestOutcome == ToolOutcome.Success),
+                    stringResource(R.string.setui_servers_bridge),
+                    AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT) ?: stringResource(R.string.servers_invalid_address),
+                    enabled = bridgeEnabled,
+                )
+                bridgeTestStatus?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = resultColor(bridgeTestOutcome, subtle), modifier = Modifier.padding(top = 4.dp)) }
 
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = {
+                            if (!bridgeEnabled || !hubEnabled) {
+                                // The hub is a child of the bridge: with either switched off there is nothing to reach.
+                                hubTestStatus = context.getString(R.string.servers_test_off)
+                                hubTestOutcome = ToolOutcome.Unknown
+                                return@OutlinedButton
+                            }
                             val url = AuthPreferences.normalizeServerUrl(hubText, BuildConfig.HUB_PORT)
                             if (url == null) { hubTestStatus = context.getString(R.string.servers_not_valid_address); hubTestOutcome = ToolOutcome.Failure; return@OutlinedButton }
+                            // Both fields pointing at the same listener made the hub probe answer "reachable" for the
+                            // bridge: an HTTP 200 on / proves something listens, not that it is the hub.
+                            if (url == AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT)) {
+                                hubTestStatus = context.getString(R.string.servers_probe_same_as_bridge, BuildConfig.HUB_PORT)
+                                hubTestOutcome = ToolOutcome.Failure
+                                return@OutlinedButton
+                            }
                             isTestingHub = true
                             hubTestStatus = context.getString(R.string.servers_contacting, url)
                             coroutineScope.launch {
@@ -466,6 +607,11 @@ internal fun ServersSubScreen(
                     }
                     OutlinedButton(
                         onClick = {
+                            if (!bridgeEnabled) {
+                                bridgeTestStatus = context.getString(R.string.servers_test_off)
+                                bridgeTestOutcome = ToolOutcome.Unknown
+                                return@OutlinedButton
+                            }
                             val url = AuthPreferences.normalizeServerUrl(bridgeText, BuildConfig.BRIDGE_PORT)
                             if (url == null) { bridgeTestStatus = context.getString(R.string.servers_not_valid_address); bridgeTestOutcome = ToolOutcome.Failure; return@OutlinedButton }
                             isTestingBridge = true
@@ -777,6 +923,7 @@ internal fun ServersSubScreen(
                     remote && sshUser.isBlank() -> context.getString(R.string.servers_err_enter_ssh_user)
                     remote && sshPass.isBlank() && !SshSessionFactory.looksLikePrivateKey(sshKey) -> context.getString(R.string.servers_err_need_password_or_key)
                     remote && sshKey.isNotBlank() && !SshSessionFactory.looksLikePrivateKey(sshKey) -> context.getString(R.string.servers_err_key_invalid)
+                    clash != null -> clash
                     else -> null
                 }
                 if (problem != null || hub == null || bridge == null) {
@@ -823,9 +970,17 @@ internal fun ServersSubScreen(
 }
 
 @Composable
-private fun StatusLine(online: Boolean, label: String, address: String) {
+private fun StatusLine(online: Boolean, label: String, address: String, enabled: Boolean = true) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(Modifier.size(8.dp), shape = CircleShape, color = if (online) QuotaGreen else Color.Red) {}
+        Surface(
+            Modifier.size(8.dp),
+            shape = CircleShape,
+            color = when {
+                !enabled -> Color(0xFF9CA3AF)
+                online -> QuotaGreen
+                else -> Color.Red
+            },
+        ) {}
         Spacer(Modifier.width(6.dp))
         Text(stringResource(R.string.servers_status_line, label, address), fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
     }

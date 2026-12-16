@@ -110,7 +110,7 @@
     <string name="l1_saved">Saved</string>
     <string name="l1_save">Save</string>
     <string name="l1_custom_providers">Custom providers</string>
-    <string name="l1_custom_providers_subtitle">Shared provider store (incl. free-pi)</string>
+    <string name="l1_custom_providers_subtitle">Hermes\' own provider store (incl. free-pi)</string>
     <string name="l1_mcp_servers">MCP Servers</string>
     <string name="l1_mcp_servers_subtitle">Manage model context protocol servers</string>
     <string name="l1_server_count">%1$d server(s)</string>
@@ -147,4 +147,34 @@
     <string name="l1_export_error">Export error: %1$s</string>
     <string name="l1_open_exported_conversation">Open Exported Conversation</string>
     <string name="l1_no_app_found">No app found to open file</string>
+
+    <!-- Hermes' own settings: provider store and memory, separate from Claude. -->
+    <string name="hermes_providers_add">Add provider</string>
+    <string name="hermes_providers_hint">Hermes keeps these rows in its own store (~/.hermes/antigem_providers.json). The Claude pages do not see them, and providers added there do not appear here.</string>
+    <string name="hermes_providers_empty">No provider yet. Add one, or keep the two seeded rows (OpenCode Go, NVIDIA) by adding their keys.</string>
+    <string name="hermes_providers_model_count">%1$d models</string>
+    <string name="hermes_provider_edit">Edit</string>
+    <string name="hermes_provider_delete">Delete</string>
+    <string name="hermes_provider_delete_title">Delete the provider?</string>
+    <string name="hermes_provider_delete_body">%1$s disappears from Hermes. A chat using it will not start until you pick another model.</string>
+    <string name="hermes_provider_new_title">New provider</string>
+    <string name="hermes_provider_edit_title">Edit provider</string>
+    <string name="hermes_provider_name">Name</string>
+    <string name="hermes_provider_base_url">Base URL</string>
+    <string name="hermes_provider_api_key">API key</string>
+    <string name="hermes_provider_key_hint">Leave blank to keep the saved key</string>
+    <string name="hermes_provider_models_url">Model list URL (optional)</string>
+    <string name="hermes_provider_openai_style">OpenAI-compatible (chat/completions)</string>
+    <string name="hermes_provider_openai_style_hint">Turn on for endpoints like NVIDIA Integrate or OpenCode Go</string>
+    <string name="hermes_provider_openai_badge">OpenAI style</string>
+    <string name="hermes_provider_default_context">Default context</string>
+    <string name="hermes_provider_default_output">Default output</string>
+    <string name="hermes_provider_models">Models</string>
+    <string name="hermes_provider_models_hint">One per line: id, or id | display name</string>
+    <string name="hermes_memory_hint">~/.hermes/memories</string>
+    <string name="hermes_memory_empty">No memory file yet.</string>
+    <string name="hermes_memory_new">New file</string>
+    <string name="hermes_memory_new_title">New memory file</string>
+    <string name="hermes_memory_file_name">File name</string>
+    <string name="hermes_memory_placeholder">Write the note Hermes should remember…</string>
 </resources>

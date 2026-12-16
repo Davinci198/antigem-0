@@ -110,7 +110,7 @@
     <string name="l1_saved">Salvat</string>
     <string name="l1_save">Salvează</string>
     <string name="l1_custom_providers">Furnizori personalizați</string>
-    <string name="l1_custom_providers_subtitle">Magazin partajat de furnizori (incl. free-pi)</string>
+    <string name="l1_custom_providers_subtitle">Store-ul propriu al Hermes (incl. free-pi)</string>
     <string name="l1_mcp_servers">Servere MCP</string>
     <string name="l1_mcp_servers_subtitle">Gestionează serverele de protocol pentru contextul modelului</string>
     <string name="l1_server_count">%1$d server(e)</string>
@@ -147,4 +147,34 @@
     <string name="l1_export_error">Eroare de export: %1$s</string>
     <string name="l1_open_exported_conversation">Deschide conversația exportată</string>
     <string name="l1_no_app_found">Nu s-a găsit nicio aplicație pentru a deschide fișierul</string>
+
+    <!-- Setările proprii ale Hermes: furnizori și memorie, separate de Claude. -->
+    <string name="hermes_providers_add">Adaugă furnizor</string>
+    <string name="hermes_providers_hint">Hermes ține aceste rânduri în store-ul lui (~/.hermes/antigem_providers.json). Paginile Claude nu le văd, iar furnizorii adăugați acolo nu apar aici.</string>
+    <string name="hermes_providers_empty">Niciun furnizor încă. Adaugă unul, sau păstrează cele două rânduri pregătite (OpenCode Go, NVIDIA) punându-le cheile.</string>
+    <string name="hermes_providers_model_count">%1$d modele</string>
+    <string name="hermes_provider_edit">Editează</string>
+    <string name="hermes_provider_delete">Șterge</string>
+    <string name="hermes_provider_delete_title">Ștergi furnizorul?</string>
+    <string name="hermes_provider_delete_body">%1$s dispare din Hermes. Un chat care îl folosește nu va porni până nu alegi alt model.</string>
+    <string name="hermes_provider_new_title">Furnizor nou</string>
+    <string name="hermes_provider_edit_title">Editează furnizorul</string>
+    <string name="hermes_provider_name">Nume</string>
+    <string name="hermes_provider_base_url">Base URL</string>
+    <string name="hermes_provider_api_key">Cheie API</string>
+    <string name="hermes_provider_key_hint">Lasă gol pentru a păstra cheia salvată</string>
+    <string name="hermes_provider_models_url">URL listă modele (opțional)</string>
+    <string name="hermes_provider_openai_style">Compatibil OpenAI (chat/completions)</string>
+    <string name="hermes_provider_openai_style_hint">Pornește pentru endpointuri ca NVIDIA Integrate sau OpenCode Go</string>
+    <string name="hermes_provider_openai_badge">Stil OpenAI</string>
+    <string name="hermes_provider_default_context">Context implicit</string>
+    <string name="hermes_provider_default_output">Output implicit</string>
+    <string name="hermes_provider_models">Modele</string>
+    <string name="hermes_provider_models_hint">Unul pe linie: id, sau id | nume afișat</string>
+    <string name="hermes_memory_hint">~/.hermes/memories</string>
+    <string name="hermes_memory_empty">Niciun fișier de memorie încă.</string>
+    <string name="hermes_memory_new">Fișier nou</string>
+    <string name="hermes_memory_new_title">Fișier de memorie nou</string>
+    <string name="hermes_memory_file_name">Nume fișier</string>
+    <string name="hermes_memory_placeholder">Scrie nota pe care Hermes trebuie să o țină minte…</string>
 </resources>

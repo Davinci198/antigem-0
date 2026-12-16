@@ -547,7 +547,21 @@ class HermesChatBackend(
                 val sid = activeSession ?: "default"
                 JSONObject(getBridge("/sessions/$sid/models"))
             }.onSuccess { json ->
-                _models.value = parseModels(json)
+                val parsed = parseModels(json)
+                val current = _models.value
+                // A gateway that is still starting answers 200 with a presets_error and an empty
+                // preset list. Replacing the catalog with that made the picker collapse to the few
+                // custom rows and grow back on the next refresh — the list moving up and down while
+                // the sheet is open, with no tap. Keep the last good catalog only for that error
+                // answer: an empty list with no error is a real answer (the bridge drops its own
+                // loopback routes, and a profile can have no Hermes provider at all).
+                _models.value = if (parsed.presets.isEmpty() && parsed.error != null &&
+                    current?.presets?.isNotEmpty() == true
+                ) {
+                    current.copy(error = parsed.error ?: current.error)
+                } else {
+                    parsed
+                }
             }.onFailure {
                 _models.value = _models.value?.copy(error = it.message) ?: HermesModels(emptyList(), "", "", emptyList(), it.message)
             }
@@ -950,12 +964,14 @@ class HermesChatBackend(
         streamingMsgId = null
         turnStartedAt = System.currentTimeMillis()
 
+        val checkpointKey = java.util.UUID.randomUUID().toString()
         // append the user bubble immediately
         appendMessage(
             ChatMessage(
                 conversationId = conv.id,
                 role = MessageRole.USER,
-                content = text
+                content = text,
+                checkpointKey = checkpointKey
             )
         )
 
@@ -979,6 +995,7 @@ class HermesChatBackend(
         runCatching { withTimeout(WS_OPEN_TIMEOUT_MS) { wsOpened.await() } }
         _startupStatus.value = null
 
+        com.example.gemini.data.checkpoint.ProjectCheckpoints.beforeTurn(com.example.gemini.domain.model.AgentKind.HERMES, conv.id, conv.workspaceUri, checkpointKey, text)
         // send the message payload to the running session
         runCatching {
             postBridge(

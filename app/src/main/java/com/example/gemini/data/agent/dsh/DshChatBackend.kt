@@ -23,6 +23,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -104,6 +105,13 @@ class DshChatBackend(
             store.currentConversation.value?.let { mergeDiskTranscript(it) }
         }
         DshSessionOwner.registerPrewarm { prewarmForCurrentChat() }
+        // MCP tools are registered at boot: a server switched off in Settings kept answering in the chat until the
+        // harness happened to idle out, because the kept process was reused with the rows it booted with. Retire it
+        // so the next turn boots from the rewritten patches (dropWarm defers while a turn is streaming).
+        DshSessionOwner.registerMcpRowsChanged {
+            Log.i(TAG, "the MCP rows changed; retiring the warm process")
+            dropWarm()
+        }
         // A profile change that landed while the page was open is applied by the screen itself: when the page
         // comes back it sees `pageHarnessRestartPending`, stops the stale harness and boots a fresh one. That
         // restart used to run here, in the background, which is the silent boot this branch replaces.
@@ -148,6 +156,116 @@ class DshChatBackend(
     private val _availableModels = MutableStateFlow(listOf(routeModel(prefs.route.value.provider, prefs.route.value.model)))
     val availableModels: StateFlow<List<AiModel>> = _availableModels.asStateFlow()
 
+    /** True while the catalogue is being read, so the picker can show its refresh turning. */
+    private val _isRefreshingModels = MutableStateFlow(false)
+    val isRefreshingModels: StateFlow<Boolean> = _isRefreshingModels.asStateFlow()
+
+    /** Why the last read of the catalogue failed, if it did; the picker keeps the routes it already has. */
+    private val _modelsError = MutableStateFlow<String?>(null)
+    val modelsError: StateFlow<String?> = _modelsError.asStateFlow()
+
+    // ── model scan (Mobile-Harness' probe, ported to a direct HTTP call) ─────────────────────────────
+    /** Verdicts are shared with the other agents' pickers: same models, same endpoint, one answer. */
+    private val scanStore by lazy { com.example.gemini.ui.claude.ModelScanStore.shared(application) }
+
+    private val _isScanning = MutableStateFlow(false)
+    val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
+
+    /** Provider a running scan is limited to. */
+    private val _scanningProvider = MutableStateFlow<String?>(null)
+    val scanningProvider: StateFlow<String?> = _scanningProvider.asStateFlow()
+
+    /** Models probed so far, out of the provider's total. */
+    private val _scanProgress = MutableStateFlow(0 to 0)
+    val scanProgress: StateFlow<Pair<Int, Int>> = _scanProgress.asStateFlow()
+
+    private val _scanError = MutableStateFlow<String?>(null)
+    val scanError: StateFlow<String?> = _scanError.asStateFlow()
+
+    /** The last verdict for a picker id (`provider|model`), or null when it was never scanned. */
+    fun verdictFor(modelId: String): com.example.gemini.data.agent.claude.ClaudeProviderTestResult? =
+        scanStore.verdict(providerOf(modelId), modelOf(modelId))
+
+    /**
+     * Probes every model of [providerId] with one tiny completion and records what answered.
+     *
+     * A model listed by the provider's `/models` is not necessarily a working one, so this is the only
+     * answer to "which of these can I actually run". Verdicts are sticky: only models without one are
+     * probed, and [force] re-probes the whole provider.
+     */
+    fun scanProvider(providerId: String, force: Boolean = false) {
+        if (_isScanning.value) return
+        backendScope.launch {
+            _isScanning.value = true
+            _scanningProvider.value = providerId
+            _scanError.value = null
+            try {
+                val provider = catalog.providers().firstOrNull { it.id == providerId }
+                if (provider == null) {
+                    _scanError.value = "No provider $providerId is declared in DSH."
+                    return@launch
+                }
+                val base = provider.baseUrl.orEmpty()
+                if (base.isBlank()) {
+                    _scanError.value = "DSH does not know an endpoint for $providerId."
+                    return@launch
+                }
+                if (!DshModelScan.probeable(provider.api)) {
+                    _scanError.value = "$providerId speaks ${provider.api}; only OpenAI-compatible routes can be probed."
+                    return@launch
+                }
+                val typed = prefs.keyFor(providerId)
+                val key = typed.ifBlank { provider.key }
+                    .ifBlank { prefs.route.value.takeIf { it.provider == providerId }?.apiKey.orEmpty() }
+                // A probe with no key comes back 401 from the provider, which reads as "your key is wrong" when
+                // the truth is "there is no key here". The length and the source are logged, never the value.
+                Log.i(
+                    TAG,
+                    "scan $providerId: key " + if (key.isBlank()) {
+                        "missing"
+                    } else {
+                        "present (${key.length} chars, ${if (typed.isNotBlank()) "settings" else "stored"})"
+                    },
+                )
+                if (key.isBlank()) {
+                    _scanError.value = "No key is stored for $providerId, so the probe would only come back 401. " +
+                        "Add one under Providers & models."
+                    return@launch
+                }
+                val models = _availableModels.value.map { it.id }
+                    .filter { providerOf(it) == providerId }
+                    .map { modelOf(it) }
+                if (models.isEmpty()) return@launch
+                if (force) scanStore.clearProviders(listOf(providerId))
+                val pending = if (force) models else models.filter { scanStore.verdict(providerId, it) == null }
+                _scanProgress.value = (models.size - pending.size) to models.size
+                if (pending.isEmpty()) return@launch
+                DshModelScan.scan(base, key, provider.api, pending) { modelId, verdict ->
+                    scanStore.recordProgress(
+                        providerId,
+                        modelId,
+                        com.example.gemini.data.agent.claude.ClaudeProviderTestResult(
+                            ok = verdict.ok,
+                            status = verdict.status,
+                            latency_ms = verdict.latencyMs,
+                            model = modelId,
+                            error = verdict.error,
+                        ),
+                        // The endpoint is written too, so an agent that knows it under another id
+                        // reads the same verdict instead of scanning it again.
+                        base,
+                    )
+                    _scanProgress.value = (_scanProgress.value.first + 1) to models.size
+                }
+            } catch (t: Throwable) {
+                _scanError.value = t.message ?: t.javaClass.simpleName
+            } finally {
+                _isScanning.value = false
+                _scanningProvider.value = null
+            }
+        }
+    }
+
     /** True when the payload and its Node runtime are on disk inside the container. */
     private val _isInstalled = MutableStateFlow(false)
     val isInstalled: StateFlow<Boolean> = _isInstalled.asStateFlow()
@@ -160,7 +278,41 @@ class DshChatBackend(
     /** Messages typed while a turn runs; delivered in order when it ends. */
     private val queuedTurns = ArrayDeque<QueuedTurn>()
 
-    private data class QueuedTurn(val content: String, val attachments: List<ChatAttachment>)
+    /**
+     * The queue as the composer shows it. A message typed during a turn used to disappear into the deque with no
+     * trace on screen, so the user could not tell whether it had been lost; this list is what the strip above the
+     * input renders, and deleting an entry here is the only way to take a message back.
+     */
+    private val _queuedMessages = MutableStateFlow<List<com.example.gemini.domain.model.QueuedMessage>>(emptyList())
+    val queuedMessages: StateFlow<List<com.example.gemini.domain.model.QueuedMessage>> = _queuedMessages.asStateFlow()
+
+    private data class QueuedTurn(
+        val id: String,
+        val content: String,
+        val attachments: List<ChatAttachment>,
+    )
+
+    private fun publishQueue() {
+        _queuedMessages.value = queuedTurns.map {
+            com.example.gemini.domain.model.QueuedMessage(
+                id = it.id,
+                text = it.content,
+                attachmentCount = it.attachments.size,
+                // Delivered in order when the turn ends; there is no interrupt path here.
+                canSendNow = false,
+                canDelete = true,
+            )
+        }
+    }
+
+    /** Takes a queued message back before the turn ends. */
+    fun deleteQueued(id: String) {
+        val removed = queuedTurns.removeAll { it.id == id }
+        if (removed) {
+            Log.i(TAG, "deleted a queued message (${queuedTurns.size} left)")
+            publishQueue()
+        }
+    }
 
     /** Index in the stored transcript of the first message this chat has loaded. */
     private var oldestLoaded = 0
@@ -195,6 +347,62 @@ class DshChatBackend(
     fun contextWindow(): Int = prefs.route.value.custom?.contextWindow ?: 0
 
     /**
+     * What this chat may do before it asks, read from the bridge's approvals file and written back when the
+     * chip changes it. The page shows the same three modes; the chat talks to the same harness, so a mode set
+     * here is the one its next tool call uses.
+     */
+    private val _approvalMode = MutableStateFlow(DshApprovals.ASK)
+    val approvalMode: StateFlow<String> = _approvalMode.asStateFlow()
+
+    /** The bridge answers `/approvals`; the backend keeps no HTTP session of its own (see [DshBridgeClient]). */
+    private val controlClient by lazy { DshBridgeClient() }
+
+    /** Reads the mode the chip shows. Called when a chat opens, and whenever the panel comes back. */
+    fun refreshApprovals() {
+        backendScope.launch {
+            controlClient.approvals().onSuccess { approvals ->
+                _approvalMode.value = approvals.modeOf(store.currentConversation.value?.sessionId)
+            }.onFailure { Log.w(TAG, "approvals: could not read the mode (${it.message})") }
+        }
+    }
+
+    /** The mode this chat's next tool call uses; it also becomes the default a new chat starts with. */
+    fun setApprovalMode(mode: String) {
+        if (mode !in DshApprovals.MODES) return
+        _approvalMode.value = mode
+        backendScope.launch {
+            controlClient.setApprovals(
+                sessionId = store.currentConversation.value?.sessionId,
+                mode = mode,
+                default = if (rememberChoices) mode else null,
+            ).onFailure { Log.w(TAG, "approvals: could not change the mode (${it.message})") }
+        }
+    }
+
+    /**
+     * dsh's own `/plan` (and `/plan off`): the harness tracks plan mode per session and reports it back as an
+     * event, so the chip's state follows the session instead of a local flag.
+     */
+    fun setPlanMode(on: Boolean) = sendMessage(if (on) "/plan" else "/plan off")
+
+    /** dsh's own `/compact`: summarizes the chat so far and frees the context window. */
+    fun compact() = sendMessage("/compact")
+
+    /** The effort the next session boot declares (`reasoning_effort` in the profile). */
+    val reasoningEffort: StateFlow<String> get() = prefs.reasoningEffort
+
+    /**
+     * The SDK has no per-message model call, unlike the page's bridge: the effort is part of the profile the
+     * harness reads at boot. So it is written there and the warm process is retired — the next message pays a
+     * boot and runs with the new level, which is the closest the chat can get to the page's instant switch.
+     */
+    fun setReasoningEffort(level: String) {
+        prefs.setReasoningEffort(level)
+        DshMaintenance.applyRoutePatch(application)
+        dropWarm()
+    }
+
+    /**
      * A booted `dsh --profile sdk` process kept alive for the next turn.
      *
      * Booting the harness under PRoot costs several seconds — Node start-up, plugin
@@ -213,6 +421,30 @@ class DshChatBackend(
      * one lists the same directory and rewrites the chat list, so only one may run.
      */
     private val importing = AtomicBoolean(false)
+
+    /**
+     * The names of the session files the last listing saw.
+     *
+     * A listing boots Node twice (titles, list) and the store's contents change on every token, so a pass
+     * that only sees the same names would pay two boots to learn nothing. Comparing names is a local
+     * `readdir` on the app's own storage — no proot, no Node.
+     */
+    private var lastListingSignature: Long? = null
+
+    /**
+     * One disk merge at a time.
+     *
+     * The session store is rewritten while the harness works, and a merge is a proot+node boot. Without this
+     * gate every store event started another boot: on 2026-12-08 the phone carried ~50 node VMs at six spawns
+     * a second (455% user CPU, the app killed twice). A change that arrives while a merge runs is folded into
+     * one trailing pass instead of another boot.
+     */
+    private val merging = AtomicBoolean(false)
+    private val mergeAgain = AtomicBoolean(false)
+    private val lastMergeMs = java.util.concurrent.atomic.AtomicLong(0L)
+
+    /** When the watcher last started a list import, so store churn cannot ask for one per event. */
+    private val lastWatchImportMs = java.util.concurrent.atomic.AtomicLong(0L)
 
     // ── interactive requests the harness is blocked on ───────────────────────────────
 
@@ -275,7 +507,10 @@ class DshChatBackend(
 
     private val storage = File(application.filesDir, "dsh-chats")
 
-    private val catalog = DshModelCatalog(File(application.filesDir, "ubuntu"))
+    private val catalog = DshModelCatalog(
+        File(application.filesDir, "ubuntu"),
+        localKeys = { prefs.providerKeys.value },
+    )
 
     // ── lifecycle ───────────────────────────────────────────────────────────
 
@@ -291,18 +526,38 @@ class DshChatBackend(
      * Adds the chats DeepSeek Harness already has on disk, so a conversation the app never wrote — one
      * started in the harness web page, or from before a reinstall — is listed and can be continued.
      */
-    private fun importSessionsFromDisk() {
+    private fun importSessionsFromDisk(cleanTitles: Boolean = true) {
         if (!importing.compareAndSet(false, true)) return
         // Titles, cleanup and the session scan are file work: this runs on every foreground and on every
         // watcher hit, i.e. while the user is typing.
         backendScope.launch(Dispatchers.IO) {
             try {
-                adoptWorkspacesFromDisk()
+                // A local readdir on the app's own storage: the store keeps one `<id>.json` per session, so the
+                // names say whether a listing could find anything new. Two Node boots are not worth that answer
+                // when nothing changed, and the store's contents change on every token while a turn streams.
+                val sessionsDir = File(
+                    com.example.gemini.data.local.LocalEnvironmentManager.getUbuntuRootDir(application),
+                    DshGuestPaths.DSH_HOME.trimStart('/') + "/storages/session_projcache/sessions",
+                )
+                val signature = sessionsDir.list().orEmpty().sorted().joinToString("|").hashCode().toLong()
+                if (lastListingSignature == signature) {
+                    Log.d(TAG, "session listing skipped: no new session file")
+                    return@launch
+                }
+                val listed = runCatching { DshDiskSessions.list(application) }
+                val disk = listed.getOrDefault(emptyList())
+                // The same list answers the workspace adoption, which used to boot Node a third time.
+                // A failed listing is not remembered, so the next pass tries again.
+                if (listed.isSuccess) lastListingSignature = signature
+                adoptWorkspacesFromDisk(disk)
                 // The page reads the harness's own title cache directly. Replace the hidden block with
                 // each session's first real user line, so its sidebar shows readable, distinct names.
-                val realTitles = runCatching { DshDiskSessions.titles(application) }.getOrDefault(emptyMap())
-                runCatching { DshMaintenance.cleanDiskSessionTitles(application, realTitles) }
-                val disk = runCatching { DshDiskSessions.list(application) }.getOrDefault(emptyList())
+                // The watcher passes `cleanTitles = false`: this cleanup writes into the same directory the
+                // watcher listens to, so doing it on every store event made the app feed its own watcher.
+                if (cleanTitles) {
+                    val realTitles = runCatching { DshDiskSessions.titles(application) }.getOrDefault(emptyMap())
+                    runCatching { DshMaintenance.cleanDiskSessionTitles(application, realTitles) }
+                }
                 // The page's delete panel reads this snapshot; keeping it here avoids a guest call per open.
                 runCatching {
                     DshPageBridge.updateSessions(disk.map { it.id to (it.title ?: it.id.take(12)) })
@@ -344,9 +599,8 @@ class DshChatBackend(
      * Gives every chat that predates per-chat workspaces the directory the harness filed it under, so a
      * chat created in `/root/workspace` does not get looked for in `/root/chat` and declared missing.
      */
-    private suspend fun adoptWorkspacesFromDisk() {
-        val bySession = runCatching { DshDiskSessions.list(application) }.getOrDefault(emptyList())
-            .associateBy { it.id }
+    private suspend fun adoptWorkspacesFromDisk(disk: List<DshDiskSessions.DiskSession>) {
+        val bySession = disk.associateBy { it.id }
         if (bySession.isEmpty()) return
         var changed = false
         _conversations.value = _conversations.value.map { conversation ->
@@ -364,14 +618,11 @@ class DshChatBackend(
     /** Reads a stored transcript into the chat that has no local messages yet. */
     private fun hydrateFromDisk(conversation: Conversation) {
         backendScope.launch {
-            val total = DshDiskSessions.count(application, conversation.sessionId)
+            // One reader run answers both the total and the tail page; asking twice was two proot boots.
+            val page = DshDiskSessions.page(application, conversation.sessionId, limit = PAGE)
+            val total = page.total
             val skip = (total - PAGE).coerceAtLeast(0)
-            val stored = DshDiskSessions.transcript(
-                application,
-                conversation.sessionId,
-                limit = if (total > PAGE) PAGE else 0,
-                skip = skip,
-            )
+            val stored = page.messages
             oldestLoaded = skip
             _hasOlder.value = skip > 0
             if (stored.isEmpty()) return@launch
@@ -382,6 +633,7 @@ class DshChatBackend(
                     conversationId = conversation.id,
                     role = if (message.role == "assistant") MessageRole.ASSISTANT else MessageRole.USER,
                     content = message.text,
+                    tokenUsage = message.tokenUsageOrNull(),
                 )
             }
             writeMessages(conversation.id, messages)
@@ -406,7 +658,16 @@ class DshChatBackend(
         refreshModels()
     }
 
-    override fun onAppForegrounded() {
+    override fun onAppForegrounded() = onAppForegrounded(prewarm = false)
+
+    /**
+     * The same refresh, with the warm process only when the chat in front is this agent's.
+     *
+     * Foregrounding used to prewarm a ~400 MB Node process whatever chat was open, so opening the app on
+     * an Antigravity chat (or the start screen) paid for a harness nobody was about to use. The process
+     * still starts on the first message, which is the only moment it is needed.
+     */
+    fun onAppForegrounded(prewarm: Boolean) {
         refreshInstallState()
         refreshModels()
         // A chat carried on in DSH's own web page — or in a terminal inside the container — is
@@ -415,7 +676,7 @@ class DshChatBackend(
         // Guarded so a foreground that changed nothing costs one directory listing.
         if (!importing.get()) importSessionsFromDisk()
         store.currentConversation.value?.let { mergeDiskTranscript(it) }
-        prewarmForCurrentChat()
+        if (prewarm) prewarmForCurrentChat()
     }
 
     fun detach() {
@@ -462,6 +723,7 @@ class DshChatBackend(
         _conversations.value = _conversations.value + conversation
         store.currentConversation.value = conversation
         persistConversations()
+        refreshApprovals()
     }
 
     /**
@@ -470,11 +732,16 @@ class DshChatBackend(
      */
     private fun guestEnvironment(route: DshModelRoute = prefs.route.value): Map<String, String> {
         val base = DshGuestEnvironment.of(application, prefs.fullAccessNow())
-        val custom = route.custom ?: return base
-        if (route.apiKey.isBlank()) return base
+        // A key saved for this provider in Settings → Providers & models travels even when the route's own
+        // field is empty, so switching models does not silently drop the credential that was typed earlier.
+        val key = route.apiKey.ifBlank { prefs.keyFor(route.provider) }
+        if (key.isBlank()) return base
         // DSH reads a provider's key from the environment variable its patch declares; the app holds
-        // the key, so it is passed per session and never written into the profile file.
-        return base + (prefs.keyEnvFor(route) to route.apiKey)
+        // the key, so it is passed per session and never written into the profile file. A preset route keeps
+        // its own variable (`NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, ...), and the key typed next to it in the
+        // native provider page has to travel too — restricting this to custom endpoints made a preset with a
+        // key look configured in the app and answer 401 in the session.
+        return base + (prefs.keyEnvFor(route) to key)
     }
 
     override fun selectConversation(id: String) {
@@ -495,6 +762,7 @@ class DshChatBackend(
         // The page may have added turns since this chat was last opened: fold them in too.
         mergeDiskTranscript(conversation)
         refreshSubagents(conversation)
+        refreshApprovals()
     }
 
     /**
@@ -586,24 +854,37 @@ class DshChatBackend(
      * empty answer leaves the picker on the current route instead of blanking it.
      */
     fun refreshModels() {
+        if (_isRefreshingModels.value) return
         backendScope.launch {
-            // Falling back to the harness's own default route keeps the picker usable when
-            // a provider cannot list its ids (offline, or a catalogue behind a slow API).
-            val routes = catalog.routes().ifEmpty { listOfNotNull(catalog.defaultRoute()) }
-            if (routes.isEmpty()) {
-                Log.w(TAG, "no DSH provider is configured; keeping ${prefs.route.value.provider}")
-                return@launch
+            _isRefreshingModels.value = true
+            try {
+                // Falling back to the harness's own default route keeps the picker usable when
+                // a provider cannot list its ids (offline, or a catalogue behind a slow API).
+                val routes = catalog.routes().ifEmpty { listOfNotNull(catalog.defaultRoute()) }
+                if (routes.isEmpty()) {
+                    Log.w(TAG, "no DSH provider is configured; keeping ${prefs.route.value.provider}")
+                    return@launch
+                }
+                val models = routes.map { route ->
+                    AiModel(
+                        id = modelKey(route.provider, route.model),
+                        displayName = prettyModel(route.model),
+                        // The picker groups by provider and prints this line under the name: DSH's own id is
+                        // not what a person reads, so the label is spelled out here.
+                        description = DshModelKeys.providerLabel(route.provider),
+                        key = route.model,
+                    )
+                }
+                _modelsError.value = null
+                _availableModels.value = models
+                keepSelectionInside(models)
+            } catch (t: Throwable) {
+                // The list already on screen is still runnable; an empty picker would not be.
+                _modelsError.value = t.message ?: t.javaClass.simpleName
+                Log.w(TAG, "could not read the DSH model catalogue: ${t.message}")
+            } finally {
+                _isRefreshingModels.value = false
             }
-            val models = routes.map { route ->
-                AiModel(
-                    id = modelKey(route.provider, route.model),
-                    displayName = prettyModel(route.model),
-                    description = route.provider,
-                    key = route.model,
-                )
-            }
-            _availableModels.value = models
-            keepSelectionInside(models)
         }
     }
 
@@ -617,6 +898,9 @@ class DshChatBackend(
             ?: models.first().id
         _selectedModelId.value = fallback
         prefs.setRoute(prefs.route.value.copy(provider = providerOf(fallback), model = modelOf(fallback)))
+        // The kept process booted with the route that was saved then, and the profile patch on disk still lists
+        // that model: the next turn has to boot again so the patch and the process agree with the new route.
+        dropWarm()
         Log.i(TAG, "route $current is not configured in DSH; using $fallback")
     }
 
@@ -633,7 +917,12 @@ class DshChatBackend(
         // longer serves model calls; such a route is dropped so the chat resolves through DSH's own
         // configuration. A route the user typed in Settings points elsewhere and is kept.
         val legacy = custom.baseUrl.contains("127.0.0.1") || custom.baseUrl.contains("localhost")
-        return if (legacy) base.copy(apiKey = "", custom = null) else base
+        val direct = if (legacy) base.copy(apiKey = "", custom = null) else base
+        // A custom endpoint under a provider id the installed catalogue already describes overrides that
+        // provider's endpoint while keeping its key variable: the turn reaches the wrong host with the
+        // wrong key (opencode-go + NVIDIA -> 401). Drop the endpoint, keep the provider and its key; the
+        // host repairs and persists the route and rewrites the profile patch before the spawn.
+        return DshProviderPresets.repairRoute(direct) ?: direct
     }
 
     // ── a turn ──────────────────────────────────────────────────────────────
@@ -646,7 +935,8 @@ class DshChatBackend(
         if (_isStreaming.value) {
             // The composer stays usable during a turn: the message waits here and is delivered when
             // the current one ends, in the order it was typed.
-            queuedTurns.addLast(QueuedTurn(content, attachments))
+            queuedTurns.addLast(QueuedTurn(java.util.UUID.randomUUID().toString(), content, attachments))
+            publishQueue()
             Log.i(TAG, "queued a message: a turn is running (${queuedTurns.size} waiting)")
             return
         }
@@ -656,6 +946,7 @@ class DshChatBackend(
     /** Delivers the next queued message, if any, after a turn ended. */
     private fun deliverQueued() {
         val next = queuedTurns.removeFirstOrNull() ?: return
+        publishQueue()
         if (store.currentConversation.value == null) return
         if (_isStreaming.value) return
         store.attachments.value = next.attachments
@@ -701,11 +992,13 @@ class DshChatBackend(
             }
         }
 
+        val checkpointKey = if (content.trimStart().startsWith("/")) null else "agm_" + java.util.UUID.randomUUID().toString()
         val userMessage = ChatMessage(
             conversationId = conversation.id,
             role = MessageRole.USER,
             content = content,
             attachments = attachments,
+            checkpointKey = checkpointKey
         )
         val assistant = ChatMessage(
             conversationId = conversation.id,
@@ -722,13 +1015,14 @@ class DshChatBackend(
         }
 
         activeTurn = backendScope.launch {
-            runTurn(conversation, promptText, assistant.id, images)
+            runTurn(conversation, promptText, assistant.id, images, checkpointKey)
         }
     }
 
     override fun stopStreaming() {
         Log.i(TAG, "stopStreaming: cancelling the turn and closing its session")
         queuedTurns.clear()
+        publishQueue()
         activeTurn?.cancel()
         activeTurn = null
         val session = activeSession
@@ -825,7 +1119,7 @@ class DshChatBackend(
 
     /** How a page-owned turn ended; only [NotAdmitted] may fall back to the SDK without duplicating work. */
     private sealed interface WebTurn {
-        data class Answered(val text: String) : WebTurn
+        data class Answered(val text: String, val usage: TokenUsage?) : WebTurn
         data object TimedOut : WebTurn
         data object NotAdmitted : WebTurn
     }
@@ -836,7 +1130,13 @@ class DshChatBackend(
      * The page's process owns the session, so it runs the turn; the chat reads the result from the same
      * session file it already merges. The SDK process is closed first (one writer per session).
      */
-    private suspend fun runWebTurn(conversation: Conversation, prompt: String, baseUrl: String, assistantId: String): WebTurn {
+    private suspend fun runWebTurn(
+        conversation: Conversation,
+        prompt: String,
+        baseUrl: String,
+        assistantId: String,
+        modelLabel: String,
+    ): WebTurn {
         val before = runCatching {
             DshDiskSessions.transcript(application, conversation.sessionId).size
         }.getOrDefault(0)
@@ -874,7 +1174,7 @@ class DshChatBackend(
                 val tail = disk.lastOrNull()
                 // Two equal polls after the user+assistant pair: the file is not being appended any more.
                 if (stable >= 1 && disk.size > before && tail != null && tail.role == "assistant" && tail.text.isNotBlank()) {
-                    return WebTurn.Answered(tail.text)
+                    return WebTurn.Answered(tail.text, webTurnUsage(disk.drop(before), modelLabel))
                 }
             }
             return WebTurn.TimedOut
@@ -888,9 +1188,18 @@ class DshChatBackend(
         prompt: String,
         assistantId: String,
         images: List<DshAttachments.Stored> = emptyList(),
+        checkpointKey: String? = null,
     ) {
         val turnStartedAt = System.currentTimeMillis()
-        val route = resolvedRoute(prefs.route.value)
+        val saved = prefs.route.value
+        val route = resolvedRoute(saved)
+        // A saved route that pointed at a loopback gateway is dropped before it reaches the harness; say so,
+        // because otherwise the only trace of it is whatever the provider answers.
+        Log.i(
+            TAG,
+            "turn route: saved=${saved.provider}/${saved.model} custom=${saved.custom?.let { "${it.api} ${it.baseUrl}" } ?: "none"}" +
+                " -> used=${route.provider}/${route.model} custom=${route.custom?.let { "${it.api} ${it.baseUrl}" } ?: "none"}",
+        )
         // What the pill shows next to the numbers, the same shape the other agents print: provider/model.
         val modelLabel = "${route.provider}/${route.model}".trim('/')
         val host = host()
@@ -899,6 +1208,9 @@ class DshChatBackend(
         var adoptedSessionId: String? = null
         // A process is only worth keeping while it answered; a dead one would hang the next turn.
         var endedCleanly: Boolean? = null
+        // True when this turn ran inside the page's harness. The page then already holds the turn in its own
+        // store, so marking the page stale would reload it under the user for no reason.
+        var answeredByPage = false
         var promote = false
         try {
             if (!host.available()) {
@@ -928,6 +1240,9 @@ class DshChatBackend(
             // an imported chat only resumes under the directory it was created in. A chat with none
             // falls back to the shared workspace, which is where this app starts every new one.
             val workspace = dshGuestWorkspace(conversation)
+            if (checkpointKey != null && !isCommandLine(prompt)) {
+                com.example.gemini.data.checkpoint.ProjectCheckpoints.beforeTurn(com.example.gemini.domain.model.AgentKind.DEEPSEEK_HARNESS, conversation.id, conversation.workspaceUri, checkpointKey, prompt)
+            }
             // Page-owned turn: when the page harness is up and shows this conversation, submit the prompt
             // through it. The turn then runs in the process that owns the session, so the open page shows
             // it live and nothing has to restart. Falls back to the SDK only when the harness did not
@@ -953,10 +1268,28 @@ class DshChatBackend(
                     Log.i(TAG, "turn: command line, keeping it on the SDK path")
                     return@run
                 }
-                when (val web = runWebTurn(conversation, prompt, pageUrl, assistantId)) {
+                // Whose turn is this? The surface the user typed in owns it. A turn submitted here belongs to
+                // the chat, so the page is parked (its connection closes, which releases the session the harness
+                // hands to one writer at a time) and the turn runs on the SDK path, which is the one measured to
+                // answer. The other direction - asking the page to run the turn and reading the answer off disk -
+                // looked tidier and was tried on device: the page admitted the prompt at 14:45:40 and the
+                // transcript never grew, so three minutes later the user's message failed and the page showed no
+                // answer either. The page is only asked to run a turn while it is the visible surface.
+                // The page is off screen but still alive and still holding this session: a retained page is
+                // moved out of sight, never destroyed, and its harness process is the one that holds the
+                // conversation. Run the turn through it anyway. The turn then lands in that process, so coming
+                // back shows it live - instead of parking the page, running the turn on the SDK path, finding the
+                // page one turn behind on return, and booting the harness under it. That boot was the refresh on
+                // every turn.
+                if (!DshSessionOwner.pageVisible) {
+                    Log.i(TAG, "turn: the page holds this session and is off screen; running the turn through it")
+                }
+                when (val web = runWebTurn(conversation, prompt, pageUrl, assistantId, modelLabel)) {
                     is WebTurn.Answered -> {
                         appendText(assistantId, web.text)
+                        web.usage?.let { setUsage(assistantId, it) }
                         endedCleanly = true
+                        answeredByPage = true
                         return
                     }
                     WebTurn.TimedOut -> {
@@ -1261,7 +1594,7 @@ class DshChatBackend(
             // showed the previous transcript). Do not restart it here any more: the page asks the user
             // once (chip) and the reload is tried first. Measured on device: only a boot re-reads the
             // session, so the chip is what makes that boot explicit instead of a silent background one.
-            if (endedCleanly == true && DshWebServer.isRunning()) {
+            if (endedCleanly == true && !answeredByPage && DshWebServer.isRunning()) {
                 DshSessionOwner.markPageStale(prompt)
             }
             // A handover that arrived mid-turn was held back so the answer could finish. Now that the turn is over,
@@ -1325,9 +1658,37 @@ class DshChatBackend(
      * Without this a Node runtime, its plugins and the model connection stayed alive until the app
      * died, which is what upstream's idle stop exists to prevent.
      */
+    /** Set when the app went to the background: closes the warm harness unless the app comes back first. */
+    private var warmReleaseJob: Job? = null
+
+    /**
+     * Closes the warm harness after [delayMs], for a screen nobody is looking at.
+     *
+     * A Node harness is the largest thing this app holds, and a backgrounded app serves no turn from it.
+     * A running turn is not cut: [dropWarm] defers until the turn ends.
+     */
+    fun releaseWarmSoon(delayMs: Long = 5 * 60_000) {
+        warmReleaseJob?.cancel()
+        warmReleaseJob = backendScope.launch {
+            delay(delayMs)
+            if (_isStreaming.value) return@launch
+            Log.i(TAG, "background release: closing the warm harness after ${delayMs / 1000}s")
+            dropWarm()
+        }
+    }
+
+    /** The app is back in front: the pending background release no longer applies. */
+    fun cancelWarmRelease() {
+        warmReleaseJob?.cancel()
+        warmReleaseJob = null
+    }
+
     private fun scheduleIdleStop() {
         idleStopJob?.cancel()
-        val minutes = prefs.idleStopMinutesNow()
+        // The user's setting also governs the web harness, where a longer window is useful. The chat's
+        // process is the expensive one (~400 MB of Node), and ten minutes is long enough that a pause in
+        // the conversation does not cost a boot.
+        val minutes = prefs.idleStopMinutesNow().let { if (it <= 0) 0 else minOf(it, 10) }
         if (minutes <= 0) return
         idleStopJob = backendScope.launch {
             delay(minutes * 60_000L)
@@ -1350,10 +1711,29 @@ class DshChatBackend(
      * act on. Anything recognisable gets a line that says what to do, with the original kept below it for bug reports.
      */
     private fun friendlyError(message: String): String = when {
+        // The provider's own router answers 404 in plain text ("404 page not found" is NVIDIA's wording, not ours)
+        // when the model id is not one it serves, and the harness passes the id through verbatim. Name the route:
+        // the generic line leaves the user looking at the key and the network instead of the field that is wrong.
+        message.contains("404") || message.contains("page not found", ignoreCase = true) -> {
+            val route = prefs.route.value
+            "Providerul a răspuns 404 pentru modelul \"${route.model}\" (${route.provider}): id-ul nu există la el. " +
+                "Alege un model din lista providerului (Settings → Provideri și modele, sau pastila de sus) și " +
+                "trimite din nou.\n\n$message"
+        }
         message.contains("no API key", ignoreCase = true) ||
             message.contains("credentials service", ignoreCase = true) ->
             "DeepSeek Harness has no key for this model's provider. Add one in Settings → Providers (or pick another " +
                 "model from the pill above) and send the message again.\n\n$message"
+        // A 401 is the provider rejecting the key, not the harness failing. Say which variable and where to fix it:
+        // the raw body ("Invalid credential", "Invalid JWT serialization") points at nothing the user can see.
+        message.contains("401") ||
+            message.contains("Invalid credential", ignoreCase = true) ||
+            message.contains("Unauthorized", ignoreCase = true) -> {
+            val route = prefs.route.value
+            "Providerul a refuzat cheia (401) pentru ${route.provider}/${route.model}. " +
+                "Variabila citită e ${prefs.keyEnvFor(route)}. Pune o cheie validă pentru acest provider în " +
+                "Settings → DSH → Rută (câmpul API key), apasă Salvează, apoi trimite din nou.\n\n$message"
+        }
         // One harness client per session: the page is open and has it. Said plainly, because the raw line reads like a
         // crash and the remedy is a tap.
         message.contains("owned by another", ignoreCase = true) ||
@@ -1385,6 +1765,45 @@ class DshChatBackend(
         )
     }
 
+    /**
+     * The summary of a turn that the page's harness answered, read back from the session file.
+     *
+     * The harness stores one `assistant/message` per step, each with its own accounting and completion time, and a
+     * `step/start` before it. The turn's numbers are therefore sums over the steps it added, and its duration is
+     * the last completion minus the first request start - the same wall clock the original app shows. A store with
+     * no accounting (an older harness, an adapter that reports none) yields null instead of a row of zeroes.
+     */
+    private fun webTurnUsage(rows: List<com.example.gemini.data.agent.dsh.DshDiskSessions.DiskMessage>, modelLabel: String): TokenUsage? {
+        val steps = rows.filter { it.role == "assistant" && it.usage != null }
+        val summed = steps.mapNotNull { it.usage }.fold(DshUsage()) { acc, step -> acc.plus(step) }
+        if (summed.inputTokens + summed.outputTokens + summed.cacheReadTokens + summed.cacheWriteTokens <= 0) return null
+        val firstStart = steps.firstOrNull { it.stepStartMs > 0 }?.stepStartMs
+        val startedAt = firstStart ?: rows.firstOrNull()?.timeMs ?: 0L
+        val endedAt = steps.lastOrNull()?.timeMs ?: 0L
+        return TokenUsage(
+            promptTokens = summed.inputTokens,
+            outputTokens = summed.outputTokens,
+            cachedTokens = summed.cacheReadTokens,
+            cacheCreationTokens = summed.cacheWriteTokens,
+            totalTokens = summed.inputTokens + summed.outputTokens + summed.cacheReadTokens + summed.cacheWriteTokens,
+            durationMs = if (startedAt > 0 && endedAt > startedAt) endedAt - startedAt else 0L,
+            model = steps.lastOrNull()?.model ?: modelLabel,
+        )
+    }
+
+    /** Attaches an exact summary to an already-created assistant message. */
+    private fun setUsage(messageId: String, usage: TokenUsage) {
+        Log.i(
+            TAG,
+            "page turn usage: in=${usage.promptTokens} out=${usage.outputTokens} cache=${usage.cachedTokens} " +
+                "written=${usage.cacheCreationTokens} total=${usage.totalTokens} ms=${usage.durationMs} " +
+                "model=${usage.model}",
+        )
+        setMessages(_messages.value.map { message ->
+            if (message.id == messageId) message.copy(tokenUsage = usage) else message
+        })
+    }
+
     private fun addUsage(messageId: String, usage: DshUsage?, startedAt: Long, modelLabel: String) {
         if (usage == null) return
         // The step's input is the conversation as the model saw it, so this is the live context size.
@@ -1399,7 +1818,10 @@ class DshChatBackend(
                         outputTokens = (previous?.outputTokens ?: 0) + usage.outputTokens,
                         cachedTokens = (previous?.cachedTokens ?: 0) + usage.cacheReadTokens,
                         cacheCreationTokens = (previous?.cacheCreationTokens ?: 0) + usage.cacheWriteTokens,
-                        totalTokens = (previous?.totalTokens ?: 0) + usage.total,
+                        // The harness's own total includes the cache buckets; using input+output here made "Total" mean
+            // one thing on the SDK path and another for a reply read back from the same session file.
+            totalTokens = (previous?.totalTokens ?: 0) + usage.inputTokens + usage.outputTokens +
+                usage.cacheReadTokens + usage.cacheWriteTokens,
                         durationMs = System.currentTimeMillis() - startedAt,
                         model = modelLabel,
                     ),
@@ -1799,6 +2221,12 @@ class DshChatBackend(
         }
         val conversation = store.currentConversation.value ?: return
         if (conversation.agent != AgentKind.DEEPSEEK_HARNESS) return
+        // The retained page also holds the session while it is off screen, and a chat turn now runs through it
+        // there too: booting an SDK behind it would fight for the same session and burn CPU for nothing.
+        if (DshWebServer.isRunning() && DshSessionOwner.activeSessionId() == conversation.sessionId) {
+            Log.d(TAG, "prewarm skipped: the retained page holds this session")
+            return
+        }
         if (!prewarming.compareAndSet(false, true)) return
         val route = resolvedRoute(prefs.route.value)
         val workspace = dshGuestWorkspace(conversation)
@@ -1824,18 +2252,39 @@ class DshChatBackend(
                     // prompt dies with "SDK server is not initialized". Lines are a SharedFlow, so watching them here
                     // does not steal the copy the turn collects later.
                     runCatching {
-                        session.send(
-                            DshProtocol.initializeFrame(cwd = workspace, provider = route.provider, model = route.model),
-                        )
                         val parser = DshSdkParser(conversation.sessionId)
+                        // The same order the turn uses: start the collector, wait for it to be attached
+                        // (`awaitListener`), only then write the frame. Sending first is what lost the
+                        // answer: `lines` has no replay, so a reply that arrives before a subscriber is
+                        // dropped, and the prewarm then sat out its whole 180 s timeout.
                         val answered = withTimeoutOrNull(PREWARM_READY_MS) {
-                            session.lines.first { line: String -> parser.parse(line) is DshEvent.Initialized }
+                            coroutineScope {
+                                val waiter = async {
+                                    session.lines.first { line: String ->
+                                        parser.parse(line) is DshEvent.Initialized
+                                    }
+                                }
+                                session.awaitListener()
+                                session.send(
+                                    DshProtocol.initializeFrame(
+                                        cwd = workspace,
+                                        provider = route.provider,
+                                        model = route.model,
+                                    ),
+                                )
+                                waiter.await()
+                            }
                         }
                         if (answered != null) {
                             warm = WarmSession(conversation.id, route, workspace, session, ready = true)
                             Log.i(TAG, "prewarm: sdk process ready in ${System.currentTimeMillis() - started}ms")
                         } else {
-                            Log.w(TAG, "prewarm: no answer to initialize, closing the process")
+                            // The harness prints its reason on stderr; without this line a dead session says only
+                            // "no answer" and the cause (a bad patch, a blocked MCP client) stays invisible.
+                            val tail = runCatching { session.diagnostics().takeLast(8).joinToString(" · ") }
+                                .getOrDefault("")
+                            Log.w(TAG, "prewarm: no answer to initialize, closing the process" +
+                                if (tail.isBlank()) "" else " (stderr: ${tail.take(600)})")
                             runCatching { session.close() }
                         }
                     }.onFailure { Log.w(TAG, "prewarm handshake failed: ${it.message}") }
@@ -1880,6 +2329,7 @@ class DshChatBackend(
                     conversationId = conversation.id,
                     role = if (message.role == "assistant") MessageRole.ASSISTANT else MessageRole.USER,
                     content = message.text,
+                    tokenUsage = message.tokenUsageOrNull(),
                 )
             }
             val first = current.firstOrNull()
@@ -1918,34 +2368,58 @@ class DshChatBackend(
             Log.d(TAG, "disk merge skipped: a turn is in flight")
             return
         }
-        backendScope.launch {
-            val total = DshDiskSessions.count(application, conversation.sessionId)
-            val skip = (total - PAGE).coerceAtLeast(0)
-            val disk = runCatching {
-                DshDiskSessions.transcript(
-                    application,
-                    conversation.sessionId,
-                    limit = if (total > PAGE) PAGE else 0,
-                    skip = skip,
-                )
-            }.getOrDefault(emptyList())
-            if (_messages.value.isEmpty()) {
-                oldestLoaded = skip
-                _hasOlder.value = skip > 0
-            }
-            if (disk.isEmpty()) return@launch
-            if (store.currentConversation.value?.id != conversation.id) return@launch
-            if (_isStreaming.value) return@launch
-            val current = _messages.value
-            val merged = DshTranscriptMerge.merge(conversation.id, current, disk)
-            if (merged === current) {
-                Log.d(TAG, "disk merge: nothing new")
-                return@launch
-            }
-            setMessages(merged)
-            writeMessages(conversation.id, merged)
-            Log.i(TAG, "merged ${merged.size - current.size} disk message(s) into the open chat")
+        // One merge at a time, and never two sooner than MERGE_MIN_GAP_MS apart: every merge is a proot+node
+        // boot, and the store is rewritten while the harness works. A store event that lands mid-merge is folded
+        // into one trailing pass, so a burst costs one boot instead of one boot per event.
+        if (!merging.compareAndSet(false, true)) {
+            mergeAgain.set(true)
+            return
         }
+        backendScope.launch {
+            try {
+                val sinceLast = System.currentTimeMillis() - lastMergeMs.get()
+                if (sinceLast in 0 until MERGE_MIN_GAP_MS) delay(MERGE_MIN_GAP_MS - sinceLast)
+                lastMergeMs.set(System.currentTimeMillis())
+                mergeDiskTranscriptNow(conversation)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                Log.w(TAG, "disk merge failed: ${error.message}")
+            } finally {
+                merging.set(false)
+                // The trailing pass serves whatever chat is open now, not the one that started this merge: the
+                // user may have switched while it ran, and the switch itself was folded into this flag.
+                if (mergeAgain.getAndSet(false)) {
+                    store.currentConversation.value
+                        ?.takeIf { it.agent == AgentKind.DEEPSEEK_HARNESS }
+                        ?.let { mergeDiskTranscript(it) }
+                }
+            }
+        }
+    }
+
+    private suspend fun mergeDiskTranscriptNow(conversation: Conversation) {
+        // One reader run for both the total and the page (see TranscriptPage): the merge used to ask twice.
+        val page = DshDiskSessions.page(application, conversation.sessionId, limit = PAGE)
+        val total = page.total
+        val skip = (total - PAGE).coerceAtLeast(0)
+        val disk = page.messages
+        if (_messages.value.isEmpty()) {
+            oldestLoaded = skip
+            _hasOlder.value = skip > 0
+        }
+        if (disk.isEmpty()) return
+        if (store.currentConversation.value?.id != conversation.id) return
+        if (_isStreaming.value) return
+        val current = _messages.value
+        val merged = DshTranscriptMerge.merge(conversation.id, current, disk)
+        if (merged === current) {
+            Log.d(TAG, "disk merge: nothing new")
+            return
+        }
+        setMessages(merged)
+        writeMessages(conversation.id, merged)
+        Log.i(TAG, "merged ${merged.size - current.size} disk message(s) into the open chat")
     }
 
     /**
@@ -1953,6 +2427,10 @@ class DshChatBackend(
      * the user ran in the web page shows up in the chat without an app foreground or a manual refresh.
      */
     private fun watchDiskSessions() {
+        // A second start() must not leave the previous observer running: each one has its own debounce, so a
+        // leaked watcher multiplies the merge calls that the gate then has to collapse.
+        runCatching { diskWatcher?.stopWatching() }
+        diskWatcher = null
         val dir = File(
             com.example.gemini.data.local.LocalEnvironmentManager.getUbuntuRootDir(application),
             "root/.dsh/storages/session_projcache/sessions",
@@ -1970,10 +2448,14 @@ class DshChatBackend(
                     Log.i(TAG, "disk session store changed (${path ?: "?"}); merging")
                     val conversation = store.currentConversation.value ?: return
                     if (conversation.agent != AgentKind.DEEPSEEK_HARNESS) return
-                    backendScope.launch {
-                        importSessionsFromDisk()
-                        mergeDiskTranscript(conversation)
+                    // A list import is a full node boot and the cleanup writes back into this very directory,
+                    // so the watcher asks for one at most every WATCH_IMPORT_MIN_GAP_MS and never touches
+                    // titles. The chat only needs the merge, which coalesces on its own.
+                    if (now - lastWatchImportMs.get() >= WATCH_IMPORT_MIN_GAP_MS) {
+                        lastWatchImportMs.set(now)
+                        backendScope.launch { importSessionsFromDisk(cleanTitles = false) }
                     }
+                    mergeDiskTranscript(conversation)
                 }
             }.also { it.startWatching() }
             Log.i(TAG, "watching ${dir.absolutePath}")
@@ -2087,19 +2569,36 @@ class DshChatBackend(
         const val PAGE = 60
 
         /**
+         * Minimum gap between two disk merges. A merge is a proot+node boot (seconds, not milliseconds), and
+         * the session store is rewritten while the harness works; the gap is what keeps a busy store from
+         * turning into a boot per event.
+         */
+        const val MERGE_MIN_GAP_MS = 4_000L
+
+        /**
+         * Minimum gap between two watcher-triggered list imports. The foreground pass and leaving the page import
+         * immediately; the watcher only needs to notice chats that appeared while the app was showing the page.
+         */
+        const val WATCH_IMPORT_MIN_GAP_MS = 10_000L
+
+        /**
          * How long a prewarm waits for the handshake. Measured on this phone: 18.6 s with the guest to itself, and
          * over 30 s when the page's own harness is booting next to it — the old 30 s budget expired exactly when the
          * turn stopped waiting for the prewarm, so the turn opened a third process and the user waited 56 s for an
          * answer. A budget that is smaller than the real boot is worse than no prewarm at all.
+         *
+         * On an emulator the same cold boot has been seen past 60 s (the harness answers `initialize` only after its
+         * plugin tree and MCP clients are up), so the budget is sized for the slow case: a fast boot returns at once
+         * and costs nothing, while a short budget turns "slow" into "never" and the chat spins forever.
          */
-        const val PREWARM_READY_MS = 60_000L
+        const val PREWARM_READY_MS = 180_000L
 
         /**
          * How long a turn waits for a prewarm that is already booting. Deliberately longer than [PREWARM_READY_MS]:
          * the turn has to outlast the prewarm, or it gives up on a boot that was about to succeed and pays for a
          * second one beside it.
          */
-        const val PREWARM_JOIN_MS = 65_000L
+        const val PREWARM_JOIN_MS = 190_000L
 
         /**
          * How long a turn waits for a booting page harness to publish its URL. Long enough to cover a cold
@@ -2113,6 +2612,13 @@ class DshChatBackend(
          * "check the page" message instead of duplicating the prompt when this expires.
          */
         const val WEB_TURN_TIMEOUT_MS = 180_000L
+
+        /**
+         * How long the chat waits after parking the page before it opens the session itself. The park is a page
+         * load (`about:blank`); the harness releases the session when the old page's client socket closes, and a
+         * turn opened in the same instant is refused as a second writer.
+         */
+        const val PAGE_RELEASE_MS = 700L
 
         /** Session ids the user deleted, so the container import stops offering them again. */
         const val FORGOTTEN_FILE = "deleted-sessions.txt"

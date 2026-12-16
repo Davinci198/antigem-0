@@ -415,6 +415,8 @@ object RemoteServerManager {
             append(" -p ").append(p.bridgePort)
             append(" --hub-port ").append(p.hubPort)
             append(" --bind ").append(q(p.bind))
+            // One port cannot serve two listeners: the hub keeps its own port or it does not start.
+            if (!prefs.getHubEnabledSync() || p.hubPort == p.bridgePort) append(" --no-hub")
             append(" --tz-offset ").append(tz)
             if (agy.isNotBlank()) append(" --bin ").append(q(agy))
             if (claude.isNotBlank() && claudeEnabled) append(" --claude-bin ").append(q(claude))
@@ -443,6 +445,7 @@ object RemoteServerManager {
 
     fun autoStart(context: Context) {
         if (!isRemote) return
+        if (!AuthPreferences(context).getBridgeEnabledSync()) return
         ensureSupervisor(context)
         start(context, force = false)
     }
@@ -478,6 +481,12 @@ object RemoteServerManager {
 
     private suspend fun startInternal(context: Context, force: Boolean) = opLock.withLock {
         withContext(Dispatchers.IO) {
+            if (!AuthPreferences(context).getBridgeEnabledSync()) {
+                // The switch on Servers is also the auto-start flag: a background attempt must not resurrect it.
+                LocalServerManager.publishRemoteStatus(LocalServerStatus.Stopped(exitCode = 0))
+                _detail.value = ""
+                return@withContext
+            }
             LocalServerManager.publishRemoteStatus(LocalServerStatus.Starting)
             try {
                 _detail.value = "Connecting over SSH…"

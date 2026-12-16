@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.os.Build
+import android.util.Log
 import com.example.gemini.data.adb.AdbConnectManager
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.data.updater.PluginUpdateCheckWorker
@@ -12,6 +13,7 @@ import com.example.gemini.ui.privatespace.L
 import com.telemetrydeck.sdk.TelemetryDeck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -67,9 +69,18 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory {
                 com.example.gemini.ui.chat.ChatViewModelHolder.get(this), chatId, text
             )
         }
+        // picture pets (pet packs): the list loads in the background; power state for their still frames
+        com.example.gemini.ui.components.pet.pack.PetPacks.init(this)
+        com.example.gemini.ui.components.pet.pack.PetStore.init(this)
+        com.example.gemini.ui.components.pet.pack.PackPower.start(this)
+
         // The palette the user picked, read by every screen.
         com.example.gemini.theme.ThemePrefs.init(this)
         com.example.gemini.theme.ChatWallpaper.init(this)
+
+        // No `dsh web` prewarm. The harness page now lives in the browser, as upstream's does, and the
+        // process boots when "Browser access" asks for its link. A cold start used to keep ~380 MB of Node
+        // alive for a page nobody had opened.
         // Fork builds are signed with a different key, so analytics stays off for them.
         // Return silently: the old toast nagged on every cold start and looked like a
         // system notification.

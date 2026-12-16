@@ -39,7 +39,8 @@ class AndroidLocalBridgeServer private constructor() {
         THEME("theme_mcp"),
 
         /** The plugin's own tools: what the bridge is doing, and how to reach the app without an MCP round trip. */
-        ANTIGEM("antigem_mcp")
+        ANTIGEM("antigem_mcp"),
+        PET("pet_mcp")
     }
 
     companion object {
@@ -49,6 +50,7 @@ class AndroidLocalBridgeServer private constructor() {
         const val ANDROID_AUTOMATION_MCP_NAME = "android_automation_mcp"
         const val NOTES_MCP_NAME = "notes_mcp"
         const val THEME_MCP_NAME = "theme_mcp"
+        const val PET_MCP_NAME = "pet_mcp"
         fun isDeveloperMcpName(name: String) = name == DEVELOPER_MCP_NAME || name == LEGACY_DEVELOPER_MCP_NAME
         private const val TAG = "AndroidBridgeServer"
         private const val MAX_HEADER_BYTES = 64 * 1024
@@ -318,6 +320,7 @@ class AndroidLocalBridgeServer private constructor() {
                     path == "/notes" -> handleMcpHttp(McpEndpoint.NOTES, method, body, out)
                     path == "/theme" -> handleMcpHttp(McpEndpoint.THEME, method, body, out)
                     path == "/antigem" -> handleMcpHttp(McpEndpoint.ANTIGEM, method, body, out)
+                    path == "/pet" -> handleMcpHttp(McpEndpoint.PET, method, body, out)
                     path == "/api/health" -> {
                         val res = JSONObject().apply {
                             put("status", "ok")
@@ -415,7 +418,7 @@ class AndroidLocalBridgeServer private constructor() {
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
-        Log.w(TAG, "MCP request ${req.optString("method")} failed", t)
+        Log.w(TAG, "MCP request ${req.optString("method")} failed on $endpoint", t)
         jsonRpcError(req.opt("id"), -32603, "Internal error: ${t.message ?: t.javaClass.simpleName}")
     }
 
@@ -489,6 +492,7 @@ class AndroidLocalBridgeServer private constructor() {
                     if (endpoint == McpEndpoint.NOTES) put("instructions", com.example.gemini.data.notes.NotesMcp.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.THEME) put("instructions", com.example.gemini.theme.ThemeMcp.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.ANTIGEM) put("instructions", com.example.gemini.data.plugin.AntigemMcp.INSTRUCTIONS)
+                    if (endpoint == McpEndpoint.PET) put("instructions", com.example.gemini.ui.components.pet.pack.PetMcp.INSTRUCTIONS)
                     if (endpoint == McpEndpoint.EXTENSION_DEVELOPER) put("instructions", "Start with webview_extension_docs. Read developer-mcp.md and the required API references, create a draft, write files, install or update, discover tools with webview_extension_test, and inspect logs to fix failures. No app source or manual ZIP handling is needed.")
                     put("capabilities", JSONObject().apply {
                         put("tools", JSONObject())
@@ -505,13 +509,13 @@ class AndroidLocalBridgeServer private constructor() {
             }
             "tools/list" -> {
                 res.put("result", JSONObject().apply {
-                    put("tools", getMcpToolsList(endpoint))
+                    put("tools", safeToolList(endpoint))
                 })
             }
             "tools/call" -> {
                 val params = req.optJSONObject("params") ?: JSONObject()
                 val toolName = params.optString("name", "")
-                val availableTools = getMcpToolsList(endpoint)
+                val availableTools = safeToolList(endpoint)
                 val toolExists = (0 until availableTools.length()).any {
                     availableTools.getJSONObject(it).getString("name") == toolName
                 }
@@ -535,12 +539,23 @@ class AndroidLocalBridgeServer private constructor() {
         return res
     }
 
+    /**
+     * [getMcpToolsList] must not throw: the harness reads a failed `tools/list` as a server with no tools, and
+     * `tools/call` builds the same table before it can dispatch. Known optional groups are skipped by the builder;
+     * this is the last resort for one that still throws.
+     */
+    private suspend fun safeToolList(endpoint: McpEndpoint): JSONArray =
+        runCatching { getMcpToolsList(endpoint) }
+            .onFailure { Log.w(TAG, "tool list for $endpoint could not be built: ${it.message}") }
+            .getOrDefault(JSONArray())
+
     private suspend fun getMcpToolsList(endpoint: McpEndpoint): JSONArray {
         if (endpoint == McpEndpoint.EXTENSION_DEVELOPER) return com.example.gemini.ui.browser.WebViewExtensionDeveloper.tools(appContext!!)
         if (endpoint == McpEndpoint.ANDROID) return com.example.gemini.data.automation.AndroidAutomation.tools()
         if (endpoint == McpEndpoint.NOTES) return com.example.gemini.data.notes.NotesMcp.tools()
         if (endpoint == McpEndpoint.THEME) return com.example.gemini.theme.ThemeMcp.tools()
         if (endpoint == McpEndpoint.ANTIGEM) return com.example.gemini.data.plugin.AntigemMcp.tools()
+        if (endpoint == McpEndpoint.PET) return com.example.gemini.ui.components.pet.pack.PetMcp.tools()
         val tools = JSONArray()
         val browserEnabled = endpoint == McpEndpoint.BROWSER
         val terminalEnabled = endpoint == McpEndpoint.TERMINAL
@@ -1050,11 +1065,17 @@ class AndroidLocalBridgeServer private constructor() {
         }
 
         if (flowEnabled) {
-            val extensionTools = com.example.gemini.ui.browser.BrowserExtensionManager.instance.tools("google-flow")
-            for (i in 0 until extensionTools.length()) {
-                val tool = extensionTools.getJSONObject(i)
-                if (tool.optString("name").startsWith("flow_")) tools.put(tool)
-            }
+            // The extension host needs a Node.js binary and a live host process; without them `tools()` throws.
+            // Letting that escape failed the *whole* list, so the harness saw a server with no tools at all, and
+            // `tools/call` started from the same table and failed too ("Node.js is required in the local terminal
+            // to run browser extensions" on every tools/list). One optional group that cannot start is skipped.
+            runCatching {
+                val extensionTools = com.example.gemini.ui.browser.BrowserExtensionManager.instance.tools("google-flow")
+                for (i in 0 until extensionTools.length()) {
+                    val tool = extensionTools.getJSONObject(i)
+                    if (tool.optString("name").startsWith("flow_")) tools.put(tool)
+                }
+            }.onFailure { Log.w(TAG, "google-flow extension tools unavailable: ${it.message}") }
         }
 
         return tools
@@ -1066,6 +1087,7 @@ class AndroidLocalBridgeServer private constructor() {
         if (toolName.startsWith("notes_")) return com.example.gemini.data.notes.NotesMcp.call(appContext!!, toolName, args)
         if (toolName.startsWith("theme_")) return com.example.gemini.theme.ThemeMcp.call(appContext!!, toolName, args)
         if (toolName.startsWith("antigem_")) return com.example.gemini.data.plugin.AntigemMcp.call(appContext!!, toolName, args)
+        if (toolName.startsWith("pet_")) return com.example.gemini.ui.components.pet.pack.PetMcp.call(appContext!!, toolName, args)
 
         if (toolName.startsWith("flow_")) {
             return com.example.gemini.ui.browser.BrowserExtensionManager.instance.callTool("google-flow", toolName, args)

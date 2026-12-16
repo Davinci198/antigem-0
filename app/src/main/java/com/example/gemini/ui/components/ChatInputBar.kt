@@ -160,6 +160,11 @@ fun ChatInputBar(
     onOpenModelSelector: () -> Unit,
     onOpenThinkingSelector: () -> Unit,
     isStreaming: Boolean,
+    /**
+     * The agent can take a message while the current turn is still running (it queues it). When false the action
+     * button stays Stop until the turn ends, which is the old behaviour for every agent without a queue.
+     */
+    canSendWhileStreaming: Boolean = false,
     isBackgroundActive: Boolean = false,
     onSendMessage: (String) -> Unit,
     onStopStreaming: () -> Unit,
@@ -579,6 +584,9 @@ fun ChatInputBar(
     }
 
     val canSend = textFieldValue.text.trim().isNotEmpty() || attachments.isNotEmpty()
+    // Typing during a turn: the original app sends, the message waits in the agent's queue; Stop is what an empty
+    // box shows while the agent works.
+    val sendAllowed = canSend && (!isStreaming || canSendWhileStreaming)
     val familyColor = if (selectedModel.family == ModelFamily.CLAUDE) ClaudeTerracotta else GeminiBlue
     val fileLinkHandler = LocalFileLinkHandler.current
     var previewImageUrl by remember { mutableStateOf<String?>(null) }
@@ -1207,7 +1215,7 @@ fun ChatInputBar(
                         }
 
                         // Action Button (Send / Stop / Voice Recorder)
-                        if (isStreaming) {
+                        if (isStreaming && !sendAllowed) {
                             Surface(
                                 onClick = onStopStreaming,
                                 shape = CircleShape,
@@ -1223,7 +1231,7 @@ fun ChatInputBar(
                                     )
                                 }
                             }
-                        } else if (canSend) {
+                        } else if (sendAllowed) {
                             val sendBtnColor = if (!isAuth) Color(0xFF6B7280) else if (!isOnline) Color(0xFF6B7280) else if (isBackgroundActive) Color(0xFFFFB300) else ClaudeTerracotta
                             Surface(
                                 onClick = {

@@ -1,0 +1,11 @@
+{
+  "name": "@local/dsh-full-persistent-preset",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

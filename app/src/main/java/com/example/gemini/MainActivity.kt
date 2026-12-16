@@ -37,6 +37,10 @@ import com.example.gemini.data.attention.AgentNotifier
 import com.example.gemini.data.attention.TeamReplyHook
 import com.example.gemini.ui.attention.AttentionBanner
 import com.example.gemini.ui.ide.IdeScreen
+import com.example.gemini.ui.components.LocalCoveredForTalkBack
+import com.example.gemini.ui.components.hiddenWhileOffscreen
+import com.example.gemini.ui.components.pageSnapshotSource
+import com.example.gemini.ui.components.rememberTalkBackOn
 
 enum class AppViewMode {
     CHAT,
@@ -46,7 +50,6 @@ enum class AppViewMode {
     NOTES,
     FILES,
     RUN,
-    DSH_WEB,
     PRIVATE_SPACE,
     TEAMS
 }
@@ -106,6 +109,42 @@ class MainActivity : ComponentActivity() {
 
     private val chatViewModel: ChatViewModel by lazy { ChatViewModelHolder.get(application) }
 
+    /** A two-finger tap anywhere opens/closes the page overview (only while the overview is in use). */
+    private val twoFingerTaps = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    @Volatile private var twoFingerTapEnabled = false
+    private val twoFingerTapDetector by lazy {
+        com.example.gemini.ui.components.TwoFingerTapDetector(
+            android.view.ViewConfiguration.get(this).scaledTouchSlop.toFloat()
+        )
+    }
+    private var twoFingerTapSwallowing = false
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) twoFingerTapSwallowing = false
+        val tap = twoFingerTapDetector.onTouch(ev)
+        if (twoFingerTapSwallowing) {
+            if (tap) twoFingerTaps.tryEmit(Unit)
+            val action = ev.actionMasked
+            if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) {
+                twoFingerTapSwallowing = false
+            }
+            return true
+        }
+        // The first lift of a two-finger tap: the page gets a cancel, so it can't take it as its own tap.
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_POINTER_UP && twoFingerTapDetector.isTapCandidate(ev) &&
+            twoFingerTapEnabled && chatViewModel.authPreferences.getPageOverviewTwoFingerTapSync() &&
+            (getSystemService(ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)
+                ?.isTouchExplorationEnabled != true
+        ) {
+            val cancel = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+            twoFingerTapSwallowing = true
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // One schedule per install; the worker reads the orchestrator board and announces reviews.
@@ -145,6 +184,9 @@ class MainActivity : ComponentActivity() {
         com.example.gemini.data.remote.AndroidLocalBridgeServer.instance.start(this)
         // Home-screen widgets: persist a small chat snapshot and refresh widgets on change.
         com.example.gemini.data.homescreen.ChatWidgetSnapshot.start(this, chatViewModel)
+
+        // the pet over other apps (Settings → Pets → Outside AntiGem)
+        com.example.gemini.ui.components.pet.PetFloating.attach(this, chatViewModel)
         handleIncomingFileIntent(intent)
         // Home links arrive as explicit ACTION_OPEN intents; on a cold start only (rotation must not replay).
         if (savedInstanceState == null) routeHomeLink(intent)
@@ -178,11 +220,16 @@ class MainActivity : ComponentActivity() {
                     else -> AppViewMode.CHAT
                 }
             }
-            var currentViewMode by remember { mutableStateOf(initialViewMode) }
-            // The harness page is hidden, not closed: the chip brings it back as it was.
-            var dshWebMinimized by remember { mutableStateOf(false) }
+            var showPageOverview by remember { mutableStateOf(false) }
+            // Every page change goes through here: the page being left is pictured for its overview card.
+            var currentViewMode by remember {
+                com.example.gemini.ui.components.PageChangeState(initialViewMode) { left ->
+                    if (!showPageOverview && chatViewModel.authPreferences.isPageOverviewInUseSync()) {
+                        com.example.gemini.ui.components.PageSnapshots.capture(this@MainActivity, left)
+                    }
+                }
+            }
             var previousViewMode by remember { mutableStateOf(AppViewMode.CHAT) }
-            var showSwitcherOverview by remember { mutableStateOf(false) }
 
             LaunchedEffect(requestedMode) {
                 requestedMode?.let { mode ->
@@ -226,6 +273,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Double-tap "back": the page shown just before the current one, however we got here.
+            var switcherBackTarget by remember { mutableStateOf<AppViewMode?>(null) }
+            var switcherLastSeenMode by remember { mutableStateOf(currentViewMode) }
+            LaunchedEffect(currentViewMode) {
+                if (currentViewMode != switcherLastSeenMode) {
+                    switcherBackTarget = switcherLastSeenMode
+                    switcherLastSeenMode = currentViewMode
+                }
+            }
+            val switcherNavigateBack: () -> Unit = {
+                val target = switcherBackTarget
+                if (target != null && target != currentViewMode) {
+                    previousViewMode = currentViewMode
+                    currentViewMode = target
+                }
+                showPageOverview = false
+            }
+
+            // Page-overview lifecycle effects are placed below, after the mode prefs are read.
             val isFloatingSwitcherEnabled by chatViewModel.isFloatingSwitcherEnabled.collectAsState()
             val floatingSwitcherOrientation by chatViewModel.floatingSwitcherOrientation.collectAsState()
             val floatingSwitcherItems by chatViewModel.floatingSwitcherItems.collectAsState()
@@ -233,10 +299,37 @@ class MainActivity : ComponentActivity() {
             val floatingSwitcherPosX by chatViewModel.floatingSwitcherPosX.collectAsState()
             val floatingSwitcherPosY by chatViewModel.floatingSwitcherPosY.collectAsState()
             val floatingSwitcherHandleIcon by chatViewModel.floatingSwitcherHandleIcon.collectAsState()
-            val floatingSwitcherScale by chatViewModel.floatingSwitcherScale.collectAsState()
-            val floatingSwitcherOverviewEnabled by chatViewModel.floatingSwitcherOverviewEnabled.collectAsState()
-            val floatingSwitcherKeepAboveInput by chatViewModel.floatingSwitcherKeepAboveInput.collectAsState()
-            val floatingSwitcherLocked by chatViewModel.floatingSwitcherLocked.collectAsState()
+            val switcherPrefs = chatViewModel.authPreferences
+            // Page overview: "SWITCHER" (pill tap), "OWN_PILL" (a second pill) or "OFF".
+            val pageOverviewMode by switcherPrefs.pageOverviewMode
+                .collectAsState(initial = switcherPrefs.getPageOverviewModeSync())
+            val pageOverviewKeepScroll by switcherPrefs.pageOverviewKeepScroll
+                .collectAsState(initial = switcherPrefs.getPageOverviewKeepScrollSync())
+            val pageOverviewLayout by switcherPrefs.pageOverviewLayout
+                .collectAsState(initial = switcherPrefs.getPageOverviewLayoutSync())
+            val switcherKeepAboveInput by switcherPrefs.floatingSwitcherKeepAboveInput
+                .collectAsState(initial = switcherPrefs.getFloatingSwitcherKeepAboveInputSync())
+            val switcherLocked by switcherPrefs.floatingSwitcherLocked
+                .collectAsState(initial = switcherPrefs.getFloatingSwitcherLockedSync())
+            val floatingSwitcherScale by switcherPrefs.floatingSwitcherScale
+                .collectAsState(initial = switcherPrefs.getFloatingSwitcherScaleSync())
+            val overviewPillScale by switcherPrefs.overviewPillScale
+                .collectAsState(initial = switcherPrefs.getOverviewPillScaleSync())
+            val overviewPillPosX by switcherPrefs.overviewPillPosX
+                .collectAsState(initial = switcherPrefs.getOverviewPillPositionSync().first)
+            val overviewPillPosY by switcherPrefs.overviewPillPosY
+                .collectAsState(initial = switcherPrefs.getOverviewPillPositionSync().second)
+            val switcherTapOpensOverview = pageOverviewMode == "SWITCHER"
+            val overviewPillEnabled = pageOverviewMode == "OWN_PILL"
+            val pageOverviewInUse = switcherTapOpensOverview || overviewPillEnabled
+            // Any page change closes the page overview; a two-finger tap toggles it like a pill tap.
+            LaunchedEffect(currentViewMode) { showPageOverview = false }
+            SideEffect { twoFingerTapEnabled = pageOverviewInUse }
+            LaunchedEffect(pageOverviewInUse) {
+                if (!pageOverviewInUse) com.example.gemini.ui.components.PageSnapshots.shots.clear()
+            }
+            // Where the chat's bottom input area starts (root px), read only inside the switcher.
+            val chatBottomAreaTop = remember { mutableStateOf<Float?>(null) }
             val isFloatingDiagnosticsEnabled by chatViewModel.isFloatingDiagnosticsEnabled.collectAsState()
             val isNetworkInspectorEnabled by chatViewModel.isNetworkInspectorEnabled.collectAsState()
             val isFloatingNetworkInspectorEnabled by chatViewModel.isFloatingNetworkInspectorEnabled.collectAsState()
@@ -336,10 +429,10 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     } else {
-                        BackHandler(enabled = showSwitcherOverview) {
-                            showSwitcherOverview = false
+                        BackHandler(enabled = showPageOverview) {
+                            showPageOverview = false
                         }
-                        BackHandler(enabled = !showSwitcherOverview && currentViewMode != AppViewMode.CHAT && currentViewMode != AppViewMode.BROWSER) {
+                        BackHandler(enabled = !showPageOverview && currentViewMode != AppViewMode.CHAT && currentViewMode != AppViewMode.BROWSER) {
                             currentViewMode =
                                 if (previousViewMode != currentViewMode && previousViewMode != AppViewMode.BROWSER) previousViewMode else AppViewMode.CHAT
                         }
@@ -365,8 +458,11 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        val talkBackOn = rememberTalkBackOn()
                         CompositionLocalProvider(
-                            com.example.gemini.ui.components.LocalAppFocusCoordinator provides focusCoordinator
+                            com.example.gemini.ui.components.LocalAppFocusCoordinator provides focusCoordinator,
+                            // Native views (terminal, editor, browser WebView) leave TalkBack under the overview.
+                            LocalCoveredForTalkBack provides (showPageOverview && talkBackOn)
                         ) {
                             Box(modifier = Modifier.fillMaxSize()) {
                                 // Persistent Chat Screen (Never destroyed on toggle)
@@ -378,9 +474,12 @@ class MainActivity : ComponentActivity() {
                                             alpha = if (isVisible) 1f else 0f
                                             translationX = if (isVisible) 0f else -20000f
                                         }
+                                        .pageSnapshotSource(AppViewMode.CHAT, pageOverviewInUse)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.CHAT && !showPageOverview)
                                 ) {
                                     ChatScreen(
                                         viewModel = chatViewModel,
+                                        onBottomAreaTopChanged = { chatBottomAreaTop.value = it },
                                         onNavigateToIde = {
                                             previousViewMode = currentViewMode
                                             currentViewMode = AppViewMode.IDE
@@ -392,10 +491,6 @@ class MainActivity : ComponentActivity() {
                                         onNavigateToBrowser = {
                                             previousViewMode = currentViewMode
                                             currentViewMode = AppViewMode.BROWSER
-                                        },
-                                        onNavigateToDshWeb = {
-                                            previousViewMode = currentViewMode
-                                            currentViewMode = AppViewMode.DSH_WEB
                                         }
                                     )
                                 }
@@ -409,6 +504,8 @@ class MainActivity : ComponentActivity() {
                                             alpha = if (isVisible) 1f else 0f
                                             translationX = if (isVisible) 0f else 20000f
                                         }
+                                        .pageSnapshotSource(AppViewMode.IDE, pageOverviewInUse)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.IDE && !showPageOverview)
                                 ) {
                                     IdeScreen(
                                         viewModel = chatViewModel,
@@ -431,6 +528,14 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
+                                // The floating pet (Gemmy and friends). Shown after its one-time intro was answered
+                                // and while on in Settings → Pets.
+                                com.example.gemini.ui.components.PetOverlay(
+                                    prefs = chatViewModel.authPreferences,
+                                    agentWorking = chatViewModel.isCurrentChatActivelyRunning,
+                                    onOpenSettings = {}
+                                )
+
                                 // Persistent Terminal Screen (Retains terminal tmux sessions & state)
                                 Box(
                                     modifier = Modifier
@@ -440,6 +545,8 @@ class MainActivity : ComponentActivity() {
                                             alpha = if (isVisible) 1f else 0f
                                             translationX = if (isVisible) 0f else 20000f
                                         }
+                                        .pageSnapshotSource(AppViewMode.TERMINAL, pageOverviewInUse)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.TERMINAL && !showPageOverview)
                                 ) {
                                     if (currentViewMode == AppViewMode.TERMINAL || (hasEverOpenedTerminal && terminalSessions.isNotEmpty())) {
                                         com.example.gemini.ui.components.LocalTerminalContent(
@@ -460,6 +567,8 @@ class MainActivity : ComponentActivity() {
                                             alpha = if (isVisible) 1f else 0f
                                             translationX = if (isVisible) 0f else 20000f
                                         }
+                                        .pageSnapshotSource(AppViewMode.BROWSER, pageOverviewInUse)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.BROWSER && !showPageOverview)
                                 ) {
                                     BrowserScreen(
                                         isVisible = currentViewMode == AppViewMode.BROWSER,
@@ -470,42 +579,11 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
-                                // DeepSeek Harness web GUI (free-pi lives there): the guest process
-                                // belongs to this screen and dies with it.
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        // The keyboard is drawn over the page: without this the harness's
-                                        // composer sits underneath it and what is typed cannot be seen.
-                                        // adjustResize alone does nothing while the window is edge-to-edge.
-                                        .imePadding()
-                                        .graphicsLayer {
-                                            val isVisible = currentViewMode == AppViewMode.DSH_WEB
-                                            alpha = if (isVisible) 1f else 0f
-                                            translationX = if (isVisible) 0f else 20000f
-                                        }
-                                ) {
-                                    com.example.gemini.ui.dsh.DshWebScreen(
-                                        isVisible = currentViewMode == AppViewMode.DSH_WEB,
-                                        onClose = {
-                                            dshWebMinimized = false
-                                            currentViewMode =
-                                                if (previousViewMode == AppViewMode.DSH_WEB) AppViewMode.CHAT else previousViewMode
-                                        },
-                                        // Minimize keeps the harness and the page loaded; the chip
-                                        // below returns to exactly this state.
-                                        onMinimize = {
-                                            dshWebMinimized = true
-                                            currentViewMode = AppViewMode.CHAT
-                                        }
-                                    )
-                                }
-
                                 // Private Space: an encrypted vault the user unlocks. It has no
                                 // agent surface by design, so it is a plain screen over the app.
                                 if (currentViewMode == AppViewMode.PRIVATE_SPACE) {
                                     androidx.compose.material3.Surface(
-                                        modifier = Modifier.fillMaxSize(),
+                                        modifier = Modifier.fillMaxSize().hiddenWhileOffscreen(!showPageOverview),
                                         color = MaterialTheme.colorScheme.background
                                     ) {
                                         com.example.gemini.ui.privatespace.PrivateSpaceScreen(
@@ -518,36 +596,6 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
 
-                                // Return to a minimized harness page without reloading it.
-                                if (dshWebMinimized && currentViewMode != AppViewMode.DSH_WEB) {
-                                    Surface(
-                                        onClick = {
-                                            dshWebMinimized = false
-                                            previousViewMode = currentViewMode
-                                            currentViewMode = AppViewMode.DSH_WEB
-                                        },
-                                        shape = MaterialTheme.shapes.large,
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                        shadowElevation = 6.dp,
-                                        modifier = Modifier
-                                            // Exactly where he had it the first time: low, over the
-                                            // strip just above the composer.
-                                            .align(Alignment.BottomEnd)
-                                            .padding(end = 16.dp, bottom = 96.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            androidx.compose.material3.Text(
-                                                text = stringResource(R.string.dsh_web_restore),
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                                            )
-                                        }
-                                    }
-                                }
-
                                 // Persistent Notes Screen (Notes & to-do lists; open note and scroll survive switching away)
                                 Box(
                                     modifier = Modifier
@@ -557,6 +605,8 @@ class MainActivity : ComponentActivity() {
                                             alpha = if (isVisible) 1f else 0f
                                             translationX = if (isVisible) 0f else 20000f
                                         }
+                                        .pageSnapshotSource(AppViewMode.NOTES, pageOverviewInUse)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.NOTES && !showPageOverview)
                                 ) {
                                     com.example.gemini.ui.notes.NotesScreen(
                                         isVisible = currentViewMode == AppViewMode.NOTES,
@@ -576,6 +626,8 @@ class MainActivity : ComponentActivity() {
                                             alpha = if (isVisible) 1f else 0f
                                             translationX = if (isVisible) 0f else 20000f
                                         }
+                                        .pageSnapshotSource(AppViewMode.FILES, pageOverviewInUse)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.FILES && !showPageOverview)
                                 ) {
                                     com.example.gemini.ui.files.FilesScreen(
                                         isVisible = currentViewMode == AppViewMode.FILES,
@@ -607,6 +659,8 @@ class MainActivity : ComponentActivity() {
                                             alpha = if (isVisible) 1f else 0f
                                             translationX = if (isVisible) 0f else 20000f
                                         }
+                                        .pageSnapshotSource(AppViewMode.RUN, pageOverviewInUse)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.RUN && !showPageOverview)
                                 ) {
                                     com.example.gemini.ui.run.RunScreen(
                                         isVisible = currentViewMode == AppViewMode.RUN,
@@ -626,6 +680,8 @@ class MainActivity : ComponentActivity() {
                                             alpha = if (isVisible) 1f else 0f
                                             translationX = if (isVisible) 0f else 20000f
                                         }
+                                        .pageSnapshotSource(AppViewMode.TEAMS, pageOverviewInUse)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.TEAMS && !showPageOverview)
                                 ) {
                                     com.example.gemini.ui.orch.OrchestratorScreen(
                                         laneHost = chatViewModel,
@@ -634,7 +690,58 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
-                                // Floating App Switcher Across Whole App (Renders on top of Chat, IDE, Terminal, Browser)
+                                // Floating App Switcher and its page overview, drawn over every page.
+                                val togglePageOverview: () -> Unit = {
+                                    if (showPageOverview) {
+                                        showPageOverview = false
+                                    } else {
+                                        com.example.gemini.ui.components.PageSnapshots.capture(this@MainActivity, currentViewMode)
+                                        showPageOverview = true
+                                    }
+                                }
+                                val currentTogglePageOverview by rememberUpdatedState(togglePageOverview)
+                                LaunchedEffect(Unit) { twoFingerTaps.collect { currentTogglePageOverview() } }
+                                val openPageFromOverview: (String) -> Unit = { id ->
+                                    val mode = when (id) {
+                                        "chat" -> AppViewMode.CHAT
+                                        "ide" -> AppViewMode.IDE
+                                        "browser" -> AppViewMode.BROWSER
+                                        "notes" -> AppViewMode.NOTES
+                                        "files" -> AppViewMode.FILES
+                                        "run" -> AppViewMode.RUN
+                                        "private" -> AppViewMode.PRIVATE_SPACE
+                                        "teams" -> AppViewMode.TEAMS
+                                        else -> null
+                                    }
+                                    when {
+                                        id == "terminal" -> {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.TERMINAL
+                                        }
+                                        mode != null && mode != currentViewMode -> {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = mode
+                                        }
+                                    }
+                                    showPageOverview = false
+                                }
+                                val overviewScope = rememberCoroutineScope()
+                                com.example.gemini.ui.components.PageOverview(
+                                    visible = showPageOverview,
+                                    currentViewMode = currentViewMode,
+                                    items = floatingSwitcherItems,
+                                    layout = pageOverviewLayout,
+                                    chatWorking = chatViewModel.isStreaming,
+                                    chatConversation = chatViewModel.currentConversation,
+                                    onOpenPage = openPageFromOverview,
+                                    onLayoutChange = { layout ->
+                                        overviewScope.launch { switcherPrefs.savePageOverviewLayout(layout) }
+                                    },
+                                    onReorder = { order -> chatViewModel.setFloatingSwitcherItems(order) },
+                                    onDismiss = { showPageOverview = false },
+                                    keepScroll = pageOverviewKeepScroll
+                                )
+
                                 if (isFloatingSwitcherEnabled) {
                                     com.example.gemini.ui.components.FloatingSwitcherWidget(
                                         currentViewMode = currentViewMode,
@@ -645,13 +752,16 @@ class MainActivity : ComponentActivity() {
                                         savedPosYRatio = floatingSwitcherPosY,
                                         handleIcon = floatingSwitcherHandleIcon,
                                         scale = floatingSwitcherScale,
-                                        keepAboveInput = floatingSwitcherKeepAboveInput,
-                                        positionLocked = floatingSwitcherLocked,
-                                        onPositionLockedChange = { locked -> chatViewModel.setFloatingSwitcherLocked(locked) },
-                                        tapOpensOverview = floatingSwitcherOverviewEnabled,
-                                        onOpenOverview = { showSwitcherOverview = true },
-                                        onNavigateBack = { if (previousViewMode != currentViewMode) currentViewMode = previousViewMode; showSwitcherOverview = false },
-                                        bottomAreaTopPx = { null },
+                                        tapOpensOverview = switcherTapOpensOverview,
+                                        onOpenOverview = togglePageOverview,
+                                        positionLocked = switcherLocked,
+                                        onPositionLockedChange = { locked ->
+                                            lifecycleScope.launch { switcherPrefs.saveFloatingSwitcherLocked(locked) }
+                                        },
+                                        bottomAreaTopPx = {
+                                            if (currentViewMode == AppViewMode.CHAT && switcherKeepAboveInput) chatBottomAreaTop.value else null
+                                        },
+                                        onNavigateBack = switcherNavigateBack,
                                         onOrientationChange = { chatViewModel.setFloatingSwitcherOrientation(it) },
                                         onNavigateToChat = {
                                             previousViewMode = currentViewMode
@@ -695,16 +805,33 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
-                                if (showSwitcherOverview) {
-                                    com.example.gemini.ui.components.SwitcherOverviewOverlay(
+                                // Its own pill opens the overview while the switcher keeps its icon panel.
+                                if (overviewPillEnabled) {
+                                    val overviewPillScope = rememberCoroutineScope()
+                                    com.example.gemini.ui.components.FloatingSwitcherWidget(
                                         currentViewMode = currentViewMode,
+                                        orientation = floatingSwitcherOrientation,
                                         items = floatingSwitcherItems,
-                                        onDismiss = { showSwitcherOverview = false },
-                                        onSelect = { mode ->
-                                            previousViewMode = currentViewMode
-                                            currentViewMode = mode
+                                        autoCollapseTimeoutSec = 0,
+                                        savedPosXRatio = overviewPillPosX,
+                                        savedPosYRatio = overviewPillPosY,
+                                        handleIcon = floatingSwitcherHandleIcon,
+                                        handleIconOverride = com.example.gemini.ui.components.PageOverviewPillIcon,
+                                        scale = overviewPillScale,
+                                        tapOpensOverview = true,
+                                        onOpenOverview = togglePageOverview,
+                                        positionLocked = switcherLocked,
+                                        bottomAreaTopPx = {
+                                            if (currentViewMode == AppViewMode.CHAT && switcherKeepAboveInput) chatBottomAreaTop.value else null
                                         },
-                                        onOrderChanged = { order -> chatViewModel.setFloatingSwitcherItems(order) }
+                                        onNavigateBack = switcherNavigateBack,
+                                        onNavigateToChat = {},
+                                        onNavigateToIde = {},
+                                        onNavigateToBrowser = {},
+                                        onNavigateToTerminal = {},
+                                        onPositionSaved = { x, y ->
+                                            overviewPillScope.launch { switcherPrefs.saveOverviewPillPosition(x, y) }
+                                        }
                                     )
                                 }
 

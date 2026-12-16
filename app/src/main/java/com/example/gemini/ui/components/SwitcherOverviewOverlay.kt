@@ -67,7 +67,6 @@ private fun entryFor(id: String): OverviewEntry? = when (id.lowercase()) {
     "run" -> OverviewEntry(id, AppViewMode.RUN, R.string.comp_switcher_run, Icons.Outlined.PlayArrow)
     "private" -> OverviewEntry(id, AppViewMode.PRIVATE_SPACE, R.string.comp_switcher_private, Icons.Outlined.Shield)
     "teams" -> OverviewEntry(id, AppViewMode.TEAMS, R.string.comp_switcher_teams, Icons.Outlined.Groups)
-    "dsh" -> OverviewEntry(id, AppViewMode.DSH_WEB, R.string.comp_switcher_dsh, Icons.Outlined.Code)
     else -> null
 }
 

@@ -181,6 +181,21 @@ class ProotDshHost(
 
     override suspend fun open(request: DshSessionRequest): DshSession = withContext(Dispatchers.IO) {
         writeHomeConfig(request)
+        // A route that points a catalogue provider at a foreign endpoint is repaired before the boot, and
+        // the profile patch is rewritten from the repaired route: the harness reads the patch, the SDK frame
+        // carries the model, and both have to name the same endpoint.
+        runCatching {
+            val prefs = DshPreferences(context)
+            if (DshProviderPresets.repairRoute(prefs.route.value) != null) {
+                Log.w("DshHost", "the saved route points a catalogued provider at another endpoint; repairing it")
+                DshMaintenance.applyRoutePatch(context)
+            }
+        }.onFailure { Log.w("DshHost", "could not repair the saved route: ${it.message}") }
+        // A profile with no base/app bundle composes nothing: the harness reports its MCP rows "waiting for service:
+        // tools", never answers `initialize`, and exits 0. One switch in Settings could do that, so it is repaired
+        // before every spawn (the page's own profile is a separate list and was never affected).
+        runCatching { DshPlugins.ensureBootable(context) }
+            .onFailure { Log.w("DshHost", "could not check the sdk profile bundles: ${it.message}") }
         // The plugin's own files, so the harness lists it instead of only carrying its rows. Idempotent: a matching
         // version marker makes this a file check.
         runCatching { DshPluginInstaller.install(context) }
@@ -198,13 +213,20 @@ class ProotDshHost(
         // proxy). A route the harness resolves itself already has its key in the DSH
         // credential store, so nothing is injected for it: a placeholder would shadow
         // the stored value and every turn would fail as unauthorised.
-        val custom = request.route.custom
-        if (custom != null || request.route.apiKey.isNotBlank()) {
-            // keyEnvFor maps both a route provider id and a custom route name to its env var;
-            // there is no separate preset table to consult here.
-            val keyEnv = custom?.let { keyEnvFor(it.name) }
-                ?: keyEnvFor(request.route.provider)
-            environment[keyEnv] = request.route.apiKey.ifBlank { KEYLESS_PLACEHOLDER }
+        val route = DshProviderPresets.repairRoute(request.route) ?: request.route
+        val keyEnv = route.custom?.let { keyEnvFor(it.name) }
+            ?: presetKeyEnv(route.provider)
+        val stored = DshModelCatalog(File(context.filesDir, "ubuntu")).hasStoredCredential(keyEnv) ||
+            DshPreferences(context).keyFor(route.provider).isNotBlank()
+        // The route's own key first, then the one saved for that provider under Providers & models.
+        val typed = route.apiKey.ifBlank { DshPreferences(context).keyFor(route.provider) }
+        when {
+            // What the user typed in Settings wins over everything the harness may have stored.
+            typed.isNotBlank() -> environment[keyEnv] = typed
+            // A keyless endpoint still refuses an empty variable, so a dummy is injected only when nothing
+            // is stored. In the stored case the placeholder used to shadow the real key, and every turn came
+            // back 401: opencode-go answered "Invalid credential" for a key it never received.
+            route.custom != null && !stored -> environment[keyEnv] = KEYLESS_PLACEHOLDER
         }
 
         // One chat session at a time. A turn that dies without closing its session (a timeout, a
@@ -274,34 +296,25 @@ class ProotDshHost(
         if (migrated.isNotEmpty()) {
             Log.i(TAG, "removed DSH 0.3-incompatible keys from ${migrated.joinToString()}")
         }
-        val route = request.route
+        // The same repair the spawn applies below: a route that a catalogue provider owns must not write a
+        // settings.yaml naming the foreign endpoint, or the harness imports it over the profile patch.
+        val route = DshProviderPresets.repairRoute(request.route) ?: request.route
         val custom = route.custom
         val settings = File(home, "settings.yaml")
         if (custom == null) {
             // A leftover file would be imported over the profile patch on the next boot.
             if (settings.exists()) settings.delete()
         } else {
+            // Home layer must never carry an `llm-pi-ai` block: DSH imports settings.yaml into the
+            // profile that boots (including `web`), which overrides the provider the harness UI edits.
+            // Only the route's default model is kept here; the provider itself is declared in the
+            // sdk/web profile patches (see below). A marker-free file written by an older build is
+            // migrated away by dropping the block on this write.
             settings.writeText(
                 buildString {
                     appendLine("agent-default-model:")
                     appendLine("  provider: ${route.provider}")
                     appendLine("  model: ${yamlQuote(route.model)}")
-                    appendLine("llm-pi-ai:")
-                    appendLine("  providers:")
-                    appendLine("    ${custom.name}:")
-                    appendLine("      apiKeyEnv: ${keyEnvFor(custom.name)}")
-                    appendLine("      api: ${custom.api}")
-                    appendLine("      baseURL: ${yamlQuote(custom.baseUrl)}")
-                    appendLine("      models:")
-                    appendLine("        - id: ${yamlQuote(route.model)}")
-                    if (custom.contextWindow > 0) appendLine("          contextWindow: ${custom.contextWindow}")
-                    if (custom.maxTokens > 0) appendLine("          maxTokens: ${custom.maxTokens}")
-                    if (custom.reasoningEfforts.isNotEmpty()) {
-                        appendLine("          reasoningEfforts:")
-                        custom.reasoningEfforts.forEach { (level, wire) ->
-                            appendLine("            $level: ${yamlQuote(wire)}")
-                        }
-                    }
                 },
             )
         }
@@ -317,13 +330,13 @@ class ProotDshHost(
         // UI only ever edits `web`.
         val homePatch = File(home, "cordis.patch.yml")
         val homeCurrent = if (homePatch.isFile) homePatch.readText() else ""
-        val homeNext = custom?.let { customEntry(route, it) } ?: "[]"
-        // This file is the app's: the harness never writes here. Anything that is not a patch the app itself put
-        // there is left alone.
-        val appOwned = homeCurrent.isBlank() ||
-            !homeCurrent.contains("- id:") ||
-            DshConfigParser.llmProviders(homeCurrent).isNotEmpty()
-        if (!homePatch.isFile || (appOwned && homeCurrent.trim() != homeNext.trim())) {
+        // Home layer must stay free of any `llm-pi-ai` entry: it applies to every profile (including `web`, the one
+        // the harness UI edits) and replaces the provider the page wrote. An empty top-level array is what DSH expects.
+        // Unless the app's block is the only content, only that block is removed: a file that also holds user
+        // entries keeps them byte for byte. Blocks written by this build carry `# antigem:app-owned`; a marker-free
+        // block from an older build is cleaned only when the whole file has the exact shape that build emitted
+        // (best effort — see [DshProfilePatch.isLegacyAppOwnedHomePatch]).
+        DshProfilePatch.healedHomePatch(homeCurrent)?.let { homeNext ->
             homePatch.writeText(homeNext + "\n")
         }
 
@@ -343,9 +356,27 @@ class ProotDshHost(
         val bridgeEnv = DshGuestEnvironment.of(context, prefs.fullAccessNow())
         val elsewhere = declaredProvider(home, route.provider)
         val known = DshConfigParser.preset(route.provider)
-        val api = elsewhere?.api ?: if (known == null) DshConfigParser.DEFAULT_API else null
-        val baseUrl = elsewhere?.baseUrl ?: known?.baseUrl
-        val envVar = elsewhere?.apiKeyEnv ?: presetKeyEnv(route.provider)
+        // Seed the sdk entry directly from the custom route (do not depend on a home patch we just cleared, or on a
+        // web profile that may not have the provider yet): api, baseURL, model, maxTokens and contextWindow all come
+        // from route.custom. A preset route keeps DSH's own adapter/endpoint.
+        val api = if (custom != null) custom.api else (
+            elsewhere?.api ?: if (known == null || !DshProviderPresets.catalogued(route.provider)) {
+                DshConfigParser.DEFAULT_API
+            } else {
+                null
+            }
+        )
+        val baseUrl = if (custom != null) custom.baseUrl else (elsewhere?.baseUrl ?: known?.baseUrl)
+        val envVar = if (custom != null) (elsewhere?.apiKeyEnv ?: keyEnvFor(custom.name)) else (elsewhere?.apiKeyEnv ?: presetKeyEnv(route.provider))
+        val sdkMaxTokens = when {
+            custom != null && custom.maxTokens > 0 -> custom.maxTokens
+            else -> DshProviderPresets.suggestionFor(route.provider, route.model)?.maxTokens ?: DshProfilePatch.DEFAULT_MAX_TOKENS
+        }
+        val sdkContextWindow = if (custom != null) {
+            custom.contextWindow
+        } else {
+            DshProviderPresets.suggestionFor(route.provider, route.model)?.contextWindow ?: 0
+        }
         // One route at a time in the profile the chat boots, so the file is rewritten rather than appended to: an entry
         // an older build left behind (a key variable and no api) would otherwise keep failing every turn.
         val next = if (route.provider.isBlank()) {
@@ -356,17 +387,33 @@ class ProotDshHost(
                 provider = route.provider,
                 apiKeyEnv = envVar,
                 model = route.model,
+                maxTokens = sdkMaxTokens,
+                contextWindow = sdkContextWindow,
                 api = api,
                 baseUrl = baseUrl,
-                mcpPort = bridgeEnv["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
+                // The port the bridge is actually serving, not the configured default: a session must not be
+                // handed rows pointing at a port nobody listens on.
+                mcpPort = DshMaintenance.liveBridgePort(),
                 deviceId = bridgeEnv["ANTIGEM_DEVICE_ID"],
                 bridgeKey = bridgeEnv["ANTIGEM_BRIDGE_TOKEN"],
                 // A server that is switched off would only add a client that fails at every boot.
                 enabledServers = DshGuestEnvironment.enabledServers(context),
+                customMcp = prefs.customMcpServers(),
+                // The per-level thinking map the route's model declares; `llm-pi-ai` reads it from the same
+                // model entry as the budgets, so it must travel with the declaration rather than settings.yaml.
+                reasoningEfforts = custom?.reasoningEfforts.orEmpty(),
                 // Local mirror of the bridge-config fields; survives the next rewrite of this file.
                 settings = prefs.localSettings(),
             )
         }
+        // The one line that answers "what is the harness actually told to call": a wrong model id or a stale
+        // loopback gateway shows up here, instead of only as a 404 in the chat. No secret is printed - the key is
+        // named by its env variable only.
+        Log.i(
+            TAG,
+            "sdk route: provider=${route.provider} model=${route.model} api=${api ?: "(preset)"} " +
+                "base=${baseUrl ?: "(preset)"} keyEnv=$envVar custom=${custom != null}",
+        )
         if (next != sdkRaw) sdkPatch.writeText(if (next.endsWith("\n")) next else next + "\n")
 
         // The web profile's patch is the harness UI's own file, so only the app-owned MCP rows are
@@ -377,35 +424,84 @@ class ProotDshHost(
         // A bridge that is not listening answers no rows: [DshProfilePatch.applyRows] leaves the file
         // alone rather than stripping the page's tools down to nothing.
         val webPatch = File(home, "profiles/web/cordis.patch.yml")
-        if (webPatch.isFile) {
-            val rows = DshProfilePatch.mcpClients(
-                port = bridgeEnv["ANTIGEM_MCP_PORT"]?.toIntOrNull(),
-                deviceId = bridgeEnv["ANTIGEM_DEVICE_ID"],
-                bridgeKey = bridgeEnv["ANTIGEM_BRIDGE_TOKEN"],
-                enabledServers = DshGuestEnvironment.enabledServers(context),
+        // Declare the route's provider in the web profile too (additive, preserves the page's rows), so the
+        // harness UI and the chat agree. A preset route relies on DSH's own adapter/endpoint; a custom one
+        // carries api/baseURL/model from route.custom.
+        runCatching {
+            // A `models:` list replaces the provider's whole catalog in `llm-pi-ai`, and this is the profile
+            // the harness page lists. Only a route the installed catalog cannot describe gets one: for a
+            // catalogue provider (nvidia, openrouter, ...) the list would hide every other installed model.
+            val webModels = if (DshProviderPresets.needsModelDeclaration(route.provider)) {
+                listOfNotNull(route.model.takeIf { it.isNotBlank() })
+            } else {
+                emptyList()
+            }
+            val webDeclared = DshConfigParser.DeclaredProvider(
+                id = route.provider,
+                apiKeyEnv = envVar,
+                api = api,
+                baseUrl = baseUrl,
+                models = webModels,
             )
-            if (DshProfilePatch.applyRows(webPatch, rows)) {
-                // A harness that already started read the old rows at boot — including one still
-                // booting, whose config was parsed long before it announced a URL. Only a profile that
-                // has not started yet will read this file, and that one needs no restart.
-                val live = DshWebServer.isRunning()
-                val booting = DshWebServer.isStarting()
-                DshSessionOwner.pageHarnessRestartPending = live || booting
-                Log.i(TAG, "web MCP rows changed (running=$live, starting=$booting): page restart pending=${live || booting}")
-                // Deferring is only worth it while the page is on screen, where the boot would be watched.
-                // The rows change right after the user leaves (the leave refreshes the profile), so the
-                // restart is applied here instead: the ~60 s boot then overlaps with the chat, and coming
-                // back to the page does not mean watching "Starting DeepSeek Harness...".
-                if (DshSessionOwner.pageHarnessRestartPending && !DshSessionOwner.pageVisible) {
+            val beforeWeb = if (webPatch.isFile) webPatch.readText() else ""
+            val afterWeb = DshProfilePatch.ensureProviders(
+                beforeWeb,
+                listOf(webDeclared),
+                DshProviderPresets.budgetsFor(route.provider, webModels),
+            )
+            if (afterWeb != beforeWeb) {
+                webPatch.parentFile?.mkdirs()
+                webPatch.writeText(if (afterWeb.endsWith("\n")) afterWeb else afterWeb + "\n")
+                // A harness that already started parsed the old file at boot: the page's Models list only
+                // sees the new provider after a restart.
+                DshSessionOwner.pageHarnessRestartPending = true
+                Log.i(TAG, "web provider declaration changed: page restart pending")
+                if (!DshSessionOwner.pageVisible) {
                     Log.i(TAG, "the page is not on screen; restarting the harness now, out of sight")
-                    DshSessionOwner.applyPendingRestartNow()
+                    // Nothing registers `applyPendingRestartNow` on this path (the page screen owns it), so the
+                    // call was a no-op: the harness kept the old provider until the user happened to open the page.
+                    DshSessionOwner.pageHarnessRestartPending = false
+                    DshWebServer.restartInBackground(
+                        context,
+                        "the web provider declaration changed while the page was away",
+                    )
                 }
+            }
+        }
+        // The rows go in even when the profile patch is still missing: on a fresh install the harness page
+        // has not created it yet, and refusing to write left every new web profile without MCP rows.
+        val rows = DshProfilePatch.mcpClients(
+            port = DshMaintenance.liveBridgePort(),
+            deviceId = bridgeEnv["ANTIGEM_DEVICE_ID"],
+            bridgeKey = bridgeEnv["ANTIGEM_BRIDGE_TOKEN"],
+            enabledServers = DshGuestEnvironment.enabledServers(context),
+            custom = prefs.customMcpServers(),
+        )
+        if (DshProfilePatch.applyRows(webPatch, rows)) {
+            // A harness that already started read the old rows at boot - including one still
+            // booting, whose config was parsed long before it announced a URL. Only a profile that
+            // has not started yet will read this file, and that one needs no restart.
+            val live = DshWebServer.isRunning()
+            val booting = DshWebServer.isStarting()
+            DshSessionOwner.pageHarnessRestartPending = live || booting
+            Log.i(TAG, "web MCP rows changed (running=$live, starting=$booting): page restart pending=${live || booting}")
+            // Deferring is only worth it while the page is on screen, where the boot would be watched.
+            // The rows change right after the user leaves (the leave refreshes the profile), so the
+            // restart is applied here instead: the ~60 s boot then overlaps with the chat, and coming
+            // back to the page does not mean watching "Starting DeepSeek Harness...".
+            if (DshSessionOwner.pageHarnessRestartPending && !DshSessionOwner.pageVisible) {
+                Log.i(TAG, "the page is not on screen; restarting the harness now, out of sight")
+                DshSessionOwner.pageHarnessRestartPending = false
+                DshWebServer.restartInBackground(context, "the web MCP rows changed while the page was away")
             }
         }
     }
 
     /** Home-patch entry for a custom OpenAI-compatible endpoint; a preset route needs none (see above). */
     private fun customEntry(route: DshModelRoute, custom: DshCustomRoute): String = buildString {
+        // The ownership marker: the self-heal removes a home block only when it carries this line, so a
+        // user-authored `llm-pi-ai` block that happens to have the same shape is never touched.
+        appendLine(DshProfilePatch.OWNED_HOME_MARKER)
         appendLine("- id: llm-pi-ai")
         appendLine("  config:")
         appendLine("    providers:")
@@ -508,6 +604,7 @@ internal class ProcessDshSession(
             // Frames are logged once per kind: enough to see where a turn stops (initialize answered,
             // prompt accepted, events flowing) without one line per token.
             val announced = mutableSetOf<String>()
+            var plainLines = 0
             try {
                 BufferedReader(InputStreamReader(process.inputStream, Charsets.UTF_8)).use { reader ->
                     while (true) {
@@ -520,6 +617,15 @@ internal class ProcessDshSession(
                                     ?.optJSONObject("event")?.optString("type").orEmpty()
                                 if (type.isEmpty()) method else "$method/$type"
                             }.getOrDefault("")
+                            if (kind.isEmpty()) {
+                                // Not a JSON-RPC frame: this is where a boot failure lands (a bad patch, a missing
+                                // module, a rejected config). Dropping it left "no answer to initialize" with no
+                                // reason at all on the one screen that could explain it.
+                                if (plainLines < 20) {
+                                    plainLines++
+                                    Log.w("DshStdout", line.take(400))
+                                }
+                            }
                             if (kind.isNotEmpty() && announced.add(kind)) {
                                 Log.i("ProcessDshSession", "recv $kind")
                             }
@@ -530,7 +636,7 @@ internal class ProcessDshSession(
                     }
                 }
             } catch (e: IOException) {
-                Log.w("ProcessDshSession", "dsh stream closed: ${e.message}")
+                Log.w("ProcessDshSession", "dsh stream closed: ${e.message} (alive=${process.isAlive})")
             }
         }
         // stderr carries everything DSH wants to tell a human. Left unread it is not just

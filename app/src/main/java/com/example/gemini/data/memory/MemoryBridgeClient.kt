@@ -194,9 +194,16 @@ object MemoryBridgeClient {
     suspend fun undo(key: String): Result<Applied> =
         post("/undo", JSONObject().put("key", key)).mapCatching { it.field<Applied>("applied") ?: Applied(key = key) }
 
-    /** The key the bridge files a memory block under: sha1 of its text without \r, trimmed. */
+    /**
+     * The key a memory block is filed under: a digest of its text with carriage returns removed and the
+     * ends trimmed.
+     *
+     * SHA-256, not SHA-1. The key is what apply/undo match a block by, so two different blocks must not be
+     * able to produce the same key; SHA-1 collisions are cheap to build. The bridge derives the same key
+     * from the same text, so a side that changes the digest has to change together with this one.
+     */
     fun blockKey(body: String): String =
-        MessageDigest.getInstance("SHA-1").digest(body.replace("\r", "").trim().toByteArray())
+        MessageDigest.getInstance("SHA-256").digest(body.replace("\r", "").trim().toByteArray())
             .joinToString("") { "%02x".format(it) }
 
     // ------------------------------------------------------------------ settings

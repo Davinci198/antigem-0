@@ -241,6 +241,18 @@ object LocalServerManager {
         }
         val tzOffset = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000
 
+        // The hub is a child of this process and binds its own port. Two listeners cannot share a port, and the
+        // bridge binds first, so a hub pointed at the bridge's port (or at the app's own 8777 bridge) used to
+        // die at bind while the screen showed nothing. The bridge keeps its port; the hub is skipped instead.
+        val hubReserved = hubPort == bridgePort || hubPort == com.example.gemini.BuildConfig.BROWSER_MCP_PORT
+        if (hubReserved) {
+            Log.w(TAG, "[ServerManager] hub port $hubPort is already taken (bridge $bridgePort, app ${com.example.gemini.BuildConfig.BROWSER_MCP_PORT}); starting without the hub")
+        }
+        if (bridgePort == com.example.gemini.BuildConfig.BROWSER_MCP_PORT) {
+            Log.w(TAG, "[ServerManager] bridge port $bridgePort is the app's own bridge port; the Go bridge will not bind")
+        }
+        val hubWanted = authPrefs.getHubEnabledSync() && !hubReserved
+
         val binParam = if (agyCmd.isNotBlank()) {
             " --bin \"$agyCmd\""
         } else {
@@ -268,8 +280,11 @@ object LocalServerManager {
 
         // agents switched off in the app never run (no AGY hub / no Claude Code endpoints)
         val agentFlags = com.example.gemini.data.agent.AgentPreferences.bridgeFlags(context)
+        // `--no-hub` is the hub's off switch (the manager is then disabled and never binds); it is also what an
+        // AGY-off selection already passes, so it is not repeated.
+        val hubFlag = if (!hubWanted && !agentFlags.contains("--no-hub")) " --no-hub" else ""
 
-        return "$bridgeCmd -f --token $token -p $bridgePort --hub-port $hubPort --tz-offset $tzOffset$binParam$claudeBinParam$openCodeBinParam$hermesBinParam$agentFlags"
+        return "$bridgeCmd -f --token $token -p $bridgePort --hub-port $hubPort --tz-offset $tzOffset$binParam$claudeBinParam$openCodeBinParam$hermesBinParam$agentFlags$hubFlag"
     }
 
     /**
@@ -349,8 +364,46 @@ object LocalServerManager {
             Log.d(TAG, "[ServerManager] Agents not chosen yet, deferring auto-start until the choice is made")
             return
         }
+        if (!AuthPreferences(context).getBridgeEnabledSync()) {
+            Log.d(TAG, "[ServerManager] The bridge is switched off in Servers; not auto-starting it")
+            return
+        }
         hasInitialAutoStarted = true
         startServer(context, forceRestart = false)
+    }
+
+    /** The Servers screen's bridge switch: start or stop now, and remember the choice for the next launch. */
+    fun setBridgeEnabled(context: Context, enabled: Boolean) {
+        AuthPreferences(context.applicationContext).setBridgeEnabledSync(enabled)
+        if (enabled) startServer(context) else stopServer()
+    }
+
+    /**
+     * The hub switch. The hub lives inside the bridge process, so the only way to apply it is a bridge restart;
+     * when the bridge is not running the flag is enough and it takes effect at the next start.
+     *
+     * @return true when a running bridge was restarted, false when the setting was only saved.
+     */
+    fun setHubEnabled(context: Context, enabled: Boolean): Boolean {
+        AuthPreferences(context.applicationContext).setHubEnabledSync(enabled)
+        if (enabled) {
+            // The hub is the AGY agent: with AGY switched off in the agent selection the bridge passes
+            // `--no-hub` no matter what this flag says, so turning the hub on also turns its agent on.
+            val agents = com.example.gemini.domain.model.AgentKind.entries
+                .filter { it in com.example.gemini.data.agent.AgentPreferences.enabledSync(context) }
+                .toSet()
+            if (com.example.gemini.domain.model.AgentKind.AGY !in agents) {
+                com.example.gemini.data.agent.AgentPreferences(context.applicationContext).setEnabled(agents + com.example.gemini.domain.model.AgentKind.AGY)
+            }
+        }
+        val running = _status.value is LocalServerStatus.Running || _status.value is LocalServerStatus.Starting
+        if (!running) return false
+        if (AuthPreferences.currentRemoteMode) {
+            com.example.gemini.data.remote.RemoteServerManager.restart(context)
+        } else {
+            restartServer(context)
+        }
+        return true
     }
 
     fun startServer(context: Context, forceRestart: Boolean = false) {

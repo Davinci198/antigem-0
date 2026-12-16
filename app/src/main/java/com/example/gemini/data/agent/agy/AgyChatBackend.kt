@@ -684,8 +684,13 @@ class AgyChatBackend(
                     }
                 } catch (e: Exception) {
                     _isServerOnline.value = false
-                    _isBridgeOnline.value = false
-                    agyBridgeService.resetState()
+                    // Only the hub failed here (its process is not running, or the summaries stream threw). The IDE
+                    // bridge is a different server on a different port; resetting it would take every other agent
+                    // offline and block their calls in awaitBridgeReady(). See resetHubState.
+                    agyBridgeService.resetHubState("summaries stream: ${e.message}")
+                    // The socket being down says nothing about HTTP: a healthy bridge must keep the shared state up,
+                    // or a dead monitor socket leaves Hermes' input and every awaitBridgeReady() waiting on it.
+                    _isBridgeOnline.value = agyBridgeService.probeBridge()
                     delay(1000)
                 }
             }
@@ -1334,7 +1339,8 @@ class AgyChatBackend(
         updatedConv = updatedConv.copy(updatedAt = System.currentTimeMillis())
         _currentConversation.value = updatedConv
 
-        trajectoryEngine.submitUserPrompt(finalPrompt, currentAtts, conv.id)
+        val clientMessageId = java.util.UUID.randomUUID().toString()
+        trajectoryEngine.submitUserPrompt(finalPrompt, currentAtts, conv.id, clientMessageId)
         val updatedList = trajectoryEngine.toChatMessages(conv.id)
         _messages.value = updatedList
         com.example.gemini.ui.chat.ChatFeedCache.prewarm(updatedList)
@@ -1405,6 +1411,7 @@ class AgyChatBackend(
                 }
             }
 
+            com.example.gemini.data.checkpoint.ProjectCheckpoints.beforeTurn(com.example.gemini.domain.model.AgentKind.AGY, updatedConv.id, updatedConv.workspaceUri, clientMessageId, finalPrompt)
             executeStream(updatedConv, updatedList, mediaItems = mediaList)
         }
     }

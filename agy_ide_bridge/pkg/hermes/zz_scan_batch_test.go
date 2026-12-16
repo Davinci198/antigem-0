@@ -204,7 +204,7 @@ func TestScanProbeTimeoutRaisesOnlyNvidia(t *testing.T) {
 
 func writeAppProviders(t *testing.T, home, baseURL string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Join(home, ".claude"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(appProvidersPath(home)), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	store := `{"providers":[{"id":"probe","name":"Probe","base_url":"` + baseURL + `","api_key":"k","models":[{"id":"m1"}]}]}`

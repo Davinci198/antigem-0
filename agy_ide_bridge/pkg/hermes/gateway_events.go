@@ -286,6 +286,45 @@ func lastAssistantText(rows interface{}) string {
 // and models), "custom" lists the app's custom providers (keys stripped).
 // sess may be nil: the picker works before the first turn too (profile
 // defaults, no session scope).
+// hideInternalPresetRoutes drops the bridge's own loopback routes from the gateway's provider
+// list. Kilo Free rides a loopback proxy (the only way to send it no Authorization header at
+// all), and Hermes reports that session endpoint as a user-defined provider — "Custom endpoint",
+// 456 models at http://127.0.0.1:<port>, marked is_current. The app already lists the same
+// provider from its own store (Kilo Free), so the internal one is pure noise: it doubles the
+// picker, shows up as "custom", and its scan probes the proxy as if it were a provider.
+func hideInternalPresetRoutes(res obj) obj {
+	raw, ok := res["providers"].([]interface{})
+	if !ok {
+		return res
+	}
+	kept := make([]interface{}, 0, len(raw))
+	dropped := false
+	for _, entry := range raw {
+		p, _ := entry.(map[string]interface{})
+		if p != nil {
+			if url, _ := p["api_url"].(string); isLoopbackURL(url) {
+				dropped = true
+				continue
+			}
+		}
+		kept = append(kept, entry)
+	}
+	if !dropped {
+		return res
+	}
+	out := obj{}
+	for k, v := range res {
+		out[k] = v
+	}
+	out["providers"] = kept
+	if len(kept) == 0 {
+		// Nothing left to name as the running provider: let the app fall back to its own pick.
+		delete(out, "provider")
+		delete(out, "model")
+	}
+	return out
+}
+
 func (m *Manager) handleModels(w http.ResponseWriter, sess *Session) {
 	var gwID string
 	if sess != nil {
@@ -303,7 +342,7 @@ func (m *Manager) handleModels(w http.ResponseWriter, sess *Session) {
 	case err := <-errCh:
 		if err == nil {
 			if res, err := m.gw.models(gwID); err == nil {
-				payload["presets"] = res
+				payload["presets"] = hideInternalPresetRoutes(res)
 			} else {
 				payload["presets_error"] = err.Error()
 			}
@@ -390,17 +429,9 @@ func (m *Manager) handleSetModel(w http.ResponseWriter, r *http.Request, sess *S
 		sess.mu.Lock()
 		sess.gwModel = body.Model
 		sess.gwProviderID = body.ProviderID
-		// Endpoints Hermes already speaks natively (Kilo) ride their builtin
-		// slug with no base_url/key; anything else stays on "custom".
-		if builtin := hermesBuiltinProvider(p.BaseURL); builtin != "" {
-			sess.gwProvider = builtin
-			sess.gwBaseURL = ""
-			sess.gwAPIKey = ""
-		} else {
-			sess.gwProvider = "custom"
-			sess.gwBaseURL = p.BaseURL
-			sess.gwAPIKey = p.APIKey
-		}
+		// Kilo is routed through the bridge's loopback proxy (it rejects every bearer);
+		// anything else stays on "custom" with its own endpoint and key.
+		sess.gwProvider, sess.gwBaseURL, sess.gwAPIKey = m.gatewayRoute(p)
 		// A gateway session is pinned to whatever created it: the Hermes
 		// default (""), an app custom endpoint ("custom"), or a builtin
 		// (kilo). Only the default takes a mid-chat provider switch as
@@ -423,7 +454,9 @@ func (m *Manager) handleSetModel(w http.ResponseWriter, r *http.Request, sess *S
 	// such a turn with "unknown provider nvidia".
 	baseURL, apiKey := "", ""
 	if p := findAppProvider(m.homeDir, body.ProviderID); p != nil && p.BaseURL != "" {
-		baseURL, apiKey = p.BaseURL, p.APIKey
+		if route := m.routeForProvider(p); route != nil {
+			baseURL, apiKey = route.BaseURL, route.APIKey
+		}
 	}
 	sess.mu.Lock()
 	sess.gwModel = body.Model
@@ -464,10 +497,9 @@ type appProviderModel struct {
 	Name string `json:"name,omitempty"`
 }
 
-// appProvider is one custom provider from ~/.claude/agy_providers.json — the
-// same store the Claude chats use. The API key never leaves the bridge: the
-// UI list carries a hint only, and turns get the real key through
-// session.create's api_key parameter.
+// appProvider is one provider from Hermes' own store (see providers_store.go). It used to be
+// read from ~/.claude/agy_providers.json — the Claude chats' store — which coupled the two
+// agents; the JSON shape is unchanged so the app and the one-time migration read it the same.
 type appProvider struct {
 	ID      string             `json:"id"`
 	Name    string             `json:"name"`
@@ -491,11 +523,11 @@ type appProvidersFile struct {
 }
 
 func appProvidersPath(homeDir string) string {
-	return filepath.Join(homeDir, ".claude", "agy_providers.json")
+	return hermesProvidersPath(homeDir)
 }
 
-// loadAppProviders reads the app's custom provider store; a missing or
-// unreadable store means no custom models, not an error.
+// loadAppProviders reads Hermes' own provider store; a missing or unreadable store means no
+// custom models, not an error.
 func loadAppProviders(homeDir string) []appProvider {
 	raw, err := os.ReadFile(appProvidersPath(homeDir))
 	if err != nil {
@@ -729,9 +761,11 @@ func (m *Manager) handleModelScan(w http.ResponseWriter, r *http.Request) {
 	}
 	const probeTimeout = 30 * time.Second
 	if p := findAppProvider(m.homeDir, body.ProviderID); p != nil && p.BaseURL != "" {
-		latency, errMsg := probeOpenAICompatible(p.BaseURL, p.APIKey, body.Model, scanProbeTimeout(p, probeTimeout))
-		writeJSON(w, http.StatusOK, scanResult(latency, errMsg))
-		return
+		if route := m.routeForProvider(p); route != nil {
+			latency, errMsg := probeOpenAICompatible(route.BaseURL, route.APIKey, body.Model, scanProbeTimeout(route, probeTimeout))
+			writeJSON(w, http.StatusOK, scanResult(latency, errMsg))
+			return
+		}
 	}
 	if body.ProviderID == "nous" && !m.nousLoggedIn() {
 		writeJSON(w, http.StatusBadRequest, obj{"error": "Nous account is not signed in"})
@@ -837,7 +871,7 @@ func (m *Manager) handleModelScanBatch(w http.ResponseWriter, r *http.Request) {
 	if timeout <= 0 || timeout > 60*time.Second {
 		timeout = 20 * time.Second
 	}
-	provider := findAppProvider(m.homeDir, body.ProviderID)
+	provider := m.routeForProvider(findAppProvider(m.homeDir, body.ProviderID))
 	timeout = scanProbeTimeout(provider, timeout)
 	if body.ProviderID == "nous" && !m.nousLoggedIn() {
 		writeJSON(w, http.StatusBadRequest, obj{"error": "Nous account is not signed in"})

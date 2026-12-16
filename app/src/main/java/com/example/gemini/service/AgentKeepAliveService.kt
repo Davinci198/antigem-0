@@ -31,6 +31,13 @@ class AgentKeepAliveService : Service() {
             channel.setShowBadge(false)
             manager.createNotificationChannel(channel)
         }
+        // Go foreground here, not only in onStartCommand: a service started with
+        // startForegroundService must call this within a few seconds or the whole process is
+        // killed with ForegroundServiceDidNotStartInTimeException. On a loaded phone the
+        // start intent can sit in the main-thread queue longer than that (seen on 2026-12-11:
+        // the app died with that exception while a Hermes turn was starting). Doing it in
+        // onCreate removes the dependency on the intent being dispatched in time.
+        runCatching { startForeground(NOTIFICATION_ID, notification()) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -39,7 +46,9 @@ class AgentKeepAliveService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(NOTIFICATION_ID, notification())
+        // onCreate already did this; onStartCommand with an explicit action may follow a stop,
+        // so re-assert it. Idempotent and cheap.
+        runCatching { startForeground(NOTIFICATION_ID, notification()) }
         return START_STICKY
     }
 
@@ -98,8 +107,21 @@ class AgentKeepAliveService : Service() {
         fun start(context: Context) {
             runCatching {
                 val intent = Intent(context, AgentKeepAliveService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ContextCompat.startForegroundService(context, intent)
-                else context.startService(intent)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    // Plain startService first: a service started this way carries no
+                    // "startForeground within 5 s" obligation, and onStartCommand promotes it to
+                    // foreground itself. startForegroundService is only the fallback for when the
+                    // process is purely in the background and the platform refuses startService;
+                    // that call is the one that can kill the process with
+                    // ForegroundServiceDidNotStartInTimeException when the phone is overloaded.
+                    try {
+                        context.startService(intent)
+                    } catch (_: IllegalStateException) {
+                        ContextCompat.startForegroundService(context, intent)
+                    }
+                } else {
+                    context.startService(intent)
+                }
             }
         }
 

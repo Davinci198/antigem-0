@@ -30,6 +30,12 @@ class DshModelCatalog(
     /** The container root (`context.filesDir/ubuntu`); DSH's home is `root/.dsh` inside it. */
     private val rootfs: File,
     private val http: OkHttpClient = defaultHttp,
+    /**
+     * Keys typed in Settings → Providers & models, provider id → key. They live in the app, not in
+     * DSH's credential store, so a provider whose key was added there is "configured" here too —
+     * otherwise the picker would list a provider without its models.
+     */
+    private val localKeys: () -> Map<String, String> = { emptyMap() },
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -79,7 +85,8 @@ class DshModelCatalog(
         val out = mutableListOf<DshProvider>()
         for ((id, provider) in declared) {
             val env = provider.apiKeyEnv ?: DshConfigParser.preset(id)?.env
-            val key = env?.let { credentials[it] }.orEmpty()
+            val key = env?.let { credentials[it] }?.takeIf { it.isNotBlank() }
+                ?: localKeys()[id].orEmpty()
             // A provider without a key cannot answer; DSH would fail the same way.
             if (key.isBlank() && provider.baseUrl.isNullOrBlank()) continue
             out += DshProvider(
@@ -94,11 +101,45 @@ class DshModelCatalog(
         return out
     }
 
+    /**
+     * Every id this provider offers: what the patch declares, then the app's curated suggestions, then
+     * what the provider answers right now.
+     *
+     * The declared list used to short-circuit the whole function, so a profile whose patch named one
+     * model collapsed the picker to that model and the two curated NVIDIA ids could never appear. The
+     * declared entry stays first (the route in use must stay selectable); live ids keep
+     * [DshChatModels.filter]. A provider without a base URL or key still yields its declared/suggested
+     * ids and no live ones, which is the offline shape it had before.
+     */
     private suspend fun modelsOf(provider: DshProvider): List<String> {
-        if (provider.declaredModels.isNotEmpty()) return provider.declaredModels
-        val base = provider.baseUrl?.takeIf { it.isNotBlank() } ?: return emptyList()
-        return fetchModels(base, provider.key)
+        val suggested = DshProviderPresets.suggestionsFor(provider.id).map { it.id }
+        val live = provider.baseUrl?.takeIf { it.isNotBlank() }
+            ?.let { fetchModels(it, provider.key) }
+            .orEmpty()
+        // A declared id the provider does not list is not a model: the harness sends it verbatim and the
+        // endpoint answers 404, which reaches the user as "404 page not found" with no hint about which field
+        // is wrong. Offering it first (declared ids come first) is how a typo stayed selected for every turn.
+        val declared = if (live.isEmpty()) {
+            provider.declaredModels
+        } else {
+            provider.declaredModels.filter { id ->
+                (id in live || id in suggested).also { known ->
+                    if (!known) Log.w(TAG, "provider ${provider.id} does not list \"$id\"; keeping it out of the picker")
+                }
+            }
+        }
+        return mergeModels(declared, suggested, live)
     }
+
+    /** The ids one provider answers to, for the route editor's chips. Empty when it declares none. */
+    suspend fun modelsFor(providerId: String): List<String> {
+        val provider = providers().firstOrNull { it.id == providerId } ?: return emptyList()
+        return modelsOf(provider)
+    }
+
+    /** Declared first, deduped by id; exposed for the test that pins the picker's union. */
+    internal fun mergeModels(declared: List<String>, suggested: List<String>, live: List<String>): List<String> =
+        (declared + suggested + live).filter { it.isNotBlank() }.distinct()
 
     private fun fetchModels(baseUrl: String, key: String): List<String> = runCatching {
         val request = Request.Builder()
@@ -133,6 +174,14 @@ class DshModelCatalog(
             ?.let(DshConfigParser::credentialRefs)
             .orEmpty()
     }.getOrDefault(emptyMap())
+
+    /**
+     * True when DSH's own credential store already holds a value for [name].
+     *
+     * The chat injects what the user typed in Settings; when nothing was typed, the stored value must win.
+     * An injected placeholder over it is exactly how a valid key turned into `401 Invalid credential`.
+     */
+    fun hasStoredCredential(name: String): Boolean = credentials().containsKey(name)
 
     private fun patchFiles(): List<File> = listOf(
         File(dshHome(), "cordis.patch.yml"),
@@ -232,6 +281,8 @@ internal object DshConfigParser {
         "mistral" to Preset("MISTRAL_API_KEY", "https://api.mistral.ai/v1"),
         "moonshotai" to Preset("MOONSHOT_API_KEY", "https://api.moonshot.ai/v1"),
         "zhipu" to Preset("ZHIPU_API_KEY", "https://open.bigmodel.cn/api/paas/v4"),
+        // Installed as `opencode-go.js` in the harness; the endpoint is the one that file names.
+        "opencode-go" to Preset("OPENCODE_GO_API_KEY", "https://opencode.ai/inference/go/openai/v1"),
     )
 
     fun preset(id: String): Preset? = PRESETS[id]
@@ -389,11 +440,36 @@ internal object DshModelKeys {
 
     fun model(id: String): String = id.substringAfter('|').ifBlank { id }
 
+    /** A provider id as a person reads it: `openrouter` is "OpenRouter", an unknown id keeps its spelling. */
+    fun providerLabel(id: String): String = when (id.lowercase()) {
+        "deepseek" -> "DeepSeek"
+        "openrouter" -> "OpenRouter"
+        "openai" -> "OpenAI"
+        "anthropic" -> "Anthropic"
+        "nvidia" -> "NVIDIA"
+        "google", "gemini" -> "Google"
+        "xai", "grok" -> "xAI"
+        "groq" -> "Groq"
+        "mistral" -> "Mistral"
+        "moonshot" -> "Moonshot"
+        "together" -> "Together"
+        "fireworks" -> "Fireworks"
+        "ollama" -> "Ollama"
+        "lmstudio" -> "LM Studio"
+        "azure" -> "Azure"
+        "openai-completions", "openai-responses" -> id
+        else -> id.replaceFirstChar { it.uppercase() }
+    }
+
     /** `nvidia/nemotron-3-ultra-550b-a55b` reads as "Nemotron 3 Ultra 550b". */
-    fun label(model: String): String =
-        model.substringAfterLast('/')
+    fun label(model: String): String = when (model) {
+        // The curated pair: their ids read as product codes, not as names.
+        "stepfun-ai/step-5-preview" -> "Step 5 Preview"
+        "minimaxai/minimax-m3.1-flash" -> "MiniMax M3.1 Flash"
+        else -> model.substringAfterLast('/')
             .replace(Regex("(?i)nemotron-?\\d*\\.?\\d*-?(?:nano-)?omni-?"), "Nemotron ")
             .split('-', '_')
             .filter { it.isNotBlank() }
             .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+    }
 }

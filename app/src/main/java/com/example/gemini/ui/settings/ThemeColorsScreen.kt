@@ -381,7 +381,7 @@ private fun PresetRow(
  * run on the preset's own three colours — no second colour model.
  */
 @Composable
-private fun ThemePreviewCard(
+internal fun ThemePreviewCard(
     preset: ColorPreset,
     selected: Boolean,
     modifier: Modifier = Modifier,

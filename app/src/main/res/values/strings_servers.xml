@@ -199,4 +199,17 @@
     <string name="servers_unsaved_title">Unsaved Server Settings</string>
     <string name="servers_user_label">User</string>
     <string name="servers_user_placeholder">not root if you can avoid it</string>
+
+    <!-- Servers screen: one switch per server -->
+    <string name="servers_server_on">On</string>
+    <string name="servers_server_off">Off</string>
+    <string name="servers_test_off">Switched off — turn it on to test it.</string>
+    <string name="servers_address_clash_same">Both servers are set to port %1$d on the same host. The hub cannot bind over the bridge — change one of the addresses.</string>
+    <string name="servers_address_clash_reserved">Port %1$d is already used on the phone (the app\'s own bridge, adb or Chrome DevTools). Pick another port.</string>
+    <string name="servers_probe_same_as_bridge">This is the IDE Bridge address, not the hub. Give the hub its own port (default %1$d).</string>
+    <string name="servers_bridge_toggled_on">Bridge started.</string>
+    <string name="servers_bridge_toggled_off">Bridge stopped. It will not auto-start until you turn it back on.</string>
+    <string name="servers_hub_toggled_off">Hub off. The bridge restarts to apply it.</string>
+    <string name="servers_hub_toggled_on">Hub on. The bridge restarts to apply it.</string>
+    <string name="servers_hub_toggled_next">Hub setting saved; it applies the next time the bridge starts.</string>
 </resources>

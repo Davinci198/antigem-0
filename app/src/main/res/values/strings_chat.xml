@@ -170,6 +170,11 @@
     <string name="chat_dsh_permission">Change what this session may do without asking</string>
     <string name="chat_dsh_plan">Work out a plan before touching anything</string>
     <string name="chat_dsh_goal">Say what this session is trying to achieve</string>
+    <string name="chat_dsh_model">Pick the model this chat runs</string>
+    <string name="chat_dsh_settings">Open the DeepSeek Harness settings</string>
+    <string name="chat_dsh_mcp">Open the MCP servers</string>
+    <string name="chat_dsh_new">Start a new chat</string>
+    <string name="chat_dsh_skill">A skill the harness can run</string>
 
     <string name="chat_slash_opens">Opens in the app</string>
     <string name="chat_slash_commands">Commands</string>

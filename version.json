@@ -1,13 +1,14 @@
 {
-  "version_code": 179,
-  "version_name": "1.4.34",
+  "version_code": 180,
+  "version_name": "1.4.35",
   "min_supported_version_code": 1,
   "changelog": [
-    "Pagina DSH nu se mai reincarca singura cand harness-ul isi restaureaza alta sesiune.",
-    "Starea de instalare DSH se actualizeaza dupa instalare/dezinstalare (nu mai ramane neinstalat).",
-    "Logurile de instalare apar live in interfata.",
-    "Panoul plutitor deschide direct grila Pages full-screen (implicit).",
-    "Preseturile de provider din setarile native se selecteaza prin tap."
+    "Troubleshoot: ecran de diagnosticare in Setari, cu raport partajabil si verificari pentru bridge/agenti/retea.",
+    "Teme: panou rapid de teme din sertar, cu pastrarea reglajelor fine existente.",
+    "Floating app switcher: paritate completa (overview live, moduri SWITCHER/OWN_PILL/OFF, two-finger tap, status Files/Run).",
+    "Pets: mascota flotanta, pachete/import, setari si endpoint MCP /pet.",
+    "Project Checkpoints: snapshot/restore pentru proiecte, integrat in chat si Setari.",
+    "DSH Settings: pagina de setari DSH portata (provideri, MCP, pluginuri, skills, browser, permisiuni) cu wiring in Setari."
   ],
   "is_critical": false
 }

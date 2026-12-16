@@ -1,10 +1,14 @@
 package com.example.gemini.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,54 +25,68 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.gemini.AppViewMode
-import com.example.gemini.R
 import com.example.gemini.theme.ClaudeTerracotta
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-/** Icons the collapsed pill can show, by saved id. The first one is the default. */
+/** Expanded panel: holding an icon / the collapse arrow this long flips VERTICAL <-> HORIZONTAL. */
+private const val ORIENTATION_HOLD_MS = 500L
+
+/** Icons the collapsed pill can show (Settings → Appearance), by saved id. The first one is the default. */
 val FloatingSwitcherHandleIcons: List<Pair<String, ImageVector>> = listOf(
     "grid" to Icons.Outlined.GridView,
     "apps" to Icons.Outlined.Apps,
     "dashboard" to Icons.Outlined.Dashboard,
     "widgets" to Icons.Outlined.Widgets,
+    "layers" to Icons.Outlined.Layers,
     "hub" to Icons.Outlined.Hub,
     "drag" to Icons.Outlined.DragIndicator,
     "spark" to Icons.Outlined.AutoAwesome,
-    // An arrow toward where the bar opens; it turns with the corner and the orientation.
+    // the first switcher's pill: an arrow toward where the bar opens (this one is only its sample in the picker)
     FLOATING_SWITCHER_ARROW_ICON to Icons.Outlined.ChevronLeft
 )
 
@@ -78,6 +96,17 @@ const val FLOATING_SWITCHER_ARROW_ICON = "arrow"
 fun floatingSwitcherHandleIcon(id: String): ImageVector =
     FloatingSwitcherHandleIcons.firstOrNull { it.first == id }?.second ?: FloatingSwitcherHandleIcons.first().second
 
+/** Non-state bookkeeping used by the gesture handler (updating it must not trigger recomposition). */
+private class SwitcherHitState {
+    var widgetCoords: LayoutCoordinates? = null
+
+    // Set when a tap on the collapsed pill expanded the panel; a quick second tap near it = double-tap.
+    var tapExpandPending = false
+    var tapUpTimeMillis = 0L
+    var tapRootPos: Offset = Offset.Zero
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FloatingSwitcherWidget(
     currentViewMode: AppViewMode,
@@ -87,15 +116,12 @@ fun FloatingSwitcherWidget(
     savedPosXRatio: Float, // 0.0 .. 1.0 (default ~0.95f)
     savedPosYRatio: Float, // 0.0 .. 1.0 (default ~0.50f)
     handleIcon: String = "grid", // collapsed pill icon id, see FloatingSwitcherHandleIcons
-    scale: Float = 1f, // size of the pill and its panel together, 1 = normal
-    keepAboveInput: Boolean = true,
-    positionLocked: Boolean = false,
-    onPositionLockedChange: ((Boolean) -> Unit)? = null,
-    tapOpensOverview: Boolean = false,
+    handleIconOverride: ImageVector? = null, // a fixed pill icon instead of handleIcon (the overview pill)
+    scale: Float = 1f, // size of the pill and its panel together (Settings → Appearance), 1 = normal
+    tapOpensOverview: Boolean = false, // a tap calls onOpenOverview instead of opening the icon panel
+    positionLocked: Boolean = false, // dragging moves nothing (Settings → Appearance or the panel's lock button)
+    onPositionLockedChange: ((Boolean) -> Unit)? = null, // null: no lock button in the open panel
     onOpenOverview: () -> Unit = {},
-    onNavigateBack: () -> Unit = {},
-    bottomAreaTopPx: () -> Float? = { null },
-    onOrientationChange: (String) -> Unit = {}, // long-press on the collapsed pill flips VERTICAL/HORIZONTAL
     onNavigateToChat: () -> Unit,
     onNavigateToIde: () -> Unit,
     onNavigateToBrowser: () -> Unit,
@@ -105,526 +131,526 @@ fun FloatingSwitcherWidget(
     onNavigateToRun: () -> Unit = {},
     onNavigateToPrivateSpace: () -> Unit = {},
     onNavigateToTeams: () -> Unit = {},
+    onNavigateBack: () -> Unit = {},
     onPositionSaved: (Float, Float) -> Unit,
+    onOrientationChange: (String) -> Unit = {},
+    // Y (root px) where the shown screen's bottom input area starts (chat: its input bar and the jump-to-bottom
+    // button above it), null = none. While the keyboard is open the widget stays above it, not just above the keyboard.
+    bottomAreaTopPx: () -> Float? = { null },
     modifier: Modifier = Modifier
 ) {
-    // The vault is always reachable. Its item is new, so a switcher list saved by an older
-    // install does not contain it — and a screen with no door is the same as no screen.
-    val shownItems = if (items.any { it.equals("private", ignoreCase = true) }) items else items + "private"
+    // Every dp of the widget (pill, panel, icons, gaps) follows the chosen size; positions stay in px
+    val baseDensity = LocalDensity.current
+    val density = remember(baseDensity, scale) {
+        Density(baseDensity.density * scale.coerceIn(0.5f, 2f), baseDensity.fontScale)
+    }
+    // TalkBack only: every button at least 48dp on screen, whatever the chosen size (its dp are scaled, see above)
+    val talkBackOn = rememberTalkBackOn()
+    val a11yTarget = (48f / scale.coerceIn(0.5f, 2f)).dp
+    val lockedToastText = SwitcherStrings.components_floatingSwitcherWidget_pillPositionLocked()
+    val haptic = LocalHapticFeedback.current
 
-    val density = LocalDensity.current
-    val configuration = LocalConfiguration.current
-    val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
-    val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
-
-    var widgetSize by remember { mutableStateOf(IntSize.Zero) }
     var isExpanded by remember { mutableStateOf(false) }
     var lastInteractionTimestamp by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var isDragging by remember { mutableStateOf(false) }
+    val hitState = remember { SwitcherHitState() }
+    // The collapsed pill's press ripple: its touch goes through the gesture handler, not a clickable, so it sends these
+    val pillInteractionSource = remember { MutableInteractionSource() }
 
-    val context = androidx.compose.ui.platform.LocalContext.current
-
-    // Double-tap "go back": a quick second tap on the collapsed pill (or in overview mode) collapses
-    // and calls onNavigateBack. Reuses upstream's timing idea (~300 ms).
-    var tapExpandPending by remember { mutableStateOf(false) }
-    var tapUpTimeMillis by remember { mutableLongStateOf(0L) }
-    val doubleTapTimeoutMillis = 300L
-
-    // Auto-collapse timer
-    if (autoCollapseTimeoutSec > 0 && isExpanded && !isDragging) {
-        LaunchedEffect(isExpanded, lastInteractionTimestamp, autoCollapseTimeoutSec) {
-            delay(autoCollapseTimeoutSec * 1000L)
-            isExpanded = false
-        }
-    }
-
-    // Stable in-memory pixel offset position & anchors
+    // Position model:
+    // - pillX/pillY = top-left of the COLLAPSED pill inside the container (this is what is persisted).
+    // - anchorRight/anchorBottom = which corner of the pill the expanded panel grows from. They are only
+    //   re-evaluated while collapsed (init, drag end while collapsed, collapse), never from the expanded size,
+    //   so expanding/collapsing can't flip sides and the arrow stays under the finger.
+    val defaultPillPx = with(density) { 44.dp.toPx() }
+    val doubleTapRadiusPx = with(density) { 48.dp.toPx() }
+    var collapsedSize by remember { mutableStateOf(IntSize(defaultPillPx.roundToInt(), defaultPillPx.roundToInt())) }
+    var widgetSize by remember { mutableStateOf(IntSize.Zero) }
+    var pillX by remember { mutableFloatStateOf(0f) }
+    var pillY by remember { mutableFloatStateOf(0f) }
+    var anchorRight by remember { mutableStateOf(savedPosXRatio > 0.5f) }
+    var anchorBottom by remember { mutableStateOf(savedPosYRatio > 0.5f) }
     var isPositionInitialized by remember { mutableStateOf(false) }
-    var anchorRightX by remember { mutableFloatStateOf(0f) }
-    var anchorLeftX by remember { mutableFloatStateOf(0f) }
-    var anchorBottomY by remember { mutableFloatStateOf(0f) }
-    var anchorTopY by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(screenWidthPx, screenHeightPx) {
-        if (screenWidthPx > 0 && screenHeightPx > 0 && (!isPositionInitialized || !isDragging)) {
-            val posX = (savedPosXRatio * screenWidthPx).coerceIn(0f, (screenWidthPx - 50f).coerceAtLeast(0f))
-            val posY = (savedPosYRatio * screenHeightPx).coerceIn(0f, (screenHeightPx - 80f).coerceAtLeast(0f))
-            anchorLeftX = posX
-            anchorRightX = posX + (if (widgetSize.width > 0) widgetSize.width else 40)
-            anchorTopY = posY
-            anchorBottomY = posY + (if (widgetSize.height > 0) widgetSize.height else 40)
-            isPositionInitialized = true
-        }
-    }
-
+    // Shown orientation flips instantly on toggle; it re-syncs whenever the persisted value changes.
     var shownOrientation by remember(orientation) { mutableStateOf(orientation) }
     val isVertical = shownOrientation.equals("VERTICAL", ignoreCase = true)
+
+    // Expanded panel only: a short hold flips VERTICAL <-> HORIZONTAL. Scoped to the expanded content so the
+    // parent drag and everything else keep the normal timeouts; moving cancels the hold (the drag consumes it).
+    val baseViewConfiguration = LocalViewConfiguration.current
+    val orientationHoldViewConfiguration = remember(baseViewConfiguration) {
+        object : ViewConfiguration by baseViewConfiguration {
+            override val longPressTimeoutMillis: Long get() = ORIENTATION_HOLD_MS
+        }
+    }
     val toggleOrientation: () -> Unit = {
         lastInteractionTimestamp = System.currentTimeMillis()
         val next = if (isVertical) "HORIZONTAL" else "VERTICAL"
         shownOrientation = next
         onOrientationChange(next)
     }
-    val isNearRightEdge = anchorRightX > (screenWidthPx / 2)
-    val isNearBottom = anchorBottomY > (screenHeightPx / 2)
 
-    // Directional arrows:
-    // Vertical layout extends vertically -> UP / DOWN arrows (^ / v)
-    // Horizontal layout extends horizontally -> LEFT / RIGHT arrows (< / >)
-    val expandArrowIcon: ImageVector = if (isVertical) {
-        if (isNearBottom) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore
-    } else {
-        if (isNearRightEdge) Icons.Outlined.ChevronLeft else Icons.Outlined.ChevronRight
+    val navigateTo: (String) -> Unit = { id ->
+        when (id) {
+            "chat" -> onNavigateToChat()
+            "ide" -> onNavigateToIde()
+            "browser" -> onNavigateToBrowser()
+            "terminal" -> onNavigateToTerminal()
+            "notes" -> onNavigateToNotes()
+            "files" -> onNavigateToFiles()
+            "run" -> onNavigateToRun()
+            "private" -> onNavigateToPrivateSpace()
+            "teams" -> onNavigateToTeams()
+        }
     }
+    // The gesture handler lives in a long-running pointerInput(Unit); always call the latest callback.
+    val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
+    val currentTapOpensOverview by rememberUpdatedState(tapOpensOverview)
+    val currentOnOpenOverview by rememberUpdatedState(onOpenOverview)
+    val currentPositionLocked by rememberUpdatedState(positionLocked)
+    val context = androidx.compose.ui.platform.LocalContext.current
 
+    // The pill's icon. The "arrow" choice points toward where the bar opens (away from the anchored corner).
+    val pillIcon: ImageVector = handleIconOverride ?: if (handleIcon == FLOATING_SWITCHER_ARROW_ICON) {
+        if (isVertical) {
+            if (anchorBottom) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore
+        } else {
+            if (anchorRight) Icons.Outlined.ChevronLeft else Icons.Outlined.ChevronRight
+        }
+    } else floatingSwitcherHandleIcon(handleIcon)
+
+    // Directional arrow in the expanded panel: collapse points back to the anchor.
     val collapseArrowIcon: ImageVector = if (isVertical) {
-        if (isNearBottom) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess
+        if (anchorBottom) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess
     } else {
-        if (isNearRightEdge) Icons.Outlined.ChevronRight else Icons.Outlined.ChevronLeft
+        if (anchorRight) Icons.Outlined.ChevronRight else Icons.Outlined.ChevronLeft
     }
 
-    val imeBottomPx = WindowInsets.ime.getBottom(density).toFloat()
+    // The keyboard's final height, not the animated one: the screens lay out with the final height too (the chat's
+    // input bar jumps there at once), so the widget moves together with them in one step instead of two.
+    val imeBottomPx = WindowInsets.imeAnimationTarget.getBottom(density).toFloat()
     val navBarsBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
-    val bottomAreaTop = bottomAreaTopPx()
-    val bottomAreaInsetPx = if (bottomAreaTop != null) (screenHeightPx - bottomAreaTop + with(density) { 8.dp.toPx() }).coerceAtLeast(0f) else 0f
-    val effectiveBottomInset = if (keepAboveInput) maxOf(imeBottomPx, navBarsBottomPx, bottomAreaInsetPx) else maxOf(navBarsBottomPx, bottomAreaInsetPx)
+    val effectiveBottomInset = maxOf(imeBottomPx, navBarsBottomPx)
+    // Only while the keyboard is open: with it closed the widget stays wherever the user dragged it.
+    val bottomAreaTopInRootPx = if (imeBottomPx > navBarsBottomPx) bottomAreaTopPx() else null
+    val bottomAreaGapPx = with(density) { 8.dp.toPx() }
+    var containerTopInRoot by remember { mutableFloatStateOf(0f) }
+    // Behind the status bar a touch opens the notification shade instead, so the widget could not be dragged back
+    val statusBarsTopPx = WindowInsets.statusBars.getTop(density).toFloat()
 
-    // Scale resizes the pill and its panel together without touching the saved position: the screen
-    // size and the insets above are read with the real density, only the widget itself is drawn denser.
-    CompositionLocalProvider(
-        LocalDensity provides Density(density.density * scale.coerceIn(0.6f, 1.6f), density.fontScale)
-    ) {
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .zIndex(999f)
+            .onGloballyPositioned { containerTopInRoot = it.positionInRoot().y }
     ) {
+        val containerW = if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else 0f
+        val containerH = if (constraints.hasBoundedHeight) constraints.maxHeight.toFloat() else 0f
+        // Area used for the persisted ratio (ignores the keyboard so saving while typing doesn't skew it).
+        val ratioH = (containerH - navBarsBottomPx).coerceAtLeast(0f)
+
+        val currentContainerW by rememberUpdatedState(containerW)
+        val currentContainerH by rememberUpdatedState(containerH)
+        val currentRatioH by rememberUpdatedState(ratioH)
+        val currentBottomInset by rememberUpdatedState(effectiveBottomInset)
+        // Highest top allowed: just below the status bar (this container's coordinates)
+        val currentMinY by rememberUpdatedState((statusBarsTopPx - containerTopInRoot).coerceAtLeast(0f))
+        val currentOnPositionSaved by rememberUpdatedState(onPositionSaved)
+        // Lowest bottom edge allowed by the screen's bottom input area (this container's coordinates); null = none.
+        val currentBottomAreaLimit by rememberUpdatedState(
+            bottomAreaTopInRootPx?.let { it - containerTopInRoot - bottomAreaGapPx }
+        )
+
+        fun maxXFor(w: Int) = (currentContainerW - w).coerceAtLeast(0f)
+        fun maxYFor(h: Int): Float {
+            val aboveKeyboard = currentContainerH - h - currentBottomInset
+            val aboveBottomArea = currentBottomAreaLimit?.let { it - h } ?: aboveKeyboard
+            return minOf(aboveKeyboard, aboveBottomArea).coerceAtLeast(0f)
+        }
+
+        // Top-left of a widget of size w x h, positioned from the anchored corner of the pill, clamped on screen.
+        fun widgetTopLeft(w: Int, h: Int): Pair<Float, Float> {
+            val rawX = if (anchorRight) pillX + collapsedSize.width - w else pillX
+            val rawY = if (anchorBottom) pillY + collapsedSize.height - h else pillY
+            return rawX.coerceIn(0f, maxXFor(w)) to rawY.coerceIn(currentMinY, maxOf(currentMinY, maxYFor(h)))
+        }
+
+        fun recomputeAnchors() {
+            anchorRight = pillX + collapsedSize.width / 2f > currentContainerW / 2f
+            anchorBottom = pillY + collapsedSize.height / 2f > currentRatioH / 2f
+        }
+
+        fun savePosition() {
+            val rangeX = (currentContainerW - collapsedSize.width).coerceAtLeast(1f)
+            val rangeY = (currentRatioH - collapsedSize.height).coerceAtLeast(1f)
+            currentOnPositionSaved(
+                (pillX / rangeX).coerceIn(0f, 1f),
+                (pillY / rangeY).coerceIn(0f, 1f)
+            )
+        }
+
+        fun toRoot(local: Offset): Offset? {
+            val coords = hitState.widgetCoords
+            return if (coords != null && coords.isAttached) coords.localToRoot(local) else null
+        }
+
+        fun expand() {
+            isExpanded = true
+        }
+
+        fun collapse() {
+            isExpanded = false
+            hitState.tapExpandPending = false
+            // Pill returns to its anchored corner (where the collapse arrow sits); re-pick sides for next expand.
+            recomputeAnchors()
+        }
+
+        // Moves the widget by a finger delta, mapping its new top-left back to the pill's anchored corner.
+        fun moveBy(delta: Offset) {
+            lastInteractionTimestamp = System.currentTimeMillis()
+            val w = widgetSize.width
+            val h = widgetSize.height
+            val (curX, curY) = widgetTopLeft(w, h)
+            val newX = (curX + delta.x).coerceIn(0f, maxXFor(w))
+            val newY = (curY + delta.y).coerceIn(currentMinY, maxOf(currentMinY, maxYFor(h)))
+            pillX = if (anchorRight) newX + w - collapsedSize.width else newX
+            pillY = if (anchorBottom) newY + h - collapsedSize.height else newY
+        }
+
+        fun finishMove() {
+            isDragging = false
+            if (!isExpanded) recomputeAnchors()
+            savePosition()
+        }
+
+        // Restore from saved ratio on first layout, on rotation/resize, and when the saved value changes
+        // externally (e.g. "Reset position" in settings). Re-applying our own saved value is a no-op.
+        LaunchedEffect(containerW, ratioH, savedPosXRatio, savedPosYRatio, collapsedSize) {
+            if (containerW > 0f && ratioH > 0f && !isDragging) {
+                val rangeX = (containerW - collapsedSize.width).coerceAtLeast(0f)
+                val rangeY = (ratioH - collapsedSize.height).coerceAtLeast(0f)
+                pillX = savedPosXRatio.coerceIn(0f, 1f) * rangeX
+                pillY = savedPosYRatio.coerceIn(0f, 1f) * rangeY
+                if (!isExpanded) recomputeAnchors()
+                isPositionInitialized = true
+            }
+        }
+
+        // Auto-collapse timer
+        if (autoCollapseTimeoutSec > 0 && isExpanded && !isDragging) {
+            LaunchedEffect(isExpanded, lastInteractionTimestamp, autoCollapseTimeoutSec) {
+                delay(autoCollapseTimeoutSec * 1000L)
+                collapse()
+            }
+        }
+
+        val collapseButton: @Composable () -> Unit = {
+            Box(
+                modifier = Modifier
+                    .a11yMinTouchTarget(talkBackOn, a11yTarget)
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .combinedClickable(
+                        onClickLabel = SwitcherStrings.components_floatingSwitcherWidget_collapseSwitcher(),
+                        onLongClickLabel = SwitcherStrings.components_floatingSwitcherWidget_toggleSwitcherOrientation(),
+                        onLongClick = toggleOrientation,
+                        onClick = {
+                            lastInteractionTimestamp = System.currentTimeMillis()
+                            collapse()
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = collapseArrowIcon,
+                    contentDescription = SwitcherStrings.components_floatingSwitcherWidget_collapseSwitcher(),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        // Next to the collapse arrow: locks / unlocks the pill's position (shown only when the caller can save it)
+        val lockButton: @Composable () -> Unit = {
+            if (onPositionLockedChange != null) {
+                val label = if (positionLocked) SwitcherStrings.components_floatingSwitcherWidget_unlockThePillsPosition()
+                else SwitcherStrings.components_floatingSwitcherWidget_lockThePillsPosition()
+                Box(
+                    modifier = Modifier
+                        .a11yMinTouchTarget(talkBackOn, a11yTarget)
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .combinedClickable(
+                            onClickLabel = label,
+                            onClick = {
+                                lastInteractionTimestamp = System.currentTimeMillis()
+                                onPositionLockedChange(!positionLocked)
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                        contentDescription = label,
+                        tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+
+        val switcherItems: @Composable () -> Unit = {
+            items.forEach { itemId ->
+                val id = itemId.lowercase()
+                val isSelected = when (id) {
+                    "chat" -> currentViewMode == AppViewMode.CHAT
+                    "ide" -> currentViewMode == AppViewMode.IDE
+                    "browser" -> currentViewMode == AppViewMode.BROWSER
+                    "terminal" -> currentViewMode == AppViewMode.TERMINAL
+                    "notes" -> currentViewMode == AppViewMode.NOTES
+                    "files" -> currentViewMode == AppViewMode.FILES
+                    "run" -> currentViewMode == AppViewMode.RUN
+                    "private" -> currentViewMode == AppViewMode.PRIVATE_SPACE
+                    "teams" -> currentViewMode == AppViewMode.TEAMS
+                    else -> false
+                }
+                val iconVector: ImageVector = when (id) {
+                    "chat" -> Icons.Outlined.ChatBubbleOutline
+                    "ide" -> Icons.Outlined.Code
+                    "terminal" -> Icons.Outlined.Terminal
+                    "browser" -> Icons.Outlined.Language
+                    "notes" -> Icons.Outlined.EditNote
+                    "files" -> Icons.Outlined.FolderOpen
+                    "run" -> Icons.Outlined.PlayCircle
+                    "private" -> Icons.Outlined.Shield
+                    "teams" -> Icons.Outlined.Groups
+                    else -> Icons.Outlined.ChatBubbleOutline
+                }
+                val contentDesc = when (id) {
+                    "chat" -> SwitcherStrings.common_chat()
+                    "ide" -> "IDE"
+                    "terminal" -> SwitcherStrings.common_terminal()
+                    "browser" -> SwitcherStrings.common_browser()
+                    "notes" -> SwitcherStrings.common_notes()
+                    "files" -> SwitcherStrings.common_files()
+                    "run" -> SwitcherStrings.common_run()
+                    "private" -> SwitcherStrings.privateSpace_title()
+                    "teams" -> SwitcherStrings.common_teams()
+                    else -> itemId
+                }
+                FloatingSwitcherItemButton(
+                    icon = iconVector,
+                    contentDescription = contentDesc,
+                    isSelected = isSelected,
+                    onClick = {
+                        lastInteractionTimestamp = System.currentTimeMillis()
+                        navigateTo(id)
+                    },
+                    onLongClick = toggleOrientation,
+                    modifier = Modifier.a11yMinTouchTarget(talkBackOn, a11yTarget)
+                )
+            }
+        }
+
         Box(
             modifier = Modifier
-                .offset {
-                    val maxX = (screenWidthPx - widgetSize.width).coerceAtLeast(0f)
-                    val maxY = (screenHeightPx - widgetSize.height - effectiveBottomInset).coerceAtLeast(0f)
-                    val targetX = if (isNearRightEdge) (anchorRightX - widgetSize.width) else anchorLeftX
-                    val targetY = if (isNearBottom) (anchorBottomY - widgetSize.height) else anchorTopY
-                    val clampedX = targetX.coerceIn(0f, maxX)
-                    val clampedY = targetY.coerceIn(0f, maxY)
-                    IntOffset(clampedX.roundToInt(), clampedY.roundToInt())
+                // Position using the size measured in THIS frame, so expand/collapse never jumps for a frame.
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    layout(placeable.width, placeable.height) {
+                        if (isPositionInitialized) {
+                            val (x, y) = widgetTopLeft(placeable.width, placeable.height)
+                            placeable.place(x.roundToInt(), y.roundToInt())
+                        }
+                    }
                 }
                 .onSizeChanged { newSize ->
                     if (newSize.width > 0 && newSize.height > 0) {
-                        if (!isDragging) {
-                            if (isNearRightEdge) {
-                                anchorLeftX = anchorRightX - newSize.width
-                            } else {
-                                anchorRightX = anchorLeftX + newSize.width
-                            }
-                            if (isNearBottom) {
-                                anchorTopY = anchorBottomY - newSize.height
-                            } else {
-                                anchorBottomY = anchorTopY + newSize.height
-                            }
-                        }
                         widgetSize = newSize
+                        if (!isExpanded && newSize != collapsedSize) collapsedSize = newSize
                     }
                 }
-                .pointerInput(positionLocked, context) {
-                    if (!positionLocked) detectDragGestures(
-                        onDragStart = {
-                            isDragging = true
-                            lastInteractionTimestamp = System.currentTimeMillis()
-                            val maxX = (screenWidthPx - widgetSize.width).coerceAtLeast(0f)
-                            val maxY = (screenHeightPx - widgetSize.height - effectiveBottomInset).coerceAtLeast(0f)
-                            val currentX = (if (isNearRightEdge) (anchorRightX - widgetSize.width) else anchorLeftX).coerceIn(0f, maxX)
-                            val currentY = (if (isNearBottom) (anchorBottomY - widgetSize.height) else anchorTopY).coerceIn(0f, maxY)
-                            anchorLeftX = currentX
-                            anchorRightX = currentX + widgetSize.width
-                            anchorTopY = currentY
-                            anchorBottomY = currentY + widgetSize.height
-                        },
-                        onDragEnd = {
-                            isDragging = false
-                            val maxX = (screenWidthPx - widgetSize.width).coerceAtLeast(0f)
-                            val maxY = (screenHeightPx - widgetSize.height - effectiveBottomInset).coerceAtLeast(0f)
-                            val targetX = if (isNearRightEdge) (anchorRightX - widgetSize.width) else anchorLeftX
-                            val targetY = if (isNearBottom) (anchorBottomY - widgetSize.height) else anchorTopY
-                            val clampedX = targetX.coerceIn(0f, maxX)
-                            val clampedY = targetY.coerceIn(0f, maxY)
-                            anchorLeftX = clampedX
-                            anchorRightX = clampedX + widgetSize.width
-                            anchorTopY = clampedY
-                            anchorBottomY = clampedY + widgetSize.height
-                            val ratioX = if (screenWidthPx > 0) (clampedX / screenWidthPx).coerceIn(0f, 1f) else 0.95f
-                            val ratioY = if (screenHeightPx > 0) (clampedY / screenHeightPx).coerceIn(0f, 1f) else 0.50f
-                            onPositionSaved(ratioX, ratioY)
-                        },
-                        onDragCancel = {
-                            isDragging = false
-                        },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            lastInteractionTimestamp = System.currentTimeMillis()
-                            val maxX = (screenWidthPx - widgetSize.width).coerceAtLeast(0f)
-                            val maxY = (screenHeightPx - widgetSize.height - effectiveBottomInset).coerceAtLeast(0f)
-                            anchorLeftX = (anchorLeftX + dragAmount.x).coerceIn(0f, maxX)
-                            anchorRightX = anchorLeftX + widgetSize.width
-                            anchorTopY = (anchorTopY + dragAmount.y).coerceIn(0f, maxY)
-                            anchorBottomY = anchorTopY + widgetSize.height
+                // Same coordinate space as the pointerInput below; used to map finger positions to root.
+                .onGloballyPositioned { hitState.widgetCoords = it }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        // Initial pass: we see the touch before the icons / collapse arrow, so a double-tap's
+                        // second tap can be swallowed before it presses whatever is under it.
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        lastInteractionTimestamp = System.currentTimeMillis()
+
+                        // Overview mode never expands: its first tap opened (or closed) the overview instead
+                        val isSecondTap = (isExpanded || currentTapOpensOverview) && hitState.tapExpandPending &&
+                            down.uptimeMillis - hitState.tapUpTimeMillis <= viewConfiguration.doubleTapTimeoutMillis &&
+                            toRoot(down.position)?.let { (it - hitState.tapRootPos).getDistance() <= doubleTapRadiusPx } == true
+                        hitState.tapExpandPending = false
+
+                        // Collapsed pill: show the press (released on a tap, cancelled when the finger drags it)
+                        val pillPress = if (!isExpanded) {
+                            PressInteraction.Press(down.position).also { pillInteractionSource.tryEmit(it) }
+                        } else null
+
+                        if (isSecondTap) {
+                            // Double-tap on the pill: the first tap already opened the panel (instantly), the second
+                            // closes it and jumps back to the previous screen (overview mode: the first tap opened the
+                            // overview, onNavigateBack closes it). Swallow it so nothing else reacts.
+                            down.consume()
+                            while (true) {
+                                val change = awaitPointerEvent(PointerEventPass.Initial).changes
+                                    .firstOrNull { it.id == down.id } ?: break
+                                change.consume()
+                                if (!change.pressed) break
+                            }
+                            pillPress?.let { pillInteractionSource.tryEmit(PressInteraction.Release(it)) }
+                            collapse()
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            currentOnNavigateBack()
+                            return@awaitEachGesture
                         }
-                    ) else detectDragGestures(
-                        onDragStart = {
-                            android.widget.Toast.makeText(context, "Position locked", android.widget.Toast.LENGTH_SHORT).show()
-                        },
-                        onDrag = { change, _ -> change.consume() }
-                    )
+
+                        // Moving past touch slop drags the widget (pill or panel); the drag consuming the pointer
+                        // cancels the icons'/arrow's own tap and long-press. Releasing before slop on the collapsed
+                        // pill = tap: opens instantly, and a quick second tap is handled above as "go back".
+                        val wasExpanded = isExpanded
+                        // We took the down in the Initial pass; let this same down finish its Main pass first.
+                        // An icon/arrow consumes the down in Main, and awaitTouchSlopOrCancellation gives up on a
+                        // consumed event, which would kill dragging the expanded panel.
+                        awaitPointerEvent()
+                        var overSlop = Offset.Zero
+                        val dragStart = awaitTouchSlopOrCancellation(down.id) { change, over ->
+                            change.consume()
+                            overSlop = over
+                        }
+                        if (dragStart != null && currentPositionLocked) {
+                            // locked: the drag moves nothing (and still doesn't press what is under the finger)
+                            pillPress?.let { pillInteractionSource.tryEmit(PressInteraction.Cancel(it)) }
+                            android.widget.Toast.makeText(context, lockedToastText, android.widget.Toast.LENGTH_SHORT).show()
+                            drag(dragStart.id) { change -> change.consume() }
+                        } else if (dragStart != null) {
+                            pillPress?.let { pillInteractionSource.tryEmit(PressInteraction.Cancel(it)) }
+                            isDragging = true
+                            moveBy(overSlop)
+                            drag(dragStart.id) { change ->
+                                moveBy(change.positionChange())
+                                change.consume()
+                            }
+                            finishMove()
+                        } else if (!wasExpanded) {
+                            val up = currentEvent.changes.firstOrNull { it.id == down.id }
+                            if (up != null && !up.pressed) {
+                                pillPress?.let { pillInteractionSource.tryEmit(PressInteraction.Release(it)) }
+                                hitState.tapUpTimeMillis = up.uptimeMillis
+                                hitState.tapRootPos = toRoot(up.position) ?: Offset.Zero
+                                if (currentTapOpensOverview) currentOnOpenOverview() else expand()
+                                hitState.tapExpandPending = true
+                            } else {
+                                pillPress?.let { pillInteractionSource.tryEmit(PressInteraction.Cancel(it)) }
+                            }
+                        }
+                    }
                 }
         ) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
-                shadowElevation = 8.dp,
-            ) {
-                if (!isExpanded) {
-                    // Collapsed Compact Pill with Directional Arrow
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(24.dp))
-                            .combinedClickable(
-                                onClick = {
-                                    lastInteractionTimestamp = System.currentTimeMillis()
-                                    val now = System.currentTimeMillis()
-                                    if (tapExpandPending && now - tapUpTimeMillis <= doubleTapTimeoutMillis) {
-                                        tapExpandPending = false
-                                        isExpanded = false
-                                        onNavigateBack()
-                                    } else {
-                                        tapUpTimeMillis = now
-                                        tapExpandPending = true
-                                        if (tapOpensOverview) onOpenOverview() else isExpanded = true
-                                    }
-                                },
-                                onLongClick = {
-                                    lastInteractionTimestamp = System.currentTimeMillis()
-                                    val next = if (isVertical) "HORIZONTAL" else "VERTICAL"
-                                    shownOrientation = next
-                                    onOrientationChange(next)
-                                }
-                            )
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = if (handleIcon == FLOATING_SWITCHER_ARROW_ICON) expandArrowIcon else floatingSwitcherHandleIcon(handleIcon),
-                            contentDescription = if (tapOpensOverview) "Open page overview" else stringResource(R.string.l4_expand_switcher),
-                            tint = ClaudeTerracotta,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                } else {
-                    // Expanded Full Switcher Pill
-                    if (isVertical) {
-                        Column(
-                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            if (!isNearBottom) {
-                                // Collapse Arrow Button (Up / Down for vertical)
-                                IconButton(
-                                    onClick = {
-                                        lastInteractionTimestamp = System.currentTimeMillis()
-                                        tapExpandPending = false
-                                        isExpanded = false
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = collapseArrowIcon,
-                                        contentDescription = stringResource(R.string.l4_collapse_switcher),
-                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-
-                                if (onPositionLockedChange != null) {
-                                    IconButton(
-                                        onClick = {
-                                            lastInteractionTimestamp = System.currentTimeMillis()
-                                            onPositionLockedChange(!positionLocked)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                                            contentDescription = if (positionLocked) "Unlock position" else "Lock position",
-                                            tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-
-                                HorizontalDivider(
-                                    modifier = Modifier
-                                        .width(22.dp)
-                                        .padding(vertical = 2.dp),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                                )
-                            }
-
-                            // Configured Items
-                            shownItems.forEach { itemId ->
-                                val isSelected = when (itemId.lowercase()) {
-                                    "chat" -> currentViewMode == AppViewMode.CHAT
-                                    "ide" -> currentViewMode == AppViewMode.IDE
-                                    "browser" -> currentViewMode == AppViewMode.BROWSER
-                                    "terminal" -> currentViewMode == AppViewMode.TERMINAL
-                                    "notes" -> currentViewMode == AppViewMode.NOTES
-                                    "files" -> currentViewMode == AppViewMode.FILES
-                                    "run" -> currentViewMode == AppViewMode.RUN
-                                    "private" -> currentViewMode == AppViewMode.PRIVATE_SPACE
-                                    "teams" -> currentViewMode == AppViewMode.TEAMS
-                                    else -> false
-                                }
-
-                                val iconVector: ImageVector = when (itemId.lowercase()) {
-                                    "chat" -> Icons.Outlined.ChatBubbleOutline
-                                    "ide" -> Icons.Outlined.Code
-                                    "terminal" -> Icons.Outlined.Terminal
-                                    "browser" -> Icons.Outlined.Language
-                                    "notes" -> Icons.Outlined.EditNote
-                                    "files" -> Icons.Outlined.FolderOpen
-                                    "run" -> Icons.Outlined.PlayArrow
-                                    "private" -> Icons.Outlined.Shield
-                                    "teams" -> Icons.Outlined.Groups
-                                    else -> Icons.Outlined.ChatBubbleOutline
-                                }
-
-                                val contentDesc = when (itemId.lowercase()) {
-                                    "chat" -> stringResource(R.string.comp_switcher_chat)
-                                    "ide" -> stringResource(R.string.comp_switcher_ide)
-                                    "terminal" -> stringResource(R.string.comp_switcher_terminal)
-                                    "browser" -> stringResource(R.string.comp_switcher_browser)
-                                    "notes" -> stringResource(R.string.comp_switcher_notes)
-                                    "files" -> stringResource(R.string.comp_switcher_files)
-                                    "run" -> stringResource(R.string.comp_switcher_run)
-                                    "private" -> stringResource(R.string.comp_switcher_private)
-                                    "teams" -> stringResource(R.string.comp_switcher_teams)
-                                    else -> itemId
-                                }
-
-                                FloatingSwitcherItemButton(
-                                    icon = iconVector,
-                                    contentDescription = contentDesc,
-                                    isSelected = isSelected,
-                                    onLongClick = toggleOrientation,
-                                    onClick = {
-                                        lastInteractionTimestamp = System.currentTimeMillis()
-                                        tapExpandPending = false
-                                        when (itemId.lowercase()) {
-                                            "chat" -> onNavigateToChat()
-                                            "ide" -> onNavigateToIde()
-                                            "browser" -> onNavigateToBrowser()
-                                            "terminal" -> onNavigateToTerminal()
-                                            "notes" -> onNavigateToNotes()
-                                            "files" -> onNavigateToFiles()
-                                            "run" -> onNavigateToRun()
-                                            "private" -> onNavigateToPrivateSpace()
-                                            "teams" -> onNavigateToTeams()
-                                        }
-                                    }
-                                )
-                            }
-                            if (isNearBottom) {
-                                HorizontalDivider(
-                                    modifier = Modifier
-                                        .width(22.dp)
-                                        .padding(vertical = 2.dp),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                                )
-                                if (onPositionLockedChange != null) {
-                                    IconButton(
-                                        onClick = {
-                                            lastInteractionTimestamp = System.currentTimeMillis()
-                                            onPositionLockedChange(!positionLocked)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                                            contentDescription = if (positionLocked) "Unlock position" else "Lock position",
-                                            tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    onClick = {
-                                        lastInteractionTimestamp = System.currentTimeMillis()
-                                        tapExpandPending = false
-                                        isExpanded = false
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = collapseArrowIcon,
-                                        contentDescription = stringResource(R.string.l4_collapse_switcher),
-                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        // Horizontal Layout: Icons on left, collapse arrow on right
+            // The pill's and panel's dp follow the chosen size (see density above)
+            CompositionLocalProvider(LocalDensity provides density) {
+                // Solid fill with a single shadow: a see-through fill let the shadow underneath show through as a
+                // second, smaller circle behind the arrow
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
+                    shadowElevation = 8.dp
+                ) {
+                    if (!isExpanded) {
+                        // Collapsed Compact Pill with the chosen icon (by default not an arrow, so it can't be mistaken for
+                        // the chat's jump-to-top/bottom button; the "arrow" choice brings the first switcher's back).
+                        // Touch is handled by the widget's gesture handler above (tap / double-tap / drag).
+                        // 44dp = same footprint as the expanded panel's arrow cell, so the pill doesn't shift on toggle.
+                        // Semantics lambdas are not composable: resolve their strings here, at composable scope.
+                        val pillLabel = if (tapOpensOverview) SwitcherStrings.components_floatingSwitcherWidget_openPageOverview() else SwitcherStrings.components_floatingSwitcherWidget_expandSwitcher()
+                        val backLabel = SwitcherStrings.common_back()
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .a11yMinTouchTarget(talkBackOn, a11yTarget)
+                                .clip(RoundedCornerShape(24.dp))
+                                .indication(pillInteractionSource, ripple())
+                                // TalkBack: one button with the icon's name (unmerged, the name sat on the icon, read
+                                // as an image, and the action on a nameless node around it)
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    onClick(label = pillLabel) {
+                                        if (tapOpensOverview) onOpenOverview() else expand()
+                                        true
+                                    }
+                                    // the pill's double-tap "go back" is touch only (TalkBack's double-tap presses it)
+                                    customActions = listOf(
+                                        CustomAccessibilityAction(backLabel) { onNavigateBack(); true }
+                                    )
+                                }
+                                .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.Center
                         ) {
-                            if (!isNearRightEdge) {
-                                // Collapse Arrow Button on the Left Side
-                                IconButton(
-                                    onClick = {
-                                        lastInteractionTimestamp = System.currentTimeMillis()
-                                        tapExpandPending = false
-                                        isExpanded = false
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = collapseArrowIcon,
-                                        contentDescription = stringResource(R.string.l4_collapse_switcher),
-                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                        modifier = Modifier.size(18.dp)
+                            Icon(
+                                imageVector = pillIcon,
+                                contentDescription = if (tapOpensOverview) SwitcherStrings.components_floatingSwitcherWidget_openPageOverview() else SwitcherStrings.components_floatingSwitcherWidget_expandSwitcher(),
+                                tint = ClaudeTerracotta,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    } else CompositionLocalProvider(LocalViewConfiguration provides orientationHoldViewConfiguration) {
+                        if (isVertical) {
+                            // Collapse arrow sits at the anchored end (top when growing down, bottom when growing up).
+                            Column(
+                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                val divider: @Composable () -> Unit = {
+                                    HorizontalDivider(
+                                        modifier = Modifier
+                                            .width(22.dp)
+                                            .padding(vertical = 2.dp),
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
                                     )
                                 }
-                                if (onPositionLockedChange != null) {
-                                    IconButton(
-                                        onClick = {
-                                            lastInteractionTimestamp = System.currentTimeMillis()
-                                            onPositionLockedChange(!positionLocked)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                                            contentDescription = if (positionLocked) "Unlock position" else "Lock position",
-                                            tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                if (!anchorBottom) {
+                                    collapseButton()
+                                    lockButton()
+                                    divider()
+                                    switcherItems()
+                                } else {
+                                    switcherItems()
+                                    divider()
+                                    lockButton()
+                                    collapseButton()
                                 }
-                                VerticalDivider(
-                                    modifier = Modifier
-                                        .height(22.dp)
-                                        .padding(horizontal = 2.dp),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                                )
                             }
-
-                            // Configured Items
-                            shownItems.forEach { itemId ->
-                                val isSelected = when (itemId.lowercase()) {
-                                    "chat" -> currentViewMode == AppViewMode.CHAT
-                                    "ide" -> currentViewMode == AppViewMode.IDE
-                                    "browser" -> currentViewMode == AppViewMode.BROWSER
-                                    "terminal" -> currentViewMode == AppViewMode.TERMINAL
-                                    "notes" -> currentViewMode == AppViewMode.NOTES
-                                    "files" -> currentViewMode == AppViewMode.FILES
-                                    "run" -> currentViewMode == AppViewMode.RUN
-                                    "private" -> currentViewMode == AppViewMode.PRIVATE_SPACE
-                                    "teams" -> currentViewMode == AppViewMode.TEAMS
-                                    else -> false
-                                }
-
-                                val iconVector: ImageVector = when (itemId.lowercase()) {
-                                    "chat" -> Icons.Outlined.ChatBubbleOutline
-                                    "ide" -> Icons.Outlined.Code
-                                    "terminal" -> Icons.Outlined.Terminal
-                                    "browser" -> Icons.Outlined.Language
-                                    "notes" -> Icons.Outlined.EditNote
-                                    "files" -> Icons.Outlined.FolderOpen
-                                    "run" -> Icons.Outlined.PlayArrow
-                                    "private" -> Icons.Outlined.Shield
-                                    "teams" -> Icons.Outlined.Groups
-                                    else -> Icons.Outlined.ChatBubbleOutline
-                                }
-
-                                val contentDesc = when (itemId.lowercase()) {
-                                    "chat" -> stringResource(R.string.comp_switcher_chat)
-                                    "ide" -> stringResource(R.string.comp_switcher_ide)
-                                    "terminal" -> stringResource(R.string.comp_switcher_terminal)
-                                    "browser" -> stringResource(R.string.comp_switcher_browser)
-                                    "notes" -> stringResource(R.string.comp_switcher_notes)
-                                    "files" -> stringResource(R.string.comp_switcher_files)
-                                    "run" -> stringResource(R.string.comp_switcher_run)
-                                    "private" -> stringResource(R.string.comp_switcher_private)
-                                    "teams" -> stringResource(R.string.comp_switcher_teams)
-                                    else -> itemId
-                                }
-
-                                FloatingSwitcherItemButton(
-                                    icon = iconVector,
-                                    contentDescription = contentDesc,
-                                    isSelected = isSelected,
-                                    onLongClick = toggleOrientation,
-                                    onClick = {
-                                        lastInteractionTimestamp = System.currentTimeMillis()
-                                        tapExpandPending = false
-                                        when (itemId.lowercase()) {
-                                            "chat" -> onNavigateToChat()
-                                            "ide" -> onNavigateToIde()
-                                            "browser" -> onNavigateToBrowser()
-                                            "terminal" -> onNavigateToTerminal()
-                                            "notes" -> onNavigateToNotes()
-                                            "files" -> onNavigateToFiles()
-                                            "run" -> onNavigateToRun()
-                                            "private" -> onNavigateToPrivateSpace()
-                                            "teams" -> onNavigateToTeams()
-                                        }
-                                    }
-                                )
-                            }
-
-                            if (isNearRightEdge) {
-                                VerticalDivider(
-                                    modifier = Modifier
-                                        .height(22.dp)
-                                        .padding(horizontal = 2.dp),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                                )
-                                if (onPositionLockedChange != null) {
-                                    IconButton(
-                                        onClick = {
-                                            lastInteractionTimestamp = System.currentTimeMillis()
-                                            onPositionLockedChange(!positionLocked)
-                                        },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (positionLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
-                                            contentDescription = if (positionLocked) "Unlock position" else "Lock position",
-                                            tint = if (positionLocked) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                                // Collapse Arrow Button on the Right Side
-                                IconButton(
-                                    onClick = {
-                                        lastInteractionTimestamp = System.currentTimeMillis()
-                                        tapExpandPending = false
-                                        isExpanded = false
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = collapseArrowIcon,
-                                        contentDescription = stringResource(R.string.l4_collapse_switcher),
-                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                        modifier = Modifier.size(18.dp)
+                        } else {
+                            // Collapse arrow sits at the anchored end (right when growing left, left when growing right).
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                val divider: @Composable () -> Unit = {
+                                    VerticalDivider(
+                                        modifier = Modifier
+                                            .height(22.dp)
+                                            .padding(horizontal = 2.dp),
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
                                     )
+                                }
+                                if (anchorRight) {
+                                    switcherItems()
+                                    divider()
+                                    lockButton()
+                                    collapseButton()
+                                } else {
+                                    collapseButton()
+                                    lockButton()
+                                    divider()
+                                    switcherItems()
                                 }
                             }
                         }
@@ -632,7 +658,6 @@ fun FloatingSwitcherWidget(
                 }
             }
         }
-    }
     }
 }
 
@@ -642,17 +667,20 @@ private fun FloatingSwitcherItemButton(
     contentDescription: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit = {}
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         shape = CircleShape,
         color = if (isSelected) ClaudeTerracotta.copy(alpha = 0.20f) else Color.Transparent,
         border = if (isSelected) BorderStroke(1.dp, ClaudeTerracotta.copy(alpha = 0.5f)) else null,
-        modifier = Modifier
+        modifier = modifier
             .size(36.dp)
             .clip(CircleShape)
+            // TalkBack: the page shown now reads "Selected"
             .semantics { selected = isSelected }
             .combinedClickable(
+                onLongClickLabel = SwitcherStrings.components_floatingSwitcherWidget_toggleSwitcherOrientation(),
                 onLongClick = onLongClick,
                 onClick = onClick
             )

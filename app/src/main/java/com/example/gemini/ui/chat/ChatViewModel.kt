@@ -9,6 +9,8 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gemini.R
+import com.example.gemini.data.local.LocalServerManager
+import com.example.gemini.data.local.LocalServerStatus
 import com.example.gemini.data.preferences.AuthPreferences
 import com.example.gemini.data.remote.AgyHubClient
 import com.example.gemini.data.remote.PromptExpansion
@@ -169,19 +171,41 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
             // first launch: the server waited for this choice and now starts with it
             com.example.gemini.data.local.LocalServerManager.autoStartOnAppLaunch(getApplication())
         } else if (before != agents) {
-            // restart the bridge directly with the new agent flags (no full-app restart needed). A cold start of
-            // several agents takes a while on a phone, so the wait is bounded: the overlay must never hang forever.
-            viewModelScope.launch {
-                _isApplyingAgents.value = true
-                runCatching {
+            val onlyAgyChanged = (before - AgentKind.AGY) == (agents - AgentKind.AGY) &&
+                ((AgentKind.AGY in before) != (AgentKind.AGY in agents))
+            if (!onlyAgyChanged) {
+                // Upstream's flow, and the reason an agent turned on here seemed to need a manual restart: the
+                // new set is read at app start (the bridge carries every agent's flags, and the in-app backends
+                // are built once), so restarting only the server left the app half applied. Stop the bridge
+                // completely, relaunch the launcher activity and exit: the app comes back with the new agents.
+                viewModelScope.launch {
+                    _isApplyingAgents.value = true
+                    runCatching { LocalServerManager.stopServerCompletely() }
                     val app = getApplication<Application>()
-                    val finished = withTimeoutOrNull(AGENTS_RESTART_TIMEOUT_MS) {
-                        com.example.gemini.data.local.LocalServerManager.restartServerAndWait(app)
-                    } != null
-                    // A timeout can cancel the restart between stopping and starting: make sure it comes up anyway.
-                    if (!finished) com.example.gemini.data.local.LocalServerManager.startServer(app)
+                    app.packageManager.getLaunchIntentForPackage(app.packageName)?.component?.let { component ->
+                        app.startActivity(android.content.Intent.makeRestartActivityTask(component))
+                    }
+                    Runtime.getRuntime().exit(0)
                 }
-                _isApplyingAgents.value = false
+            } else {
+                // Antigravity alone drops off the bridge command line and comes back with it: no app restart.
+                viewModelScope.launch {
+                    runCatching {
+                        val app = getApplication<Application>()
+                        val finished = withTimeoutOrNull(AGENTS_RESTART_TIMEOUT_MS) {
+                            LocalServerManager.restartServerAndWait(app)
+                        } != null
+                        if (!finished) {
+                            // The timeout can cancel the restart between stopping and starting. Starting again is only
+                            // right when nothing is booting: on top of a live boot it puts two servers in one port range.
+                            val status = LocalServerManager.status.value
+                            if (status is LocalServerStatus.Stopped || status is LocalServerStatus.Error) {
+                                LocalServerManager.startServer(app)
+                            }
+                        }
+                    }
+                    _isApplyingAgents.value = false
+                }
             }
         }
     }
@@ -381,7 +405,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
         }
         if (AgentKind.HERMES in enabledAgents.value) hermesBackend.onAppForegrounded()
         if (isOpenCodeEnabled) openCodeBackend.onAppForegrounded()
-        if (isDshEnabled) dshBackend.onAppForegrounded()
+        // Only a DSH chat in front makes the harness worth prewarming; the sessions still refresh otherwise.
+        if (isDshEnabled) dshBackend.onAppForegrounded(prewarm = activeAgent.value == AgentKind.DEEPSEEK_HARNESS)
     }
     fun onProjectChanged(projectPath: String) = agyBackend.onProjectChanged(projectPath)
     fun onUserStartedTyping() = agyBackend.onUserStartedTyping()
@@ -945,6 +970,38 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
     /** Messages of the chat on screen, from the agent that owns it. */
     val messages: StateFlow<List<ChatMessage>> = byAgent(_messages, claudeBackend.messages, hermesBackend.messages, openCodeBackend.messages, dshBackend.messages)
 
+    private fun backendOf(agent: AgentKind): com.example.gemini.data.agent.AgentChatBackend = when (agent) {
+        AgentKind.AGY -> agyBackend
+        AgentKind.CLAUDE -> claudeBackend
+        AgentKind.HERMES -> hermesBackend
+        AgentKind.OPENCODE -> openCodeBackend
+        AgentKind.DEEPSEEK_HARNESS -> dshBackend
+    }
+
+    /** Project checkpoints of the open chat's messages, by message id (empty while checkpoints are off). */
+    val messageCheckpoints: StateFlow<Map<String, com.example.gemini.data.checkpoint.CheckpointSummary>> =
+        combine(store.currentConversation, messages, com.example.gemini.data.checkpoint.ProjectCheckpoints.byKey) { conv, msgs, byKey ->
+            if (conv == null || byKey.isEmpty()) emptyMap()
+            else {
+                val backend = backendOf(conv.agent)
+                buildMap {
+                    for (m in msgs) {
+                        if (m.role != MessageRole.USER) continue
+                        val cp = backend.checkpointKey(m)?.let { byKey[it] } ?: continue
+                        put(m.id, cp)
+                    }
+                }
+            }
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** Other chats (any agent) still running in the project at [path]. */
+    fun runningChatsInProject(path: String): Int {
+        val open = store.currentConversation.value?.id
+        return conversations.value.count {
+            it.id != open && (it.isRunning || it.notFullyIdle) && com.example.gemini.data.checkpoint.ProjectCheckpoints.pathOf(it.workspaceUri) == path
+        }
+    }
+
     private val _thinkingPreference = MutableStateFlow(com.example.gemini.domain.model.ThinkingPreference())
     val thinkingPreference: StateFlow<com.example.gemini.domain.model.ThinkingPreference> = _thinkingPreference.asStateFlow()
 
@@ -1337,6 +1394,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
             if (bridgeUrl.isNotBlank()) {
                 authPrefs.saveAgyBridgeHttpUrl(bridgeUrl.trim())
             }
+            // The bridge binds its port and reads its token at launch, so a saved address (or token) only applies
+            // after a restart. Without this the screen saved 127.0.0.1:9xxx while the old process kept listening
+            // on 1246, and both tests failed against an address nothing was bound to.
+            val status = com.example.gemini.data.local.LocalServerManager.status.value
+            if (status is com.example.gemini.data.local.LocalServerStatus.Running ||
+                status is com.example.gemini.data.local.LocalServerStatus.Starting
+            ) {
+                com.example.gemini.data.local.LocalServerManager.restartServer(getApplication<android.app.Application>())
+            }
         }
     }
 
@@ -1531,6 +1597,26 @@ class ChatViewModel(application: Application) : AndroidViewModel(application), O
         // without this line the drawer was empty after every cold start and the chats written in the
         // previous run stayed on disk, out of reach, until an agent was toggled.
         if (isDshEnabled) dshBackend.start()
+
+        viewModelScope.launch(Dispatchers.Default) {
+            com.example.gemini.data.checkpoint.ProjectCheckpoints.refreshSettings()
+            combine(
+                store.currentConversation, messages,
+                com.example.gemini.data.checkpoint.ProjectCheckpoints.settings,
+                com.example.gemini.data.checkpoint.ProjectCheckpoints.changes
+            ) { conv, msgs, settings, changes ->
+                if (conv == null || settings?.isOn != true) null
+                else {
+                    val backend = backendOf(conv.agent)
+                    Triple(conv.workspaceUri, msgs.mapNotNullTo(LinkedHashSet()) { m -> m.takeIf { it.role == MessageRole.USER }?.let { backend.checkpointKey(it) } }, changes)
+                }
+            }.distinctUntilChanged().collectLatest { req ->
+                if (req == null) return@collectLatest
+                kotlinx.coroutines.delay(300)
+                com.example.gemini.data.checkpoint.ProjectCheckpoints.warm(req.first)
+                if (req.second.isNotEmpty()) com.example.gemini.data.checkpoint.ProjectCheckpoints.lookup(req.first, req.second)
+            }
+        }
         // The app opens on the start screen (agent picker) instead of a chat nobody asked for:
         // the first message creates the chat of the agent picked there.
         claudeAccount.onAccountChanged = {

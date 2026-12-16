@@ -3,6 +3,7 @@ package com.example.gemini.ui.settings
 import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -44,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -51,25 +55,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.example.gemini.R
+import com.example.gemini.data.agent.dsh.DshConfigParser
 import com.example.gemini.data.agent.dsh.DshCustomRoute
 import com.example.gemini.data.agent.dsh.DshDiskSessions
 import com.example.gemini.data.agent.dsh.DshGuestPaths
 import com.example.gemini.data.agent.dsh.DshHostKind
 import com.example.gemini.data.agent.dsh.DshMaintenance
+import com.example.gemini.data.agent.dsh.DshModelCatalog
 import com.example.gemini.data.agent.dsh.DshMcpPresets
 import com.example.gemini.data.agent.dsh.DshModelRoute
 import com.example.gemini.data.agent.dsh.DshPlugins
 import com.example.gemini.data.agent.dsh.DshProfilePatch
 import com.example.gemini.data.agent.dsh.DshWebServer
 import com.example.gemini.data.local.LocalEnvironmentManager
+import com.example.gemini.ui.components.DshAccent
 import com.example.gemini.data.agent.dsh.DshProviderPresets
 import com.example.gemini.data.agent.dsh.DshPreferences
 import com.example.gemini.data.agent.dsh.DshProviderProbe
 import com.example.gemini.data.agent.dsh.DshSkills
 import com.example.gemini.data.local.AgentProvisioner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * DeepSeek Harness settings, grouped the way the harness groups them: one short list of sections,
@@ -79,7 +88,73 @@ import kotlinx.coroutines.withContext
 private enum class DshPage { MAIN, INSTALL, ROUTE, MCP, PLUGINS, SKILLS, SESSIONS, HOST, MAINT }
 
 @Composable
-fun DshSettingsScreen() {
+fun DshSettingsScreen(onOpen: (com.example.gemini.ui.dsh.DshSettingsPage) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val ctl = remember { com.example.gemini.ui.dsh.DshSettingsController(scope, context = context) }
+    // The fork's bridge does not serve the /api/dsh settings routes: the rows still show what the app knows itself.
+    val prefs = remember { DshPreferences(context) }
+    val web by prefs.web.collectAsState()
+    val local = remember(web) {
+        com.example.gemini.ui.dsh.DshLocalSnapshot(
+            version = AgentProvisioner.installedDshVersion(context),
+            running = DshWebServer.isRunning(),
+            keyCount = prefs.keysSet().size + prefs.customKeyEnvs().size,
+            web = web
+        )
+    }
+    LaunchedEffect(ctl) {
+        ctl.toasts.collect { com.example.gemini.ui.components.AppToastHelper.showToast(it) }
+    }
+    com.example.gemini.ui.dsh.DshSettingsGroup(
+        ctl = ctl,
+        cardBg = com.example.gemini.ui.claude.claudeCardColor(),
+        onOpen = onOpen,
+        local = local
+    )
+}
+
+/** One DSH page; the dialog's Back goes to the DSH list. The fork's own pages stay one tap away. */
+@Composable
+fun DshSettingsPageScreen(page: com.example.gemini.ui.dsh.DshSettingsPage, onBack: () -> Unit = {}) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val ctl = remember { com.example.gemini.ui.dsh.DshSettingsController(scope, context = context) }
+    val prefs = remember { DshPreferences(context) }
+    var legacy by remember { mutableStateOf(false) }
+    LaunchedEffect(ctl) {
+        ctl.toasts.collect { com.example.gemini.ui.components.AppToastHelper.showToast(it) }
+    }
+    // Providers and Plugins: the fork's bridge does not serve /api/dsh/config or /api/dsh/plugins, so the new pages
+    // could only show "This bridge build runs DeepSeek Harness sessions in the app". The local editors below write
+    // the same profile patches the harness reads, and they are the only place a third-party provider can be added.
+    if (page == com.example.gemini.ui.dsh.DshSettingsPage.PROVIDERS) {
+        DshRoutePage(prefs, onBack)
+        return
+    }
+    if (page == com.example.gemini.ui.dsh.DshSettingsPage.PLUGINS) {
+        DshPluginsPage(prefs, onBack)
+        return
+    }
+    if (legacy) {
+        Column(Modifier.fillMaxSize()) {
+            TextButton(onClick = { legacy = false }, modifier = Modifier.padding(start = 8.dp)) {
+                Text("← Install & server", fontSize = 13.sp)
+            }
+            Box(Modifier.weight(1f)) { DshLegacyHost() }
+        }
+    } else {
+        com.example.gemini.ui.dsh.DshSettingsScreen(
+            ctl, page,
+            onOpenLegacy = { legacy = true },
+            prefs = prefs
+        )
+    }
+}
+
+/** The fork's own DSH pages (saved chats, host, maintenance), kept whole behind one row of the new list. */
+@Composable
+private fun DshLegacyHost() {
     val context = LocalContext.current
     val prefs = remember { DshPreferences(context) }
     var page by remember { mutableStateOf(DshPage.MAIN) }
@@ -96,6 +171,7 @@ fun DshSettingsScreen() {
         DshPage.MAINT -> DshMaintenancePage { page = DshPage.MAIN }
     }
 }
+
 
 @Composable
 private fun DshMainPage(prefs: DshPreferences, onOpen: (DshPage) -> Unit) {
@@ -415,12 +491,34 @@ private fun DshInstallPage(prefs: DshPreferences, onBack: () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val busy by AgentProvisioner.busy.collectAsState()
-    val route = prefs.route.collectAsState().value
+    val route by prefs.route.collectAsState()
+    val savedKeys by prefs.providerKeys.collectAsState()
+    val reasoningEffort by prefs.reasoningEffort.collectAsState()
+    val globalMaxTokens by prefs.globalMaxTokens.collectAsState()
+    val modelTitles by prefs.modelTitles.collectAsState()
+
+    var keyTarget by remember { mutableStateOf<DshKeyTarget?>(null) }
+    var pickingModel by remember { mutableStateOf(false) }
+    var routes by remember { mutableStateOf(emptyList<com.example.gemini.data.agent.dsh.DshRoute>()) }
+    var loadingRoutes by remember { mutableStateOf(false) }
+    var advanced by remember { mutableStateOf(false) }
+    var report by remember { mutableStateOf<String?>(null) }
+    var maxText by remember(globalMaxTokens) { mutableStateOf(globalMaxTokens.toString()) }
+    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+    val warning = Color(0xFFB8860B)
+
+    var declared by remember { mutableStateOf(emptyList<DshConfigParser.DeclaredProvider>()) }
+    LaunchedEffect(Unit) {
+        declared = withContext(Dispatchers.IO) { DshMaintenance.declaredProviders(context) }
+    }
+
+    // The manual editor keeps its own fields; the cards above write prefs directly.
     var provider by remember(route) { mutableStateOf(route.provider) }
     var model by remember(route) { mutableStateOf(route.model) }
     var apiKey by remember(route) { mutableStateOf(route.apiKey) }
@@ -435,186 +533,496 @@ private fun DshRoutePage(prefs: DshPreferences, onBack: () -> Unit) {
     var efforts by remember(route) {
         mutableStateOf(route.custom?.reasoningEfforts?.entries?.joinToString("; ") { "${it.key}=${it.value}" }.orEmpty())
     }
-    var report by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf<String?>(null) }
-    var reasoningEffort by remember(route) { mutableStateOf(prefs.reasoningEffort.value) }
-    var globalMaxTokens by remember(route) { mutableStateOf(prefs.globalMaxTokens.value.toString()) }
-    var modelTitles by remember(route) { mutableStateOf(prefs.modelTitles.value) }
+    var providerModels by remember { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(provider) {
+        // The field is also typed into, so wait for a pause: each lookup asks the provider's own /models.
+        delay(500)
+        providerModels = withContext(Dispatchers.IO) {
+            DshModelCatalog(
+                File(context.filesDir, "ubuntu"),
+                localKeys = { prefs.providerKeys.value },
+            ).modelsFor(provider.trim())
+        }
+    }
     var customKeyEnvs by remember(route) {
         mutableStateOf(prefs.customKeyEnvs().entries.joinToString("; ") { "${it.key}=${it.value}" })
     }
 
-    Page("Provideri și modele", onBack) {
-        Card {
-            Text("Preseturi provider (24)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                "Numele și variabilele de cheie sunt identice cu tabelul din bridge-ul upstream; " +
-                    "salvarea declară ruta în patchul profilului sdk, nu prin /api/dsh/config (lipsă aici).",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    fun applyNow() {
+        scope.launch(Dispatchers.IO) {
+            val result = DshMaintenance.applyRoutePatch(context)
+            withContext(Dispatchers.Main) { report = result }
+        }
+    }
+
+    fun hasKey(id: String): Boolean =
+        savedKeys[id].orEmpty().isNotBlank() || (route.provider == id && route.apiKey.isNotBlank())
+
+    fun chooseRoute(nextProvider: String, nextModel: String) {
+        val declaredFor = declared.firstOrNull { it.id == nextProvider }
+        val custom = if (declaredFor != null && DshProviderPresets.find(nextProvider) == null) {
+            DshCustomRoute(
+                name = declaredFor.id,
+                api = declaredFor.api ?: DshPreferences.DEFAULT_CUSTOM_API,
+                baseUrl = declaredFor.baseUrl.orEmpty(),
+                reasoningEfforts = emptyMap(),
             )
-            DshProviderPresets.all.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { preset ->
-                        Chip(selected = provider == preset.id, label = preset.name, onClick = {
-                            provider = preset.id
-                            preset.defaultModel?.let { model = it }
-                            baseUrl = ""
-                            apiType = preset.api
-                            apiKey = ""
-                            report = "${preset.name}: cheia se citește din ${preset.env}. Apasă Salvează pentru patch."
-                        })
-                    }
+        } else {
+            null
+        }
+        val key = prefs.keyFor(nextProvider)
+        prefs.setRoute(DshModelRoute(nextProvider, nextModel, key, custom))
+        provider = nextProvider
+        model = nextModel
+        apiKey = key
+        baseUrl = custom?.baseUrl.orEmpty()
+        apiType = custom?.api ?: DshPreferences.DEFAULT_CUSTOM_API
+        applyNow()
+    }
+
+    val providerName = DshProviderPresets.find(route.provider)?.name
+        ?: declared.firstOrNull { it.id == route.provider }?.id
+        ?: DshProviderPresets.labelFor(route.provider)
+
+    Page("Provideri și modele", onBack) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Provideri și chei", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(
+                    "De unde DeepSeek Harness își ia modelele. Cheile rămân pe server și nu se mai arată.",
+                    fontSize = 11.5.sp, lineHeight = 15.sp, color = muted
+                )
+            }
+            IconButton(onClick = {
+                scope.launch(Dispatchers.IO) {
+                    val fresh = DshMaintenance.declaredProviders(context)
+                    withContext(Dispatchers.Main) { declared = fresh }
+                }
+                applyNow()
+            }) {
+                Icon(androidx.compose.material.icons.Icons.Outlined.Refresh, "Reîncarcă")
+            }
+        }
+
+        // ---- Default model ---------------------------------------------------------------------------------
+        Card {
+            Text("Model implicit", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(
+                "Folosit când pornește DeepSeek Harness și pentru chatul pornit în browser. Chatul din app își alege modelul în chat.",
+                fontSize = 11.5.sp, lineHeight = 15.sp, color = muted
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                Modifier.fillMaxWidth().clickable { pickingModel = true }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        com.example.gemini.data.agent.dsh.DshModelKeys.label(route.model).ifBlank { providerName },
+                        fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1
+                    )
+                    Text("$providerName · ${route.model}", fontSize = 11.sp, color = muted, maxLines = 1)
+                }
+                TextButton(onClick = { pickingModel = true }) { Text("Schimbă", color = DshAccent) }
+            }
+            if (!hasKey(route.provider)) {
+                Text(
+                    "Nicio cheie salvată pentru $providerName: adaugă una la „Furnizori incluși”.",
+                    fontSize = 11.5.sp, color = warning
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Text("Efort de gândire", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(
+                    selected = reasoningEffort.isBlank(),
+                    onClick = { prefs.setReasoningEffort(""); applyNow() },
+                    label = { Text("Implicit") }
+                )
+                listOf("off", "minimal", "low", "medium", "high", "xhigh", "max").forEach { level ->
+                    FilterChip(
+                        selected = reasoningEffort == level,
+                        onClick = { prefs.setReasoningEffort(level); applyNow() },
+                        label = { Text(level) }
+                    )
                 }
             }
             Text(
-                "Provider / model curent: ${DshProviderPresets.labelFor(provider)} · $model" +
-                    if (DshProviderPresets.envFor(provider) != null) " · key ${DshProviderPresets.envFor(provider)}" else "",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.tertiary,
+                "Nivelurile pe care le acceptă DSH; un model fără ele ignoră setarea.",
+                fontSize = 11.sp, color = muted
             )
-            OutlinedTextField(provider, { provider = it }, label = { Text("Provider") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(model, { model = it }, label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(
-                value = baseUrl,
-                onValueChange = { baseUrl = it },
-                label = { Text(stringResource(R.string.dsh_settings_base_url), fontSize = 11.sp) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = maxText,
+                    onValueChange = { maxText = it.filter(Char::isDigit).take(9) },
+                    label = { Text("Tokenuri maxime de ieșire") },
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                    ),
+                    supportingText = { Text("Cât poate scrie un singur răspuns. Gol: 32768.") },
+                    modifier = Modifier.weight(1f)
+                )
+                if (maxText.toIntOrNull() != null && maxText.toIntOrNull() != globalMaxTokens) {
+                    Spacer(Modifier.width(6.dp))
+                    TextButton(onClick = {
+                        prefs.setGlobalMaxTokens(maxText.toIntOrNull() ?: DshProfilePatch.DEFAULT_GLOBAL_MAX_TOKENS)
+                        applyNow()
+                    }) { Text("Salvează", color = DshAccent) }
+                }
+            }
+            Toggle(
+                title = "Titluri de chat după model",
+                subtitle = "Un mic request extra pe chat. Oprit: chatul e numit după primul mesaj.",
+                checked = modelTitles,
+                onChange = { prefs.setModelTitles(it); applyNow() },
             )
-            if (baseUrl.isNotBlank()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = contextWindow,
-                        onValueChange = { contextWindow = it.filter(Char::isDigit) },
-                        label = { Text(stringResource(R.string.dsh_settings_context_window), fontSize = 10.sp) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = maxTokens,
-                        onValueChange = { maxTokens = it.filter(Char::isDigit) },
-                        label = { Text(stringResource(R.string.dsh_settings_max_tokens), fontSize = 10.sp) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+        }
+
+        // ---- Built-in providers ----------------------------------------------------------------------------
+        Card {
+            Text("Furnizori incluși", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(
+                "Atinge unul ca să-i adaugi cheia. Pentru API-ul Anthropic folosește Anthropic aici: știe fiecare model Claude.",
+                fontSize = 11.5.sp, lineHeight = 15.sp, color = muted
+            )
+            DshProviderPresets.all.forEach { preset ->
+                ProviderKeyRow(
+                    name = preset.name,
+                    env = preset.env,
+                    isDefault = route.provider == preset.id,
+                    hasKey = hasKey(preset.id),
+                ) { keyTarget = DshKeyTarget(preset.id, preset.name, preset.env) }
+            }
+        }
+
+        // ---- Custom providers ------------------------------------------------------------------------------
+        val declaredExtras = declared.filter { DshProviderPresets.find(it.id) == null }
+        Card {
+            Text("Furnizori personalizați", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(
+                "Un endpoint OpenAI-compatibil propriu, scris în profilul DSH. Cheia se ține tot aici.",
+                fontSize = 11.5.sp, lineHeight = 15.sp, color = muted
+            )
+            if (declaredExtras.isEmpty()) {
+                Text("Niciunul adăugat încă.", fontSize = 11.5.sp, color = muted)
+            }
+            declaredExtras.forEach { item ->
+                ProviderKeyRow(
+                    name = item.id,
+                    env = item.apiKeyEnv.orEmpty(),
+                    isDefault = route.provider == item.id,
+                    hasKey = hasKey(item.id),
+                ) { keyTarget = DshKeyTarget(item.id, item.id, item.apiKeyEnv.orEmpty()) }
+            }
+            TextButton(onClick = { advanced = true; provider = ""; model = ""; apiKey = ""; baseUrl = "" }) {
+                Text("Adaugă un furnizor", color = DshAccent)
+            }
+        }
+
+        // ---- Manual settings (the fields the cards above do not cover) ---------------------------------------
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Setări manuale", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(
+                        "Providerul, modelul, endpointul și bugetul, pentru un caz pe care lista nu îl acoperă.",
+                        fontSize = 11.sp, color = muted
                     )
                 }
+                TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Ascunde" else "Deschide") }
+            }
+            if (advanced) {
+                OutlinedTextField(provider, { provider = it }, label = { Text("Provider") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(model, { model = it }, label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (providerModels.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(providerModels) { id ->
+                            Chip(selected = model == id, label = id.substringAfterLast('/')) { model = id }
+                        }
+                    }
+                }
                 OutlinedTextField(
-                    value = efforts,
-                    onValueChange = { efforts = it },
-                    label = { Text(stringResource(R.string.dsh_settings_efforts), fontSize = 10.sp) },
+                    value = baseUrl,
+                    onValueChange = { baseUrl = it },
+                    label = { Text(stringResource(R.string.dsh_settings_base_url), fontSize = 11.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (baseUrl.isNotBlank()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = contextWindow,
+                            onValueChange = { contextWindow = it.filter(Char::isDigit) },
+                            label = { Text(stringResource(R.string.dsh_settings_context_window), fontSize = 10.sp) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = maxTokens,
+                            onValueChange = { maxTokens = it.filter(Char::isDigit) },
+                            label = { Text(stringResource(R.string.dsh_settings_max_tokens), fontSize = 10.sp) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = efforts,
+                        onValueChange = { efforts = it },
+                        label = { Text(stringResource(R.string.dsh_settings_efforts), fontSize = 10.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "openai-completions" to "OpenAI chat",
+                            "openai-responses" to "OpenAI Responses",
+                            "anthropic-messages" to "Anthropic",
+                        ).forEach { (api, label) ->
+                            Chip(selected = apiType == api, label = label) { apiType = api }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    label = { Text(stringResource(R.string.dsh_settings_api_key)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = customKeyEnvs,
+                    onValueChange = { customKeyEnvs = it },
+                    label = { Text("custom_key_envs  id=ENV; id2=ENV2", fontSize = 11.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        "openai-completions" to "OpenAI chat",
-                        "openai-responses" to "OpenAI Responses",
-                        "anthropic-messages" to "Anthropic",
-                    ).forEach { (api, label) ->
-                        Chip(selected = apiType == api, label = label) { apiType = api }
-                    }
+                    Button(enabled = busy == null, onClick = {
+                        if (model.isBlank()) {
+                            report = "Alege un model: scrie id-ul exact al providerului sau apasă unul dintre chipurile " +
+                                "de deasupra câmpului Model."
+                            return@Button
+                        }
+                        val custom = baseUrl.trim().takeIf { it.isNotBlank() }?.let {
+                            DshCustomRoute(
+                                name = provider.trim().ifBlank { "custom" },
+                                api = apiType,
+                                baseUrl = it,
+                                contextWindow = contextWindow.toIntOrNull() ?: 0,
+                                maxTokens = maxTokens.toIntOrNull() ?: 0,
+                                reasoningEfforts = parseEfforts(efforts),
+                            )
+                        }
+                        prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), custom))
+                        // A key typed here belongs to this provider too, so the row above knows it was set.
+                        if (apiKey.isNotBlank()) prefs.setProviderKey(provider.trim(), apiKey.trim())
+                        prefs.setCustomKeyEnvs(parseEnvPairs(customKeyEnvs))
+                        applyNow()
+                        report = "Rută salvată."
+                    }) { Text(stringResource(R.string.dsh_settings_save_route)) }
+                    FilledTonalButton(
+                        enabled = baseUrl.isNotBlank() && apiType.startsWith("openai") && busy == null && testing == null,
+                        onClick = {
+                            testing = "…"
+                            scope.launch {
+                                val result = DshProviderProbe.test(baseUrl, apiKey)
+                                testing = null
+                                // A provider that publishes a context window saves the user from typing it.
+                                result.models[model.trim()]?.let { window -> contextWindow = window.toString() }
+                                report = if (result.ok) {
+                                    context.getString(R.string.dsh_settings_test_ok, result.status, result.latencyMs, result.modelCount)
+                                } else {
+                                    context.getString(R.string.dsh_settings_test_failed, result.status, result.error.orEmpty())
+                                }
+                            }
+                        }
+                    ) { Text(testing ?: stringResource(R.string.dsh_settings_test), fontSize = 12.sp) }
                 }
             }
-            OutlinedTextField(
-                value = apiKey,
-                onValueChange = { apiKey = it },
-                label = { Text(stringResource(R.string.dsh_settings_api_key)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text("Câmpuri config (oglindite în patchul profilului)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                "reasoning_effort, max_tokens, keys_set, custom_key_envs și model_titles se salvează local și în " +
-                    "cordis.patch.yml. DSH le aplică pe deplin doar când bridge-ul implementează POST /api/dsh/config.",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("", "off", "minimal", "low", "medium", "high", "xhigh", "max").forEach { level ->
-                    Chip(
-                        selected = reasoningEffort == level,
-                        label = if (level.isEmpty()) "implicit" else level,
-                        onClick = { reasoningEffort = level },
-                    )
+        }
+
+        report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+
+    keyTarget?.let { target ->
+        ProviderKeyDialog(
+            target = target,
+            initial = savedKeys[target.id].orEmpty(),
+            onDismiss = { keyTarget = null },
+            onSave = { value ->
+                prefs.setProviderKey(target.id, value)
+                keyTarget = null
+                // Declaring it makes the provider and its models visible before it is chosen; the route in use
+                // is only rewritten when the saved provider is that route.
+                scope.launch(Dispatchers.IO) {
+                    val declaredMsg = DshMaintenance.declareProvider(context, target.id)
+                    val routeMsg = DshMaintenance.applyRoutePatch(context)
+                    withContext(Dispatchers.Main) { report = "$declaredMsg $routeMsg" }
                 }
+            },
+        )
+    }
+
+    if (pickingModel) {
+        LaunchedEffect(Unit) {
+            if (routes.isEmpty() && !loadingRoutes) {
+                loadingRoutes = true
+                routes = withContext(Dispatchers.IO) {
+                    runCatching {
+                        DshModelCatalog(
+                            File(context.filesDir, "ubuntu"),
+                            localKeys = { prefs.providerKeys.value },
+                        ).routes()
+                    }.getOrDefault(emptyList())
+                }
+                loadingRoutes = false
             }
-            OutlinedTextField(
-                value = globalMaxTokens,
-                onValueChange = { globalMaxTokens = it.filter(Char::isDigit) },
-                label = { Text("max_tokens (global, implicit 32768)", fontSize = 11.sp) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = customKeyEnvs,
-                onValueChange = { customKeyEnvs = it },
-                label = { Text("custom_key_envs  id=ENV; id2=ENV2", fontSize = 11.sp) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Toggle(
-                title = "model_titles",
-                subtitle = "Titlurile chatului după model",
-                checked = modelTitles,
-                onChange = { modelTitles = it },
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    val custom = baseUrl.trim().takeIf { it.isNotBlank() }?.let {
-                        DshCustomRoute(
-                            name = provider.trim().ifBlank { "custom" },
-                            api = apiType,
-                            baseUrl = it,
-                            contextWindow = contextWindow.toIntOrNull() ?: 0,
-                            maxTokens = maxTokens.toIntOrNull() ?: 0,
-                            reasoningEfforts = parseEfforts(efforts),
-                        )
+        }
+        AlertDialog(
+            onDismissRequest = { pickingModel = false },
+            title = { Text("Alege modelul implicit") },
+            text = {
+                Column {
+                    if (loadingRoutes) {
+                        Text("Se citesc modelele din DSH…", fontSize = 12.sp, color = muted)
                     }
-                    prefs.setRoute(DshModelRoute(provider.trim(), model.trim(), apiKey.trim(), custom))
-                    prefs.setReasoningEffort(reasoningEffort)
-                    prefs.setGlobalMaxTokens(
-                        globalMaxTokens.toIntOrNull() ?: DshProfilePatch.DEFAULT_GLOBAL_MAX_TOKENS,
-                    )
-                    prefs.setModelTitles(modelTitles)
-                    prefs.setCustomKeyEnvs(parseEnvPairs(customKeyEnvs))
-                    prefs.setKeysSet(
-                        listOfNotNull(
-                            DshProviderPresets.envFor(provider.trim())
-                                ?: custom?.let { it.name.uppercase().replace(Regex("[^A-Z0-9]"), "_") + "_API_KEY" },
-                        ),
-                    )
-                    report = "Rută salvată. ${DshMaintenance.applyRoutePatch(context)}"
-                }) { Text(stringResource(R.string.dsh_settings_save_route)) }
-                FilledTonalButton(
-                    enabled = baseUrl.isNotBlank() && apiType.startsWith("openai") && busy == null && testing == null,
-                    onClick = {
-                        testing = "…"
-                        scope.launch {
-                            val result = DshProviderProbe.test(baseUrl, apiKey)
-                            testing = null
-                            // A provider that publishes a context window saves the user from typing it.
-                            result.models[model.trim()]?.let { window -> contextWindow = window.toString() }
-                            report = if (result.ok) {
-                                context.getString(R.string.dsh_settings_test_ok, result.status, result.latencyMs, result.modelCount)
-                            } else {
-                                context.getString(R.string.dsh_settings_test_failed, result.status, result.error.orEmpty())
+                    LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                        routes.groupBy { it.provider }.forEach { (providerId, list) ->
+                            item(key = "h_$providerId") {
+                                Text(
+                                    DshProviderPresets.labelFor(providerId),
+                                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DshAccent,
+                                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
+                                )
+                            }
+                            items(list, key = { "${it.provider}|${it.model}" }) { routeOption ->
+                                val on = route.provider == routeOption.provider && route.model == routeOption.model
+                                Row(
+                                    Modifier.fillMaxWidth().clickable {
+                                        chooseRoute(routeOption.provider, routeOption.model)
+                                        pickingModel = false
+                                    }.padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            com.example.gemini.data.agent.dsh.DshModelKeys.label(routeOption.model),
+                                            fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal
+                                        )
+                                        Text(routeOption.model, fontSize = 10.sp, color = muted)
+                                    }
+                                    if (on) Text("✓", color = DshAccent, fontSize = 15.sp)
+                                }
                             }
                         }
                     }
-                ) { Text(testing ?: stringResource(R.string.dsh_settings_test), fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pickingModel = false }) { Text("Închide") }
             }
-            report?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
+        )
     }
+}
+
+/** One row of "Built-in providers": the name, its key variable, and whether a key is saved. */
+@Composable
+private fun ProviderKeyRow(
+    name: String,
+    env: String,
+    isDefault: Boolean,
+    hasKey: Boolean,
+    onClick: () -> Unit,
+) {
+    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                if (isDefault) {
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        color = DshAccent.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text("Implicit", fontSize = 9.5.sp, color = DshAccent, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    }
+                }
+            }
+            Text(env, fontSize = 10.5.sp, color = muted, fontFamily = FontFamily.Monospace)
+        }
+        Text(
+            if (hasKey) "Cheie salvată" else "Fără cheie",
+            fontSize = 11.sp,
+            color = if (hasKey) MaterialTheme.colorScheme.tertiary else muted
+        )
+    }
+}
+
+/** A provider the key dialog can set: its id, display name and key variable. */
+private data class DshKeyTarget(val id: String, val name: String, val env: String)
+
+@Composable
+private fun ProviderKeyDialog(
+    target: DshKeyTarget,
+    initial: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(target.name) },
+        text = {
+            Column {
+                Text("Cheia se citește din ${target.env}. Rămâne pe dispozitiv.", fontSize = 11.5.sp)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Cheie API") },
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(text) }) { Text("Salvează") }
+        },
+        dismissButton = {
+            Row {
+                if (initial.isNotBlank()) {
+                    TextButton(onClick = { onSave("") }) { Text("Șterge") }
+                }
+                TextButton(onClick = onDismiss) { Text("Renunță") }
+            }
+        }
+    )
 }
 
 @Composable
 private fun DshMcpPage(prefs: DshPreferences, onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val busy by AgentProvisioner.busy.collectAsState()
     var disabled by remember { mutableStateOf(prefs.disabledServers()) }
     var report by remember { mutableStateOf<String?>(null) }
+    // The rewrite probes the bridge over TCP; it must not run on the touch handler's thread.
+    fun rewrite() {
+        scope.launch(Dispatchers.IO) {
+            val result = DshMaintenance.rewriteRows(context)
+            withContext(Dispatchers.Main) { report = result }
+        }
+    }
 
     Page("Servere MCP", onBack) {
         Text(
@@ -631,7 +1039,7 @@ private fun DshMcpPage(prefs: DshPreferences, onBack: () -> Unit) {
                         onCheckedChange = { on ->
                             prefs.setServerEnabled(id, on)
                             disabled = prefs.disabledServers()
-                            report = DshMaintenance.rewriteRows(context)
+                            rewrite()
                         }
                     )
                 }
@@ -662,7 +1070,7 @@ private fun DshMcpPage(prefs: DshPreferences, onBack: () -> Unit) {
                             onCheckedChange = { on ->
                                 prefs.setServerEnabled(serverId, on)
                                 disabled = prefs.disabledServers()
-                                report = DshMaintenance.rewriteRows(context)
+                                rewrite()
                             },
                         )
                     } else {
@@ -701,13 +1109,21 @@ private fun DshPluginsPage(prefs: DshPreferences, onBack: () -> Unit) {
         Card {
             bundles.forEach { bundle ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        bundle.name.removePrefix("@deepseek-ai/"),
-                        fontSize = 13.sp,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(bundle.name.removePrefix("@deepseek-ai/"), fontSize = 13.sp)
+                        // Two of these are the composition itself, not a plugin: switching one off leaves a profile
+                        // that boots nothing (no agent, no tools, no SDK app), which reads as "the chat is dead".
+                        if (bundle.required) {
+                            Text(
+                                "obligatoriu — fără el profilul nu compune nimic",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     Switch(
                         checked = bundle.enabled,
+                        enabled = !bundle.required,
                         onCheckedChange = { on ->
                             report = DshPlugins.setEnabled(context, bundle.name, on)
                             bundles = DshPlugins.bundles(context)
@@ -907,7 +1323,12 @@ private fun DshMaintenancePage(onBack: () -> Unit) {
             Line("Plugin", if (DshMaintenance.pluginDir(context).isDirectory) "instalat" else "lipsește")
             Button(
                 enabled = busy == null,
-                onClick = { report = DshMaintenance.rewriteRows(context) }
+                onClick = {
+                    scope.launch(Dispatchers.IO) {
+                        val result = DshMaintenance.rewriteRows(context)
+                        withContext(Dispatchers.Main) { report = result }
+                    }
+                }
             ) { Text("Rescrie rândurile MCP") }
             FilledTonalButton(
                 enabled = busy == null && !pruning,
@@ -928,6 +1349,7 @@ private fun DshMaintenancePage(onBack: () -> Unit) {
 @Composable
 private fun DshHostPage(prefs: DshPreferences, onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val host = prefs.host.collectAsState().value
     val fullAccess = prefs.fullAccess.collectAsState().value
     val idleStop = prefs.idleStopMinutes.collectAsState().value
@@ -983,11 +1405,18 @@ private fun DshHostPage(prefs: DshPreferences, onBack: () -> Unit) {
             )
         }
         Card {
+            fun patchReport() {
+                // The patch write probes the bridge port; keep it off the touch thread.
+                scope.launch(Dispatchers.IO) {
+                    val result = DshMaintenance.applyRoutePatch(context)
+                    withContext(Dispatchers.Main) { report = result }
+                }
+            }
             Toggle(
                 title = "web (acces browser)",
                 subtitle = if (web) "Pornit în configul local" else "Oprit (implicit)",
                 checked = web,
-                onChange = { prefs.setWeb(it); report = DshMaintenance.applyRoutePatch(context) },
+                onChange = { prefs.setWeb(it); patchReport() },
             )
             OutlinedTextField(
                 value = portText,
@@ -999,7 +1428,7 @@ private fun DshHostPage(prefs: DshPreferences, onBack: () -> Unit) {
             FilledTonalButton(
                 onClick = {
                     prefs.setWebPort(portText.toIntOrNull() ?: 0)
-                    report = DshMaintenance.applyRoutePatch(context)
+                    patchReport()
                 },
             ) { Text("Salvează web_port în patch", fontSize = 12.sp) }
             Text(
@@ -1131,8 +1560,20 @@ private fun parseEnvPairs(raw: String): Map<String, String> = raw.split(';', ','
     }.toMap()
 
 /** `low=low; high=high` -> the map DSH validates; unknown levels and empty wire values are dropped. */
+/** The seven levels `llm-pi-ai` validates a profile against (its THINKING_LEVELS, in escalation order). */
+private val DSH_THINKING_LEVELS = listOf("off", "minimal", "low", "medium", "high", "xhigh", "max")
+
+/** Pairs `parseEfforts` had to drop: a level the harness does not know, or a pair with nothing on one side. */
+private fun ignoredEfforts(raw: String): List<String> = raw.split(';', ',')
+    .map { it.trim() }
+    .filter { it.isNotEmpty() }
+    .filter { pair ->
+        val level = pair.substringBefore('=', "").trim().lowercase()
+        level !in DSH_THINKING_LEVELS || pair.substringAfter('=', "").trim().isEmpty()
+    }
+
 private fun parseEfforts(raw: String): Map<String, String> {
-    val allowed = setOf("minimal", "low", "medium", "high", "xhigh", "max")
+    val allowed = DSH_THINKING_LEVELS.toSet()
     return raw.split(';', ',')
         .mapNotNull { pair ->
             val level = pair.substringBefore('=', "").trim().lowercase()
